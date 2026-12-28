@@ -2,106 +2,100 @@
 
 ## Resumen
 
-OmniCoder-9B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal Tesslate/OmniCoder-9B, un modelo de 9,41B de parametros (segun la model card; 8.953.803.264 parametros en los metadatos del Hub) derivado de Qwen/Qwen3.5-9B y afinado por Tesslate para tareas de codigo y agentes. La cuantizacion la realiza ggufvault, un proyecto especializado en conversiones estaticas de llama.cpp con corpus de calibracion hibrido, y se publica bajo licencia Apache 2.0.
+OmniCoder-9B-GGUF es la version cuantizada en formato GGUF del modelo Tesslate/OmniCoder-9B, publicada por el repositorio ggufvault el 15 de diciembre de 2026. El modelo base es un modelo multimodal de tipo image-text-to-text con aproximadamente 9,41 mil millones de parametros (8.953.803.264 segun los metadatos del Hub), derivado de la linea Qwen/Qwen3.5-9B y afinado mediante SFT para tareas de codigo y agentes.
 
-El modelo combina entrada de texto e imagen mediante el pipeline `image-text-to-text` y una arquitectura `Qwen3_5ForConditionalGeneration`, con soporte de plantilla ChatML de Qwen y etiquetas think para razonamiento. Su relevancia practica reside en que ofrece una opcion de despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con cuantizaciones Q8_0, Q6_K, Q5_K_M y Q4_K_M para ajustar el consumo de memoria al hardware disponible.
+El repositorio ofrece cuantizaciones estaticas K-Quants (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, junto con el proyector multimodal mmproj necesario para el procesamiento de imagenes. Esto permite ejecutar el modelo en entornos locales con Ollama, llama.cpp, LM Studio, Jan o Open WebUI sin necesidad de GPU de gama alta, algo relevante para desarrolladores que quieren un asistente de codigo con vision en su propia maquina.
 
-El repositorio suma 2.437 descargas y 1 like en el momento de redactar esta ficha, y ocupa 32,0 GB, lo que incluye los distintos ficheros GGUF y el proyector multimodal `mmproj` necesario para el procesamiento de imagenes.
+La relevancia actual reside en la combinacion de tres factores: licencia Apache 2.0 (permisiva para uso comercial), soporte de tool calling mediante plantilla ChatML compatible con el formato de herramientas de Qwen, y disponibilidad en cuantizaciones de 4 a 8 bits que reducen el requisito de memoria frente a los pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal texto-imagen) |
-| Parametros totales | 9,41B segun la model card; 8.953.803.264 en metadatos del Hub |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, text + vision) |
+| Parametros totales | 9,41B (8.953.803.264 segun metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); IQ4_NL, IQ4_XS, IQ3_M en repo i1-GGUF separado |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF con proyector mmproj |
-| Modelo base | Tesslate/OmniCoder-9B |
-| Linea upstream | Qwen/Qwen3.5-9B |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 7.756 caracteres, compatible con `--jinja` |
-| Tokens de parada | `<\|im_end\|>`, `<\|im_start\|>` |
-| Metodo de cuantizacion | GGUF estatico con llama.cpp + mmproj |
-| Tamano del repositorio | 32,0 GB |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quants); variantes iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M) en repositorio separado |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura condicional de Qwen 3.5 para generacion multimodal, es decir, un modelo de lenguaje transformer acoplado a un encoder de vision que se invoca mediante tokens especiales de vision (`<\|vision_start\|>`, `<\|image_pad\|>`, `<\|vision_end\|>`) y, segun la plantilla Jinja incluida, tambien de video (`<\|video_pad\|>`). El prompt se formatea con plantilla ChatML de Qwen, lista para razonamiento con etiquetas think, y el modelo base fue objeto de fine-tuning supervisado (SFT) por parte de Tesslate a partir de Qwen3.5-9B.
+El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa texto e imagenes (y, segun la plantilla Jinja embebida, tambien video). La plantilla de chat es ChatML con soporte de modo pensamiento y de llamadas a herramientas en formato `<tool_call>`, con tokens de parada `<|im_end|>` e `<|im_start|>`. El modelo base Tesslate/OmniCoder-9B se obtuvo mediante SFT sobre Qwen/Qwen3.5-9B, segun las etiquetas del repositorio.
 
-La informacion sobre el entrenamiento del modelo original es limitada: la model card indica que el fine-tuning incluye datos de codigo y agentes, pero no detalla numero de tokens, composicion del dataset ni si se aplico RLHF o DPO. Si se documenta el proceso de cuantizacion de esta version: calibracion con el corpus `bartowski_v6` (GGUFVault v6 Hybrid, mezcla de chat, herramientas, codigo y cadena de pensamiento) compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, ejecutado con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). Las cuantizaciones ponderadas iMatrix (IQ4_NL, IQ4_XS, IQ3_M) se publican en un repositorio aparte.
+La cuantizacion se realizo con llama.cpp usando calibracion estatica sobre el corpus `bartowski_v6` (mezcla de chat multi-turno, tool calling, razonamiento matematico y codigo), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con 40 chunks de 512 tokens (aproximadamente 20.480 tokens de calibracion). No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional con plantilla ChatML y modo de razonamiento (etiquetas think).
-- Generacion y edicion de codigo en ingles, con fine-tuning especifico para tareas de programacion.
-- Comprension de imagenes y entrada multimodal (pipeline image-text-to-text), con soporte de video en la plantilla de chat.
-- Soporte de function calling / tool calling mediante el formato `<tool_call>` con argumentos JSON, documentado en la model card.
-- Compatibilidad con flujos de agente y razonamiento multi-paso, segun las etiquetas `agent` y `code` del repositorio.
-- Capacidades matematicas orientadas a competicion, respaldadas por los resultados de AIME 2025 reportados del modelo base.
-- Multilingue limitado: la model card solo declara ingles (`en`).
+- Generacion de texto y razonamiento en ingles.
+- Generacion y analisis de codigo, con enfasis en tareas de programacion segun las etiquetas del modelo.
+- Razonamiento matematico, con resultados reportados en AIME 2025 (ver seccion de benchmarks).
+- Capacidad multimodal de vision: procesamiento de imagenes mediante el proyector mmproj y tokens especiales `<|vision_start|>`, `<|image_pad|>` y `<|vision_end|>`.
+- Soporte de video en la plantilla de chat (tokens `<|video_pad|>`), aunque no se detallan capacidades especificas.
+- Tool calling / function calling con formato `<tool_call>` y bloque `<tools>` en el mensaje de sistema.
+- Modo pensamiento ("thinking-ready") mediante la plantilla ChatML de Qwen.
+- Uso conversacional multi-turno.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el modelo puede integrarse en un editor o terminal mediante Ollama o llama.cpp para autocompletar y explicar codigo sin conexion, aprovechando que las cuantizaciones Q4_K_M y Q5_K_M caben en GPU de consumo.
-- Revision de capturas y diagramas de arquitectura: con el proyector mmproj y el pipeline image-text-to-text, el modelo puede describir diagramas o extraer fragmentos de codigo de una captura de pantalla durante una revision tecnica.
-- Pipelines de CI/CD con agentes: el soporte de tool calling en formato JSON permite que el modelo invoque herramientas (ejecucion de tests, consultas a repositorio) dentro de un bucle de agente.
-- Automatizacion de atencion al desarrollador: conversaciones multi-turno sobre documentacion de API o errores de compilacion, con la plantilla ChatML lista para usar en Open WebUI.
-- Prototipado de agentes de investigacion: combinacion de razonamiento con etiquetas think y entrada multimodal para analizar articulos con figuras y resumir resultados.
-- Generacion de codigo en entornos sin conexion: despliegue en estaciones de trabajo aisladas mediante LM Studio o Jan, con cuantizacion Q8_0 para maxima fidelidad o Q4_K_M para equipos con menos VRAM.
-- Fine-tuning posterior: al estar bajo Apache 2.0 y con pesos en safetensors disponibles en el repositorio base Tesslate/OmniCoder-9B, puede servir de punto de partida para adaptaciones especificas.
+- Asistente de codigo local: ejecutable con Ollama o llama.cpp en un portatil o estacion de trabajo, permite autocompletado, explicacion y refactorizacion de codigo sin enviar datos a servicios externos, gracias a las cuantizaciones Q4_K_M y Q5_K_M.
+- Revision de capturas de pantalla y diagramas: el soporte de vision con mmproj permite analizar imagenes de interfaces, errores de compilacion en pantalla o diagramas de arquitectura y generar codigo asociado.
+- Agentes con tool calling: la plantilla ChatML con bloque `<tools>` y `<tool_call>` facilita integrar el modelo en flujos de agentes que invocan funciones externas (APIs, busqueda, ejecucion de comandos) en pasos multiples.
+- Generacion de codigo en pipelines de desarrollo: puede integrarse en scripts de CI/CD o pre-commit hooks para generar tests, documentacion o sugerencias de correccion, con la ventaja de la licencia Apache 2.0 para uso comercial.
+- Educacion y resolucion de problemas matematicos: los resultados reportados en AIME 2025 sugieren utilidad en problemas de razonamiento matematico de nivel competitivo, aplicable a tutoria automatizada.
+- Chat conversacional multimodal en local: despliegue en LM Studio o Open WebUI para conversaciones que combinan texto e imagenes, con la privacidad de la inferencia local.
+- Prototipado rapido de aplicaciones image-text-to-text: el pipeline declarado image-text-to-text y la compatibilidad con transformers facilitan pruebas iniciales antes de pasar a pesos sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-La model card de esta version GGUF incluye resultados del modelo base Tesslate/OmniCoder-9B para AIME 2025. No se publican resultados de MMLU, HumanEval, GSM8K ni de capacidades multimodales en la informacion disponible.
+Los unicos datos disponibles son los reportados por el modelo base Tesslate/OmniCoder-9B, copiados en la model card del repositorio GGUF:
 
-| Benchmark | Puntuacion |
+| Benchmark | Resultado |
 |---|---|
 | AIME 2025 (pass@5) | 90 |
 | AIME 2025 (pass@1) | 83,8 |
 | AIME 2025 (pass@3) | 86,4 |
 | AIME 2025 (pass rate) | 28,1 |
 
-No hay tablas comparativas de benchmarks del modelo cuantizado frente a otros modelos en la informacion proporcionada.
+No se han publicado resultados de benchmarks especificos para las cuantizaciones GGUF de este repositorio (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: no se aportan cifras oficiales. Como referencia del orden de magnitud para un modelo multimodal de 9,41B, Q8_0 suele situarse en torno a 10 GB, Q6_K en torno a 8 GB, Q5_K_M en torno a 7 GB y Q4_K_M en torno a 6 GB, mas el proyector mmproj y la KV cache (estimacion orientativa, no publicada por el autor).
-- GPU recomendadas: no especificadas. Para uso local, una RTX 4090 (24 GB) o tarjetas con 12-16 GB permiten cuantizaciones altas; en datacenter, A100 y H100 permiten cargar todas las variantes con holgura.
-- GPU de consumo: cabe en RTX 3090, RTX 4090 y RTX 4080 (16 GB) con las cuantizaciones Q4_K_M a Q8_0; con GPU de 8 GB sera necesario recurrir a Q4_K_M y a la parte no ubicada en GPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; tambien llama.cpp con `--jinja` para la plantilla de chat. El repositorio declara compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo de 9,41B en Q4_K_M ocupa del orden de 5-6 GB de pesos, en Q5_K_M alrededor de 6-7 GB, en Q6_K unos 7-8 GB y en Q8_0 cerca de 9-10 GB, a lo que se suma el proyector mmproj y la cache KV (sin datos oficiales del repositorio).
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, modelos consumer de 8-16 GB de VRAM (gama RTX 4060 Ti, 4070, 4080, 4090) y GPUs de datacenter (A100, H100) son capaces de ejecutar las cuantizaciones.
+- Cabe en GPU consumer: si, previsiblemente en las cuantizaciones Q4_K_M y Q5_K_M para GPUs de 8 GB o mas, aunque no hay confirmacion oficial en la ficha.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio, Jan y Open WebUI, segun la model card; el repositorio es compatible con endpoints y la libreria transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| OmniCoder-9B-GGUF (este) | 9,41B | no disponible | Apache 2.0 | GGUF (+ mmproj) | Multimodal, tool calling, ingles |
-| Tesslate/OmniCoder-9B | 9,41B (base) | no disponible | Apache 2.0 | safetensors | Version original sin cuantizar |
-| Qwen/Qwen3.5-9B | 9B (linea base) | no disponible | no disponible en la informacion | no disponible | Modelo upstream |
-| ggufvault/OmniCoder-9B-i1-GGUF | 9,41B | no disponible | Apache 2.0 | GGUF iMatrix (IQ4_NL, IQ4_XS, IQ3_M) | Variante ponderada del mismo modelo |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| ggufvault/OmniCoder-9B-GGUF | 9,41B | no disponible | si (mmproj) | apache-2.0 | GGUF | Cuantizaciones Q8_0 a Q4_K_M |
+| Tesslate/OmniCoder-9B | 9,41B | no disponible | si | apache-2.0 | safetensors (presumible) | Modelo base sin cuantizar |
+| Qwen/Qwen3.5-9B | no disponible | no disponible | no disponible | no disponible | no disponible | Linea upstream citada en la model card |
 
-No se dispone de datos de rendimiento de los modelos comparables dentro de la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos suficientes para comparar rendimiento numerico con alternativas de la misma categoria (benchmarks equivalentes, contexto, disponibilidad); la model card solo referencia los modelos de la propia linea.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinacion: inherente a modelos de generacion; no se aportan evaluaciones especificas.
-- Idioma: solo se declara ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Longitud de contexto: no se especifica en la documentacion disponible, lo que dificulta planificar aplicaciones de contexto largo.
-- Cuantizacion: las cuantizaciones Q4_K_M y Q5_K_M pueden degradar tareas sensibles como razonamiento matematico o generacion de codigo; se recomienda Q8_0 o Q6_K cuando la VRAM lo permita.
-- Modo multimodal: requiere ficheros mmproj y la plantilla de chat Jinja con `add_vision_id`; en herramientas que no procesen la plantilla embebida el soporte de imagenes puede fallar.
-- Licencia Apache 2.0 permite uso comercial con atribuciones, pero la procedencia de algunos componentes del fine-tuning no se detalla en la informacion disponible.
-- Los benchmarks de AIME 2025 corresponden al modelo base sin cuantizar y no deben interpretarse como rendimiento de las versiones GGUF.
+- Idioma: el modelo declara unicamente ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Longitud de contexto: no se especifica en la informacion disponible, por lo que no debe asumirse una ventana amplia en produccion sin verificacion.
+- Alucinacion: como la mayoria de modelos de lenguaje, puede generar codigo o respuestas plausibles pero incorrectas; no hay datos de evaluacion especificos para las cuantizaciones.
+- Impacto de la cuantizacion: las versiones Q4_K_M y Q5_K_M introducen perdida de precision frente a los pesos originales; no se han publicado benchmarks que cuantifiquen esa degradacion.
+- Mode: los benchmarks AIME 2025 corresponden al modelo base Tesslate/OmniCoder-9B, no a las cuantizaciones GGUF de este repositorio.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Tesslate/OmniCoder-9B y de Qwen3.5-9B, no detalladas en la ficha.
+- Vision y video: aunque la plantilla Jinja contempla imagenes y video, no se documentan capacidades ni limites concretos (resolucion, numero de imagenes, ventanas de video).
+- Produccion: no hay informacion sobre latencia, throughput ni estabilidad en despliegues concurrentes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/OmniCoder-9B-GGUF
 - Modelo base: https://huggingface.co/Tesslate/OmniCoder-9B
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
-- Cuantizaciones iMatrix: https://huggingface.co/ggufvault/OmniCoder-9B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linea upstream citada: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante iMatrix iQuants: https://huggingface.co/ggufvault/OmniCoder-9B-i1-GGUF
+- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Assets de marca: https://huggingface.co/datasets/ggufvault/brand-assets
+- Activos de marca del autor: https://huggingface.co/datasets/ggufvault/brand-assets

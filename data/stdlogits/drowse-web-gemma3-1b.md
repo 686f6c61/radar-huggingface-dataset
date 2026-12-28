@@ -2,89 +2,94 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-gemma3-1b` es una distribucion de Gemma 3 1B instruido, cuantizado en 4 bits y empaquetado especificamente para ejecutarse en el navegador mediante WebGPU. Lo publica el proyecto stdlogits como artefacto de su aplicacion drowse.ai, que no solo ejecuta el modelo en el dispositivo: tambien lee y dirige sus estados internos durante la generacion, orientado a interpretabilidad y control del proceso de decodificacion. El modelo base es `unsloth/gemma-3-1b-it`, un Gemma 3 de 1.000 millones de parametros en su variante conversacional.
+`drowse-web-gemma3-1b` es un derivado de Gemma 3 1B IT preparado por stdlogits para [drowse.ai](https://drowse.ai), una aplicación que ejecuta el modelo en el navegador mediante WebGPU y permite leer y dirigir (steer) sus activaciones mientras genera texto. El repositorio no contiene un checkpoint de Transformers, sino artefactos pensados para el motor propio `melatonin`: los pesos cuantizados, el tokenizador y el denominado "core geometry pack" (estadísticas neutras y variedades de concepto por defecto para cada contexto).
 
-El repositorio contiene los pesos cuantizados (`q4f32_1`: pesos de 4 bits con computo en float32), el tokenizador y un "core geometry pack" con estadisticas neutras y variedades conceptuales por defecto para cada contexto. Los instrumentos adicionales (lentes R, lentes S, paquetes de unidades y caracteristicas Gemma Scope) se publican en un repositorio separado, `stdlogits/drowse-web-gemma3-1b-instruments`.
+El modelo parte de `unsloth/gemma-3-1b-it` y se publica con cuantización `q4f32_1` (pesos de 4 bits con cómputo en float32), en dos variantes de contexto: 2048 y 4096 tokens. La propuesta es relevante para desarrolladores interesados en interpretabilidad en el cliente (inferencia 100% local en el navegador, sin servidor) y en técnicas de control de la generación mediante lentes y features, con volúmenes de descarga manejables (repositorio de 1,3 GB).
 
-Su relevancia es acotada pero tecnica: no es un checkpoint estandar de Transformers, sino un artefacto pensado para el motor WebGPU `melatonin` y consumido a traves del catalogo de drowse.ai, que fija cada descarga a una revision inmutable y verifica el SHA-256 de cada fichero. El tamano del repositorio es de 1,3 GB y el modelo tiene solo 4 descargas registradas en Hugging Face.
+El proyecto incluye además un repositorio auxiliar de instrumentos (`stdlogits/drowse-web-gemma3-1b-instruments`) con las lentes R y S, los paquetes de unidades y las features de Gemma Scope. La licencia es compuesta (`mixed-artifact-licenses`), aplicada componente a componente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3 1B, variante instruida); no se detallan mas especificaciones de la arquitectura en la informacion disponible |
-| Parametros totales | 1.000 millones (modelo base Gemma 3 1B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2048 y 4096 tokens (dos variantes empaquetadas) |
-| Tipos de cuantizacion | `q4f32_1`: pesos de 4 bits con computo en float32 (cuantizacion de MLC LLM) |
-| Idiomas soportados | no disponible en la ficha del repositorio (heredados del modelo base Gemma 3) |
-| Licencia | `mixed-artifact-licenses` (licencias por componente, ver LICENSES.md); la licencia del modelo base es la de Gemma 3 |
-| Formato de pesos | Artefacto MLC LLM para el motor WebGPU `melatonin` (no es un checkpoint de Transformers) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3) |
+| Parametros totales | 1B (modelo base: unsloth/gemma-3-1b-it) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 y 4096 tokens (dos variantes) |
+| Tipos de cuantizacion | `q4f32_1` (pesos 4 bits, computo float32), producida por MLC LLM |
+| Idiomas soportados | no disponibles (heredados del modelo base Gemma 3 1B IT) |
+| Licencia | mixed-artifact-licenses (licencia por componente, ver LICENSES.md) |
+| Formato de pesos | Artefactos MLC LLM para el motor WebGPU `melatonin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de 4 bits de `unsloth/gemma-3-1b-it`, realizada con el pipeline de MLC LLM y consumida tal cual por el motor WebGPU `melatonin`. No se aportan datos sobre el entrenamiento del modelo base en esta ficha: numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. La innovacion propia del repositorio no esta en el entrenamiento, sino en el empaquetado para interpretabilidad: un "core geometry pack" con estadisticas neutras y variedades conceptuales por defecto para cada contexto, ajustadas en `melatonin` mediante el script `webui/scripts/build-hosted-whitener.mjs` del repositorio `stdlogits/drowse.ai`, con un manifiesto `hosted-pack-artifacts.json` que lista los ficheros y sus digests.
+La arquitectura subyacente es la de Gemma 3 1B en su variante instruction-tuned (`gemma-3-1b-it`, en la revisión publicada por unsloth). Sobre ese modelo original, stdlogits aplica una cuantización `q4f32_1` mediante MLC LLM para que el modelo pueda ejecutarse con WebGPU en el navegador. El repositorio no redistribuye el modelo en formato Transformers, sino artefactos de inferencia (pesos, tokenizador y geometría de control).
 
-El proposito del empaquetado es permitir que la aplicacion lea y dirija el modelo mientras genera, en lugar de tratarlo como una caja negra. Los instrumentos de interpretabilidad (lentes R, lentes S, paquetes de unidades y caracteristicas Gemma Scope) se distribuyen aparte en `stdlogits/drowse-web-gemma3-1b-instruments`. No se mencionan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
+El "core geometry pack" contiene estadísticas neutras y las variedades de concepto (manifolds) por defecto para cada contexto soportado; se genera con el script `webui/scripts/build-hosted-whitener.mjs` del repositorio `stdlogits/drowse.ai`, y el manifiesto `hosted-pack-artifacts.json` lista los ficheros y sus digests. Los datos de entrenamiento del modelo base (número exacto de tokens, composición del dataset, uso de RLHF/DPO) no están detallados en la información disponible. El valor diferencial del artefacto no está en un reentrenamiento, sino en habilitar control interpretable de activaciones en cliente.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un solo turno o multi-turno, heredada de Gemma 3 1B instruido.
-- Ejecucion local en el navegador mediante WebGPU, sin necesidad de servidor de inferencia.
-- Lectura y direccion de estados internos durante la generacion: el modelo expone su geometria (estadisticas neutras y variedades conceptuales) para su analisis y control en tiempo de ejecucion.
-- Soporte de dos longitudes de contexto empaquetadas: 2048 y 4096 tokens.
-- Capacidades multilingues: no disponibles en la informacion del repositorio; dependen del modelo base.
-- Tool calling, function calling, agentes, vision, audio y modo de razonamiento: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional en instrucciones (heredada de Gemma 3 1B IT).
+- Ejecución local en navegador vía WebGPU (sin backend remoto).
+- Lectura y steering de activaciones: lentes R y S, paquetes de unidades y features de Gemma Scope (distribuidos en el repositorio de instrumentos).
+- Selección de contexto entre 2048 y 4096 tokens (dos compilaciones).
+- Pipeline declarado: `text-generation` (conversacional).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: no detalladas para esta ficha (dependen del modelo base).
+- Visión, audio o modo thinking: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Interpretabilidad en el navegador: un investigador puede cargar el modelo y sus instrumentos en una pagina web y observar como evolucionan las activaciones o las variedades conceptuales token a token, sin montar infraestructura de servidor ni GPU dedicada.
-- Direccion de la generacion en tiempo real: la aplicacion puede leer el estado interno y aplicar intervenciones mientras el modelo escribe, util para experimentos de control de estilo, tono o tema en un chat local.
-- Demostraciones educativas de mecanistica: al ejecutarse integramente en WebGPU con un modelo de 1B, sirve para explicar conceptos de interpretabilidad en charlas o talleres sin depender de un cluster.
-- Chat local con privacidad por diseno: al no salir los datos del dispositivo, encaja en escenarios donde el texto del usuario no debe transmitirse a un servidor, con la ventana de 2048 o 4096 tokens como limite.
-- Prototipado de interfaces de analisis de modelos: el core geometry pack y los paquetes de instrumentos permiten construir visores de activaciones o exploradores de conceptos sobre el modelo ya cuantizado.
-- Evaluacion de cuantizacion 4-bit en WebGPU: el artefacto `q4f32_1` permite medir en el propio navegador la calidad y la latencia de Gemma 3 1B cuantizado, comparando las variantes de contexto de 2048 y 4096 tokens.
+- Asistente conversacional en navegador: integrar el modelo en una webapp que atienda diálogos cortos con contexto de 2048–4096 tokens sin exponer datos a un servidor, aprovechando la ejecución sobre WebGPU.
+- Investigación en interpretabilidad de cara al usuario: inspeccionar las lentes R y S mientras el modelo genera para estudiar representaciones de conceptos en tiempo real, con las features de Gemma Scope del repositorio de instrumentos.
+- Control fino de la generación (steering): aplicar manipulación de manifiestos de concepto para evitar tema, forzar estilo o estudiar sesgos directamente desde el navegador.
+- Demos educativas sobre modelos de lenguaje: mostrar en una interfaz cómo cambia la distribución de tokens al mover un concepto en la geometría interna del modelo.
+- Prototipado de filtros de seguridad en cliente: usar las estadísticas neutras y la lectura interna para detectar patrones antes de que el texto salga al usuario, sin dependencia de una API.
+- Aplicaciones de privacidad alta (notas, resúmenes, triaje de mensajes): ejecución local con descarga fijada por SHA-256, sin envío de prompts a terceros.
+- Experimentación en pipelines de interpretabilidad offline: usar `melatonin` y el script `build-hosted-whitener.mjs` para reproducir la generación de la geometría y comparar manifiestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador con WebGPU: el modelo se ejecuta en el dispositivo, por lo que se necesita un navegador con soporte WebGPU (Chrome, Edge u otros basados en Chromium con WebGPU habilitado).
-- VRAM estimada: no se indica en el repositorio. El tamano total del repo es de 1,3 GB y los pesos son de 4 bits con computo en float32; la memoria efectiva depende de la implementacion de `melatonin` y del contexto (2048 o 4096 tokens), datos no publicados.
-- GPU recomendadas: no disponible. Al ser un modelo de 1B en 4 bits, es razonable esperar que quepa en GPU de consumo integradas o dedicadas con WebGPU, pero el autor no publica una lista de GPU soportadas.
-- Opciones de despliegue: exclusivamente el motor WebGPU `melatonin` a traves de drowse.ai. No es un checkpoint de Transformers, por lo que no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Cuantización `q4f32_1` de 1B: el repositorio ocupa 1,3 GB (pesos + tokenizador + core geometry pack; las lentes y features están en el repo de instrumentos).
+- VRAM orientativa (no publicada por el autor): con pesos de 4 bits y cómputo float32, un presupuesto de aproximadamente 1–2 GB de memoria GPU es el orden esperable para la variante 2048; el doble para la variante 4096.
+- Motor obligatorio: `melatonin` (WebGPU) a través de drowse.ai; no es compatible directamente con llama.cpp, Ollama, vLLM o TGI sin recompilación o conversión.
+- GPU: cualquier GPU del cliente con soporte WebGPU (navegadores compatibles); el rendimiento concreto depende del navegador y del adaptador gráfico.
+- Consumer GPU: sí, está pensado para ello, al ser una ventana en navegador; no se publican cifras de latencia ni throughput.
+- Instalación: mediante el catálogo de drowse.ai, que fija cada descarga a una revisión inmutable y verifica los SHA-256 de los ficheros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ejecucion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-gemma3-1b | 1B (4 bits) | 2048 / 4096 | Artefacto MLC LLM para WebGPU | mixed-artifact-licenses | Solo via drowse.ai |
-| unsloth/gemma-3-1b-it | 1B | No disponible en la ficha | Checkpoint de Transformers | Licencia Gemma 3 | Hugging Face |
-| Gemma 3 1B IT (original) | 1B | No disponible en la ficha | Checkpoint de Transformers | Licencia Gemma 3 | Hugging Face |
+| `stdlogits/drowse-web-gemma3-1b` | ~1B | 2048 / 4096 | WebGPU (melatonin), navegador | mixed-artifact-licenses | Inferencia local + interpretabilidad con lentes |
+| `unsloth/gemma-3-1b-it` | ~1B | el del base | Transformers/MLC (no navegador por si solo) | Gemma Terms of Use (según base) | Modelo base de partida |
+| Gemma 3 1B IT (Google) | ~1B | no disponible en esta ficha | Servidor u on-device con frameworks propios | Gemma Terms of Use | Modelo generalista oficial |
+| Modelos 1B para navegador (p. ej. cuantizados a q4 en otros motores) | ~1B | variable | WebGPU o WASM | variable | Inferencia en cliente sin steering |
 
-El modelo se distingue de los checkpoints de Gemma 3 1B en que no es un checkpoint de Transformers, sino un artefacto empaquetado para un motor WebGPU concreto con instrumentos de interpretabilidad asociados. No se dispone de datos de benchmarks para comparar rendimiento con las alternativas.
+Las cifras exactas del modelo base y de alternativas no están en la información disponible; la tabla recoge solo lo confirmado o razonablemente deducible del repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de Transformers: no puede cargarse con `AutoModelForCausalLM` ni con las herramientas habituales; debe instalarse a traves de drowse.ai, cuyo catalogo fija la revision y verifica el SHA-256 de cada fichero.
-- Dependencia del motor `melatonin`: el formato de los pesos y del core geometry pack esta ligado a ese motor WebGPU, lo que limita su portabilidad a otros entornos.
-- Ventana de contexto limitada a 2048 o 4096 tokens segun la variante, insuficiente para documentos largos o conversaciones extensas.
-- La cuantizacion de 4 bits introduce perdida de calidad frente al modelo base en precision completa; no se publican evaluaciones que cuantifiquen esa perdida.
-- Riesgo de alucinacion y sesgos: no se documentan en el repositorio; son los propios de un modelo de 1B instruido y deben evaluarse antes de un uso en produccion.
-- Licencia por componentes (`mixed-artifact-licenses`): es necesario revisar LICENSES.md para conocer las restricciones de uso comercial de los pesos, el tokenizador y el core geometry pack, ademas de la licencia del modelo base Gemma 3.
-- Adopcion muy baja: 4 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte documentado mas alla de los repositorios del proyecto.
-- Idiomas soportados no documentados en la ficha; no debe asumirse un rendimiento multilingue concreto sin verificarlo.
+- Licencia compuesta: cada componente (pesos, tokenizador, geometría, lentes) tiene su propio régimen dentro de `LICENSES.md`; el uso comercial exige revisar ese fichero.
+- Es un artefacto de navegador, no un checkpoint de Transformers: no funciona directamente en vLLM, TGI, Ollama o llama.cpp sin conversión.
+- Solo se ofrecen dos longitudes de contexto (2048 y 4096); tareas con ventanas mayores no son compatibles.
+- Al ser una cuantización de 4 bits sobre un modelo de 1B, es esperable degradación frente al modelo original en tareas complejas; no se publican mediciones de la pérdida.
+- Riesgo de alucinación heredado de Gemma 3 1B IT; el steering puede amplificarlo si se aplica sin calibración.
+- El propósito declarado es interpretabilidad; el nivel de madurez (4 descargas, 0 likes, creado en septiembre de 2026) indica un artefacto experimental.
+- Sesgos y comportamientos concretos del modelo base no están documentados en este repositorio.
+- La ejecución en cliente depende de WebGPU; en dispositivos sin ese soporte no funcionará.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-1b
-- Repositorio de instrumentos: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments
+- Repositorio principal: https://huggingface.co/stdlogits/drowse-web-gemma3-1b
+- Instrumentos (lentes R/S, unidades, Gemma Scope): https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments
 - Modelo base: https://huggingface.co/unsloth/gemma-3-1b-it/tree/5b11413a10db4e486ef16a20101fd028f8f2499c
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gemma3-1b/blob/main/LICENSES.md
-- Aplicacion drowse.ai: https://drowse.ai
-- Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- Repositorio de drowse.ai: https://github.com/stdlogits/drowse.ai
-- Repositorio de drowse: https://github.com/stdlogits/drowse
+- Licencias: https://huggingface.co/stdlogits/drowse-web-gemma3-1b/blob/main/LICENSES.md
+- Motor melatonin: https://github.com/stdlogits/melatonin
+- Aplicación drowse.ai: https://drowse.ai
+- Código de drowse.ai (incluye `webui/scripts/build-hosted-whitener.mjs`): https://github.com/stdlogits/drowse.ai

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "ErnestBeckham/koperundevi-moe-0p1b",
+  "slug": "ernestbeckham-koperundevi-moe-0p1b",
+  "author": "ErnestBeckham",
+  "url": "https://huggingface.co/ErnestBeckham/koperundevi-moe-0p1b",
+  "created_at": "2026-12-24T06:24:09.000Z",
+  "updated_at": "2026-12-28T15:52:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 123412992,
+  "parameters_human": "123.4M",
+  "storage_bytes": 55341943396,
+  "storage_human": "55.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

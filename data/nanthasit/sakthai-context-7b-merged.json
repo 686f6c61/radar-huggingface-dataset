@@ -64,37 +64,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Tool-Calling",
-      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
-      "metric": "Selection Accuracy",
-      "value": 56.4
-    },
-    {
-      "task": "Tool-Calling",
-      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
-      "metric": "Arguments Accuracy",
-      "value": 12.3
-    },
-    {
-      "task": "Tool-Calling",
-      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
-      "metric": "Strict Accuracy",
-      "value": 12.3
-    },
-    {
-      "task": "Tool-Calling",
-      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
-      "metric": "Held-Out Tool Accuracy",
-      "value": 53.7
-    },
-    {
-      "task": "Tool-Calling",
-      "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
-      "metric": "Degenerate Outputs",
-      "value": 0
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

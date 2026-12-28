@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "zeynepbkn01/qwen3.5-9b-turkish-tax-ruling-question-extractor-mlx-lora",
+  "slug": "zeynepbkn01-qwen3-5-9b-turkish-tax-ruling-question-extractor-mlx-lora",
+  "author": "zeynepbkn01",
+  "url": "https://huggingface.co/zeynepbkn01/qwen3.5-9b-turkish-tax-ruling-question-extractor-mlx-lora",
+  "created_at": "2026-12-28T19:48:24.000Z",
+  "updated_at": "2026-12-28T19:48:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "lora",
+    "qwen3.5",
+    "apple-silicon",
+    "text-generation",
+    "turkish",
+    "tax",
+    "base_model:mlx-community/Qwen3.5-9B-OptiQ-4bit",
+    "base_model:adapter:mlx-community/Qwen3.5-9B-OptiQ-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11806624,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3.5-9B-OptiQ-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "+50 Insta Story Quiz Question ideas (Personal, Travel & Business)",
+      "url": "https://thepreviewapp.com/50-insta-story-quiz-question-ideas-personal-travel-business/",
+      "snippet": "Apr 25, 2019 · Looking for Insta Story Quiz question ideas? Check out all these fun quiz questions you can ask your followers using …Read more"
+    },
+    {
+      "title": "100 ask me anything questions for Instagram and DMs - AhaSlides",
+      "url": "https://ahaslides.com/blog/ask-me-anything-questions/",
+      "snippet": "Nov 13, 2026 · 100 ask me anything and ask me a question ideas for Instagram Stories, DMs and face-to-face hangouts, sorted by …Read more"
+    },
+    {
+      "title": "411 Funny Questions to Ask on Instagram Story to Increase Engagement",
+      "url": "https://twinfluence.com/funny-questions-to-ask-on-instagram-story/",
+      "snippet": "Mar 28, 2022 · We want to be able to take advantage of this one-of-a-kind chance presented by funny questions to ask on Instagram …Read more"
+    },
+    {
+      "title": "10 Engaging Instagram Question Sticker Ideas for Small Brands",
+      "url": "https://www.plannthat.com/instagram-question-sticker-ideas/",
+      "snippet": "Ready to boost the engagement on your Instagram account as a small brand? Here are 10 must-try Instagram question sticker ideas."
+    }
+  ]
+}

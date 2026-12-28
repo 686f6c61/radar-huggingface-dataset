@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Eidosper-12B es un ajuste fino (fine-tuning) de dominio y estilo del modelo `Eas00000n/RepressedMouse`, un checkpoint de 12B parametros derivado de `google/gemma-4-12B-it` (arquitectura `gemma4_unified`). Lo desarrolla el usuario de Hugging Face `crackerben` y tiene como objetivo emular la perspectiva analitica, el tono y el estilo de escritura del comentarista tecnologico de Zhihu conocido como Eidosper, cuyos articulos cubren semiconductores nacionales, el ecosistema HarmonyOS, las cadenas de suministro de smartphones y las tendencias de la industria de la IA.
+Eidosper es un ajuste fino con alineación de preferencias del modelo base `OpenUncensored/Qwen4-35B-A3B-Uncensored`, desarrollado por el usuario de Hugging Face `crackerben`. Su objetivo es replicar la persona, el estilo analítico y la voz de un conocido divulgador tecnológico chino de Zhihu llamado Eidosper, especializado en semiconductores nacionales, ecosistema HarmonyOS, mercado de telefonía móvil y sector de la IA. No es un modelo de propósito general nuevo, sino un especialista de estilo y punto de vista sobre una arquitectura Qwen4 MoE existente.
 
-El modelo se distribuye en dos formatos: un GGUF cuantizado en `Q4_K_M` (~7,38 GB) listo para `llama.cpp`, y un adaptador LoRA PEFT unificado en `bf16` (`r=64`, `alpha=128`, ~1,05 GB) aplicado sobre las 328 capas lineales del modelo de lenguaje. El entrenamiento se realizo en dos fases (SFT con LoRA y posterior DPO contrastivo y on-policy) sobre 11.483 muestras deduplicadas de preguntas y respuestas de Zhihu.
+El modelo se distribuye en dos formatos: por un lado, los pesos completos en BF16 (33 shards de safetensors, 122,4 GB de repositorio) con el LoRA fusionado de forma sin pérdida sobre la base; por otro, un adaptador PEFT LoRA de rango 64 y alpha 128 (aproximadamente 293 MiB). La arquitectura subyacente es un transformer híbrido MoE de 40 capas que combina GatedDeltaNet con atención completa, mantiene 256 expertos enrutados congelados y una tabla PLE de n-gramas de 41 GB.
 
-Su relevancia es acotada y experimental: se trata de un modelo de transferencia de estilo y personalidad, orientado a investigacion y a inferencia local, no a un modelo de proposito general. La licencia es Apache 2.0 y el soporte linguistico declarado es chino e ingles.
+Su relevancia actual radica en dos aspectos: por un lado, demuestra una ingeniería de ajuste fino viable en una única GPU L4 de 24 GB mediante cuantización INT4 de los expertos, kernels Triton personalizados y offloading de la tabla PLE; por otro, valida una alineación en dos fases (SFT y DPO con pares contrastivos y on-policy) con métricas cuantitativas sobre un conjunto de validación estrictamente reservado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `gemma4_unified` (Gemma 4 12B) con adaptador LoRA PEFT |
-| Parametros totales | 12B (segun nombre del modelo y model card; recuento de parametros sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de `llama-server` con `-c 131072`) |
-| Tipos de cuantizacion | GGUF `Q4_K_M` publicado; el adaptador LoRA se distribuye en `bf16` |
-| Idiomas soportados | zh, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (LoRA PEFT), GGUF (`Q4_K_M`), tokenizer.json |
-| Pipeline | no disponible |
-| Tamano del repo | 8,5 GB |
-| Modelo base | Eas00000n/RepressedMouse |
-| LoRA | `r=64`, `lora_alpha=128`, `lora_dropout=0.05`, 328 modulos lineales |
+| Arquitectura | Transformer híbrido MoE con 40 capas: 30 capas GatedDeltaNet y 10 capas de atención completa, más 256 expertos enrutados, expertos compartidos, tabla PLE de n-gramas y cabeza MTP de decodificación especulativa |
+| Parametros totales | No disponible (la etiqueta `qwen4-35b-a3b` sugiere 35B totales, dato no verificado en la información proporcionada) |
+| Parametros activos | No disponible (la etiqueta sugiere A3B, es decir, aproximadamente 3B activos, dato no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el repositorio; la cuantización INT4 se emplea durante el entrenamiento (expertos enrutados) y la tabla PLE se convierte a INT8 en memoria |
+| Idiomas soportados | Chino (`zh`) e inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors BF16 (33 shards), adaptador PEFT LoRA en safetensors, MTP y tabla PLE en el mismo formato |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del checkpoint `Eas00000n/RepressedMouse`, identificado en la model card como derivado de `google/gemma-4-12B-it` (`gemma4_unified`). Sobre ese modelo base se aplico un post-entrenamiento en dos etapas. La primera etapa consistio en un SFT con QLoRA 4-bit NF4, con un LoRA de rango 64 (`alpha=128`, dropout 0,05) sobre las 328 capas lineales `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo de lenguaje, durante 718 pasos en `bf16` con batching por longitud y perdida NLL en `lm_head` troceada. El conjunto de entrenamiento fueron 11.483 muestras deduplicadas de QA y articulos de Zhihu, con 324 muestras de validacion reservadas.
+El modelo hereda del base `Qwen4-35B-A3B-Uncensored` una arquitectura híbrida de 40 capas: 30 capas GatedDeltaNet (atención lineal recurrente con kernel Triton `fla`) y 10 capas de atención completa estándar. Dispone de 256 expertos enrutados, expertos compartidos por capa, una tabla de características PLE de n-gramas de 41 GB y una cabeza MTP (multi-token prediction) para decodificación especulativa. Un codificador visual (`model.visual.*`) también forma parte del base, aunque el ajuste no lo modifica.
 
-La segunda etapa aplico DPO con 398 pares de preferencia (372 de entrenamiento y 26 de validacion), combinando pares contrastivos anti-base y pares on-policy de longitud y profundidad, con `rpo_alpha=0.05` durante 24 pasos. El objetivo era conservar la fidelidad de persona de la etapa 1 restableciendo la profundidad analitica de formato largo. La torre de vision del modelo base quedo congelada: el GGUF publicado es solo de texto, aunque puede emparejarse opcionalmente con el proyector `mmproj` del modelo base para entradas de imagen.
+El ajuste se restringe a 250 módulos lineales densos en BF16: las proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj` de las 30 capas GatedDeltaNet, las proyecciones `q/k/v/o_proj` de las 10 capas de atención completa y las proyecciones `gate/up/down_proj` de los expertos compartidos en las 40 capas. Todo lo demás (los 256 expertos enrutados, la tabla PLE, el codificador visual y la cabeza MTP) permanece congelado y byte a byte idéntico al base.
+
+El entrenamiento se estructura en dos fases. La fase 1 (SFT, 718 pasos, LoRA `r=32, alpha=64`) se ejecutó sobre 11.483 pares de instrucción de la persona Eidosper, con la etiqueta `reasoning_effort="off"` para forzar respuestas directas sin modo thinking. La fase 2 (DPO, 24 pasos, `r=32, alpha=64`) emplea 396 pares de preferencia: 200 pares Anti-Base (respuestas reales de alta votación frente a salidas de tono IA del base) y 196 pares On-Policy (respuestas reales frente a muestreos de alta temperatura de la fase 1), con anclaje RPO (`beta=0.1`, `rpo_alpha=0.05`). Ambos LoRA se combinan algebraicamente en un único adaptador `r=64, alpha=128` de tamaño equivalente a la suma, y luego se fusiona sin pérdida en los pesos BF16.
+
+La ingeniería de entrenamiento incluye cuantización simétrica INT4 por fila de los expertos enrutados, un `autograd.Function` de MoE fusionado con `torch._grouped_mm`, decodificación de la tabla PLE a una lookup table INT8 de 19,37 GiB en memoria, y pérdida de la cabeza LM con checkpoints en bloques de 256 tokens sobre un vocabulario de 248k entradas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles con una persona y estilo definidos (analista tecnologico de estilo Zhihu).
-- Redaccion de articulos y analisis de formato largo sobre semiconductores, HarmonyOS, cadena de suministro de smartphones y tendencias de IA.
-- Conversacion multi-turno mediante plantilla de chat Jinja embebida en el GGUF, con system prompt por defecto de Eidosper.
-- Modo sin razonamiento por defecto (`--reasoning off`, `--reasoning-budget 0`), con las etiquetas think desactivadas en la configuracion de ejemplo.
-- Emparejamiento opcional con el proyector `mmproj` del modelo base para entradas de imagen (solo si se usa el GGUF con el proyector o el LoRA sobre el checkpoint completo).
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generación de texto en chino e inglés con un registro específico: análisis tecnológico en primera persona, tono directo, referencias a cadena de suministro y metáforas coloquiales.
+- Escritura de respuestas largas o medianas en estilo de respuesta divulgativa (mediana de 118 a 187 palabras en las evaluaciones internas).
+- Razonamiento en modo de respuesta directa (`reasoning_effort="off"`), sin fase de pensamiento explícito ni etiquetas think en la salida.
+- Capacidad de seguir un system prompt de persona detallado para ajustar el estilo.
+- El base subyacente conserva codificador visual y cabeza MTP, aunque la información disponible no documenta si el ajuste preserva usos multimodales en la práctica.
+- Soporte de tool calling y function calling: no documentado en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de comentarios de opinion tecnologica: el modelo produce respuestas con la perspectiva y el registro de un comentarista de Zhihu sobre semiconductores y movilidad, util para generar borradores editoriales y contrastar estilos de redaccion.
-- Asistente de redaccion para articulos de analisis industrial: con 131.072 tokens de contexto puede procesar informes extensos y reescribirlos con el estilo de Eidosper, manteniendo coherencia de persona en textos de miles de caracteres.
-- Investigacion sobre transferencia de estilo en LLM: la publicacion de una LoRA unificada de rango 64 y de metricas de validacion por etapa permite reproducir experimentos de estilo de autor y evaluar SFT frente a DPO en persona y longitud.
-- Inferencia local en hardware de consumo: el GGUF `Q4_K_M` de ~7,38 GB con `llama.cpp` permite ejecutar el modelo en un portatil o una GPU de gama media para pruebas personales sin conexion.
-- Generacion de contenido en chino para comunidades QA: respuestas a preguntas tecnicas sobre ecosistema chino de hardware y software, con vocabulario en chino nativo y registro cercano al de Zhihu.
-- Evaluacion de seguridad y sesgo en modelos de persona: la model card reporta metricas de fuga de persona base y de "boilerplate" de IA, utiles como referencia para construir suites de evaluacion de persona en modelos ajustados.
-- Punto de partida para nuevos adaptadores: al ser un adaptador PEFT sobre `Eas00000n/RepressedMouse`, se puede reutilizar como base para ajustes posteriores de dominio o idioma sin reentrenar desde cero.
+- Generación de contenido divulgativo en chino para medios tecnológicos o newsletters, manteniendo la voz de un columnista concreto sobre semiconductores y HarmonyOS. El ajuste está específicamente entrenado para reproducir ese registro.
+- Respuestas de preguntas y respuestas en foros o secciones de comentarios donde se desea un tono analítico y directo, con menos fórmulas de cortesía automática (buena tasa de reducción de muletillas IA en las evaluaciones internas).
+- Prototipado de personajes o voces editoriales con system prompt: el LoRA de 293 MiB permite activar o desactivar el estilo sobre el base en producción sin duplicar pesos.
+- Evaluación comparativa de técnicas de alineación: al publicar métricas NLL, PPL, precisión DPO y margen de recompensa, sirve como referencia reproducible en artículos sobre SFT+DPO.
+- Investigación en entrenamiento con recursos limitados: el notebook reproducible en Colab y las técnicas (INT4 en expertos, offloading PLE) son una base para experimentos similares en modelos MoE grandes.
+- Despliegue local en Apple Silicon con oMLX, usando `--ple-offload` y `--mtp` para conservar la velocidad de decodificación especulativa.
+- Análisis de diferencias culturales y estilísticas entre modelos chinos ajustados y modelos base, mediante un conjunto de 30 preguntas ciegas publicado por el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion en el split de validacion reservado (53.247 tokens) y una suite ciega de 30 prompts publicados en la model card:
+Resultados proporcionados por el autor sobre un conjunto de validación de 252 ejemplos estrictamente reservados y 30 preguntas ciegas:
 
-| Checkpoint | Val NLL ↓ | Val PPL ↓ | Fuga de persona base ↓ | Boilerplate IA ↓ | Long. mediana (chars) | Long. media (chars) |
-|---|---:|---:|---:|---:|---:|---:|
-| Base (`Eas00000n/RepressedMouse`) | 4,6965 | 109,56 | 4 / 30 (13,3 %) | 1 / 30 (3,3 %) | 627 | 601,3 |
-| Stage 1 (LoRA SFT) | 3,2410 | 25,56 | 0 / 30 (0,0 %) | 0 / 30 (0,0 %) | 98 | 240,2 |
-| **Stage 2 (SFT + DPO, publicado)** | **3,2779** | **26,52** | **0 / 30 (0,0 %)** | **0 / 30 (0,0 %)** | **304** | **413,0** |
+| Métrica | Base (`Qwen4-35B-A3B-Uncensored`) | Stage 1 (SFT) | Stage 2 (SFT + DPO) |
+|---|---:|---:|---:|
+| Val NLL | 3,9285 | 3,3554 | 3,3560 |
+| Val PPL | 50,832 | 28,657 | 28,673 |
+| Tasa de rechazo | 0/30 | 0/30 | 0/30 |
+| Fugas de etiqueta think | 0/30 | 0/30 | 0/30 |
+| Muletillas IA | 0/30 | 0/30 | 0/30 |
+| Mediana de palabras | 1072 | 187 | 118 |
+| Media de palabras | 1012,1 | 296,6 | 200,6 |
+| Precisión DPO (val) | — | — | 84,62 % (pico 88,46 %) |
+| Margen de recompensa (DPO) | — | — | +1,707 (pico +1,892) |
+| Tiempo de entrenamiento (L4 24 GB) | — | 341,3 min | 68,0 min |
 
-Metricas de validacion de DPO en la etapa 2: `dpo_val_acc = 92,31 %`, `dpo_val_margin = +3,420`, `dpo_val_loss = 0,2636`.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La evolución de la validación NLL en la fase SFT fue 3,9285 (base) → 3,4659 (150 pasos) → 3,4388 (300) → 3,4217 (450) → 3,4087 (600) → 3,4067 (718). No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~7,4 GB de pesos en GGUF `Q4_K_M`; en la practica, sumar memoria para caché KV a 131.072 tokens de contexto, que puede requerir decenas de GB si se usa la ventana completa con `-fa on`. Con contexto reducido cabe en GPUs de 8-12 GB.
-- GPU recomendadas: para el GGUF `Q4_K_M` en local, RTX 3090/4090 (24 GB) o GPUs de 16 GB con contexto moderado; para el LoRA en `bf16` sobre el checkpoint base 12B, se requiere >24 GB o carga con `device_map="auto"` y cuantizacion del base.
-- GPU de nivel centro de datos (A100, H100) solo son necesarias si se carga el modelo base en `bf16` a alta concurrencia o se usa contexto completo de 131.072 tokens.
-- Cabe en GPU de consumo: si, con el GGUF `Q4_K_M` en tarjetas de 12 GB o superiores con contexto limitado.
-- Despliegue: `llama.cpp` (`llama-server`, `llama-cli`), `transformers` + `peft` con el LoRA; el resto de servidores no estan documentados en la informacion disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. A modo orientativo, el repositorio tiene 122,4 GB en BF16 y una tabla PLE de 41 GB que puede offloadearse a SSD o RAM.
+- GPU de entrenamiento usada: NVIDIA L4 de 24 GB, con cuantización INT4 de los expertos y offloading de la tabla PLE. El autor menciona Google Colab con L4 24 GB, A100 y H100 para reproducir el notebook.
+- Despliegue en GPU: vLLM y `transformers` soportados según el autor. No se mencionan llama.cpp ni Ollama, y al no haber pesos GGUF en el repositorio, la cuantización GGUF no está documentada.
+- Despliegue en Apple Silicon: oMLX con `--ple-offload` (tabla PLE de 41 GB en SSD bajo demanda) y `--mtp` (decodificación especulativa).
+- Uso solo del adaptador LoRA: 293 MiB adicionales sobre el base en BF16; el requisito real de memoria vendrá de cargar el base completo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|
-| crackerben/eidosper (este) | 12B | 131.072 | GGUF `Q4_K_M`, LoRA PEFT bf16 | apache-2.0 | Ajuste de estilo y dominio zh sobre RepressedMouse |
-| Eas00000n/RepressedMouse | 12B (sin verificar) | no disponible | safetensors (checkpoint base) | no disponible | Base directa; incluye torre de vision |
-| google/gemma-4-12B-it | 12B | no disponible | no disponible | no disponible | Modelo original de Google del que deriva la linea |
-| Otros modelos de estilo/persona para zh | no disponible | no disponible | no disponible | no disponible | Sin comparables concretos en la informacion disponible |
+| Modelo | Relación | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `crackerben/eidosper` | — | No disponible (etiqueta 35B-A3B) | No disponible | Apache-2.0 | Hugging Face, 906 descargas, 0 likes |
+| `OpenUncensored/Qwen4-35B-A3B-Uncensored` | Base directo | Mismo que el base de la etiqueta | No disponible | No disponible | Hugging Face |
+| Otros ajustes de persona sobre Qwen | No disponible | — | — | — | — |
+
+El único comparable significativo es su propio modelo base, que actúa como referencia en todas las métricas publicadas. No hay comparaciones públicas con otros ajustes de persona de la misma familia en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de persona simulada: las respuestas reflejan un estilo y una perspectiva imitados y pueden contener opiniones o afirmaciones factualmente inexactas; la propia model card recomienda verificar los hechos de forma independiente.
-- Riesgo de alucinacion: al ser un ajuste de estilo sobre 12B, no se documentan controles de factualidad ni evaluaciones de alucinacion.
-- Cobertura linguistica limitada a chino e ingles; no hay garantia de rendimiento en castellano u otros idiomas.
-- El GGUF publicado es solo de texto: la torre de vision del modelo base quedo congelada y requiere el proyector `mmproj` del base para imagenes.
-- Recuento de parametros sin verificar; no inferir tamano de pesos ni VRAM a partir del nombre "12B".
-- La model card advierte que el modelo esta pensado para investigacion, experimentacion de transferencia de estilo e inferencia local personal; no hay evaluaciones de produccion, seguridad ni robustez.
-- Licencia Apache 2.0 declarada en los metadatos, pero la model card no detalla condiciones adicionales ni la licencia del checkpoint base `Eas00000n/RepressedMouse`.
-- Sin datos de benchmarks estandar ni de comportamiento en tool calling o agentes.
+- El ajuste está entrenado exclusivamente para reproducir una persona concreta (un divulgador de Zhihu), por lo que puede perder generalidad en otras tareas o dominios ajenos al tecnológico.
+- Sesgo de estilo marcado: el modelo puede sonar sesgado hacia el análisis de cadena de suministro industrial y adoptar posturas críticas o provocadoras no adecuadas para contextos profesionales o institucionales.
+- Riesgo de alucinación en datos y afirmaciones sobre empresas, productos o cifras: el entrenamiento no verifica hechos, solo replica estilo y contenido de las respuestas de referencia.
+- Idiomas limitados a chino e inglés; puede haber degradación en otros idiomas no documentados.
+- Licencia Apache-2.0 en la tarjeta, pero el repositorio no incluye un fichero LICENSE visible en la información proporcionada; conviene verificar el cumplimiento antes de uso comercial.
+- El modelo base es "uncensored"; no existe documentación sobre filtros de seguridad aplicados, por lo que el responsable del despliegue debe aplicar moderación propia.
+- La etiqueta de parámetros de la tarjeta no está verificada y no sirve para estimar tamaño real ni VRAM.
+- No hay resultados de benchmarks estándar publicados; las métricas son todas internas y orientadas al estilo.
+- La cuantización GGUF y el despliegue con llama.cpp/Ollama no están soportados según la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/crackerben/eidosper
-- Modelo base: https://huggingface.co/Eas00000n/RepressedMouse
-- Modelo original de Google Gemma 4 12B (referenciado en la model card): `google/gemma-4-12B-it` (sin URL explicita en la informacion disponible)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/crackerben/eidosper
+- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Dataset de entrenamiento: https://huggingface.co/datasets/crackerben/eidosper
+- Notebook reproducible: `eidosper-qwen.ipynb` en la raíz del repositorio.
+- Informe de evaluación: `eval_report.md` en la raíz del repositorio.

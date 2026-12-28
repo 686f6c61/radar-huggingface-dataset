@@ -56,14 +56,14 @@
     {
       "task": "Arabic Text-to-SQL",
       "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
-      "metric": "Execution Accuracy (chicken_broaster_v2)",
-      "value": 90.29
+      "metric": "Execution Accuracy (restaurant_demo.db)",
+      "value": 94.17
     },
     {
       "task": "Arabic Text-to-SQL",
       "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
       "metric": "Exact Match",
-      "value": 90.29
+      "value": 93.2
     }
   ],
   "sources": []

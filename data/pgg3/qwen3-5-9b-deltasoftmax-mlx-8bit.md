@@ -2,102 +2,111 @@
 
 ## Resumen
 
-Qwen3.5-9B-DeltaSoftmax-MLX-8bit es una build cuantizada a 8 bits en formato MLX del modelo pgg3/Qwen3.5-9B-DeltaSoftmax, que a su vez deriva del backbone Qwen/Qwen3.5-9B. La modificacion clave es la sustitucion del mecanismo de atencion estandar por Delta-Softmax Attention, un esquema de atencion con borrado selectivo de claves (key-selective erasure) que, segun el autor, mantiene un estado de cache constante en memoria (0,0 B por token) a lo largo de ventanas de 4K a 262K tokens. El modelo esta pensado para ejecutarse en Apple Silicon mediante MLX, con un runtime Metal personalizado que implementa un shader SIMDgroup de supervivencia de paginas y una cache paginada DeltaSoftmaxPagedCache.
+Qwen3.5-9B-DeltaSoftmax-MLX-8bit es una variante cuantizada a 8 bits para Apple Silicon (formato MLX) del modelo Qwen3.5-9B de Qwen, adaptada por pgg3 con una modificacion de atencion denominada Delta-Softmax. Su propuesta principal es ofrecer recuperacion de informacion de manera ilimitada con un coste de memoria constante por token (0,0 B/token) entre 4K y 262K tokens de contexto, mediante un mecanismo de borrado selectivo de claves. El modelo se entrega con un runtime Metal personalizado y una cache paginada (`DeltaSoftmaxPagedCache`) que evita el crecimiento habitual de la KV cache.
 
-La relevancia de esta ficha radica en que propone una alternativa a las tecnicas clasicas de memoria acotada (como StreamingLLM) para contextos largos, con resultados reportados en LongBench v2 y RULER que superan tanto a StreamingLLM como, en algunos ajustes, al propio Qwen3.5-9B con memoria completa. La cuantizacion es mixta: el backbone Qwen3.5-9B se cuantiza en 8 bits afinos con group_size=64, mientras que los 120 tensores del erase_kernel se preservan en FP32. El repo ocupa 9,7 GB, con pesos de 8,99 GiB (8,590 bpw) y un pico de memoria de 10,37 GB en prompts cortos.
+La relevancia del proyecto reside en el problema que ataca: en modelos de contexto largo convencionales la memoria de atencion crece linealmente con la secuencia, lo que limita el despliegue en equipos de consumo. Esta variante, segun el autor, supera al Qwen3.5-9B de memoria completa en LongBench v2 con 2048 MB de pool (54,87 % frente a 53,28 %) y en una evaluacion de cinco tareas de EvalScope (80,13 % sin tope y 78,86 % a 2048 MB frente a 77,60 %).
 
-Es un modelo de nicho, orientado a desarrolladores con Mac de 24 GB o mas que necesiten inferencia de contexto largo con huella de memoria plana. No dispone de datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los unicos resultados reportados son los del paper y la model card sobre tareas de contexto largo.
+El repositorio pesa 9,7 GB, declara 8,99 GiB de pesos y 8,590 bits por peso efectivos, y esta pensado para Macs con 24 GB de RAM unificada o mas. Se distribuye bajo licencia Apache 2.0 y depende de un fork no oficial de `mlx-lm` para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Delta-Softmax Attention (atencion con borrado selectivo de claves); backbone Qwen3.5-9B |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se debe inferir el tamano de pesos a partir de el) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 262K tokens en la verificacion reportada (rango 4K-262K con memoria constante) |
-| Tipos de cuantizacion | 8-bit afino (group_size=64) en el backbone; tensores del erase_kernel en FP32; existe tambien build MLX 4-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Qwen3.5 con modificacion Delta-Softmax en la atencion (erasure selectiva de claves y cache paginada de memoria constante) |
+| Parametros totales | no disponible (el recuento de parametros del repo figura sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262K tokens (validado en el rango 4K-262K con memoria constante por token) |
+| Tipos de cuantizacion | 8-bit affine, `group_size=64`; 120 tensores `erase_kernel` conservados en FP32; existe build de 4 bits del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX, libreria mlx) |
+| Formato de pesos | safetensors (biblioteca MLX, Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B y aplica Delta-Softmax Attention, descrita en el paper arXiv:2612.20844 "Delta-Softmax Attention: Unbounded Recall with Key-Selective Erasure and Constant-Memory Scaling" (Guo et al., 2026). El mecanismo introduce un erase_kernel de 120 tensores que decide que claves se conservan o se borran mediante un criterio de "supervivencia de paginas" implementado como shader SIMDgroup en Metal. El resultado declarado es una cache de atencion que no crece con la longitud de la secuencia (0,0 B/tok entre 4K y 262K tokens), a diferencia de la atencion completa o de tecnicas de ventana deslizante.
+El modelo parte del checkpoint base `Qwen/Qwen3.5-9B` y le introduce Delta-Softmax, una variante de atencion descrita en el articulo arXiv:2612.20844, "Delta-Softmax Attention: Unbounded Recall with Key-Selective Erasure and Constant-Memory Scaling" (Guo, Zhang, Zhang, Song, Lin y Yuan). El mecanismo se apoya en un borrado selectivo de claves mediante capacidad esferica coseno con umbral sobre un pool de memoria fijo y en un kernel Metal SIMDgroup de supervivencia de paginas, de modo que las entradas persistentes no sufren decaimiento semantico por debajo del limite del pool.
 
-La cuantizacion es mixta: el backbone se cuantiza en 8 bits afinos con group_size=64, y los 120 tensores del erase_kernel se mantienen en FP32 para preservar la precision del mecanismo de borrado (hash SHA-256 reportado: c42917f6...). El runtime incluye DeltaSoftmaxPagedCache y serializacion de cache de prompt entre procesos via mlx_lm.cache_prompt. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos, ni si hubo etapas de RLHF o DPO; el modelo base Qwen3.5-9B conserva su entrenamiento original y la modificacion Delta-Softmax se aplica como modulo sobre el.
+La cuantizacion es mixta: el backbone Qwen3.5-9B se cuantiza a 8 bits con cuantizacion afin por grupos de 64, mientras que los 120 tensores del kernel de borrado se mantienen en FP32 (con huella SHA-256 publicada) para no degradar la logica de eliminacion. El autor no documenta en la informacion disponible detalles sobre el corpus de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO; tampoco se indica si el proceso de adaptacion requirio reentrenamiento completo o solo un ajuste de la capa de atencion.
+
+Entre las piezas tecnicas diferenciadoras figuran el `DeltaSoftmaxPagedCache`, un kernel Metal propio (`mx.fast.metal_kernel`) y la serializacion de la cache de prompt entre procesos mediante `mlx_lm.cache_prompt`. Ademas, existe una integracion opcional con `ashhart/HKV` (HorizonKV v0.5.1+) para volcar paginas frias (`B=16`) a NVMe L4 en un area alineada a 4 KiB y recuperarlas con Survival-Time RoPE sin huecos, manteniendo el borrado en RAM sin escrituras a SSD.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y recall de contexto largo hasta 262K tokens con memoria constante.
-- Atencion con borrado selectivo de claves que preserva hechos persistentes con decaimiento cero, segun la model card.
-- Manejo limpio de tokens de parada `<|im_end|>` y `<|endoftext|>`.
-- Serializacion de cache de prompt entre procesos (mlx_lm.cache_prompt).
-- Ejecucion en Apple Silicon mediante MLX y Metal.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional de un solo turno y multi-turno con contexto largo (hasta 262K tokens) sin crecimiento de memoria por token.
+- Razonamiento en cadenas largas, con gestion de etiquetas think y recolector de basura en RAM para borradores de razonamiento.
+- Recuperacion de informacion persistente: recuperacion literal de tipo passkey y retencion de hechos a lo largo de sesiones extensas.
+- Uso de cache de prompt serializada entre procesos, util para reanudar sesiones sin recomputar el prefill.
+- Soporte de ejecucion en Apple Silicon mediante MLX y kernel Metal personalizado.
+- Integracion opcional con almacenamiento externo NVMe L4 para superar el limite fijo del pool en RAM.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Analisis de documentos largos en local: el modelo mantiene 0,0 B/tok de cache entre 4K y 262K tokens, por lo que permite procesar contratos, informes o libros completos en un Mac de 24 GB sin que la memoria crezca con la longitud del prompt.
-- Asistentes conversacionales con historial extenso: la cache paginada DeltaSoftmaxPagedCache y la serializacion de cache de prompt entre procesos permiten reanudar sesiones largas sin recalcular el prefijo.
-- Recuperacion de hechos persistentes en contextos muy largos: el mecanismo de borrado selectivo de claves esta disenado para retener informacion relevante con decaimiento cero, adecuado para tareas de needle-in-a-haystack y RULER.
-- Evaluacion comparativa de tecnicas de memoria acotada: util como referencia para investigadores que quieran reproducir los resultados del paper frente a StreamingLLM en LongBench v2 y RULER 128K.
-- Inferencia en Apple Silicon con requisitos de memoria estrictos: con 8,99 GiB de pesos y 10,37 GB de pico en prompts cortos, cabe en Macs de 24 GB o mas y evita el coste de GPU dedicada.
-- Prototipado de atencion con borrado selectivo: el modulo FP32 de 130 MB y el fork de mlx-lm permiten integrar Delta-Softmax en otros backbones Qwen3.5.
-- Procesamiento por lotes de prompts largos con cache reutilizada: la serializacion de cache de prompt reduce el coste de prefijos repetidos en pipelines de evaluacion.
+- Analisis de documentos extensos en un Mac: procesar contratos, informes o expedientes de cientos de miles de tokens en una maquina con 24 GB de memoria unificada, donde una KV cache convencional no cabria.
+- Asistentes con memoria de sesion en local: mantener conversaciones multi-turno con hechos persistentes del usuario gracias a la retencion de claves por debajo del tope del pool y a la serializacion de cache entre procesos.
+- Resumen incremental de repositorios y registros: recorrer transcripciones, logs o historiales largos manteniendo memoria acotada durante todo el proceso.
+- Recuperacion de tipo passkey en entornos de evaluacion: usar el modelo como referencia para probar sistemas de recuperacion a 128K tokens con presupuestos de memoria fijos.
+- Investigacion sobre mecanismos de atencion: reproducir los experimentos del autor comparando Delta-Softmax con StreamingLLM y con atencion de memoria completa bajo los mismos limites de pool.
+- Despliegue en dispositivos Apple sin GPU dedicada: servir un modelo de 9B en 8 bits con 103,5 tok/s en un M3 Ultra y 10,37 GB de pico con prompt corto.
+- Prototipado de agentes con historial largo en local: aprovechar el volcado opcional a NVMe L4 para mantener hechos frios fuera de la RAM sin perder la recuperacion literal.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados disponibles son los reportados en la model card, medidos en BF16 de referencia con EvalScope 1.15.1 y RULER de 500 prompts. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+Los datos publicados por el autor corresponden al modulo FP32 de referencia (BF16), no al build MLX de 8 bits, y se midieron con EvalScope 1.15.1 y RULER de 500 prompts.
 
-| Benchmark | Delta-Softmax (2048 MB) | Delta-Softmax (sin tope) | Qwen3.5-9B memoria completa | StreamingLLM (pool 640 MB) |
-|---|---|---|---|---|
-| LongBench v2 | 54,87 % | 55,47 % | 53,28 % | 38,77 % (46,92 % Delta-Softmax en pool 640 MB) |
-| EvalScope 5 tareas | 78,86 % | 80,13 % | 77,60 % | No disponible |
-| RULER 128K, 500 prompts | 78,99 % | No disponible | No disponible | 28,25 % (Delta-Softmax en pool 640 MB: 68,34 %, +40,09 pts) |
+| Prueba | Qwen3.5-9B-DeltaSoftmax (referencia) | Qwen3.5-9B memoria completa | StreamingLLM |
+|---|---|---|---|
+| LongBench v2, pool 2048 MB | 54,87 % | 53,28 % | no disponible |
+| LongBench v2, sin tope | 55,47 % | no disponible | no disponible |
+| LongBench v2, pool 640 MB | 46,92 % | no disponible | 38,77 % |
+| EvalScope 5 tareas, sin tope | 80,13 % | no disponible | no disponible |
+| EvalScope 5 tareas, pool 2048 MB | 78,86 % | 77,60 % | no disponible |
+| RULER NVIDIA 128K, 500 prompts | 68,34 % (pool 640 MB) | no disponible | 28,25 % |
+| RULER NVIDIA 128K, pool 2048 MB | 78,99 % | 94,00 % | no disponible |
 
-Notas de rendimiento: en un pool de 640 MB (689 MB de estado total a 262K, 12,0x mas pequeno) Delta-Softmax supera a StreamingLLM en LongBench v2 y en RULER 128K. En Apple Silicon (M3 Ultra, MLX 0.32.5) se reportan 103,5 tok/s con un pico de 10,37 GB en prompts cortos.
+Otros datos de rendimiento verificados en M3 Ultra con MLX 0.32.5: 103,5 tok/s con prompt corto y pico de 10,37 GB. En el modo con volcado L4 de HorizonKV se reporta un estado de 262K tokens de 689 MB (12,0 veces menor que la referencia) y una diferencia maxima de logits float32 de 0,000000 cuando no hay paginas frias.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 8,99 GiB de pesos (8,590 bpw) y 10,37 GB de pico en prompts cortos; el estado de cache de 262K ocupa 689 MB en el pool de 640 MB reportado.
-- GPU recomendadas: Apple Silicon con Metal y MLX; verificado en M3 Ultra con MLX 0.32.5. No hay datos para A100, H100 ni RTX 4090, ya que el runtime es especifico de MLX/Metal.
-- Cabe en consumer GPU: si, en Macs con 24 GB o mas de memoria unificada; no se documenta soporte en GPUs NVIDIA o AMD.
-- Opciones de despliegue: mlx-lm (fork pgg3/mlx-lm, rama feat/delta-softmax-qwen35) con mlx_lm.generate y mlx_lm.cache_prompt; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 103,5 tok/s en M3 Ultra con MLX 0.32.5 para prompts cortos; no se reportan latencias para contextos largos.
+- RAM unificada: 24 GB o mas en Mac con Apple Silicon; pesos de 8,99 GiB y pico de 10,37 GB con prompt corto.
+- GPU recomendadas: chip de Apple Silicon; las pruebas se validaron en un M3 Ultra.
+- No cabe en GPU de consumo x86 con CUDA: el formato es MLX y el runtime depende de kernels Metal, por lo que no es ejecutable directamente con llama.cpp, vLLM u Ollama.
+- Opciones de despliegue: `mlx-lm` desde el fork `github.com/pgg3/mlx-lm` (rama `feat/delta-softmax-qwen35`), con CLI `mlx_lm.generate`; volcado a NVMe opcional mediante `ashhart/HKV` v0.5.1+ con `horizonkv.attach`.
+- Rendimiento medido: 103,5 tok/s en M3 Ultra con prompt corto; no se publican cifras de latencia ni throughput para prompts largos mas alla de los resultados de benchmark descritos.
+- Existe una variante cuantizada a 4 bits (`pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-4bit`) para equipos con menos memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento contexto largo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria por token | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-DeltaSoftmax-MLX-8bit | No disponible (backbone 9B) | 262K con memoria constante | LongBench v2 54,87 % @ 2048 MB; RULER 128K 78,99 % @ 2048 MB | Apache 2.0 | Hugging Face, MLX |
-| Qwen/Qwen3.5-9B (memoria completa) | 9B (segun nombre) | No disponible | LongBench v2 53,28 %; EvalScope 77,60 % | No disponible | Hugging Face |
-| StreamingLLM sobre Qwen3.5-9B (pool 640 MB) | 9B (segun nombre) | Ventana acotada | LongBench v2 38,77 %; RULER 128K 28,25 % | No disponible | Implementacion externa |
-| pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-4bit | No disponible | 262K con memoria constante | No disponible | Apache 2.0 | Hugging Face, MLX |
+| pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-8bit | 9B (base Qwen3.5-9B, sin verificar) | 262K | 0,0 B/token | Apache 2.0 | Hugging Face, requiere fork de mlx-lm |
+| pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-4bit | 9B (base Qwen3.5-9B, sin verificar) | 262K | 0,0 B/token | Apache 2.0 | Hugging Face, requiere fork de mlx-lm |
+| pgg3/Qwen3.5-9B-DeltaSoftmax (FP32) | 9B (base Qwen3.5-9B, sin verificar) | 262K | 0,0 B/token | Apache 2.0 | Hugging Face, 130 MB de modulo FP32 |
+| Qwen/Qwen3.5-9B | 9B | no disponible | lineal con la secuencia | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a variantes del mismo backbone porque no se dispone de datos de modelos de otros autores en la informacion proporcionada.
+Frente a alternativa de memoria acotada, el autor compara contra StreamingLLM: con un pool de 640 MB, Delta-Softmax obtiene 46,92 % frente a 38,77 % en LongBench v2 y 68,34 % frente a 28,25 % en RULER 128K. No se dispone de datos para otros modelos de 9B de la misma familia ni de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo hereda los sesgos de Qwen3.5-9B, no documentados en la ficha.
-- Riesgo de alucinacion: no se reportan tasas; el mecanismo de borrado selectivo podria descartar informacion relevante si el criterio de supervivencia de paginas falla en dominios no evaluados.
-- Limitaciones de contexto o idioma: el rango verificado es 4K-262K tokens; los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B y el fork de mlx-lm tienen sus propias condiciones que deben verificarse.
-- Dependencia de un fork no oficial de mlx-lm (rama feat/delta-softmax-qwen35); no hay soporte en vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue en produccion fuera de Apple Silicon.
-- El recuento de parametros del repo no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- Los benchmarks reportados son del autor en BF16 de referencia y en un entorno concreto (M3 Ultra, MLX 0.32.5); no hay evaluacion independiente.
-- El modelo tiene 55 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- No se documentan capacidades de tool calling, agentes, vision ni audio, por lo que no es adecuado para pipelines que las requieran.
+- Sesgos conocidos: no disponibles; no se documenta evaluacion de sesgos ni de seguridad.
+- Riesgo de alucinacion: no se publica ninguna medicion; el mecanismo de borrado selectivo puede descartar informacion relevante si el pool se satura con hechos persistentes no eliminables.
+- Idiomas: no se especifica la cobertura linguistica; el modelo base es Qwen3.5-9B, pero el autor no declara lista de idiomas.
+- Dependencia de software: requiere instalar `mlx-lm` desde un fork mantenido por el autor, lo que implica un riesgo de mantenimiento y de compatibilidad con versiones futuras.
+- Compatibilidad: exclusivo de Apple Silicon; no funciona en CUDA, ROCm ni CPU x86 convencional.
+- Cuantizacion: los tensores del kernel de borrado se conservan en FP32, por lo que la reduccion de memoria no es uniforme en todo el modelo; los benchmarks publicados se midieron sobre la referencia BF16, no sobre este build de 8 bits.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero el uso en produccion hereda las condiciones del modelo base Qwen3.5-9B y de las dependencias (MLX, fork de mlx-lm).
+- Volcado a NVMe: la integracion con HorizonKV es experimental (v0.5.1+) y depende de una implementacion de terceros sin garantias de estabilidad.
+- El recuento de parametros del repositorio figura sin verificar; no se debe inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modulo FP32: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax
-- Build MLX 4-bit: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-4bit
-- Paper: https://arxiv.org/abs/2612.20844
-- Pagina de proyecto interactiva: https://papers.guo-ping.com/delta-softmax/
-- GitHub: https://github.com/pgg3/delta-softmax
+- Modulo FP32 Delta-Softmax: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax
+- Build MLX de 4 bits: https://huggingface.co/pgg3/Qwen3.5-9B-DeltaSoftmax-MLX-4bit
+- Articulo: https://arxiv.org/abs/2612.20844
+- Pagina del proyecto: https://papers.guo-ping.com/delta-softmax/
+- Repositorio GitHub: https://github.com/pgg3/delta-softmax
 - Fork de mlx-lm: https://github.com/pgg3/mlx-lm/tree/feat/delta-softmax-qwen35
+- HorizonKV: https://github.com/ashhart/HKV
+- Integracion Delta-Softmax en HorizonKV: https://github.com/ashhart/HKV/blob/main/horizonkv/delta_softmax.py
+- Incidencia de validacion en M3 Ultra: https://github.com/ashhart/HKV/issues/20

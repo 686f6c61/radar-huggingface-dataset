@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Inkling 2 Mini Lean: hardware requirements - OnPremModels",
+      "url": "https://onpremmodels.com/models/inkling-2-mini-lean-gguf",
+      "snippet": "07.12.2026 ... Inkling 2 Mini Lean is a tuned and quantized version of Inkling 2 Mini by Thinking Machines Lab. The original has its own page, and the two are ..."
+    }
+  ]
 }

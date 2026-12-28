@@ -5,7 +5,7 @@
   "author": "psychometrics-ai",
   "url": "https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2012",
   "created_at": "2026-12-25T12:48:54.000Z",
-  "updated_at": "2026-12-26T19:32:03.000Z",
+  "updated_at": "2026-12-27T13:08:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 323,
   "trending_score": 0,
   "parameters": 124475904,
   "parameters_human": "124.5M",

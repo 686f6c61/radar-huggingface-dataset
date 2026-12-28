@@ -2,59 +2,74 @@
 
 ## Resumen
 
-Ivy Dictation es un modelo de reconocimiento automático del habla (ASR) orientado a dictado en tiempo real, publicado por el desarrollador raj7676 (Glow.co) y afinado a partir de Qwen/Qwen3-ASR-1.7B de Alibaba Cloud. Su rasgo diferencial es que aplica autocorrecciones del hablante en una sola pasada: si el usuario dice "el martes, perdón, el jueves", el modelo transcribe directamente "el jueves", elimina muletillas y tartamudeos y añade puntuación y mayúsculas.
+Ivy Dictation es un modelo de reconocimiento automático del habla (ASR) en formato GGUF, ajustado por raj7676 a partir de Qwen3-ASR-1.7B de Alibaba Cloud. Su proposito no es solo transcribir, sino aplicar en una sola pasada las autocorrecciones que el hablante introduce de forma espontanea ("me reuno el martes, perdon, mejor el jueves" se convierte en "me reuno el jueves"), eliminando ademas muletillas, tartamudeos y anadiendo puntuacion y mayusculas. Es el motor de la aplicacion de dictado sin conexion Ivy, disponible para Windows y Android.
 
-El modelo tiene 1.720.574.976 parámetros y se distribuye en formato GGUF para llama.cpp en dos ficheros: el modelo de lenguaje cuantizado en Q8_0 (1,83 GB) y el codificador de audio con su proyector en F16 (0,64 GB). Está entrenado únicamente en inglés y forma parte de la aplicación de dictado offline Ivy para Windows y Android, que lo descarga en el primer arranque y funciona después sin conexión.
+El modelo cuenta con 1.720.574.976 parametros y se distribuye en dos ficheros GGUF: el modelo de lenguaje en cuantizacion Q8_0 (1,83 GB) y el codificador de audio con proyector en F16 (0,64 GB). La longitud de contexto no esta indicada en la documentacion disponible. Trabaja sobre audio mono a 16 kHz a traves de la API multimodal (mtmd) de llama.cpp.
 
-Su relevancia actual radica en que demuestra que un ASR de 1,7B puede resolver la limpieza y corrección del dictado sin un segundo modelo de reescritura, con latencias de 0,22 a 0,34 segundos en GPU para clips de 5 a 30 segundos, lo que lo hace viable en portátiles con GPU de gama media y en teléfonos.
+Su relevancia practica reside en que resuelve el problema del dictado "literal" que obliga al usuario a reescribir el texto a posteriori: el ajuste se hizo con horas de habla real (salas ruidosas, microfonos economicos, acentos variados) y miles de parrafos de dictado guionizados con autocorrecciones, con transcripciones escritas integramente por humanos. El repositorio acumula 2.962 descargas y la aplicacion lo descarga automaticamente en el primer arranque.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo multimodal de audio a texto basado en Qwen3-ASR-1.7B (codificador de audio + proyector + modelo de lenguaje tipo transformer), ejecutado mediante la API multimodal (mtmd) de llama.cpp |
+| Arquitectura | Multimodal ASR (LLM Qwen3-ASR con codificador de audio y proyector) |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 para el modelo de lenguaje (ivy-Q8_0.gguf); F16 para el codificador de audio y proyector (mmproj-ivy-f16.gguf) |
-| Idiomas soportados | Ingles (unico idioma de entrenamiento) |
-| Licencia | Apache 2.0 con Commons Clause (fine-tune); Apache 2.0 estandar para el modelo base Qwen3-ASR-1.7B |
-| Formato de pesos | GGUF (llama.cpp) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (modelo de lenguaje); F16 (codificador de audio y proyector) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 con Commons Clause (modelo ajustado); Apache 2.0 estandar para Qwen3-ASR-1.7B |
+| Formato de pesos | GGUF para llama.cpp |
+
+Ficheros que componen el modelo:
+
+| Fichero | Contenido | Tamano |
+|---|---|---|
+| `ivy-Q8_0.gguf` | Modelo de lenguaje, Q8_0 | 1,83 GB |
+| `mmproj-ivy-f16.gguf` | Codificador de audio y proyector, F16 | 0,64 GB |
+
+Tamanos adicionales del repositorio (7,1 GB totales):
+
+| Fichero | Origen | Tamano |
+|---|---|---|
+| `helper/ivy-helper-Q4_K_M.gguf` | Qwen3-ASR-1.7B-dflash2 de wilsonzheng0327, Q4_K_M | 0,21 GB |
+| `ivy-rewrite-Q4_K_M.gguf` | og-tone-qwen3.5-4b de OGrammar, Q4_K_M | 2,74 GB |
+| `android/` | Modelo de voz 0,6B, codificador de audio y modelo de pulido 0,5B | ~1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-Ivy Dictation hereda la arquitectura multimodal de Qwen3-ASR-1.7B: un codificador de audio que procesa audio mono a 16 kHz y un proyector que lo conecta con un modelo de lenguaje de 1,7B parámetros. El audio se inyecta en llama.cpp mediante la API mtmd con un prompt de sistema específico ("Write what the speaker means, ready to paste: apply their own corrections, keep every other word") y el modelo genera directamente el texto limpio hasta la etiqueta de fin de turno.
+Ivy Dictation es un ajuste fino mediante LoRA sobre Qwen3-ASR-1.7B, un modelo de lenguaje multimodal que recibe audio por la API mtmd de llama.cpp: el audio se codifica mediante un codificador y proyector separado (`mmproj-ivy-f16.gguf`) y se inyecta en la secuencia de texto. La adaptacion LoRA se fusiono en los pesos y el resultado se convirtio a GGUF. El contexto de audio se envia con un prompt de sistema especifico ("Write what the speaker means, ready to paste: apply their own corrections, keep every other word") y la respuesta se cierra con la etiqueta de fin de turno `im_end`.
 
-El ajuste se realizó con LoRA sobre muchas horas de voz real (salas ruidosas, micrófonos económicos, múltiples acentos) con transcripciones escritas por humanos, más miles de párrafos de dictado guionizados con autocorrecciones leídas por muchas voces sobre ruido de fondo real. Todos los objetivos de entrenamiento fueron escritos por humanos, sin transcripciones generadas por IA. El LoRA se fusionó en los pesos y el resultado se convirtió a GGUF.
+El entrenamiento combino muchas horas de habla real en condiciones adversas (habitaciones ruidosas, microfonos de baja calidad, multiples acentos) con transcripciones humanas, junto con miles de parrafos de dictado guionizados ricos en autocorrecciones, leidos por muchas voces sobre ruido de fondo real. El autor indica que todos los objetivos de entrenamiento fueron escritos por humanos, sin transcripciones generadas por IA. No se documenta el numero total de tokens de audio, la composicion exacta del dataset ni el uso de RLHF o DPO.
+
+Como innovacion operativa, la aplicacion anade un modelo asistente Qwen3-ASR-1.7B-dflash2 (0,21 GB, Q4_K_M) que predice las siguientes palabras y es verificado por el modelo principal, una forma de decodificacion especulativa que acelera la transcripcion manteniendo el mismo texto de salida. Las mejoras solo estan habilitadas en la aplicacion Ivy; el modelo GGUF por si solo produce la transcripcion limpia.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés con audio mono a 16 kHz.
-- Aplicación de autocorrecciones del hablante en una sola pasada ("Tuesday, sorry, I mean Thursday" produce "Thursday").
-- Eliminación de muletillas, tartamudeos y repeticiones.
-- Puntuación automática, mayúsculas y formato listo para pegar.
-- Dictado con detección de intención del usuario sin un segundo modelo de reescritura.
-- Funcionamiento completamente offline una vez descargados los ficheros.
-- Compatibilidad con la API multimodal (mtmd) de llama.cpp y con el ecosistema GGUF.
-- Capacidad conversacional con etiquetas de chat estilo Qwen (`<|im_start|>`, `<|im_end|>`).
-- No incluye tool calling, function calling, visión ni capacidades de agente multi-paso.
-- La opción Grammar/Formal de la aplicación Ivy usa un modelo independiente (og-tone-qwen3.5-4b) que no forma parte de este fine-tune.
+- Transcripcion de voz a texto en ingles con correccion automatica de autocorrecciones del hablante en una unica pasada ("el martes, perdon, el jueves" -> "el jueves").
+- Eliminacion de muletillas y tartamudeos y aplicacion de puntuacion y mayusculas automaticas.
+- Entrada de audio mono a 16 kHz mediante la API multimodal (mtmd) de llama.cpp.
+- Funcionamiento completamente sin conexion una vez descargados los ficheros.
+- Sin necesidad de un segundo modelo de reescritura para el comportamiento principal.
+- Opcional: la aplicacion ofrece tres estilos de salida (Original, Grammar, Formal) mediante un modelo reescritor separado que no forma parte del ajuste principal.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento.
+- No se documenta vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Dictado en escritorio: el modelo es el componente central de la aplicación Ivy para Windows; el usuario mantiene pulsada una tecla, habla y al soltarla el texto limpio aparece en el cursor, con latencias de 0,22 a 0,34 segundos en GPU para clips de 5 a 30 segundos.
-- Dictado móvil offline: en Android se descargan los tres ficheros en el primer arranque y después la transcripción funciona sin conexión, útil en entornos sin cobertura o con requisitos de privacidad.
-- Redacción de correos y mensajes: gracias a la puntuación automática y a la eliminación de muletillas, el texto generado puede enviarse directamente sin revisión extensa.
-- Notas de reuniones y actas rápidas: la capacidad de aplicar correcciones en una sola pasada permite transcribir aclaraciones habladas ("la reunión es a las 3, no, a las 4") sin edición posterior.
-- Accesibilidad: personas con movilidad reducida o dificultades para teclear pueden introducir texto en cualquier aplicación de escritorio mediante dictado continuo.
-- Integración en pipelines propios con llama.cpp: al distribuirse en GGUF y exponer un prompt de sistema documentado, puede integrarse en herramientas CLI o servicios locales de transcripción sin dependencia de APIs en la nube.
-- Prototipado de asistentes de voz locales: su tamaño de 1,7B y su cuantización Q8_0 permiten ejecutarlo en portátiles y equipos de sobremesa con GPU modesta para experimentar con flujos de voz a texto sin enviar audio a terceros.
+- Escritura de correos y mensajes con dictado: el modelo transcribe y aplica las correcciones del hablante en una sola pasada, de modo que el texto queda listo para pegar en cualquier campo de texto (como muestra la captura de la aplicacion de un correo electronico).
+- Entrada de texto en escritorio y movil: la aplicacion Ivy permite mantener una tecla, hablar y soltar para que el texto limpio aparezca en el cursor; util en entornos donde escribir a mano es lento.
+- Notas en entornos ruidosos o con microfonos economicos: el ajuste se realizo con horas de habla real en salas ruidosas y microfonos de baja calidad, lo que lo hace adecuado para reuniones o grabaciones caseras.
+- Procesamiento por lotes de grabaciones: las cifras de rendimiento (24 grabaciones con 443 s de voz en 10,0 s en RTX 4060 Laptop) lo hacen viable para transcribir lotes de clips.
+- Prototipado offline de aplicaciones ASR: al estar en GGUF para llama.cpp, puede integrarse en herramientas locales sin depender de servicios en la nube.
+- Uso en dispositivos con recursos limitados mediante la variante Android de la aplicacion (modelo de voz 0,6B, codificador de audio y modelo de pulido 0,5B, ~1,5 GB), que funciona sin internet tras la primera descarga.
+- Eliminacion de versiones reescritas a mano: cuando el dictado exige un registro formal, la aplicacion puede aplicar un modelo reescritor opcional (og-tone-qwen3.5-4b) sobre el texto transcrito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni WER en la model card).
 
-El autor sí publica mediciones de velocidad en la aplicación Ivy (llama.cpp, mediana de ejecuciones) en una RTX 4060 Laptop GPU y un Intel Core i7:
+Se documentan, en cambio, tiempos de inferencia medidos en la aplicacion Ivy (llama.cpp, mediana de ejecuciones) en un portatil con RTX 4060 Laptop GPU e Intel Core i7:
 
 | Duracion del clip | GPU (Vulkan) | Solo CPU |
 |---|---|---|
@@ -62,52 +77,50 @@ El autor sí publica mediciones de velocidad en la aplicación Ivy (llama.cpp, m
 | 15 s | 0,33 s | 3,20 s |
 | 30 s | 0,34 s | 4,88 s |
 
+Con el modelo asistente (Ivy 0.4.1), en el mismo portatil: 24 grabaciones (443 s de habla) en 10,0 s frente a 15,9 s sin asistente en GPU; 8 grabaciones (151 s) en 17,7 s frente a 50,8 s en CPU. La mejora en CPU requiere VNNI (Intel desde 2021, AMD desde Ryzen 7000).
+
 ## Requisitos de hardware
 
-- VRAM estimada: los dos ficheros GGUF suman aproximadamente 2,47 GB (1,83 GB del modelo Q8_0 + 0,64 GB del codificador de audio F16), más la sobrecarga de contexto y buffers de llama.cpp.
-- GPU recomendadas: cualquier GPU con al menos 3-4 GB de VRAM utilizable mediante Vulkan; el autor ha medido el rendimiento en una RTX 4060 Laptop GPU. No se han publicado mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en tarjetas integradas o dedicadas con 4 GB o más de VRAM, y también en modo solo CPU (el autor reporta 1,95 s para un clip de 5 s en un Intel Core i7).
-- Opciones de despliegue: llama.cpp con la API multimodal (mtmd) y la aplicación Ivy (Windows y Android); no se mencionan vLLM, Ollama ni TGI como opciones soportadas.
-- Latencia y throughput estimados: según la tabla del autor, 0,22 s (5 s de audio), 0,33 s (15 s) y 0,34 s (30 s) en GPU Vulkan; en CPU, 1,95 s, 3,20 s y 4,88 s respectivamente.
-- En Android se requieren además los tres ficheros de la carpeta `android/` (modelo de voz de 0,6B, codificador de audio y modelo de pulido de texto de 0,5B, unos 1,5 GB en total) que descarga la aplicación.
+- VRAM estimada: aproximadamente 2,5 GB para el modelo principal (1,83 GB Q8_0 + 0,64 GB F16). Con el modelo asistente se anaden ~0,21 GB; con el reescritor opcional, ~2,74 GB.
+- GPU recomendadas: la medicion publicada usa una RTX 4060 Laptop con Vulkan; cualquier GPU consumer con 3 GB o mas de VRAM es suficiente para el modelo principal.
+- Cabe en GPU consumer: si, incluidas GPUs de gama media y portatiles con al menos 3 GB de VRAM.
+- Despliegue: llama.cpp con la API multimodal (mtmd); la aplicacion Ivy lo integra en Windows y Android (variante lite con modelo de voz 0,6B).
+- Latencia y throughput: 0,22-0,34 s por clip en GPU y 1,95-4,88 s en CPU para clips de 5-30 s; con asistente, 443 s de habla en 10,0 s en GPU.
+- CPU: requiere VNNI para la mejora de rendimiento con el asistente; funciona sin el asistente en CPUs mas antiguas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|---|
-| Ivy Dictation (este modelo) | 1,72B | No disponible | Ingles | Apache 2.0 + Commons Clause | GGUF (llama.cpp) | No disponible en benchmarks; 0,22-0,34 s en GPU para clips de 5-30 s |
-| Qwen3-ASR-1.7B (modelo base) | 1,7B | No disponible | Multilingue (segun su model card) | Apache 2.0 | Safetensors y otras conversiones | No disponible en la informacion proporcionada |
-| og-tone-qwen3.5-4b (modelo opcional de reescritura de Ivy) | 4B (según la model card) | No disponible | Ingles | Apache 2.0 | GGUF Q4_K_M (2,74 GB) | No disponible; tarea distinta (reescritura de estilo) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ivy Dictation (este modelo) | 1,72B | no disponible | 0,22-0,34 s por clip en GPU | Apache 2.0 + Commons Clause | GGUF en Hugging Face |
+| Qwen3-ASR-1.7B (base) | 1,7B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3-ASR-1.7B-dflash2 (asistente) | 1,7B | no disponible | no disponible (modelo asistente, requiere verificacion por el principal) | no disponible | GGUF en Hugging Face |
+| og-tone-qwen3.5-4b (reescritor opcional) | ~4B (derivado de Qwen3.5-4B) | no disponible | no disponible | Apache 2.0 | GGUF en Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Ivy Dictation con alternativas de la misma categoría.
+La comparativa se limita a los modelos referenciados en la model card; no hay datos de benchmarks para comparar el rendimiento ASR con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; cualquier audio en otro idioma no está cubierto por el entrenamiento.
-- La licencia Apache 2.0 con Commons Clause prohíbe vender un producto o servicio cuyo valor provenga principalmente de este modelo; el uso comercial directo como componente principal está restringido.
-- El modelo base Qwen3-ASR-1.7B mantiene su licencia Apache 2.0 original, pero el fine-tune añade la Commons Clause.
-- Los nombres y logotipos "Ivy" e "Ivy Dictation" pertenecen a Glow.co y no se conceden con la licencia; una copia modificada debe usar su propio nombre e icono.
-- No se han publicado benchmarks de precisión (WER, MMLU u otros), por lo que la calidad de transcripción no está cuantificada de forma independiente.
-- La longitud de contexto no está documentada; clips muy largos o conversaciones extensas pueden requerir segmentación externa.
-- El funcionamiento está pensado para el prompt de sistema específico documentado; usarlo con otros prompts puede degradar el comportamiento de autocorrección.
-- Riesgo de alucinación en segmentos de audio muy ruidosos o con voz superpuesta, habitual en modelos ASR sin métricas públicas de robustez.
-- La opción Grammar/Formal depende de un modelo adicional de terceros (og-tone-qwen3.5-4b) con su propia licencia Apache 2.0 y aviso de atribución.
-- El modelo se distribuye en cuantización Q8_0 y F16; las versiones más comprimidas (Q4, Q5) no están publicadas por el autor, lo que limita el ahorro de VRAM sin reconversión propia.
+- Idioma: el modelo fue entrenado unicamente en ingles; no se documenta soporte de otros idiomas.
+- Longitud de contexto no disponible: no se puede verificar el maximo de audio procesable; las pruebas publicadas llegan a 30 s por clip.
+- Licencia comercial restringida en el modelo ajustado: Apache 2.0 con Commons Clause; no se permite vender un producto o servicio cuyo valor provenga principalmente del modelo. El modelo base Qwen3-ASR-1.7B mantiene Apache 2.0 estandar, y el reescritor opcional `ivy-rewrite-Q4_K_M.gguf` queda bajo Apache 2.0 sin la Commons Clause.
+- Componentes de terceros: el asistente dflash2 y el reescritor og-tone-qwen3.5-4b no fueron creados por el autor; sus licencias y garantias deben revisarse en sus paginas originales.
+- La mejora con el modelo asistente solo existe dentro de la aplicacion Ivy; fuera de ella no hay decodificacion especulativa.
+- Riesgo de alucinacion no documentado: la model card no reporta tasas de error (WER) ni pruebas de robustez ante audio de baja calidad o dominios tecnicos.
+- Sesgos no documentados.
+- El ajuste aplica correcciones del hablante de forma automatica; en contextos donde las correcciones son intencionadas (por ejemplo, reformular ideas), el texto puede perder matices eliminados.
+- No hay soporte documentado de function calling ni de agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/raj7676/ivy-dictation
-- Modelo base Qwen3-ASR-1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Web de la aplicación Ivy: https://raj-7676.github.io/ivy-dictation/
-- Repositorio en GitHub: https://github.com/raj-7676/ivy-dictation
-- Releases de GitHub: https://github.com/raj-7676/ivy-dictation/releases/latest
-- APK de Android: https://github.com/raj-7676/ivy-dictation/releases/download/android-v1.0.5-64bit/Ivy-Dictation-1.0.5.apk
+- Modelo en Hugging Face: https://huggingface.co/raj7676/ivy-dictation
+- Ficheros Android: https://huggingface.co/raj7676/ivy-dictation/tree/main/android
+- Fichero asistente: https://huggingface.co/raj7676/ivy-dictation/tree/main/helper
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Modelo asistente original: https://huggingface.co/wilsonzheng0327/Qwen3-ASR-1.7B-dflash2
+- Modelo reescritor original: https://huggingface.co/zazzn/og-tone-qwen3.5-4b
+- Aplicacion web: https://raj-7676.github.io/ivy-dictation/
+- Repositorio: https://github.com/raj-7676/ivy-dictation
 - Microsoft Store: https://apps.microsoft.com/detail/9P420N80LXQJ
-- Carpeta android del repositorio: https://huggingface.co/raj7676/ivy-dictation/tree/main/android
-- Modelo de reescritura og-tone-qwen3.5-4b: https://huggingface.co/zazzn/og-tone-qwen3.5-4b
-- Proyecto OGrammar: https://github.com/zazzn/ogrammar
+- APK Android: https://github.com/raj-7676/ivy-dictation/releases/download/android-v1.0.5-64bit/Ivy-Dictation-1.0.5.apk
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia (LICENSE): https://huggingface.co/raj7676/ivy-dictation/blob/main/LICENSE
-- Licencia Apache 2.0 del base (Apache-2.0.txt): https://huggingface.co/raj7676/ivy-dictation/blob/main/Apache-2.0.txt
-- Aviso del modelo de reescritura (ivy-rewrite-NOTICE.txt): https://huggingface.co/raj7676/ivy-dictation/blob/main/ivy-rewrite-NOTICE.txt
-- Marca registrada (TRADEMARK.md): https://github.com/raj-7676/ivy-dictation/blob/main/TRADEMARK.md

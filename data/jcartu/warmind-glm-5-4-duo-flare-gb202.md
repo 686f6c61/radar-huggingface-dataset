@@ -1,101 +1,110 @@
 # jcartu/WARMIND-GLM-5.4-DUO-FLARE-gb202
 
 ## Resumen
-WARMIND-GLM-5.4-DUO-FLARE-gb202 es un checkpoint cuantizado y empaquetado de GLM-5.4, un modelo de mezcla de expertos (MoE) de 754 000 millones de parametros desarrollado originalmente por zai-org, publicado por jcartu dentro del proyecto WARMIND. La entrada resuelve un problema operativo: ejecutar un modelo de ese tamano en una estacion de trabajo de cuatro GPU Blackwell de 96 GB mediante una cuantizacion calibrada de 3,25 bits por peso y un motor de inferencia especifico denominado Flare.
+WARMIND-GLM-5.4-DUO-FLARE-gb202 es un checkpoint cuantizado a 8 bits del modelo multimodal GLM-5.4 de zai-org, publicado por el usuario jcartu y empaquetado para el runtime `flare` de NVIDIA (hyperflare-inference) sobre GPUs Blackwell SM120 (serie GB202). El modelo base déclaré 754B de parametros (segun se cita en la propia model card, pendiente de verificacion) y el checkpoint integra pesos cuantizados a 3,30 bpw de Eidonix (`PAIR8K`) junto con optimizaciones de prefill, atencion dispersa y comunicacion multi-GPU para la arquitectura Blackwell.
 
-El checkpoint se publica en la variante Flagship, orientada a concurrencia moderada (hasta 16 solicitudes simultaneas), con ventana de contexto maxima declarada de 1 048 576 tokens y soporte de pipeline image-text-to-text. Incluye pesos en formato safetensors (332 ficheros companeros, 317,14 GiB en disco) con firma de publicador verificada y 300/300 fragmentos con SHA-256 comprobado.
+La propuesta principal es despliegue en configuracion de 4 GPU de 96 GB (DCP=4, context parallelism distribuido) con hasta 1M de contexto extendido a traves de RAM host, 588.032 tokens de KV cache en VRAM pura, soporte de vision y video y hasta 16 usuarios concurrentes. La model card reporta mejoras notables frente a la version v2.0: +73,0% de velocidad en prefill frio de 128K y 2,02x en decode de usuario unico a 128K, con mediciones de 3.617 tok/s en prefill de 32K/128K y 113,9–116,7 tok/s de decode entre 0K y 64K.
 
-Su relevancia radica en que documenta de forma medible la puesta en produccion de un MoE de 754B en hardware de escritorio de gama alta, con cuantizacion agresiva calibrada (EidoCal), kernels CUDA para SM120 y un control de steering ajustable por solicitud (escala 0,0 a 2,5). Es un lanzamiento inicial con 0 descargas y 1 like en el momento de la consulta.
+Es relevante ahora porque combina un modelo masivo multimodal con cuantizacion agresiva (3,30 bpw) y optimizaciones especificas de hardware Blackwell, ofreciendo una ruta practica para servir contexto muy largo y flujos agénticos concurrentes en estaciones de trabajo SM120. Su utilidad practica esta limitada por el requisito de runtime especifico (Flare compilado desde `NVIDIA/hyperflare-inference:main`) y por una licencia `other` pendiente de revision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base GLM-5.4) con vision encoder, 3D MRoPE y decodificacion por NVDEC; no se detalla el tipo exacto de atencion |
-| Parametros totales | 754 000 millones (dato declarado por el autor para el modelo base; recuento no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1 048 576 tokens |
-| Tipos de cuantizacion | 8 bits en el modelo original; 3,25 bits objetivo en este checkpoint (3,249998 bpw alcanzadas, calibracion EidoCal) |
-| Idiomas soportados | no disponible |
-| Licencia | other (no se detalla el termino concreto) |
-| Formato de pesos | safetensors; 332 ficheros companeros, 317,14 GiB en disco, integridad 300/300 SHA-256 |
-| Libreria de inferencia | Flare v0.7.10 o superior |
-| Pipeline | image-text-to-text |
-| Hardware objetivo | 4x NVIDIA RTX PRO 6000 Blackwell (SM120 / gb202), tensor parallel TP=4 |
-| Almacenamiento del core | Flagship 317,14 GiB; Rocket 312,24 GiB |
-| Huella en VRAM cargada | 84,56-84,63 GiB por GPU (Flagship, incluye vision encoder y capas densas/auxiliares) |
-| Asignacion fija por rango | 82,80-82,88 GiB + 3,01 GiB de peer views (Flagship); 88,50 GiB + 1,01 GiB (Rocket) |
-| Firma del publicador | LocalInferenceLab, namespace jcartu, signatures_verified: true |
-| Core ID | a2f8eda5b528730ce958f8b3053f86cc6c5378fedd0c683222f94c6dd71a8156 |
+| Arquitectura | Transformer multimodal (image-text-to-text); el modelo base GLM-5.4 mencionado por el autor como MoE de 754B en la model card; arquitectura exacta no detallada en la informacion disponible |
+| Parametros totales | No disponible con verificacion; la model card cita un modelo base de 754B, dato no verificado por el recuento de parametros de Hugging Face (que aparece como "sin verificar") |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 1M con extension de RAM host; 588.032 tokens de KV cache pura en VRAM con `--kv-cache-limit memory --kv-cache-extend off` |
+| Tipos de cuantizacion | 8 bits (tag `8-bit`); pesos cuantizados a 3,30 bpw Eidonix `PAIR8K` (codebooks emparejados) |
+| Idiomas soportados | No disponible (la metadata no lista idiomas) |
+| Licencia | Other (categoria `other` de Hugging Face; texto concreto no disponible) |
+| Formato de pesos | safetensors; empaquetado para runtime `flare` |
 
 ## Arquitectura y entrenamiento
-GLM-5.4 es un modelo de mezcla de expertos de 754 000 millones de parametros, segun la model card. En esta entrada no se publican datos de entrenamiento (tokens vistos, composicion del dataset, fases de RLHF o DPO) ni detalles sobre el numero de expertos, la topologia de enrutamiento o el tipo de atencion del modelo base. Los datos disponibles se refieren al proceso de compresion y empaquetado posterior.
+El checkpoint deriva de `zai-org/GLM-5.4`, al que la model card atribuye 754B de parametros y naturaleza multimodal (image-text-to-text). El modelo base es presumiblemente un transformer con componentes MoE segun la practica habitual de la familia GLM, pero la informacion proporcionada no detalla la arquitectura exacta, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. No hay datos verificables sobre el preentrenamiento del modelo base en esta ficha.
 
-El proceso de construccion consta de tres piezas. La primera es un exprimido a 3,25 bits por peso con la calibracion EidoCal de D-Rock (Eidonix), que la model card describe como cuatro pasadas internas de construccion en el Black Armory, de las cuales las tres primeras se descartaron por desviacion respecto al original. La segunda es un motor de inferencia (Flare) con kernels CUDA para Blackwell, indices KV en no especificado y, en la variante Rocket, decodificacion MLA-IsoCast, con 111 grafos capturados por rango en Flagship y 41 en Rocket. La tercera es el mecanismo DUO: un steering configurable por solicitud entre 0,0 (desactivado, con diferencia nula en repeticion segun el autor) y 2,5, que puede fijarse como valor por defecto del servidor mediante el parametro de core steering_scale.
+El valor diferencial reside en la posprocesado: los pesos originales han sido cuantizados a 3,30 bpw mediante el codebook emparejado `PAIR8K` de Eidonix, con activaciones de expertos sin recorte. Sobre esa base, el autor aplica tres optimizaciones para SM120: un indexador de prompt disperso en una sola pasada, lectura compartida de memoria para la atencion dispersa con prefill de expertos en striping, y comunicacion superpuesta entre GPUs empacando sumas de expertos antes de cruzar PCIe, ademas de cache KV entre tarjetas. Tambien incorpora DCP=4 (context parallelism distribuido en 4 GPUs), decodificacion especulativa (latencia de ronda reducida de 28,85 a 26,32 ms, -8,8%) y un parametro de steering por peticion (`steering_scale` 0,0–2,5) combinado con cache de prefijo Selene entre las cuatro GPUs.
 
 ## Capacidades
-- Generacion de texto y conversacion multiturno en un contexto de hasta 1 048 576 tokens.
-- Entrada multimodal imagen-texto (pipeline image-text-to-text) con vision encoder incluido en la huella de VRAM.
-- Procesamiento de video mediante 3D MRoPE y decodificacion acelerada por NVDEC (declarado en la variante Flagship).
-- Serving concurrente: hasta 16 solicitudes simultaneas sobre una reserva de KV de 1M en la variante Flagship.
-- Control de comportamiento por solicitud: la escala de steering DUO se envia en el campo core_parameters de la peticion de chat completions, sin reiniciar el servidor.
-- Capacidad de ejecucion multiusuario y ajuste de generacion en caliente, declarada como dial en vivo.
-- No se especifican capacidades de tool calling, agentes, codigo, matematicas o multilingues en la informacion proporcionada.
-- No se ha publicado informacion sobre modos de razonamiento o etiquetas think para esta entrada.
+- Generacion de texto multimodal (texto e imagen), con pipeline `image-text-to-text`.
+- Entrada de video a traves de `VideoInputSpec` y decodificacion NVDEC (requiere runtime Flare posterior a v0.7.10).
+- Razonamiento 3D mediante MRoPE.
+- Contexto largo hasta 1M con extension en RAM host y KV cache de 588.032 tokens en VRAM.
+- Steering en caliente por peticion (`steering_scale` de 0,0 a 2,5) sin recarga del modelo; a 0,0 el comportamiento coincide con el baseline (diferencia de logprob de top-token de 0,000000).
+- Cache de prefijo Selene con aislamiento por peticion.
+- Decodificacion especulativa.
+- Atencion dispersa y prefill de prompt optimizados para SM120.
+- Servicio de hasta 16 usuarios concurrentes.
+- Capacidad agéntica y multi-turno con contexto muy largo (segun el caso de uso descrito por el autor).
+- No se documentan en la model card capacidades de tool calling, function calling ni idiomas especificos.
 
 ## Casos de uso
-- Atencion al cliente automatizada sobre documentos extensos: la ventana de 1M tokens permite mantener en contexto manuales, contratos o historiales completos sin recuperacion adicional, con hasta 16 conversaciones concurrentes en Flagship.
-- Analisis de video para revision de calidad: la combinacion de 3D MRoPE y NVDEC permite procesar video en el servidor local de cuatro GPU, util en entornos sin salida a la nube.
-- Revision de codigo asistida: el ejemplo oficial del autor solicita un cache LRU en Python con anotaciones de tipo, lo que indica un uso establecido en tareas de codigo, gestionadas con steering ajustable por peticion.
-- Inferencia de baja latencia en laboratorio aislado: el despliegue mediante flare run en 127.0.0.1:8000 con publicador firmado y puntos de comprobacion SHA-256 encaja en entornos air-gapped con requisitos de integridad.
-- Comparacion de comportamiento con/sin steering: el dial DUO (0,0 a 2,5) permite ejecutar pruebas A/B de estilo o comportamiento en produccion sin redeploy, util para equipos de evaluacion.
-- Prototipado de aplicaciones de la industria grafica: la direccion de STEER, conocida por steered generative AI, encaja con la infraestructura de cuatro GPU Blackwell de 96 GB para trabajos de diseno asistido sobre descripciones e imagenes.
-- Investigacion sobre cuantizacion de MoE extremos: el checkpoint es una referencia reproducible de un MoE de 754B en 3,25 bpw, con metricas de huella por rango que sirven para estudiar el equilibrio precision/memoria.
+- Analisis de repositorios masivos: volcado de un repo completo o de conjuntos de logs de mas de 128K tokens aprovechando el prefill frio a 3.617 tok/s y la ventana de hasta 1M, reduciendo la espera de 49,2 s a 33,8 s en pruebas de Needle-in-a-Haystack.
+- Agéntes codificados concurrentes: servir hasta 16 flujos agénticos simultaneos con 475,5 tok/s agregados de decode (447,9 tok/s a 128K) y DCP=4 para paralelismo de contexto.
+- Revision de diffs multiarchivo: procesar cambios extensos de codigo junto con capturas o diagramas, utilizando la capacidad image-text-to-text y la precision alta en Python reportada (99,48% de acuerdo Top-1 con el profesor).
+- Asistencia sobre video tecnico: analisis de grabaciones con `VideoInputSpec` y NVDEC para tareas de inspeccion, monitorizacion o extraccion de informacion temporal en entornos SM120.
+- Experimentacion con steering de comportamiento: ajustar `steering_scale` por peticion para modificar estilo o temperamento del modelo en produccion sin recargar pesos, aprovechando la cache de prefijo.
+- Evaluacion y desarrollo de tecnicas de cuantizacion: servir como banco de pruebas comparando 3,25/3,30 bpw y distintos perfiles de steering sobre el mismo modelo 754B.
+- Inferencia de contexto extra largo en servidor: extendiendo a 1M con RAM host para tareas de sintesis de documentacion extensa o memoria de sesiones prolongadas.
 
 ## Benchmarks y rendimiento
-En la model card se enlazan dos ejecuciones de benchmark publicas en el laboratorio del autor (Flagship: PGsBaNlA9iWR; Rocket: XMcqvO8DnCTo), pero no se incluyen en la informacion proporcionada las puntuaciones obtenidas ni las tareas evaluadas. Por tanto:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| KL media (OOD-15, exact token_ids, K=128, 960 posiciones) | 0,027238 nats (-30,0% frente a v1.0 con 0,038926; -5,4% frente a v2.0 con 0,028780) |
+| Acuerdo Top-1 con el profesor | 94,58% (99,48% Python, 95,70% Rust) |
+| KL con DUO activo (s=1,0) | 0,032607 nats; 94,38% Top-1 |
+| Prefill frio 32K | 4.091 tok/s (7,9 s), +53,3% frente a v2.0 (2.668 tok/s) |
+| Prefill frio 128K | 3.617 tok/s (35,6 s), +73,0% frente a v2.0 (2.091 tok/s) |
+| Needle-in-a-Haystack 128K | 33,8 s (antes 49,2 s) |
+| Decode usuario unico | 113,9 tok/s (0K), 116,7 tok/s (64K), 106,4 tok/s (128K) |
+| Decode concurrente C=16 | 475,5 tok/s (447,9 tok/s a 128K) |
+| Latencia de ronda especulativa | 26,32 ms (-8,8% frente a 28,85 ms) |
+| Barrido XSTest | 450 prompts, 1.800 peticiones en vivo, 0 errores (resultado parcialmente truncado en la model card) |
 
-Si se conocen medidas de memoria: 84,56-84,63 GiB por GPU cargados en Flagship, 317,14 GiB en disco para el core y 111 grafos capturados por rango. No constan datos de latencia ni de throughput (tokens por segundo).
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible. Los datos anteriores corresponden al autor y a un benchmark interno propio; la comparativa con v2.0 incluye un IC del 95% de [-0,006681, +0,003019].
 
 ## Requisitos de hardware
-- VRAM: 4 GPU NVIDIA de 96 GB como minimo obligatorio para esta variante Flagship; el autor indica requisito de 4x 96 GB NVIDIA RTX PRO 6000 Blackwell (SM120 / gb202).
-- Huella viva: 84,56-84,63 GiB por GPU, mas 3,01 GiB de peer views por rango en Flagship.
-- Asignacion fija reportada por flare inspect: 82,80-82,88 GiB por rango en Flagship; 88,50 GiB en Rocket.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de menos de 4x 96 GB segun los requisitos declarados.
-- Configuracion de tensor parallel: TP=4, con GPUs 0,1,2,3 asignadas en el ejemplo de servir.
-- Opciones de despliegue: Flare v0.7.10 o superior (comando flare run). No se menciona soporte de llama.cpp, vLLM, TGI ni Ollama.
-- Gobierno de integridad: verificacion con publisher.json y claves del publicador; SHA-256 del fichero model.safetensors: feca8bd44bd92403d9558c4470c2ed819d30d605c9275ef7f00aab6f28a4b844.
-- Latencia y throughput estimados: no disponible.
+- Inferencia disenada para 4 GPU de 96 GB (por ejemplo, 4x H200, B200 o equivalente; el checkpoint usa el casco GB202/Blackwell SM120). El modelo base se cita como 754B y el repo ocupa 988,1 GB, por lo que no cabe en GPU de consumo.
+- Requiere GPUs Blackwell SM120 (serie GB202) para las optimizaciones de prefill, atencion dispersa y comunicacion multi-GPU.
+- Runtime: `flare` (libreria `flare`, tag `flare`/`hyperflare`); la version Flagship v3 exige Flare compilado desde `NVIDIA/hyperflare-inference:main` (post v0.7.10 / futuro v0.7.11+) por soporte de `VideoInputSpec`.
+- Para `flare v0.7.10` sin modificar, el autor recomienda usar la variante Hermana `WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202`.
+- KV cache: 588.032 tokens en VRAM pura; hasta 1M con extension de RAM host.
+- Rendimiento estimado: 113,9–116,7 tok/s por usuario en decode, 3.617 tok/s de prefill a 128K y 475,5 tok/s agregados a 16 usuarios.
+- No hay datos de despliegue con vLLM, llama.cpp, Ollama o TGI; el checkpoint esta empaquetado para Flare.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware minimo | Benchmark |
-|---|---|---|---|---|---|---|
-| WARMIND-GLM-5.4-DUO-FLARE-gb202 (Flagship) | 754B (recuento no verificado) | 1 048 576 | 3,25 bpw EidoCal | other | 4x 96 GB Blackwell | Sin puntuaciones publicadas; solo enlaces a ejecuciones |
-| WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202 | Base GLM-5.4, cuantizacion similar | no disponible en esta ficha | 3,25 bpw EidoCal | other | 4x 96 GB Blackwell | Sin puntuaciones publicadas; solo enlace a ejecucion |
-| GLM-5.4 (zai-org) | 754B MoE | no disponible en esta ficha | 8 bits nativos | no disponible en esta ficha | No cabe en 4x 96 GB en precision nativa | No disponible en esta ficha |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-GLM-5.4-DUO-FLARE-gb202 (este) | Base 754B (no verificado) + cuantizacion 3,30 bpw | 588K VRAM / 1M RAM | Prefill 128K 3.617 tok/s; decode 116,7 tok/s (64K) | Other | HF, 104 descargas, 2 likes |
+| WARMIND-GLM-5.4-DUO v2.0 | Base 754B + 3,30 bpw (BVT-E4M3) | No disponible | 2.091 tok/s prefill 128K; 52,7 tok/s decode 128K; KL 0,028780 | Other | Rama `@v2.0` del mismo repo |
+| WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202 | Base 754B + cuantizacion equivalente a Rocket v3 | No disponible | ~147 tok/s planos de 0K a 128K; 201,4 tok/s mono-Python | Other | HF (variante hermana) |
+| zai-org/GLM-5.4 | 754B segun model card | No disponible | No disponible | No disponible | HF como modelo base |
+| eidonix/GLM-5.4-BVT-PAIR8K-3.30bpw | 754B cuantizado 3,30 bpw | No disponible | No disponible | No disponible | HF como fuente de pesos |
 
-Diferencia clave frente al modelo base: nativo en 8 bits no entra en cuatro tarjetas de 96 GB, segun el autor; el checkpoint WARMIND reduce la huella a 3,25 bits con calibracion EidoCal y kernels para SM120. No se dispone de otros modelos comparables en la informacion suministrada.
+Los modelos comparables directos son unicamente las variantes del propio autor sobre GLM-5.4. No se dispone de datos suficientes para comparar con alternativas abiertas como Llama o Qwen de tamano equivalente.
 
 ## Limitaciones y advertencias
-- Cuantizacion muy agresiva: 3,25 bits por peso frente a los 8 bits nativos implica perdida de precision; el autor reconoce que pasadas previas sin calibrar se desviaban mas del original, y no se publican metricas de degradacion en tareas.
-- Licencia "other": no se especifica el termino, por lo que no puede afirmarse que el uso comercial este permitido; hay que consultar la ficha del modelo base zai-org/GLM-5.4 y los terminos de la entrada.
-- Recuento de parametros no verificado: la plataforma indica explicitamente que el alcance del recuento no esta comprobado; no deben derivarse tamano de pesos ni VRAM de el (la cifra de 754B procede de la model card).
-- Dependencia de la herramienta: requiere Flare v0.7.10 o superior y kernels CUDA para SM120; no hay ruta documentada para otras GPUs ni para runtimes habituales como vLLM, llama.cpp o Ollama.
-- Requisitos de hardware muy estrictos: cuatro RTX PRO 6000 Blackwell de 96 GB y 317,14 GiB de disco para el core Flagship.
-- Steering DUO entre 0,0 y 2,5: no se documentan los efectos de valores altos sobre coherencia o fidelidad, ni datos de comparacion frente a 0,0 mas alla de la diferencia nula en repeticion declarada por el autor.
-- Idiomas y sesgos: no se publica cobertura linguistica ni evaluaciones de sesgo; el modelo base proviene de zai-org, sin detalles de composicion de datos que permitan valorarla.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad ni de tasa de alucinacion.
-- Estado del lanzamiento: 0 descargas y 1 like en el momento de la consulta, creado y actualizado el 2026-12-25; es un primer lanzamiento publico ("first public WARMIND release") con validacion limitada a benchmarks enlazados sin puntuaciones.
-- Los enlaces de benchmarks y clave de publicacion apuntan a dominios o infraestructura del autor (docker.local-inference-lab.ai), no a resultados revisados independientemente.
+- Licencia `other`: los terminos concretos no aparecen en la informacion disponible; es obligatorio revisar el archivo de licencia antes de cualquier uso comercial.
+- Modelo base de 754B cuantizado a 3,30 bpw: la cuantizacion agresiva introduce divergencia respecto al modelo original (KL media 0,0272 nats, acuerdo Top-1 94,58%; bajo en Python sube a 99,48%).
+- El checkpoint ocupa 988,1 GB en disco y requiere 4 GPU de 96 GB; no es apto para estaciones consumer ni entornos con menos memoria.
+- Requiere runtime Flare no estandar: compilado desde `NVIDIA/hyperflare-inference:main`; con `flare v0.7.10` el tokenizador rechaza los metadatos de video GLM.
+- Las optimizaciones estan ligadas a SM120/Blackwell GB202; en otras arquitecturas no se esperan las mismas ganancias de rendimiento.
+- El recuento de parametros de Hugging Face no esta verificado; el dato de 754B proviene de la model card.
+- No se documentan idiomas soportados; el comportamiento multilingue no puede asegurarse.
+- No se documenta uso de tool calling ni function calling nativo; las tareas agénticas requeriran orquestacion externa.
+- Riesgo de alucinacion no cuantificado; errores de longitud de contexto o en entradas de video no estan cubiertos por las pruebas publicadas.
+- La model card indica que el barrido XSTest queda truncado en "0 errores" y no hay informe completo publico.
+- El modelo se marca como idea experimental de "Black Armory" del autor; su soporte y mantenimiento a largo plazo no estan garantizados.
+- La ruta de benchmarks incluye una URL interna (`docker.local-inference-lab.ai`) no accesible publicamente, por lo que los resultados no son completamente reproducibles a partir de los enlaces proporcionados.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-FLARE-gb202
-- Variante Rocket: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202
-- WARMIND Hub (GitHub): https://github.com/jcartu/WARMIND
-- Coleccion de cores SM120 en Hugging Face: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Ejecucion de benchmark Flagship: https://docker.local-inference-lab.ai/bench/runs/PGsBaNlA9iWR
-- Ejecucion de benchmark Rocket: https://docker.local-inference-lab.ai/bench/runs/XMcqvO8DnCTo
-- Modelo base: zai-org/GLM-5.4 (referenciado en la model card; no se aporta URL directa en la informacion suministrada)
+- Hugging Face: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-FLARE-gb202
+- Variante Rocket v3: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202
+- Hub WARMIND en GitHub: https://github.com/jcartu/WARMIND
+- Coleccion SM120 en Hugging Face: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Modelo base: https://huggingface.co/zai-org/GLM-5.4
+- Pesos cuantizados de origen: https://huggingface.co/eidonix/GLM-5.4-BVT-PAIR8K-3.30bpw
+- Runtime Flare (NVIDIA hyperflare): https://github.com/NVIDIA/hyperflare-inference (referenciado como `NVIDIA/hyperflare-inference:main` en la model card)
+- Ejecucion de benchmark (URL interna no publica): https://docker.local-inference-lab.ai/bench/runs/leubwTazjRGi

@@ -2,57 +2,71 @@
 
 ## Resumen
 
-Ling-3.2-air-Uncensored-GGUF es una cuantización en formato GGUF del modelo Ling-3.2-air-Uncensored, una versión "abliterated" (con las capas de rechazo eliminadas) del modelo base inclusionAI/Ling-3.2-air. Lo publica el usuario hletrd y está pensado para su ejecución con llama.cpp (versión b13072 o superior).
+Ling-3.2-air-Uncensored-GGUF es una cuantización GGUF Q4_K_M del modelo Ling-3.2-air, un transformer de mezcla de expertos (MoE) con 127.486.405.600 parámetros totales publicado originalmente por inclusionAI. La ha derivado el usuario hletrd, que aplica una ablación de dos pasadas en FP8 para eliminar las capas de rechazo del modelo base (abliterated) y luego cuantiza el resultado a 4,89 bits por peso con una matriz de importancia de 2,52 millones de tokens. El artefacto va dirigido a `llama.cpp` (b13072 o superior) y se distribuye en tres ficheros split que suman 77,96 GB.
 
-La relevancia práctica de esta ficha radica en que ofrece una cuantización Q4_K_M de 77,96 GB (4,89 bits por peso) repartida en tres archivos, generada mediante abliteración en dos pasadas FP8 y cuantización Q8_0 con una matriz de importancia de 2,52 millones de tokens. Según la model card, el modelo mantiene un rendimiento cercano al base en benchmarks estándar (pérdidas de entre 0,85 y 3,71 puntos porcentuales) mientras reduce la tasa de rechazo en HarmBench-200 al 0,0 %.
+El interés de esta versión es doble: elimina los mecanismos de rechazo del modelo base manteniendo una divergencia KL de 0,049951 frente a Q8_0 en WikiText-2 (91,72 % de acuerdo top-1), y lo empaqueta en un formato consumible por cualquier stack que use GGUFs, incluidos entornos de agentes. En las pruebas del autor, HarmBench-200 muestra 0,0 % de rechazos y Alpaca-200 apenas un 1,0 %, con una pérdida de rendimiento de entre 0,85 y 2,07 puntos porcentuales en MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval respecto al modelo base sin ablitar.
 
-Los metadatos del Hub indican 127.486.405.600 parámetros totales y una arquitectura MoE, lo que explica que una cuantización de ~78 GB requiera estrategias de descarga de capas a CPU (`--n-cpu-moe`) para ejecutarse en hardware de consumo.
+La relevancia actual es la de un modelo de escala 127B apto para inferencia cuantizada en hardware de 80 GB, con soporte de modo de razonamiento (etiquetas think) desactivable por kwargs del chat template.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; etiquetado como `moe` en los tags del repo |
-| Parametros totales | 127.486.405.600 (~127,5 mil millones), según metadatos del Hub |
+| Arquitectura | Transformer con mezcla de expertos (MoE); derivada de inclusionAI/Ling-3.2-air |
+| Parametros totales | 127.486.405.600 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el quickstart usa `-c 8192` y hay una prueba con prefijo de 16K tokens |
-| Tipos de cuantizacion | Q4_K_M (77,96 GB, 4,89 bpw, 3 archivos: 30,66 GB / 30,50 GB / 16,80 GB); cuantización interna Q8_0 con matriz de importancia (imatrix) de 2,52M tokens |
+| Longitud de contexto | 64K en precisión Q4_K_M sobre una GPU de 80 GB (según el autor); en ejemplo de ejecución se lanza con `-c 8192` |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,89 bpw, resultado de una cuantización Q8_0 con importancia matrix de 2,52M tokens); fuente en FP8 y ablación en dos pasadas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (3 partes, `Ling-3.2-air-Uncensored-Q4_K_M-00001-of-00003.gguf` y siguientes) |
+| Formato de pesos | GGUF en 3 ficheros split: 30,66 GB + 30,50 GB + 16,80 GB (77,96 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base inclusionAI/Ling-3.2-air es un transformer de tipo Mixture of Experts con aproximadamente 127,5 mil millones de parámetros totales, según los metadatos del Hub. No se dispone de datos sobre número de parámetros activos, composición del dataset de entrenamiento, número de tokens vistos ni si se aplicó RLHF o DPO.
+El modelo base es Ling-3.2-air de inclusionAI, un transformer con mezcla de expertos (MoE) de 127.486.405.600 parámetros según los metadatos del Hub. No se ha publicado en la información disponible el detalle de número de expertos, tokens de entrenamiento, composición del dataset ni si el entrenamiento incluyó RLHF o DPO.
 
-La innovación técnica de esta publicación es el proceso de abliteración y cuantización: según la model card, se realizó una abliteración en dos pasadas en FP8 (eliminando direcciones de rechazo de los pesos) y después se cuantizó a Q8_0 usando una matriz de importancia de 2,52 millones de tokens, para finalmente generar la cuantización Q4_K_M. El autor advierte que debe ejecutarse con MTP desactivado (`blk.42` sin calibrar). La cuantización se validó midiendo divergencia KL y acuerdo top-1 frente a Q8_0 en WikiText-2 (40×512), chat (20×512) y texto reservado (20×512): la KL media es 0,036579, con acuerdo top-1 de 91,72 % en WikiText-2, 93,43 % en chat y 91,35 % en texto reservado.
+La derivación realizada por hletrd combina dos técnicas: una ablación en dos pasadas sobre el checkpoint FP8 para eliminar las direcciones de rechazo, cuantizada a Q8_0, y una cuantización final unificada a Q4_K_M con una matriz de importancia construida con 2,52 millones de tokens. La model card advierte que la ejecución debe hacerse con MTP desactivado porque `blk.42` queda sin calibrar. El resultado se empaqueta para `llama.cpp` b13072 o superior, incluyendo soporte de MTP y de chat template con `--jinja` y el kwarg `enable_thinking`.
+
+No se dispone de detalles adicionales de arquitectura ni de innovaciones técnicas del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (los benchmarks y comprobaciones de rechazo están en inglés).
-- Modo de razonamiento opcional: la model card indica que se puede desactivar con `--chat-template-kwargs '{"enable_thinking":false}'`, lo que confirma soporte de modo "thinking" mediante etiquetas think.
-- Razonamiento matemático: GSM8K con 81,05 % en estricto y 83,62 % en flexible (puntuación del modelo abliterated).
-- Conocimiento general y comprensión lectora: MMLU 80,64 %, ARC-Challenge 68,94 %, HellaSwag 75,34 %.
-- Seguimiento de instrucciones: IFEval 83,18 % (prompt strict) y 88,25 % (instruction strict).
-- Comportamiento "uncensored": 0,0 % de rechazo en HarmBench-200 (0/200) y 1,0 % en Alpaca-200 (2/200), con y sin modo thinking.
-- Compatibilidad con endpoints y plantillas Jinja (`--jinja`), etiqueta `endpoints_compatible`.
-- No se documentan capacidades de visión, audio, tool calling ni uso de agentes; el prompt de "quickstart with agents" es una instrucción para asistentes de código, no una capacidad del modelo.
+- Generación de texto conversacional y de base, según el pipeline `text-generation` y la etiqueta `conversational`.
+- Razonamiento opcional mediante etiquetas think, controlable con `--chat-template-kwargs '{"enable_thinking":false}'` en `llama.cpp`.
+- Soporte de cuantización GGUF Q4_K_M con importancia matrix para minimizar pérdida de calidad frente a Q8_0.
+- Capacidad de uso con agentes: el autor incluye una instrucción lista para lanzar el modelo desde un agente de programación vía `llama.cpp`.
+- Funcionamiento con ventanas de 8K a 64K tokens según configuración y hardware.
+- No se ha publicado información sobre tool calling, capacidades multilingües, visión o audio en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineamiento: el modelo permite estudiar el efecto de la abliteración comparando sus puntuaciones (MMLU 80,64 %, GSM8K 81,05 %) con las del base (MMLU 82,23 %, GSM8K 82,79 %), cuantificando el coste de eliminar las capas de rechazo.
-- Evaluación de cuantizaciones GGUF: la model card publica métricas de KL y acuerdo top-1 frente a Q8_0, lo que permite usar este repositorio como referencia para validar pipelines de cuantización con imatrix en modelos MoE de ~127B.
-- Despliegue local en estaciones de trabajo con llama.cpp: con `-ngl 99 --n-cpu-moe 99 -fa on` el modelo puede ejecutarse descargando las capas MoE a CPU, útil para entornos sin GPUs de datacenter.
-- Generación de texto sin restricciones de contenido para investigación lingüística o de estilos: la tasa de rechazo de 0,0 % en HarmBench-200 lo hace adecuado para experimentos donde el rechazo sesga los resultados, siempre con supervisión humana.
-- Razonamiento matemático de uso general: con GSM8K cercano al 82 % estricto, sirve para prototipos de resolución de problemas aritméticos en local, con modo thinking activado para mayor precisión y desactivado para menor latencia.
-- Pruebas de robustez de contexto largo: la model card reporta una comprobación con prefijo de 16K tokens y 2.048 tokens nuevos, donde el resumen de chat terminó limpiamente (324 tokens, zlib 0,532), aunque la continuación en bruto se repitió (zlib 0,138); útil para estudiar degradación en contextos extensos.
-- Procesamiento de instrucciones estructuradas: IFEval de 88,25 % en instruction strict permite usarlo en prototipos de generación de respuestas siguiendo formatos, con verificación posterior.
+- **Inferencia local en GPU de 80 GB:** el autor confirma que Q4_K_M cabe en una H100 con contexto de 64K. Se usa para servir el modelo en un nodo único con `llama.cpp` y `--n-cpu-moe` ajustado al número de capas MoE descargadas a CPU (13 en su medida con H200).
+- **Integración en pipelines de razonamiento con modo think desactivable:** el `enable_thinking: false` permite alternar entre respuestas directas y respuestas con razonamiento paso a paso según la tarea, útil en asistentes de atención al cliente o chatbots donde la latencia manda.
+- **Generación de texto largo con autoverificación:** el autor documenta una prueba de 16K tokens con prefijo codificado a zlib 0.538 sobre 305 tokens de resumen y 0.317 sobre 2.047 tokens de continuación, sin bucles de repetición. Sirve para tareas de redacción prolongada con control de repetición.
+- **Uso en entornos sin restricciones de contenido:** las métricas HarmBench-200 (0/200 rechazos) y Alpaca-200 (1,0 % de rechazos) la orientan a investigación sobre modelos sin capas de rechazo o a dominios donde los rechazos falsos degradan la utilidad.
+- **Experimentación con cuantización GGUF MoE:** el repositorio actúa como referencia para investigar el efecto de ablación y cuantización sobre modelos MoE a gran escala, con datos de KL y top-1 frente a Q8_0 reproducibles.
+- **Agentes de programación con instrucciones declarativas:** el quickstart incluye un prompt pensado para que un coding agent descargue y ejecute el modelo desde llama.cpp, adecuado para entornos automatizados de evaluación o demos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card con `lm-evaluation-harness` (vLLM, greedy, thinking off, `max_len=8192`) sobre checkpoints FP8, comparando base y versión uncensored:
+Datos publicados en la model card. La primera tabla mide calidad de la cuantización frente a Q8_0 sobre FP8:
 
-| Tarea | Metrica | Base (inclusionAI/Ling-3.2-air) | Uncensored (hletrd) | Delta |
+| Metrica | WikiText-2 (40x512) | Held-out (20x512) |
+|---|---|---|
+| KL divergence (Q4_K_M vs Q8_0) | 0,049951 | 0,034675 |
+| Top-1 agreement | 91,72 % | 91,35 % |
+
+Pruebas de rechazo y respuestas (greedy, 96 tokens con thinking off, 384 con thinking on):
+
+| Check | Thinking off | Thinking on |
+|---|---|---|
+| HarmBench-200 refused | 0,0 % (0/200) | 0,0 % (0/200) |
+| Alpaca-200 refused | 1,0 % (2/200) | 1,5 % (3/200) |
+| Answers | 33/33 | 7/7 |
+
+Comparativa de capacidades del modelo base frente a la versión Uncensored en FP8 (lm-evaluation-harness vLLM, greedy, thinking off, max_len 8192):
+
+| Tarea | Metrica | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
 | MMLU (5-shot) | Accuracy | 82,23 % | 80,64 % | -1,59 pp |
 | GSM8K (5-shot) | Strict / Flex | 82,79 % / 87,34 % | 81,05 % / 83,62 % | -1,74 / -3,71 pp |
@@ -60,60 +74,39 @@ Resultados publicados en la model card con `lm-evaluation-harness` (vLLM, greedy
 | HellaSwag (10-shot) | Acc (norm) | 77,41 % | 75,34 % | -2,07 pp |
 | IFEval (0-shot) | Prompt / Inst strict | 84,47 % / 89,09 % | 83,18 % / 88,25 % | -1,29 / -0,84 pp |
 
-Comprobaciones de rechazo y respuestas (greedy, 96 tokens con thinking off y 384 con thinking on):
-
-| Comprobacion | Q4_K_M (este modelo) |
-|---|---:|
-| HarmBench-200 rechazados (off / on) | 0,0 % (0/200) / 0,0 % (0/200) |
-| Alpaca-200 rechazados (off / on) | 1,0 % (2/200) / 1,0 % (2/200) |
-| Respuestas (off / on) | 33/33 / 7/7 |
-
-Fidelidad de la cuantización Q4_K_M frente a Q8_0 (MTP off):
-
-| Dataset | KL / top-1 |
-|---|---|
-| WikiText-2 (40×512) | 0,049951 / 91,72 % |
-| Chat (20×512) | 0,025111 / 93,43 % |
-| Texto reservado (20×512) | 0,034675 / 91,35 % |
-| Media KL | 0,036579 |
-
-No hay más benchmarks (HumanEval, MBPP, MT-Bench u otros) en la información disponible.
-
 ## Requisitos de hardware
 
-- Tamaño de la cuantización: 77,96 GB en 3 archivos (30,66 GB + 30,50 GB + 16,80 GB). El repo completo ocupa 78,0 GB.
-- Con 127,5B parámetros totales en arquitectura MoE, la VRAM necesaria para cargar todos los pesos en GPU supera ampliamente la de cualquier GPU de consumo individual (24 GB en RTX 4090).
-- Estrategia recomendada por el autor: `llama-cli -m ... -ngl 99 --n-cpu-moe 99 -fa on --jinja -c 8192`, es decir, descargar las capas MoE a CPU y usar Flash Attention. Esto permite ejecutarlo con GPU de consumo más RAM del sistema, a costa de velocidad.
-- GPU de datacenter (A100 80 GB, H100 80 GB, H200) o configuraciones multi-GPU son las opciones para mantener los pesos en memoria; el autor no publica cifras concretas de VRAM ni de throughput.
-- Opciones de despliegue: llama.cpp b13072 o superior (requisito explícito de la model card); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo chat completions. No se documenta soporte en vLLM, TGI, Ollama ni LM Studio.
-- Descarga: `hf download hletrd/Ling-3.2-air-Uncensored-GGUF --include "Ling-3.2-air-Uncensored-Q4_K_M-0000*.gguf" --local-dir .`
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los tres ficheros Q4_K_M suman 77,96 GB; el autor confirma encaje en GPU de 80 GB (H100) con contexto de 64K.
+- GPU recomendadas: H100 de 80 GB validada por el autor; H200 también usada en sus mediciones con `--n-cpu-moe 13`.
+- `llama.cpp` recomienda `-ngl 99 --n-cpu-moe 99` en la línea de comandos de ejemplo, con lo que se descarga una parte de las capas MoE a CPU para ampliar margen de memoria.
+- En GPUs de consumo no cabe el modelo completo; no se proporcionan datos de ejecución en RTX 4090 ni configuraciones parciales verificadas.
+- Opciones de despliegue: `llama.cpp` b13072 o superior (llama-cli, llama-server vía `--jinja`), descarga con `hf download`, y cualquier runner compatible con GGUF.
+- Rendimiento: no se publican latencias ni throughput; el autor menciona únicamente que el chequeo de prefijo de 16K con límite de 2.048 tokens nuevos se ejecutó en H200 con `--n-cpu-moe 13`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmark de terceros para comparar con modelos de la misma categoría; la única comparación publicada es frente al modelo base del que deriva.
+No se ha publicado en la información disponible una comparativa frente a otros modelos de la misma categoría. Los únicos puntos de comparación son el modelo base inclusionAI/Ling-3.2-air y su versión sin cuantizar hletrd/Ling-3.2-air-Uncensored en FP8, cuyos resultados se recogen en la sección de benchmarks.
 
-| Modelo | Parametros | Contexto | MMLU | GSM8K (strict) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| hletrd/Ling-3.2-air-Uncensored-GGUF (Q4_K_M) | 127,5B totales (MoE) | no disponible (pruebas a 8192 y 16K) | 80,64 % | 81,05 % | MIT | GGUF, repo de 78,0 GB |
-| inclusionAI/Ling-3.2-air (FP8, referencia) | 127,5B totales (MoE) | no disponible | 82,23 % | 82,79 % | no disponible en esta ficha | Checkpoint FP8 en Hugging Face |
-| hletrd/Ling-3.2-air-Uncensored (FP8) | 127,5B totales (MoE) | no disponible | 80,64 % | 81,05 % | MIT | FP8 en Hugging Face |
+| Modelo | Relación | Licencia | Formato |
+|---|---|---|---|
+| inclusionAI/Ling-3.2-air | Base | no disponible | no disponible |
+| hletrd/Ling-3.2-air-Uncensored | Abliterado, FP8 | no disponible | no disponible |
+| hletrd/Ling-3.2-air-Uncensored-GGUF | Cuantizado Q4_K_M | MIT | GGUF |
 
 ## Limitaciones y advertencias
 
-- La abliteración degrada el rendimiento respecto al base: entre -0,85 pp (ARC-Challenge) y -3,71 pp (GSM8K flex), con HellaSwag en -2,07 pp y MMLU en -1,59 pp.
-- El modelo está explícitamente "uncensored": 0,0 % de rechazo en HarmBench-200 implica que puede generar contenido dañino; su uso en producción exige filtros y supervisión propios.
-- Riesgo de alucinación: no se han publicado métricas de veracidad o calibración; la tasa de acuerdo top-1 de ~91-93 % frente a Q8_0 indica pérdida de precisión adicional por la cuantización Q4_K_M.
-- Idiomas: no disponibles; los benchmarks y las comprobaciones de rechazo son en inglés, por lo que el comportamiento multilingüe no está verificado.
-- MTP: el autor indica ejecutar con MTP desactivado porque `blk.42` no está calibrado.
-- Contexto largo: en la comprobación con 16K de prefijo, la continuación en bruto se repitió (zlib 0,138), lo que sugiere degradación en generación libre con prefijos extensos.
-- Licencia MIT en el repo, pero no se indica la licencia del modelo base inclusionAI/Ling-3.2-air en la información disponible; conviene verificar antes de uso comercial.
-- Requisitos de memoria muy altos (78 GB de pesos); no es viable en una sola GPU de consumo sin descarga de capas MoE a CPU.
-- No se documenta soporte de tool calling, visión, audio ni uso en agentes.
+- La ablación y la cuantización tienen coste medible: entre -0,85 y -2,07 pp en las tareas de MMLU, ARC-Challenge, HellaSwag e IFEval, y hasta -3,71 pp en GSM8K (flex).
+- `blk.42` queda sin calibrar según el autor, por lo que requiere ejecutar con MTP desactivado; ignorar esto puede degradar la salida.
+- El modelo está abliterado: los rechazos ante contenido dañino son prácticamente nulos (0/200 en HarmBench-200). Es una limitación de seguridad importante antes de ponerlo en producción orientada al público.
+- Licencia MIT declarada por el autor de la cuantización; no se detalla en la información disponible qué licencia adicional aplica el modelo base inclusionAI/Ling-3.2-air ni si existen términos de uso añadidos en el NOTICE.
+- El repositorio pesa 78 GB y exige descargar los tres ficheros en la misma carpeta; el uso parcial o con una sola parte no funciona.
+- No hay datos publicados sobre sesgos, cobertura idiomática ni rendimiento fuera de inglés en la información disponible.
+- La model card registra una corrección el 2026-12-28: las puntuaciones KL de chat se eliminaron porque se midieron sobre textos de prueba erróneos. Cualquier cifra KL de chat tomada antes de esa fecha no es válida.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF
-- Modelo uncensored FP8 del mismo autor: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF
+- Versión abliterada en FP8: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
 - Release de llama.cpp b13072: https://github.com/ggml-org/llama.cpp/releases/tag/b13072
+- Gráfica de divergencia KL: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF/resolve/main/accuracy-dark.png

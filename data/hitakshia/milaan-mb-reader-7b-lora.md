@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Milaan Reader 7B LoRA (repo `hitakshiA/milaan-mb-reader-7b-lora`) es un adaptador LoRA de rango 32 entrenado sobre el modelo multimodal BharatGen Patram 1.5 7B, desarrollado por la usuaria hitakshiA. Su objetivo es leer paginas de libros de medicion manuscritos, es decir, las tablas rayadas que un ingeniero rellena a mano en una obra de construccion en la India y que sirven para pagar a los contratistas. El adaptador se aplica al modelo de texto, al adaptador existente y a la torre de vision del modelo base.
+Milaan MB Reader 7B LoRA es un adaptador LoRA de rango 32 publicado por hitakshiA sobre el modelo multimodal BharatGen Patram 1.5 7B, orientado a la lectura de tablas pautadas rellenadas a mano (libros de medidas, registros de obra) y a OCR de documentos manuscritos e impresos. El repositorio no contiene los pesos base: almacena únicamente los adaptadores de cuatro ejecuciones de entrenamiento (`r1` a `r4`) que se aplican sobre el modelo original, disponible en la página de Patram 1.5 7B.
 
-El repositorio no contiene los pesos base: solo el adaptador LoRA, con un tamano de 1,5 GB. Las versiones r1, r2, r3 y r4 se conservan para seguir la evolucion; la r4 es la recomendada por el autor. El entrenamiento utilizo datos sinteticos generados con digitos NIST SD 19, UCI pen digits, fuentes manuscritas abiertas, 262 paginas impresas de DocLayNet y, a partir de r4, tablas de libros meteorologicos manuscritos de UoS Data Rescue y paginas sinteticas en marathi e hindi.
+El problema que aborda es la extracción fiable de cifras manuscritas en celdas de tablas (longitudes, cantidades y números de tubería), una tarea donde los modelos generalistas cometen errores de lectura con impacto económico directo. Sobre un conjunto de prueba privado de un emplazamiento real, la ejecución recomendada (`r4`) mejora la precisión del modelo base en longitudes (86,9% frente a 74,8%) y cantidades (80,8% frente a 66,3%), a cambio de un ligero retroceso en números de tubería (87,5% frente a 89,0%).
 
-Es relevante porque aborda un problema de OCR real y poco cubierto: la lectura de tablas manuscritas en contexto de construccion, con un modelo abierto y licencia Apache 2.0, aunque sus resultados muestran un compromiso entre mejorar longitudes y cantidades a costa de empeorar la lectura de numeros de tuberia.
+Es relevante ahora porque demuestra un patrón de adaptación eficiente (LoRA sobre modelo multimodal con torre de visión congelada o parcialmente entrenada) para dominios muy verticales, con datos sintéticos y de dominio público, y porque preserva el rendimiento del modelo base en páginas impresas ordinarias (88,2% frente a 88,0% en OHR-Bench) y en inglés, hindi y maratí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre modelo base multimodal BharatGen Patram 1.5 7B (texto + torre de vision) |
-| Parametros totales | No disponible (adaptador LoRA sobre modelo base de 7B; el repo pesa 1,5 GB) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Adaptador LoRA (rango 32) sobre modelo multimodal base BharatGen Patram 1.5 7B; el adaptador cubre el modelo de texto y la torre de visión |
+| Parametros totales | 7B en el modelo base (el repositorio solo contiene los adaptadores LoRA, 1,5 GB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en), hindi (hi), marathi (mr) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (al ser safetensors de PEFT, admite las cuantizaciones del modelo base, no documentadas aqui) |
+| Idiomas soportados | Ingles, hindi y marati (en, hi, mr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); los pesos base deben obtenerse de bharatgenai/Patram1.5-7B |
+| Formato de pesos | Safetensors con adaptadores PEFT/LoRA (libreria `peft`); requiere cargar los pesos base de `bharatgenai/Patram1.5-7B` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre BharatGen Patram 1.5 7B, un modelo multimodal con torre de vision y modelo de texto. El LoRA tiene rango 32 y se entrena simultaneamente sobre el modelo de texto, el adaptador y la torre de vision. No se incluyen los pesos base en el repositorio.
+El repositorio contiene un LoRA de rango 32 aplicado simultaneamente al modelo de texto y a la torre de visión de Patram 1.5 7B. Se publican cuatro ejecuciones encadenadas, cada una partiendo de la anterior: `r1` (primera ejecucion), `r2` (paginas mas dificiles, paso 800), `r3` (paginas completas sin lineas de fila, 2.600 pasos) y `r4` (manuscrito antiguo real, marati e hindi, 3.000 pasos), que es la version recomendada. Los pesos base no se incluyen en el repositorio.
 
-El conjunto de entrenamiento combina datos sinteticos y reales: tablas de libros de medicion ficticias dibujadas con digitos NIST SD 19 (dominio publico), UCI pen digits (CC BY 4.0) y fuentes manuscritas abiertas; 262 paginas impresas de DocLayNet (CDLA-Permissive 1.0) para no degradar la lectura de texto normal; y, desde la version r4, tablas manuscritas de libros meteorologicos de los siglos XIX y XX de UoS Data Rescue (CC BY 4.0), ademas de paginas y articulos sinteticos en marathi e hindi generados con digitos UCI Devanagari (CC BY 4.0) y frases de Common Voice (CC0). No se usaron libros de medicion reales ni paginas de los conjuntos de test de los benchmarks.
-
-Se documentan cuatro ejecuciones incrementales: r1 (primera ejecucion), r2 (paginas mas dificiles, paso 800), r3 (paginas completas sin lineas de fila, 2.600 pasos) y r4 (manuscrito real antiguo, marathi e hindi, 3.000 pasos), siendo r4 la version recomendada. No se indica si hubo RLHF o DPO.
+Los datos de entrenamiento son mayoritariamente sinteticos: tablas de libros de medidas generadas con digitos NIST SD 19 (dominio publico), UCI pen digits (CC BY 4.0) y fuentes tipograficas manuscritas abiertas; 262 paginas impresas ordinarias de DocLayNet (CDLA-Permissive 1.0) para evitar degradacion en lectura general; y, a partir de `r4`, tablas manuscritas de libros meteorologicos de los siglos XIX y XX de UoS Data Rescue (CC BY 4.0), junto con paginas y articulos ficticios en marati e hindi elaborados con digitos devanagari de UCI (CC BY 4.0) y frases de Common Voice (CC0). No se empleo ningun libro de medidas real ni paginas de test de benchmarks en el entrenamiento. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Lectura OCR de paginas de libros de medicion manuscritos con tablas rayadas.
-- Extraccion de longitudes, cantidades y numeros de tuberia en celdas manuscritas.
-- Reconocimiento de texto impreso ordinario (sin degradacion apreciable respecto al base).
-- Soporte multilingue en ingles, hindi y marathi, con especial atencion a digitos Devanagari.
-- Procesamiento de imagenes de paginas completas, incluidas paginas sin lineas de fila (r3).
-- Capacidad de lectura de manuscrito historico (tablas meteorologicas de los siglos XIX y XX, a partir de r4).
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento explicito.
+- Extraccion de campos numericos (longitudes, cantidades, numeros de tuberia) de celdas manuscritas en tablas pautadas.
+- OCR de documentos impresos ordinarios y de documentos manuscritos historicos (libros meteorologicos de los siglos XIX y XX).
+- Capacidad multimodal: el adaptador modifica tambien la torre de vision para procesar imagenes de paginas.
+- Soporte multilingue en ingles, hindi y marati, incluyendo digitos devanagari.
+- Lectura de paginas completas sin lineas de fila (entrenado en `r3` y `r4`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento extendido.
 
 ## Casos de uso
 
-- Digitalizacion de libros de medicion en obra: el modelo lee las celdas manuscritas de longitudes, cantidades y numeros de tuberia para convertirlas en registros estructurados que alimenten la certificacion de pagos a contratistas.
-- Control de pagos a subcontratistas: extraer cantidades y longitudes de las tablas para cuadrar mediciones antes de emitir certificaciones, con verificacion humana de sumas.
-- Auditoria de obra publica: procesar lotes de paginas escaneadas de libros de medicion y generar un indice buscable de partidas y numeros de tuberia para revisiones posteriores.
-- Archivo de documentacion historica de ingenieria: usar la version r4 para transcribir tablas manuscritas de libros meteorologicos de los siglos XIX y XX en proyectos de recuperacion de datos.
-- Digitalizacion de documentacion en hindi y marathi: leer paginas y articulos en estos idiomas, incluidos digitos Devanagari, para proyectos de preservacion documental en India.
-- Preprocesado OCR en pipelines de gestion de construccion: integrar el adaptador sobre Patram 1.5 7B como paso previo a la extraccion estructurada de partidas y al calculo de mediciones.
-- Lectura de paginas impresas mixtas: al mantener el rendimiento en paginas ordinarias (88,2% de palabras correctas en OHR-Bench), sirve para procesar expedientes que combinan texto impreso y tablas manuscritas.
+- Digitalizacion de libros de medidas en obra civil: el adaptador permite extraer longitudes y cantidades de tablas manuscritas con una fiabilidad del 86,9% y 80,8% respectivamente, reduciendo la revision manual a las celdas de menor confianza.
+- Procesado de registros y actas manuscritas de instalaciones (numeros de tuberia y trazabilidad): util para pasar al digital registros de campo donde los numeros de tuberia son el campo critico (87,5% de acierto).
+- Archivo historico de libros meteorologicos: los modelos `r4` incorporan entrenamiento con tablas manuscritas de los siglos XIX y XX de UoS Data Rescue, lo que permite transcribir series climaticas antiguas a formatos estructurados.
+- Extraccion de formularios en marati e hindi: soporte de digitos devanagari y frases reales de Common Voice, adecuado para administraciones y organismos que digitalizan registros en esas lenguas.
+- Digitalizacion documental general con preprocesado OCR: al conservar el 88,2% de palabras correctas en OHR-Bench frente al 88,0% del base, el adaptador puede integrarse en pipelines de OCR sin degradar la lectura de texto impreso.
+- Automatizacion con verificacion humana en lazo: el autor recomienda explicitamente no tomar decisiones economicas basadas solo en la lectura, por lo que encaja en flujos de borrador con revision posterior (comprobacion de sumas o validacion por una persona).
 
 ## Benchmarks y rendimiento
 
-Resultados en celdas manuscritas reales (paginas de test privadas, una obra; no compartidas):
+Resultados del autor sobre celdas manuscritas reales (paginas de test privadas de un emplazamiento; no son una prueba ciega):
 
 | Version | Longitudes correctas | Cantidades correctas | Numeros de tuberia correctos |
 |---|---|---|---|
-| Patram 1.5 original | 74,8% | 66,3% | 89,0% |
+| Patram 1.5 sin ajustar | 74,8% | 66,3% | 89,0% |
 | r1 | 81,0% | 73,3% | 88,4% |
 | r2 | 87,2% | 79,1% | 83,3% |
 | r3 | 88,4% | 80,1% | 83,9% |
 | r4 | 86,9% | 80,8% | 87,5% |
 
-Paginas ordinarias (199 paginas de OHR-Bench, palabras leidas correctamente): original 88,0%, r3 88,5%, r4 88,2%.
+Paginas impresas ordinarias (OHR-Bench, 199 paginas, palabras correctas): base 88,0%, r3 88,5%, r4 88,2%.
 
-Otros idiomas, palabras leidas correctamente (Sarvam Indic OCR Bench):
+Otras lenguas (Sarvam Indic OCR Bench, palabras correctas):
 
-| Version | Ingles | Hindi | Marathi |
+| Version | Ingles | Hindi | Marati |
 |---|---|---|---|
-| Patram 1.5 original | 95,3% | 75,6% | 74,0% |
+| Patram 1.5 sin ajustar | 95,3% | 75,6% | 74,0% |
 | r3 | 95,3% | 72,4% | 70,7% |
 | r4 | 95,9% | 74,2% | 73,3% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador LoRA pesa 1,5 GB y requiere cargar el modelo base de 7B (pesos no incluidos).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: la libreria indicada es PEFT; no se documentan otros entornos (vLLM, llama.cpp, Ollama, TGI).
-- Latencia y throughput estimados: no disponible.
+- El repositorio contiene solo adaptadores LoRA (1,5 GB); el peso real de inferencia corresponde a Patram 1.5 7B (aproximadamente 14 GB en fp16/bf16, no confirmado en la informacion disponible).
+- VRAM estimada para el modelo base: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: carga mediante la libreria `peft` (adaptador PEFT sobre los pesos base de BharatGen); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Milaan Reader 7B LoRA (r4) | LoRA rango 32 sobre base 7B | No disponible | 86,9% longitudes, 80,8% cantidades, 87,5% numeros de tuberia en celdas manuscritas reales | Apache 2.0 | Hugging Face (adaptador, sin pesos base) |
-| BharatGen Patram 1.5 7B (base) | 7B | No disponible | 74,8% longitudes, 66,3% cantidades, 89,0% numeros de tuberia | No disponible en la informacion | Hugging Face |
-| Milaan Reader 7B (run 4, fusionado) | 7B fusionado | No disponible | Mismos resultados que r4 | Apache 2.0 | Hugging Face |
-| Milaan Reader 7B LoRA (solo LoRA) | LoRA sobre base 7B | No disponible | Mismos resultados que r4 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| hitakshiA/milaan-mb-reader-7b-lora (este) | 7B base + LoRA rango 32 | No disponible | Apache 2.0 | Solo adaptadores, cuatro ejecuciones (`r1`-`r4`) |
+| bharatgenai/Patram1.5-7B | 7B | No disponible | No disponible | Modelo base multimodal; 74,8% en longitudes y 66,3% en cantidades frente a 86,9% y 80,8% de `r4` |
+| hitakshiA/Milaan-Reader-7B | 7B | No disponible | No disponible | Version fusionada (run 4); el autor la recomienda para uso directo |
+| hitakshiA/Milaan-Reader-7B-LoRA | 7B base + LoRA | No disponible | No disponible | LoRA aislado del run 4 |
 
-No se han identificado en la informacion proporcionada otros modelos comparables especializados en lectura de libros de medicion manuscritos.
+No se dispone de comparativa frente a otros modelos de OCR manuscrito (como Donut o modelos OCR generalistas) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todas las versiones ajustadas leen los numeros de tuberia largos algo peor que el modelo base (87,5% frente a 89,0% en r4).
-- Siguen confundiendo algunos 7 con 1.
-- Las celdas de test se revisaron durante la eleccion de hiperparametros, por lo que los resultados no constituyen una evaluacion ciega.
-- La version r3 pierde capacidad en hindi y marathi; el autor recomienda usar r4.
-- No utilizar las lecturas para efectuar pagos sin verificar las sumas o sin revision humana.
-- El entrenamiento se realizo con datos sinteticos y no con libros de medicion reales, por lo que la generalizacion a otros formatos de obra es incierta.
-- Los pesos base no se incluyen en el repositorio; es necesario descargarlos de bharatgenai/Patram1.5-7B.
-- Este adaptador es una version propia de hitakshiA; BharatGen no lo ha creado, revisado ni respaldado.
-- La licencia Apache 2.0 se aplica al adaptador; deben revisarse las condiciones del modelo base.
+- Todas las versiones ajustadas leen numeros de tuberia un poco peor que el modelo base (87,5% frente a 89,0% en `r4`).
+- Persiste el error de confundir algunos 7 con 1.
+- Los resultados provienen de paginas vistas mientras se elegian configuraciones: no es una prueba ciega y las paginas de test no se comparten.
+- No se uso ningun libro de medidas real en el entrenamiento; la generalizacion a otros emplazamientos o formatos no esta verificada.
+- El autor advierte de que no deben tomarse decisiones economicas basadas solo en la lectura: hay que comprobar las sumas o consultar a una persona.
+- `r3` degrada significativamente el hindi (72,4% frente a 75,6% del base) y el marati (70,7% frente a 74,0%); no debe usarse si estos idiomas importan.
+- El adaptador no ha sido revisado ni respaldado por BharatGen; es una version propia del autor.
+- Descargas y likes en el momento del analisis: 0 y 0, lo que indica un proyecto muy reciente (creado el 24 de diciembre de 2026) y sin validacion de la comunidad.
+- El repositorio no incluye los pesos base: es necesario descargar `bharatgenai/Patram1.5-7B` por separado.
+- No hay informacion sobre sesgos, longitud de contexto ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/hitakshiA/milaan-mb-reader-7b-lora
-- Milaan Reader 7B (run 4, fusionado): https://huggingface.co/hitakshiA/Milaan-Reader-7B
-- Milaan Reader 7B LoRA: https://huggingface.co/hitakshiA/Milaan-Reader-7B-LoRA
-- Modelo base BharatGen Patram 1.5 7B: https://huggingface.co/bharatgenai/Patram1.5-7B
+- Hugging Face (este repositorio): https://huggingface.co/hitakshiA/milaan-mb-reader-7b-lora
+- Modelo fusionado recomendado: https://huggingface.co/hitakshiA/Milaan-Reader-7B
+- LoRA aislado del run 4: https://huggingface.co/hitakshiA/Milaan-Reader-7B-LoRA
+- Modelo base: https://huggingface.co/bharatgenai/Patram1.5-7B
+- Conjunto NIST SD 19: no disponible en la informacion proporcionada
+- Conjunto UCI Pen Digits: no disponible en la informacion proporcionada
+- DocLayNet: no disponible en la informacion proporcionada
+- UoS Data Rescue: no disponible en la informacion proporcionada
+- OHR-Bench y Sarvam Indic OCR Bench: no disponible en la informacion proporcionada

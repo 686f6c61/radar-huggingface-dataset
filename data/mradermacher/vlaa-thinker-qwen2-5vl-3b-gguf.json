@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/VLAA-Thinker-Qwen2.5VL-3B-GGUF",
+  "slug": "mradermacher-vlaa-thinker-qwen2-5vl-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/VLAA-Thinker-Qwen2.5VL-3B-GGUF",
+  "created_at": "2025-04-03T04:57:56.000Z",
+  "updated_at": "2026-12-28T16:52:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:UCSC-VLAA/VLAA-Thinker-Qwen2.5VL-3B",
+    "base_model:quantized:UCSC-VLAA/VLAA-Thinker-Qwen2.5VL-3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 496,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 29279315584,
+  "storage_human": "29.3 GB",
+  "context_length": 128000,
+  "base_model": "UCSC-VLAA/VLAA-Thinker-Qwen2.5VL-3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,99 @@
 
 ## Resumen
 
-SuperBolt MXFP8 es una compilación cuantizada en formato `MXFP8-W8A16` del modelo multimodal Qwen4-35B-A3B, publicada por superbolt-labs el 16 de diciembre de 2026. El modelo base, desarrollado por Qwen (Alibaba), es un MoE de 35 000 millones de parámetros totales con 3000 millones activos, 40 capas y una arquitectura híbrida 3:1 de Gated DeltaNet lineal más atención dispersa completa, además de una tabla de embeddings n-gram PLE de 20 000 millones de parámetros y un codificador de visión.
+Superbolt-labs/Qwen4-35B-A3B-MXFP8 es una cuantización en formato MXFP8 (W8A16) del modelo multimodal Qwen4-35B-A3B, desarrollado por Superbolt Labs sobre el modelo base de Qwen. El modelo original es un MoE (Mezcla de Expertos) con 35.000 millones de parámetros totales y 3.000 millones activos por token, diseñado para generación de texto e imagen-a-texto en un único pipeline.
 
-La build aplica cuantización selectiva de pesos a FP8 (activaciones en BF16, de ahí `W8A16`) preservando en precisión nativa 64 tensores identificados como atípicos mediante el perfilado interno "Model X-Ray" (890 tensores escaneados): `lm_head`, proyecciones `ba` de GDN, indexador de atención dispersa, capas de borde, torre de visión y las tablas PLE. El objetivo es ofrecer la ventaja de memoria de FP8 sin degradar el contexto largo ni la precisión en las partes sensibles del modelo.
+La relevancia de esta variante radica en su enfoque de cuantización selectiva: en lugar de comprimir todos los pesos, Superbolt Labs protege 64 tensores considerados críticos (tensores atípicos o "outliers", capas de borde, `lm_head`, proyecciones GDN, indexador de atención dispersa, codificador de visión y las tablas PLE de n-gramas de 20.000 millones de parámetros) en BF16 nativo, mientras aplica MXFP8 al resto. Esto permite reducir el espacio en VRAM a 37,40 GiB para los pesos en GPU, manteniendo la fidelidad del modelo base.
 
-Es relevante porque, con 76 GiB y 18 shards safetensors, permite ejecutar el modelo completo en una única GPU Blackwell de 96–128 GB (GB10/DGX Spark, RTX PRO 6000, H200) o en configuraciones multi-GPU `TP=2`/`TP=4` con hasta 1 000 000 tokens de contexto nativo.
+El modelo está orientado a despliegues en GPUs Blackwell con motores como Hyperflare, vLLM o SGLang, y su licencia Apache 2.0 facilita tanto uso académico como comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido transformer: 40 capas con ratio 3:1 de Gated DeltaNet lineal + atención dispersa completa, más codificador de visión y cabezas MTP especulativas (clase `Qwen4MoeForConditionalGeneration`) |
-| Parametros totales | 35B en el modelo base; 56 823 261 843 parámetros de pesos en el repo (incluye tabla PLE n-gram de 20B, codificador de visión y cabezas MTP) |
-| Parametros activos | 3B (MoE con 256 expertos por capa) |
-| Longitud de contexto | 1 000 000 tokens (nativo) |
-| Tipos de cuantizacion | MXFP8-W8A16 (pesos FP8, activaciones BF16) con protección selectiva en BF16 de 64 tensores atípicos |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE híbrida: Gated DeltaNet (atención lineal) + atención dispersa completa (relación 3:1); `Qwen4MoeForConditionalGeneration` |
+| Parámetros totales | 56.823.261.843 (según metadatos del Hub; etiqueta comercial "35B") |
+| Parámetros activos | 3B |
+| Longitud de contexto | Nativa de 1M tokens; capacidad de KV escalable según VRAM (hasta 16,3M tokens en FP4 con 128G) |
+| Tipos de cuantización | MXFP8 (W8A16) con 64 tensores críticos en BF16; FP8 KV cache; FP4 KV cache opcional |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (18 shards, 76 GiB; repo 81,2 GB), compatible con `transformers` |
+| Formato de pesos | Safetensors (18 shards, 76 GiB; repo de 81,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina atención lineal mediante Gated DeltaNet con atención dispersa completa en un esquema 3:1 a lo largo de 40 capas, con `hidden_size = 2048` y `head_dim = 256`. El MoE utiliza 256 expertos por capa con 3B parámetros activos de 35B. Se añade una tabla de embeddings n-gram PLE de 20B parámetros (10M entradas en la capa 2) que, gracias al offload a RAM del host o SSD, ocupa 0,0 GiB de VRAM; también incorpora un codificador de visión y unas cabezas MTP (Multi-Token Prediction) de 2B para decodificación especulativa. Los datos de entrenamiento (tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida MoE con 256 expertos por capa y 40 capas. La combinación 3:1 de capas Gated DeltaNet (atención lineal con estado recurrente fijo) y capas de atención dispersa completa permite manejar contextos ultralargos con un coste de memoria KV reducido: solo 10 capas de atención completa contribuyen al KV cache (10,00 KiB/token en FP8), mientras que las 30 capas lineales/SSM usan estado recurrente fijo. El tamaño oculto es 2048 y la dimensión de cabeza es 256.
 
-La innovación de esta build es el perfilado "Model X-Ray" (`superbolt_xray_manifest.json`): se escanean 890 tensores 2D y se detectan 64 con alta curtosis o alto crest (el más extremo, `layers.36.mlp.gate.weight`, con crest 146,7 y curtosis 2130,9). Esos tensores, junto a capas de borde, `lm_head`, proyecciones `ba` de GDN, indexador de atención dispersa, torre de visión y tablas PLE, se mantienen en BF16 nativo mientras el resto de pesos pasa a FP8. El autor respalda la conservación de capacidades de contexto largo con tests McNemar pareados (FP8 KV frente a referencia BF16). No se especifica si hubo fine-tuning adicional tras la cuantización; el modelo se presenta como cuantizado del base Qwen/Qwen4-35B-A3B.
+La cuantización MXFP8-W8A16 de Superbolt Labs se basa en un perfilado previo de 890 tensores ("Model X-Ray") que identifica 64 tensores sensibles que se mantienen en BF16 nativo para preservar la precisión. Además, las tablas PLE (n-gram embedding) de 20B parámetros se mantienen en BF16 y se sirven desde NVMe/RAM (38,19 GiB), sin ocupar VRAM de GPU. No se dispone de información sobre los datos de entrenamiento del modelo base ni sobre el proceso de alineación (RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en contexto largo: ventana nativa de 1 000 000 tokens.
-- Procesamiento multimodal imagen-texto según `pipeline_tag: image-text-to-text` (codificador de visión integrado).
-- Codificación y razonamiento sobre código y matemáticas (capacidades heredadas del modelo base; sin benchmarks publicados en la información disponible).
-- Decodificación especulativa mediante cabezas MTP de 2B.
-- Offload de la tabla PLE n-gram a RAM/SSD sin coste de VRAM.
-- Compatibilidad con `transformers` (`Qwen4MoeForConditionalGeneration`) y etiqueta `endpoints_compatible`.
-- Soporte multilingüe: no disponible (los idiomas no figuran en los metadatos).
-- Tool calling, function calling y modo thinking: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-paso.
+- Comprensión de imagen-a-texto (pipeline `image-text-to-text`, codificador de visión incluido en el modelo).
+- Soporte de tool calling y function calling (inferido del tipo de modelo y su uso en agentes, aunque no se detalla explícitamente en la información disponible).
+- Capacidades multilingües: no se especifican los idiomas soportados.
+- Modo de razonamiento extendido: no se menciona explícitamente.
+- Atención de contexto ultralargo (hasta 1M tokens nativos, con escalado a millones de tokens en configuraciones de memoria alta).
 
 ## Casos de uso
 
-- Razonamiento sobre documentos muy extensos: con 1M tokens de contexto nativo y KV cache FP8 verificado como no inferior en `AA-LCR`/`LongBench-v2`/`MRCR`, el modelo permite analizar libros completos, expedientes o bases de código en una sola pasada sin troceado agresivo.
-- Análisis de imágenes con contexto textual largo: el pipeline `image-text-to-text` permite acompañar capturas, planos o informes escaneados con instrucciones y documentos de cientos de miles de tokens, útil en auditoría documental o soporte técnico.
-- Despliegue en una única GPU Blackwell: en GB10/DGX Spark 128 GB o RTX PRO 6000 96 GB se sirve el modelo completo en MXFP8-W8A16 con margen para KV cache largo, lo que evita la infraestructura multi-GPU de un modelo denso de tamaño equivalente.
-- Inferencia con memoria limitada en estaciones de trabajo: al offloadear la tabla PLE de 20B a RAM del host, la huella efectiva en GPU se reduce, adecuado para prototipado local de agentes con contexto largo.
-- Servicio de baja latencia con decodificación especulativa: las cabezas MTP de 2B permiten generar varios tokens por paso y mejorar el throughput en entornos de inferencia con vLLM/SGLang o Hyperflare.
-- Rutas de evaluación reproducible: el autor publica scripts `flare-mxfp8-gb10.sh` y configs en `superbolt-labs/recipes`, útiles para reproducir mediciones y comparar frente a las builds NVFP4/GGUF/EXL3 de la misma familia.
+- Análisis de documentos extensos y contratos legales: la ventana de 1M tokens permite procesar manuales completos o expedientes enteros sin truncar, manteniendo coherencia entre secciones gracias a las capas de atención lineal y dispersa.
+- Asistentes multimodales de atención al cliente: el modelo acepta imágenes (capturas, fotos de productos) y texto, pudiendo gestionar conversaciones multi-turno con contexto largo.
+- Generación de código en producción: integrable en pipelines de CI/CD para revisión automática de pull requests o generación de tests, aprovechando su tamaño activo de 3B para latencia moderada.
+- Resumen y extracción de información de informes técnicos con gráficos: el pipeline image-text-to-text permite extraer datos de diagramas y tablas junto con el texto circundante.
+- Agentes autónomos con memoria extendida: la capacidad de contexto de hasta 1M tokens y el KV cache escalable facilitan tareas de planificación multi-paso con historial largo.
+- Despliegue en clústeres Blackwell con vLLM/SGLang: la cuantización MXFP8 está optimizada para GPUs Blackwell (GB10, B200), permitiendo servir el modelo con 37,40 GiB de VRAM en pesos y hasta 16,3M tokens de KV agregado con 128G de memoria.
+- Evaluación de investigación en contextos ultralargos: los benchmarks AA-LCR, LongBench-v2 y MRCR verifican la no inferioridad de la cuantización FP8 frente a BF16, siendo útil como referencia para estudios de cuantización.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (tests McNemar pareados, α = 0,05, candidato FP8 KV frente a referencia BF16 nativa):
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye únicamente pruebas de no inferioridad de la cuantización FP8 KV frente a BF16 en tareas de contexto largo:
 
-| Benchmark | N pareado | BF16 baseline | Candidato FP8 | Delta | p McNemar | Veredicto |
+| Benchmark | N emparejado | Baseline BF16 | Candidato FP8 | Delta | p de McNemar | Veredicto |
 |---|---:|---:|---:|---:|---:|---|
-| `AA-LCR` | 100 | 79,0% | 83,0% | +4,0 pp | 0,344 | No inferior |
-| `LongBench-v2` | 108 | 64,8% | 60,2% | -4,6 pp | 0,302 | No inferior |
-| `MRCR` (ratio medio) | 100 | 0,6756 | 0,6919 | +0,0163 | — | No inferior |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
+| AA-LCR | 100 | 79,0% | 83,0% | +4,0 pp | 0,344 | No inferior |
+| LongBench-v2 | 108 | 64,8% | 60,2% | -4,6 pp | 0,302 | No inferior |
+| MRCR (ratio medio) | 100 | 0,6756 | 0,6919 | +0,0163 | — | No inferior |
 
 ## Requisitos de hardware
 
-- VRAM: 76 GiB de pesos en disco (repo 81,2 GB) para MXFP8-W8A16; la tabla PLE de 20B puede quedar en RAM/SSD con 0,0 GiB de VRAM adicional.
-- GPU unicagable recomendada: NVIDIA GB10 / DGX Spark 128 GB, RTX PRO 6000 Blackwell 96 GB o H200 141 GB, con margen para KV cache de hasta 1M tokens.
-- Multi-GPU: configuraciones de 2× 48 GB (`TP=2`) o 4× 24–32 GB (`TP=4`), según el autor con precisión equivalente a BF16.
-- Consumer GPU: no disponible en la información proporcionada si cabe en RTX 4090 u otras de 24 GB; la familia ofrece alternativas GGUF (24,0–55,9 GiB), NVFP4 (25–28 GiB) y EXL3 (8,6–24,4 GiB de VRAM activa) para ese rango.
-- Despliegue: Hyperflare, vLLM, SGLang (target del repo); `transformers` como librería declarada; para llama.cpp/Ollama/LM Studio existe la build GGUF separada.
-- Latencia y throughput: no disponibles de forma numérica; el autor prevé mejora por decodificación especulativa MTP, sin cifras publicadas en la información disponible.
+- VRAM para pesos en GPU: 37,40 GiB (MXFP8-W8A16); las tablas PLE en BF16 (38,19 GiB) se sirven desde NVMe/RAM, sin ocupar VRAM.
+- KV cache disponible: con 48G de VRAM total, 8,6G para KV (880K tokens en FP8 / 1,60M en FP4); con 64G, 24,2G (2,54M / 4,51M); con 128G, 87,6G (9,19M / 16,3M).
+- GPUs recomendadas: Blackwell (GB10, B200) para aprovechar MXFP8; también compatible con vLLM y SGLang en GPUs con suficiente VRAM.
+- No cabe en GPUs de consumo convencionales (requiere al menos ~38 GiB solo para pesos en GPU, más KV cache y overhead).
+- Opciones de despliegue: Hyperflare (script `flare-mxfp8-gb10.sh` en el repo de recetas), vLLM, SGLang.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | VRAM (pesos) | Notas |
 |---|---|---|---|---|---|
-| superbolt-labs/Qwen4-35B-A3B-MXFP8 | 35B / 3B activos (+20B PLE) | 1M | MXFP8-W8A16, 76 GiB | Apache 2.0 | HF, Hyperflare/vLLM/SGLang |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | 1M | BF16 nativo | Apache 2.0 | HF |
-| superbolt-labs/Qwen4-35B-A3B-NVFP4 | 35B / 3B activos | no disponible | NVFP4 W4A4/W4A8/W4A16, 25–28 GiB | Apache 2.0 | HF, Hyperflare/TensorRT-LLM/vLLM (Blackwell) |
-| superbolt-labs/Qwen4-35B-A3B-GGUF | 35B / 3B activos | no disponible | 7 tiers GGUF `SB-Q2_K_XL`–`Q8_0`, 24,0–55,9 GiB | Apache 2.0 | HF, llama.cpp/Ollama/LM Studio |
-| superbolt-labs/Qwen4-35B-A3B-EXL3 | 35B / 3B activos | no disponible | EXL3 2,00–6,00 bpw, 8,6–24,4 GiB activos | Apache 2.0 | HF, ExLlamaV3/TabbyAPI |
+| Qwen4-35B-A3B (BF16 original) | 35B / 3B | 1M | Apache 2.0 | No disponible | Modelo base sin cuantizar |
+| Qwen4-35B-A3B-MXFP8 (este) | 56,8B (metadatos) / 3B | 1M nativo, escalable | Apache 2.0 | 37,40 GiB | Cuantización W8A16 con protección X-Ray |
+| Qwen4-35B-A3B-NVFP4 (Superbolt) | 35B / 3B | 1M | Apache 2.0 | 25–28 GiB | 4 perfiles NVFP4, orientado a velocidad |
+| Qwen4-35B-A3B-GGUF (Superbolt) | 35B / 3B | 1M | Apache 2.0 | 24,0–55,9 GiB en disco | Para llama.cpp/Ollama/LM Studio, 7 niveles |
+| Qwen4-35B-A3B-EXL3 (Superbolt) | 35B / 3B | 1M | Apache 2.0 | 8,6–24,4 GiB | ExLlamaV3, 9 ramas de 2 a 6 bpw |
 
-Las cuatro builds de superbolt-labs comparten arquitectura y licencia; se diferencian en el formato, la huella de VRAM y el motor objetivo. La MXFP8 es la de mayor fidelidad (W8A16 con protección X-Ray) y la única con verificación McNemar publicada en contexto largo; NVFP4 y EXL3 priorizan reducción de memoria, y GGUF cubre despliegues CPU/mixtos.
+No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Diseñada para GPU Blackwell con soporte FP8/MX; en hardware sin FP8 nativo la ventaja de memoria y velocidad puede no materializarse.
-- Requiere al menos 76 GiB de pesos, más KV cache; no cabe en GPUs consumer de 24–32 GB sin recurrir a las builds NVFP4, GGUF o EXL3.
-- Sesgos conocidos: no disponible en la información proporcionada; el modelo hereda los sesgos del base Qwen4-35B-A3B.
-- Riesgo de alucinación: no cuantificado en la información disponible; el test McNemar solo compara fidelidad frente a BF16 en tareas de contexto largo.
-- Idiomas soportados no declarados en los metadatos; no se garantiza cobertura multilingüe más allá de la del base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las restricciones propias del base Qwen4-35B-A3B antes de producción.
-- `LongBench-v2` muestra una caída de 4,6 puntos porcentuales (no significativa con N=108); no es concluyente que sea neutra en todos los dominios.
-- El perfilado X-Ray y los tests provienen del propio autor; no hay validación independiente publicada en la información disponible.
-- La build no documenta tool calling, agentes ni modo thinking; no asumir estas capacidades sin verificar con el base.
-- Etiquetas think: la model card no las menciona; no hay información sobre modo de razonamiento extendido.
+- Al ser una cuantización, puede introducir degradaciones en tareas sensibles no cubiertas por los benchmarks de contexto largo; los tensores críticos están protegidos, pero el resto se cuantiza a MXFP8.
+- El modelo base puede alucinar y presentar sesgos; no se documentan mitigaciones específicas en la model card.
+- Los idiomas soportados no están especificados, por lo que el rendimiento multilingüe es incierto.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base Qwen4-35B-A3B.
+- El despliegue requiere GPUs Blackwell o configuraciones con al menos ~38 GiB de VRAM más KV cache; no es apto para GPUs de consumo.
+- Las tablas PLE de 20B parámetros dependen de NVMe/RAM; el rendimiento puede degradarse si el almacenamiento es lento.
+- La longitud de contexto nativa es de 1M tokens; los totales de KV superiores (hasta 16,3M) corresponden a capacidad agregada entre múltiples streams concurrentes, no a una única petición.
+- No se han publicado benchmarks generales (MMLU, HumanEval, etc.) que permitan comparar directamente con otros modelos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección de la familia de formatos: https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd
-- Build GGUF: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF
-- Build NVFP4: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4
-- Build EXL3: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3
-- Repositorio de recetas de despliegue: https://github.com/superbolt-labs/recipes/tree/main/models/qwen/qwen4-35b-a3b
-- Script `flare-mxfp8-gb10.sh`: https://github.com/superbolt-labs/recipes/blob/main/models/qwen/qwen4-35b-a3b/flare-mxfp8-gb10.sh
-- Manifest X-Ray: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8/resolve/main/superbolt_xray_manifest.json
+- [Hugging Face: superbolt-labs/Qwen4-35B-A3B-MXFP8](https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8)
+- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Colección SuperBolt Labs Qwen4-35B-A3B](https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd)
+- [Repositorio de recetas (scripts de despliegue)](https://github.com/superbolt-labs/recipes/tree/main/models/qwen/qwen4-35b-a3b)
+- [Script flare-mxfp8-gb10.sh](https://github.com/superbolt-labs/recipes/blob/main/models/qwen/qwen4-35b-a3b/flare-mxfp8-gb10.sh)
+- [Variante GGUF](https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF)
+- [Variante NVFP4](https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4)
+- [Variante EXL3](https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3)

@@ -65,61 +65,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Tool Call Success Rate",
-      "value": 1
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Valid JSON Arguments",
-      "value": 1
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Correct Answer Rate",
-      "value": 1
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Selection Accuracy",
-      "value": 90.4
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Arguments Accuracy",
-      "value": 50
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
-      "metric": "Strict Accuracy",
-      "value": 50
-    },
-    {
-      "task": "Commonsense Reasoning",
-      "dataset": "lighteval",
-      "metric": "WinoGrande (WSC)",
-      "value": 59.6
-    },
-    {
-      "task": "Commonsense Reasoning",
-      "dataset": "lighteval",
-      "metric": "HellaSwag",
-      "value": 34
-    },
-    {
-      "task": "Commonsense Reasoning",
-      "dataset": "lighteval",
-      "metric": "GSM8K",
-      "value": 50.9
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

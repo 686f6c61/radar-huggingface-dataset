@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt_tiny_kor-eng",
+  "slug": "helsinki-nlp-opus-mt_tiny_kor-eng",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt_tiny_kor-eng",
+  "created_at": "2024-11-08T15:17:58.000Z",
+  "updated_at": "2026-12-28T18:08:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "tflite",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "ko",
+    "en",
+    "dataset:Helsinki-NLP/tatoeba",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 211,
+  "trending_score": 0,
+  "parameters": 25363201,
+  "parameters_human": "25.4M",
+  "storage_bytes": 140422621,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

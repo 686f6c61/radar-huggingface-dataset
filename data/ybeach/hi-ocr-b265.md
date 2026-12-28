@@ -2,105 +2,101 @@
 
 ## Resumen
 
-HI-OCR B265 β es un modelo de reconocimiento óptico de caracteres (OCR) para manuscritos japoneses medievales escritos verticalmente, comercializado en su model card como herramienta de apoyo a la transcripción. Lo desarrolla el usuario de Hugging Face `ybeach` y se publica bajo el identificador `ybeach/hi-ocr-b265`, con un repositorio de solo 0,2 GB, lo que indica un modelo ligero pensado para ejecutarse en CPU mediante un script de Python incluido en el propio repositorio.
+HI-OCR B265 es un modelo de reconocimiento óptico de caracteres (OCR) especializado en transcripción de texto manuscrito vertical en japonés medieval, desarrollado por el usuario ybeach y publicado en Hugging Face bajo el identificador `ybeach/hi-ocr-b265`. Su tarea principal es generar transcripciones preliminares (翻刻案) de documentos históricos japoneses y registros antiguos escritos a mano, un dominio donde los OCR convencionales fallan por la variabilidad caligráfica, la escritura cursiva y la disposición vertical.
 
-El modelo no depende de Sumi-OCR ni de otros servicios externos: utiliza pesos y vocabulario propios y realiza la inferencia en local, sin enviar imágenes a servicios de terceros. Su objetivo principal es el reconocimiento de texto manuscrito (kuzushiji) en documentos históricos japoneses, una tarea de nicho con muy pocas alternativas abiertas.
-
-Su relevancia radica en el enfoque operativo recomendado por el autor: recortar manualmente cada línea de la imagen original, obtener una propuesta de transcripción por línea y revisarla posteriormente por una persona. La segmentación automática de páginas completas se etiqueta como funcionalidad experimental, ya que puede omitir líneas enteras. No se dispone de información sobre la arquitectura concreta, el número de parámetros ni la licencia.
+El modelo se distribuye con sus propios pesos y vocabulario, sin dependencia de Sumi-OCR, y se acompaña de un script Python (`hiocr265.py`) que permite inferencia local en CPU sin enviar imágenes a servicios externos. El repositorio ocupa aproximadamente 0,2 GB y está etiquetado como versión beta (β版). Su relevancia actual radica en que ofrece una alternativa ejecutable localmente para digitalización de archivos históricos japoneses, con licencia permisiva para uso comercial y redistribución.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (no se especifica en la model card) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de imagen a texto, no de contexto textual) |
-| Tipos de cuantización | no disponible; el autor indica que la inferencia se ejecuta sobre CPU con los pesos incluidos |
-| Idiomas soportados | ja (japonés, centrado en escritura manuscrita vertical histórica) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; el repositorio incluye pesos y un script `hiocr265.py` con fichero `SHA256SUMS` y `requirements.txt` |
-
-Otros datos relevantes: pipeline `image-to-text`, tamaño del repositorio de 0,2 GB, dataset asociado `ybeach/hi-ocr-dataset`, etiquetas `ocr`, `kuzushiji`, `handwritten-text-recognition`, `pytorch`, `japanese-history`.
+| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | japonés (ja) |
+| Licencia | CC BY-SA 4.0 (pesos, vocabulario, configuración y estadísticas); Apache 2.0 (código original); CC BY 4.0 (documentación y resultados de evaluación) |
+| Formato de pesos | no disponible (repositorio de 0,2 GB con archivos verificables mediante SHA256SUMS; framework PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo, el número de capas, el tipo de red ni el procedimiento de entrenamiento. Sí se indica que el modelo utiliza pesos y un vocabulario propios, sin dependencia de Sumi-OCR, y que está implementado con PyTorch (`pytorch` aparece entre las etiquetas) y ejecutable en CPU.
+La model card no detalla la arquitectura interna del modelo (tipo de red, número de capas, mecanismo de atención ni parámetros). Se indica únicamente que utiliza pesos y vocabulario propios, sin dependencia de Sumi-OCR, y que el pipeline es `image-to-text` con framework PyTorch. El modelo opera sobre imágenes de columnas verticales de texto manuscrito y compara formas de carácter entre las imágenes de entrada, por lo que el resultado puede variar según la agrupación y el orden de las columnas proporcionadas.
 
-Respecto a los datos, el autor referencia el dataset `ybeach/hi-ocr-dataset`, un conjunto de datos de entrenamiento propio, y documenta en ficheros separados (`SOURCES.md`, `HISTORY.md`) las fuentes y el histórico de desarrollo. La evaluación se realizó sobre los fondos de la colección Toji Hyakugo Bunsho (東寺百合文書) y sobre cinco conjuntos documentales usados durante el desarrollo. No se detalla el número total de tokens de entrenamiento, la composición del dataset, ni la presencia de fases de ajuste como RLHF o DPO.
+El entrenamiento se realizó sobre el dataset `ybeach/hi-ocr-dataset`, que no se describe en detalle en la información disponible. La evaluación se llevó a cabo sobre documentos del Tōji Hyakugō Monjo (東寺百合文書) y sobre cinco fuentes de desarrollo. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito vertical japonés (kuzushiji) de documentos medievales, mediante entrada de imagen a texto.
-- Modo línea (`line`): transcripción de una o varias líneas recortadas manualmente, pasadas en orden de derecha a izquierda; dentro de cada línea la lectura es de arriba abajo.
-- Referencia de glifos entre líneas: al procesar varias líneas simultáneamente, el modelo consulta las formas de los caracteres de las demás líneas, por lo que conviene agrupar líneas del mismo documento.
-- Modo página (`page`): segmentación y transcripción automática experimental de una página vertical completa, devolviendo rectángulos estimados y propuestas de transcripción; admite salida en JSON (`--json`).
-- Funcionalidad `narrow`, un método anterior destinado a imágenes de 48 píxeles de ancho que el autor desaconséja para B265.
-- Inferencia local en CPU sin envío de imágenes a servicios externos.
-- No se mencionan capacidades de razonamiento, generación libre de texto, tool calling, agentes, visión general distinta del OCR ni multimodalidad más allá de imagen a texto.
+- Reconocimiento de texto manuscrito vertical en japonés medieval (kuzushiji y escritura cursiva histórica).
+- Generación de transcripciones preliminares (翻刻案) a partir de imágenes de columnas individuales o de páginas completas.
+- Modo de transcripción por línea (`line`): procesa una o varias columnas recortadas, leídas de arriba abajo y en orden de derecha a izquierda, y compara formas de carácter entre las imágenes proporcionadas.
+- Modo de página completa (`page`, experimental): detecta columnas automáticamente y devuelve coordenadas de bounding box junto con el texto propuesto; admite salida en JSON.
+- Modo heredado `narrow` para imágenes de columna de exactamente 48 píxeles de ancho.
+- Inferencia local en CPU mediante script Python incluido, sin envío de imágenes a servicios externos.
+- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Transcripción asistida de archivos históricos: digitalización de documentos medievales japoneses mediante recorte manual de líneas y revisión humana de cada propuesta de transcripción, un flujo al que el modelo está explícitamente orientado.
-- Investigación en historia japonesa y paleografía: generación de borradores de transcripción para documentos datados en el periodo medieval, donde el conocimiento de campo permite validar nombres, fechas y cantidades.
-- Procesamiento de acervos documentales de colecciones como los archivos de Tōji: los estudios de evaluación del propio autor se basan en fondos de la colección Toji Hyakugo Bunsho, lo que identifica un caso de uso documentado.
-- Tratamiento de documentos escritos en kuzushiji por parte de bibliotecas y centros de archivo que necesitan pistas de lectura, con verificación obligatoria frente al original.
-- Flujos de trabajo sin conexión: uso en entornos con restricciones de privacidad o conectividad, ya que la inferencia corre en CPU local y no expone las imágenes a servicios externos.
-- Prototipado de segmentación de páginas: uso del modo `page` para explorar la disposición de una página y detectar regiones de texto, sabiendo que puede omitir líneas completas y que sus resultados son experimentales.
+- Digitalización de archivos históricos japoneses: el modelo genera transcripciones preliminares de documentos medievales que después un investigador revisa contra la imagen original, reduciendo el tiempo de transcripción manual en fondos como el Tōji Hyakugō Monjo.
+- Investigación en historia japonesa medieval: permite procesar colecciones de documentos manuscritos y obtener texto buscable para análisis filológico, con la advertencia de verificar nombres, fechas y cantidades contra el original.
+- Edición crítica de fuentes primarias: el flujo recomendado (recortar cada columna y usar el modo `line`) produce menos errores que el procesamiento de página completa (CER de 16,79 % frente a 27,10 % en el mismo conjunto de seis documentos), lo que lo hace adecuado para trabajo editorial asistido.
+- Procesamiento por lotes en infraestructura propia: al ejecutarse en CPU con un script Python y no requerir envío externo de imágenes, encaja en entornos con requisitos de confidencialidad o sin acceso a servicios en la nube.
+- Integración en pipelines de humanidades digitales: la salida JSON del modo `page` (con bounding boxes y texto por columna) permite alimentar visores de documentos, bases de datos de transcripciones o herramientas de anotación.
+- Educación y formación en paleografía japonesa: sirve como apoyo para estudiantes que necesitan una primera lectura de documentos difíciles, siempre con revisión humana posterior.
+- Evaluación comparativa de sistemas OCR para kuzushiji: sus métricas CER publicadas sobre conjuntos concretos permiten usarlo como línea base frente a otros sistemas.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Caracteres de referencia | Tasa de error de caracteres (CER) |
-|---|---:|---:|
-| Toji Hyakugo Bunsho, 6 documentos, 64 líneas con posición indicada manualmente | 679 | 16,79 % |
-| Mismos 6 documentos, página completa | 679 | 27,10 % |
-| Toji Hyakugo Bunsho, 14 documentos, página completa | 1.811 | 32,91 % |
-| Cinco documentos existentes usados en desarrollo, 1.163 líneas parciales | 7.456 | 29,59 % |
+La model card publica resultados de tasa de error de carácter (CER) sobre cuatro conjuntos de evaluación:
 
-El CER se define como la suma de sustituciones, omisiones e inserciones dividida por el número de caracteres de referencia. El propio autor advierte de que las mediciones sobre Toji Hyakugo Bunsho son una reevaluación de materiales ya evaluados y no garantizan el rendimiento sobre documentos desconocidos; también señala que las transcripciones de referencia tienen incertidumbre. No se han publicado resultados de benchmarks en la información disponible más allá de esta tabla.
+| Conjunto de evaluación | Caracteres de referencia | Errores | CER |
+|---|---:|---:|---:|
+| Tōji Hyakugō Monjo, 64 columnas seleccionadas manualmente de 6 documentos | 679 | 114 | 16,79 % |
+| Mismos 6 documentos, páginas completas | 679 | 184 | 27,10 % |
+| Tōji Hyakugō Monjo, 14 documentos, páginas completas | 1.811 | 596 | 32,91 % |
+| 1.163 fragmentos de columna de 5 fuentes usadas en desarrollo | 7.456 | 2.206 | 29,59 % |
+
+En el mismo conjunto de seis documentos, la selección manual de columnas produjo 70 errores menos que el procesamiento automático de página completa. No se proporcionan comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- El autor indica que la inferencia se realiza en CPU mediante el script `hiocr265.py`; no proporciona requisitos de VRAM.
-- El tamaño del repositorio es de 0,2 GB, lo que da una cota superior del espacio de disco necesario para pesos y recursos auxiliares; la memoria RAM concreta no está disponible.
-- Entorno recomendado: Linux y Python 3.10, con instalación mediante `venv`, `huggingface_hub` y el fichero `requirements.txt` incluido en el repositorio.
-- Compatibilidad con GPU, modelos de tarjeta gráfica concretos o memoria de VRAM estimada: no disponible.
-- Opciones de despliegue documentadas: solo el CLI incluido (`hiocr265.py line` y `hiocr265.py page`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: el script incluido `hiocr265.py` está diseñado para ejecutarse localmente en CPU, según la model card.
+- VRAM estimada: no disponible (el repositorio ocupa 0,2 GB, pero no se especifica el consumo de memoria en inferencia).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: script Python propio con entorno virtual (Python 3.10 en Linux), dependencias instaladas vía `requirements.txt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Requisito de entrada en modo página: imágenes de al menos 128 píxeles de ancho y alto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de tarea | Idiomas | Licencia | Disponibilidad | Datos comparables |
-|---|---|---|---|---|---|
-| HI-OCR B265 | OCR de escribanía japonés medieval, imagen a texto | ja | no disponible | repositorio local de 0,2 GB, inferencia en CPU | CER entre 16,79 % y 32,91 % según el caso evaluado |
-| Sumi-OCR | OCR de texto manuscrito japonés | ja | no disponible | mencionado por el autor como dependencia anterior de la que este modelo se ha desacoplado | no disponible en la información proporcionada |
-| Otros modelos de OCR histórico japonés | OCR de kuzushiji | ja | no disponible | no disponible | no disponible |
+No se han publicado en la información disponible datos comparativos con otros modelos de OCR para kuzushiji o manuscritos japoneses. La model card menciona Sumi-OCR únicamente para indicar que HI-OCR B265 no depende de él, sin ofrecer comparación de rendimiento.
 
-No se dispone de datos suficientes en la información proporcionada para construir una comparativa detallada con alternativas concretas.
+| Modelo | Parámetros | Contexto | CER publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HI-OCR B265 | no disponible | no disponible | 16,79 %–32,91 % según conjunto | CC BY-SA 4.0 (pesos) | Hugging Face |
+| Sumi-OCR | no disponible | no disponible | no disponible | no disponible | mencionado, sin datos |
+| Otros modelos de OCR kuzushiji | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La segmentación automática de páginas completas está calificada como experimental: puede omitir líneas enteras de texto.
-- No debe usarse el modo `page` con imágenes de poco margen, tintas claras, texto insertado, firmas o sellos (kaō) ni líneas muy densas sin revisión adicional.
-- Los nombres propios, fechas y cantidades deben contrastarse siempre con el original.
-- El modelo puede fallar en documentos no representados en el conjunto de desarrollo; el autor indica explícitamente que las mediciones no garantizan el rendimiento en legajos desconocidos.
-- Las transcripciones de referencia empleadas en la evaluación contienen incertidumbre, lo que afecta a la fiabilidad de las cifras de CER.
-- Sesgos conocidos: no se documentan sesgos específicos, aunque el entrenamiento se limita a documentos japoneses medievales y el uso fuera de ese dominio no está evaluado.
-- Idioma: japonés clásico manuscrito; no hay información sobre su comportamiento con japonés moderno ni con escritura horizontal.
-- Licencia: el propio repositorio no indica una licencia y remite a `RIGHTS.md`; la información proporcionada no aclara las condiciones de uso comercial. Debe consultarse antes de cualquier despliegue en producción.
-- No se documentan cuantizaciones alternativas ni formatos de pesos estandarizados (GGUF, safetensors), lo que limita la integración en ecosistemas de inferencia habituales.
-- El autor recomienda usar `hiocr265.py` con B265 y desaconseja el modo `narrow`, diseñado para otro modo operativo.
-- El repositorio se creó y actualizó el mismo día, con cero descargas y cero likes registrados: no existe validación independiente de la comunidad en el momento de la consulta.
+- El procesamiento automático de página completa puede omitir varias columnas de texto; se recomienda comparar los bounding boxes detectados con la imagen original y reprocesar las columnas perdidas con el modo `line`.
+- La detección de columnas excluye aproximadamente el 2,5 % superior, el 7 % inferior y el 2 % de cada lado de la imagen; esto afecta a imágenes con márgenes estrechos, tinta tenue, notas interlineales, firmas estilizadas (kaō) y columnas muy juntas.
+- Los nombres, fechas y cantidades deben verificarse siempre contra la imagen original.
+- Los documentos del Tōji Hyakugō Monjo ya se usaron en evaluaciones previas y las transcripciones de referencia pueden contener errores; el rendimiento en manuscritos no vistos puede diferir.
+- El resultado puede variar según la agrupación y el orden de las imágenes de columna proporcionadas, porque el modelo compara formas de carácter entre las entradas.
+- Es una versión beta (β版), lo que implica que la API y el comportamiento pueden cambiar.
+- La licencia CC BY-SA 4.0 sobre los pesos exige atribución, indicación de cambios y condiciones ShareAlike al compartir modelos adaptados; los materiales de terceros conservan sus propios términos.
+- No se documentan sesgos específicos ni tasas de alucinación más allá de las limitaciones de transcripción descritas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ybeach/hi-ocr-b265
-- Dataset asociado: https://huggingface.co/datasets/ybeach/hi-ocr-dataset
-- Informe de evaluación: `REPORT265.md` (archivo del repositorio)
-- Resultados por documento: `comparison265.csv` (archivo del repositorio)
-- Histórico de desarrollo: `HISTORY.md` (archivo del repositorio)
-- Fuentes y proceso de datos: `SOURCES.md` (archivo del repositorio)
-- Condiciones de uso: `RIGHTS.md` (archivo del repositorio)
-- Sumas de verificación: `SHA256SUMS` (archivo del repositorio)
-- Script de inferencia: `hiocr265.py` (archivo del repositorio)
-- Dependencias: `requirements.txt` (archivo del repositorio)
+- Modelo en Hugging Face: https://huggingface.co/ybeach/hi-ocr-b265
+- Dataset de entrenamiento: https://huggingface.co/datasets/ybeach/hi-ocr-dataset
+- Informe de evaluación (japonés, archivo REPORT265.md en el repositorio): https://huggingface.co/ybeach/hi-ocr-b265/blob/main/REPORT265.md
+- Resultados por documento (CSV, archivo comparison265.csv en el repositorio): https://huggingface.co/ybeach/hi-ocr-b265/blob/main/comparison265.csv
+- Historial de desarrollo (japonés, archivo HISTORY.md en el repositorio): https://huggingface.co/ybeach/hi-ocr-b265/blob/main/HISTORY.md
+- Condiciones por archivo y ejemplos de atribución (RIGHTS.md): https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md
+- Licencia CC BY-SA 4.0: https://huggingface.co/ybeach/hi-ocr-b265/blob/main/LICENSES/CC-BY-SA-4.0.txt
+- Licencia Apache 2.0: https://huggingface.co/ybeach/hi-ocr-b265/blob/main/LICENSES/Apache-2.0.txt
+- Licencia CC BY 4.0: https://huggingface.co/ybeach/hi-ocr-b265/blob/main/LICENSES/CC-BY-4.0.txt

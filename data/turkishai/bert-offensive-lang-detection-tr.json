@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/bert-offensive-lang-detection-tr",
   "created_at": "2026-12-24T12:41:05.000Z",
-  "updated_at": "2026-12-24T12:41:07.000Z",
+  "updated_at": "2026-12-27T23:13:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 184346882,
   "parameters_human": "184.3M",
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WhatsApp | নিরাপদ এবং নির্ভরযোগ্য বিনামূল্যের ব্যক্তিগত …",
-      "url": "https://www.whatsapp.com/?lang=bn",
-      "snippet": "আপনার বন্ধু ও পরিবারের লোকজনের সাথে যোগাযোগ রাখতে WhatsApp Messenger ব্যবহার করুন। বিশ্বের সর্বত্র প্রায় সব …Read more"
-    },
-    {
-      "title": "WhatsApp | Безпечний і надійний безкоштовний конфіденційний …",
-      "url": "https://www.whatsapp.com/?lang=uk",
-      "snippet": "Використовуйте WhatsApp Messenger для спілкування з друзями й родиною. WhatsApp – це безкоштовний і простий додаток …Read more"
-    }
-  ]
+  "sources": []
 }

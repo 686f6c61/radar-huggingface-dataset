@@ -5,50 +5,47 @@
   "author": "semfence",
   "url": "https://huggingface.co/semfence/pingo-ptbr-edge",
   "created_at": "2026-11-24T01:04:30.000Z",
-  "updated_at": "2026-12-23T22:37:37.000Z",
-  "license": "cc-by-4.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-27T20:22:40.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
   "library": "mlx",
   "languages": [
     "pt"
   ],
   "tags": [
-    "mlx",
+    "safetensors",
+    "pingo",
     "text-to-speech",
     "tts",
     "pt-br",
     "brazilian-portuguese",
     "tinyml",
     "esp32",
-    "esp32-s3",
     "microcontroller",
-    "embedded",
-    "quantized",
-    "int8",
-    "4-bit",
-    "fargan",
-    "pingo",
-    "pytorch",
-    "webassembly",
-    "javascript",
+    "edge",
+    "streaming",
+    "cpu",
+    "small-model",
+    "trained-from-scratch",
     "pt",
     "dataset:semfence/ptbr-synthetic-speech",
     "dataset:semfence/ptbr-sentences",
-    "license:cc-by-4.0",
+    "license:cc-by-nc-4.0",
     "region:us"
   ],
-  "likes": 17,
-  "downloads_30d": 0,
+  "likes": 18,
+  "downloads_30d": 60,
   "trending_score": 13,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 3554388,
-  "storage_human": "4 MB",
+  "parameters": 199510,
+  "parameters_human": "199510",
+  "storage_bytes": 8388207,
+  "storage_human": "8 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,
@@ -59,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Test Your Knowledge: Jaipur City Quiz - MindYourLogic",
-      "url": "https://www.mindyourlogic.com/quizzes/geography-quiz/jaipur-1",
-      "snippet": "Explore the vibrant city of Jaipur, known as the \"Pink City\" of India, renowned for its rich cultural heritage, majestic forts, and vibrant …Read more"
-    }
-  ]
+  "sources": []
 }

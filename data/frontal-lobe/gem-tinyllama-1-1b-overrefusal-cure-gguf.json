@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 168,
+  "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1100048384,
   "parameters_human": "1.10B",
@@ -47,7 +47,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-28T03:31:19.949Z",
-  "removal_pattern": "account_gone",
+  "removal_pattern": "short_lived",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

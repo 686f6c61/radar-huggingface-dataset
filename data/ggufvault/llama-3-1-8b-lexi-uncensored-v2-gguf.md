@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Llama-3.1-8B-Lexi-Uncensored-V2-GGUF es la distribucion cuantizada en formato GGUF del modelo Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2, un ajuste conversacional sin censura (uncensored) de Llama 3.1 8B Instruct. El repositorio lo mantiene ggufvault, un publicador especializado en conversiones GGUF de modelos populares, y esta pensado para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Llama-3.1-8B-Lexi-Uncensored-V2-GGUF es la version cuantizada en formato GGUF del modelo Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2, un ajuste fino conversacional sin censura de Llama 3.1 8B de Meta. La publica el usuario ggufvault y esta pensada para despliegue local en entornos basados en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo conserva la arquitectura original de Llama 3.1 8B (LlamaForCausalLM, 8.030.261.312 parametros) y su ventana de contexto de 131.072 tokens. ggufvault ofrece cuantizaciones estaticas K-Quants (Q8_0, Q6_K, Q5_K_M y Q4_K_M) calibradas con un corpus hibrido multi-dominio que combina chat multi-turno, tool calling, razonamiento matematico y codigo. El resultado son ficheros listos para desplegar en hardware de consumo sin necesidad de GPU de datacenter.
+El modelo conserva la arquitectura LlamaForCausalLM de Llama 3.1, con 8.030.261.312 parametros y una ventana de contexto de 131.072 tokens. La cuantizacion se realiza mediante conversion estatica K-Quant con llama.cpp, ofreciendo los niveles Q8_0, Q6_K, Q5_K_M y Q4_K_M, lo que permite ejecutar el modelo en GPU de consumo y en CPU con requisitos de memoria reducidos.
 
-Su relevancia actual reside en que permite ejecutar un modelo de 8B con contexto de 128K en una sola GPU de consumo o incluso en CPU, manteniendo el comportamiento "uncensored" del ajuste original, lo que lo hace atractivo para proyectos de generacion de texto sin filtros de seguridad restrictivos, prototipado local y experimentacion con agentes conversacionales.
+Su relevancia radica en que ofrece una alternativa sin filtros de seguridad para investigacion sobre comportamiento de modelos, generacion creativa sin restricciones y estudios de alineacion, manteniendo el formato de chat Llama 3 y el soporte de tool calling del modelo base.
 
 ## Especificaciones tecnicas
 
@@ -14,88 +14,86 @@ Su relevancia actual reside en que permite ejecutar un modelo de 8B con contexto
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
 | Parametros totales | 8.030.261.312 (8,03 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repo separado |
-| Idiomas soportados | no disponible (heredados de Llama 3.1 8B: principalmente ingles y multilingue limitado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos) |
+| Idiomas soportados | no disponible |
 | Licencia | llama3.1 |
-| Formato de pesos | GGUF (cuantizado), safetensors en el modelo base |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Llama 3.1, con 8.030.261.312 parametros y atencion causal estandar con RoPE y GQA. ggufvault no modifica la arquitectura: aplica conversion a GGUF y cuantizacion estatica K-Quants mediante llama.cpp. El chat template Llama 3 se copia integramente del modelo Orenguteng (4.613 caracteres, compatible con `--jinja`), incluyendo soporte de tool calling en formato JSON y el bloque de entorno ipython.
+El modelo es un transformer decoder-only denso de 8,03 B de parametros con la arquitectura Llama 3.1. No se dispone de informacion detallada sobre el proceso de ajuste fino del modelo base Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 en la informacion proporcionada. El uso de tecnicas de RLHF o DPO no esta documentado en la model card.
 
-La calibracion se realizo con el corpus `bartowski_v6` en su variante "GGUFVault v6 Hybrid" (chat + tool + codigo + CoT), compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parametros de calibracion fueron `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibracion. El modelo base Orenguteng es un ajuste uncensored de Llama 3.1 8B Instruct; no se documenta en la informacion disponible el detalle de los datos de ajuste ni el uso de RLHF o DPO en esa fase.
+La cuantizacion se realizo con llama.cpp mediante conversion estatica K-Quant. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por la mezcla de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). El objetivo declarado es una mezcla estratificada multidominio de chat multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. Los parametros de generacion por defecto del modelo base son `temperature=0.6` y `top_p=0.9`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y otros idiomas heredados de Llama 3.1.
-- Razonamiento y matematicas basicas (el modelo base reporta resultados en GSM8K-derived MATH y BBH, aunque con puntuaciones bajas).
-- Generacion de codigo, particularmente Python, reforzada en parte por el corpus de calibracion.
-- Soporte de tool calling y function calling con formato JSON documentado en el chat template (entorno ipython, formato `{"name": ..., "parameters": ...}`).
-- Capacidad de agentes multi-paso mediante el formato de mensajes Llama 3 y los tokens especiales `<|eom_id|>` para invocaciones de herramientas.
-- Ventana de contexto de 128K tokens, adecuada para documentos largos y conversaciones extensas.
-- Filtros de seguridad reducidos o eliminados respecto al Instruct homonimo (comportamiento uncensored), permitiendo contenido que otros modelos rechazan.
+- Generacion de texto conversacional multi-turno con plantilla de chat Llama 3.
+- Razonamiento y matematicas basicas (el corpus de calibracion incluye GSM8K).
+- Generacion de codigo (corpus de calibracion con instrucciones Python).
+- Soporte de tool calling / function calling segun el formato de Llama 3 (`<|eom_id|>` y JSON de llamada a funcion).
+- Capacidad de agentes multi-paso limitada, heredada del modelo base.
+- Comportamiento sin censura: el ajuste fino elimina los filtros de rechazo tipicos de Llama 3.1.
+- Ventana de contexto muy amplia (128K tokens) para documentos largos y conversaciones extensas.
+- Compatibilidad con librerias y entornos: transformers, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Prototipado local en estaciones de trabajo con GPU de consumo: el modelo Q4_K_M cabe en tarjetas de 6-8 GB de VRAM y corre en Ollama o LM Studio con un `Modelfile`, lo que facilita ciclos rapidos de iteracion sin costes de API.
-- Generacion de ficcion creativa sin restricciones de contenido: para autores que necesitan narrativa cruda, dialogos explicitos o temas sensibles, el ajuste uncensored evita rechazos y preambulos de seguridad.
-- Asistentes tecnicos autoalojados en entornos con requisitos de privacidad: mediante llama.cpp server o Open WebUI, el modelo procesa prompts y documentos sin salir de la infraestructura del usuario.
-- Documentos largos y resumenes: con 131.072 tokens de contexto, se pueden cargar articulos, contratos o libros completos y pedir extraccion estructurada o Q&A sobre ellos.
-- Pipelines de generacion de codigo Python: aprovechando el calibrado con instrucciones de codigo, se puede usar en tareas de autocompletado, refactorizacion y explicacion de snippets con cuantizacion Q5_K_M o Q6_K para preservar calidad.
-- Experimentos de interpretabilidad y red-teaming: investigadores que estudian comportamiento sin censura, alineacion y sesgos encuentran en este modelo una base reproducible para comparar con Llama 3.1 Instruct.
-- Generacion de datos sinteticos para ajuste fino: el modelo puede producir pares instruccion-respuesta variados, incluyendo dominios que otros modelos rechazan, para construir datasets de entrenamiento.
+- **Investigacion sobre alineacion y seguridad**: permite estudiar respuestas sin filtros de rechazo para analizar sesgos, comportamientos y eficacia de tecnicas de moderacion. Adecuado por su caracter de modelo sin censura.
+- **Generacion creativa sin restricciones**: narrativa, guiones y contenido de ficcion que el modelo base rechazaria. La ventana de 128K permite mantener tramas muy extensas.
+- **Asistente conversacional local con contexto largo**: despliegue en Ollama o LM Studio para analizar documentos extensos (hasta 128K tokens) sin enviar datos a la nube.
+- **Prototipado de agentes con tool calling**: el formato Llama 3 con `<|eom_id|>` y JSON de funcion permite integrar herramientas en pipelines propios, aunque sin garantias de fiabilidad en produccion.
+- **Generacion de codigo asistida en entornos locales**: uso en un asistente de codigo en el IDE mediante LM Studio o llama.cpp, aprovechando el corpus de instrucciones Python.
+- **Evaluacion de cuantizaciones**: comparar calidad y latencia entre Q8_0, Q6_K, Q5_K_M y Q4_K_M para seleccionar el compromiso optimo en un entorno de recursos limitados.
+- **Educacion e investigacion academica**: modelo abierto para experimentos de prompting y comparativas con modelos alineados en universidades con GPU modestas.
 
 ## Benchmarks y rendimiento
 
-Los unicos benchmarks publicados corresponden al modelo base Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2, copiados en la model card de la cuantizacion:
+Resultados reportados por el modelo base Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 (copiados de la model card):
 
 | Benchmark | Puntuacion |
-|---|---|
-| IFEval (0-shot, strict accuracy) | 77,92 |
-| BBH (3-shot, normalized accuracy) | 29,69 |
-| MATH Level 5 (4-shot, exact match) | 16,92 |
+|---|---:|
+| IFEval (0-Shot, strict accuracy) | 77,92 |
+| BBH (3-Shot, normalized accuracy) | 29,69 |
+| MATH Lvl 5 (4-Shot, exact match) | 16,92 |
 | GPQA (0-shot, acc_norm) | 4,36 |
 | MuSR (0-shot, acc_norm) | 7,77 |
 | MMLU-PRO (5-shot, accuracy) | 30,90 |
 
-No se han publicado resultados de benchmarks especificos para las cuantizaciones GGUF en la informacion disponible. Las puntuaciones de BBH, MATH Lvl 5, GPQA, MuSR y MMLU-PRO son notablemente bajas en comparacion con Llama 3.1 8B Instruct estandar, lo que sugiere que el ajuste uncensored degrada significativamente las capacidades de razonamiento y conocimiento academico.
+No se han publicado en la informacion disponible resultados de benchmarks especificos de las cuantizaciones GGUF frente al modelo en precision completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos): Q8_0 aproximadamente 8,5 GB; Q6_K alrededor de 6,6 GB; Q5_K_M alrededor de 5,7 GB; Q4_K_M alrededor de 4,9 GB. A esto se suma KV cache que crece con el contexto: 128K tokens en un modelo 8B con GQA requiere entre 8 y 16 GB adicionales segun la cuantizacion del KV cache.
-- GPU recomendadas: A100 40/80 GB o H100 para explotar los 128K de contexto completos; RTX 4090 (24 GB) permite contextos de 32K-64K con Q8_0; RTX 4080/4070 (12-16 GB) manejan Q4_K_M con contexto moderado.
-- Cabe en GPU de consumo: si, con Q4_K_M en tarjetas de 6-8 GB para contextos cortos (2K-4K); en 12 GB y superiores se puede ampliar el contexto.
-- Opciones de despliegue: llama.cpp (binario `llama-cli`, `llama-server`), Ollama (importando el GGUF con Modelfile), LM Studio, Jan, Open WebUI y Text Generation WebUI (oobabooga). Tambien es posible usar llama-cpp-python o llama-cpp-2 (Rust).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En GPU de consumo los modelos 8B Q4_K_M suelen alcanzar decenas de tokens por segundo, pero no se documentan cifras concretas para este repo.
+- **VRAM estimada para inferencia** (sin contar overhead de KV cache): Q8_0 alrededor de 8,5-9 GB; Q6_K alrededor de 7 GB; Q5_K_M alrededor de 6 GB; Q4_K_M alrededor de 5 GB. La KV cache crece con la longitud de contexto; a 128K tokens puede ser de varios GB adicionales.
+- **GPU recomendadas**: RTX 4090, RTX 3090, A100 o H100 para mayor throughput. Con Q4_K_M cabe en GPUs de 8 GB; con Q8_0 requiere al menos 12 GB.
+- **Consumer GPU**: cabe en RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) y, en Q4_K_M, en GPUs de 8-10 GB como RTX 4070 o RTX 3080.
+- **Despliegue**: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. vLLM y TGI no estan mencionados explicitamente como compatibles con GGUF en la informacion (vLLM requiere normalmente safetensors).
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-GGUF | 8,03 B | 131.072 | llama3.1 | GGUF, 1.667 descargas | Cuantizado, uncensored, IFEval 77,92 |
-| Meta-Llama-3.1-8B-Instruct | 8,03 B | 131.072 | llama3.1 | safetensors y GGUF de terceros | Version oficial con alineacion de seguridad; no uncensored |
-| Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 | 8,03 B | 131.072 | llama3.1 | safetensors (modelo base) | Mismo comportamiento, sin cuantizar; requiere VRAM completa en BF16 (~16 GB) |
-| Llama-3.1-8B-Lexi-Uncensored-V2-i1-GGUF (ggufvault) | 8,03 B | 131.072 | llama3.1 | GGUF con iQuants (IQ4_NL, IQ4_XS, IQ3_M) | Variante con cuantizacion iMatrix para contextos mas agresivos de memoria |
-
-No se dispone de comparativas con modelos de la misma categoria uncensored (por ejemplo, Dolphin o WizardLM) en la informacion proporcionada.
+| ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-GGUF | 8,03 B | 128K | llama3.1 | GGUF | Cuantizado K-Quant, sin censura |
+| Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2 | 8,03 B | 128K | llama3.1 | safetensors | Modelo base original |
+| ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-i1-GGUF | 8,03 B | 128K | llama3.1 | GGUF | iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, ...) |
+| Meta-Llama-3.1-8B-Instruct | 8,03 B | 128K | llama3.1 | safetensors | Modelo oficial alineado de Meta |
 
 ## Limitaciones y advertencias
 
-- Al ser un ajuste uncensored, el modelo puede generar contenido ofensivo, violento, sexual o ilegal segun la jurisdiccion; no es adecuado para productos orientados al consumidor sin moderacion adicional.
-- Rendimiento en razonamiento bajo y alucinacion alta: los benchmarks del modelo base muestran puntuaciones muy inferiores a Llama 3.1 8B Instruct en GPQA (4,36), MuSR (7,77) y MMLU-PRO (30,90), lo que aumenta el riesgo de respuestas incorrectas en tareas factuales.
-- Contexto: aunque la ventana es de 131.072 tokens, la calidad decae significativamente por encima de decenas de miles de tokens, especialmente con cuantizaciones agresivas (Q4_K_M).
-- Idiomas: los datos de idiomas no estan disponibles en la metadata del Hub; el modelo base esta optimizado principalmente para ingles. El uso prolongado en castellano puede presentar deriva idiomatica.
-- Licencia llama3.1: uso comercial permitido bajo la Llama 3.1 Community License, pero existen restricciones (por ejemplo, para empresas con mas de 700 millones de usuarios mensuales, notificacion de uso y atribucion en marcas derivadas). Es necesario revisar la licencia completa antes de produccion.
-- Cuantizacion reduce calidad: los benchmarks mostrados son del modelo base BF16, no de los ficheros GGUF; Q4_K_M y Q5_K_M introducen degradacion adicional medible en tareas sensibles.
-- Compatibilidad: el chat template requiere LLM con soporte `--jinja` en llama.cpp para ejecutar correctamente el tool calling; un parser antiguo puede romper el formato.
-- El repositorio esta orientado a text-generation; no se documentan capacidades multimodales (vision, audio) ni thinking mode explicito.
+- **Modelo sin censura**: el ajuste fino elimina filtros de rechazo; es responsabilidad del operador aplicar moderacion si el despliegue es publico.
+- **Riesgo de alucinacion**: como cualquier modelo de 8 B, puede generar contenido factualmente incorrecto; los benchmarks muestran un rendimiento bajo en tareas de razonamiento y conocimiento (MMLU-PRO 30,9; GPQA 4,36).
+- **Idiomas**: la informacion disponible no especifica los idiomas soportados; se presume predominantemente ingles, con rendimiento incierto en castellano y otras lenguas.
+- **Cuantizacion**: las versiones Q4_K_M y Q5_K_M introducen perdida de precision frente al modelo original; no hay benchmarks comparativos publicados.
+- **Licencia llama3.1**: requiere cumplir la politica de uso aceptable de Meta; es necesario revisar las restricciones para uso comercial.
+- **Contexto de 128K**: el rendimiento efectivo en contextos muy largos puede degradarse; la KV cache incrementa significativamente el uso de memoria.
+- **Tool calling**: aunque el formato esta soportado, la fiabilidad en flujos agenticos multi-paso de un modelo de 8 B sin postentrenamiento especifico es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-GGUF
 - Modelo base: https://huggingface.co/Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2
-- Repo iQuants: https://huggingface.co/ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-i1-GGUF
-- Perfil del publicador: https://huggingface.co/ggufvault
-- llama.cpp (proyecto de cuantizacion): https://github.com/ggml-org/llama.cpp
+- Variante iMatrix iQuants: https://huggingface.co/ggufvault/Llama-3.1-8B-Lexi-Uncensored-V2-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

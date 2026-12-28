@@ -2,96 +2,106 @@
 
 ## Resumen
 
-`strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage` es una version compacta y cuantizada en ONNX del modelo de reconocimiento de formulas matematicas Pix2Text MFR 1.5, originalmente entrenado y publicado por BreezeDeus. Su proposito es convertir imagenes de ecuaciones y expresiones matematicas en codigo LaTeX, un paso critico en pipelines de digitalizacion de documentos cientificos, libros de texto y apuntes manuscritos. El modelo mantiene la arquitectura vision-encoder-decoder del original, pero el encoder se almacena en FP16 (43,91 MB frente a los 87,51 MB del FP32) y el decoder conserva la cache de inferencia en ONNX Runtime.
+`strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage` es una exportación optimizada del modelo Pix2Text MFR 1.5 de BreezeDeus, un vision-encoder-decoder especializado en reconocimiento de fórmulas matemáticas (Math Formula Recognition, MFR): convierte imágenes de ecuaciones en LaTeX. El modelo original fue entrenado y publicado por BreezeDeus; esta variante ha sido exportada a ONNX con caché de decodificador activada y almacenamiento en FP16 por Strange Lab.
 
-La relevancia de esta variante es practica: reduce el tamano de descarga un 36,4% (de 119,83 MB a 76,22 MB) manteniendo resultados identicos al modelo FP32 con cache en las pruebas del autor. En cuatro paginas de PDF, 94 cadenas LaTeX coincidieron exactamente, y el tiempo medio por pagina en CPU Apple M4 fue de 9,26 s frente a 9,49 s del FP32. Esta pensado para ejecucion en CPU con ONNX Runtime, lo que facilita su despliegue en entornos sin GPU y en navegador (via Deriv).
+El objetivo de esta versión es reducir el peso de descarga y el coste de inferencia en CPU manteniendo la salida idéntica. El paquete pasa de 119,83 MB (FP32 con caché) a 76,22 MB, una reducción del 36,4 %, gracias a convertir el encoder de 87,51 MB a 43,91 MB en FP16; el decoder cacheado permanece byte a byte idéntico. El encoder se ejecuta en FP32 durante la inferencia.
 
-## Especificaciones tecnicas
+Es relevante ahora porque permite desplegar OCR de fórmulas fuera de GPU, incluido en el navegador: el scratchpad de Deriv (sagbdev.github.io/deriv/simple) descarga automáticamente este compacto para reconocer ecuaciones. La licencia MIT y el formato ONNX lo hacen directamente integrable en pipelines locales y aplicaciones web.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (transformer) exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-encoder-decoder (transformers, pipeline image-to-text); exportación ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 en almacenamiento del encoder; decoder en cache ONNX; ejecucion del encoder en FP32 |
-| Idiomas soportados | no disponible (orientado a notacion matematica y LaTeX) |
+| Tipos de cuantización | FP16 para almacenamiento de pesos del encoder (ejecución del encoder en FP32); decoder cacheado sin cambios respecto a la versión FP32 |
+| Idiomas soportados | no disponible (salida en LaTeX, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (con cache de decoder y almacenamiento FP16) |
+| Formato de pesos | ONNX (con caché de KV en el decoder); tamaño del repo 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Pix2Text MFR 1.5 de BreezeDeus: un vision-encoder-decoder disenado para image-to-text aplicado a reconocimiento de formulas matematicas (MFR, math formula recognition). El encoder procesa la imagen de la ecuacion y el decoder autoregresivo genera la secuencia LaTeX correspondiente. Strange Lab realizo la exportacion a ONNX con cache de inferencia (kv-cache) y convirtio los pesos del encoder a FP16 para almacenamiento, manteniendo el decoder byte-identico respecto a su variante `pix2text-mfr-1.5-onnx-cache`. En tiempo de ejecucion, el encoder opera en FP32.
+El modelo base es Pix2Text MFR 1.5 de BreezeDeus, un vision-encoder-decoder orientado a math formula recognition: recibe una imagen (recorte de ecuación o página) y genera la cadena LaTeX correspondiente. Strange Lab tomó el modelo base, exportó la inferencia con caché del decodificador (KV cache) a ONNX y reconvirtió los pesos del encoder a FP16 solo para almacenamiento; el encoder se ejecuta en FP32 en tiempo de inferencia. El decoder cacheado se mantiene byte a byte idéntico a la versión FP32 de referencia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de RLHF o DPO en el modelo base. El autor original, BreezeDeus, entreno y publico el modelo; Strange Lab unicamente realizo la exportacion, cache y conversion de pesos para almacenamiento optimizado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; estos datos corresponden al modelo base y no aparecen en la información disponible. La innovación práctica de esta exportación es la combinación de caché de decodificador, ejecución ONNX Runtime en CPU (`CPUExecutionProvider`) y compresión FP16 del encoder, que reduce el tamaño sin alterar las salidas verificadas.
 
 ## Capacidades
 
-- Reconocimiento de formulas matematicas en imagenes y conversion a LaTeX.
-- Procesamiento de recortes de ecuaciones individuales y de paginas completas de PDF dentro del flujo de Pix2Text.
-- Ejecucion en CPU mediante ONNX Runtime con cache de decoder habilitada.
-- Integracion en navegador (demo de Deriv) y en pipelines Python con la libreria Pix2Text 1.1.7.
-- Soporte de salida en Markdown y extraccion de assets cuando se usa el flujo completo de Pix2Text.
-- No se documentan capacidades de tool calling, agentes, vision general fuera de formulas ni modo de razonamiento extendido.
+- Reconocimiento de fórmulas matemáticas en imagen y conversión a LaTeX (formula OCR / math OCR).
+- Procesamiento de recortes de ecuaciones individuales (`LatexOCR.recognize`) y de páginas completas dentro del flujo de Pix2Text.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Soporte de caché de KV en el decoder (`use_cache`) para acelerar la generación.
+- Integración en el pipeline image-to-text de `transformers` y en la librería Pix2Text 1.1.7.
+- Uso en navegador: el scratchpad de Deriv carga el modelo automáticamente para reconocer ecuaciones (conversión local en el cliente).
+- No se han documentado capacidades de tool calling, agentes, visión general (más allá de OCR de fórmulas), audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalizacion de articulos cientificos: convertir ecuaciones de PDFs a LaTeX para reconstruir documentos en editores como Overleaf o generar HTML/Markdown con MathJax, aprovechando que el modelo procesa paginas completas en unos 9 s por pagina en CPU.
-- Extraccion de formulas de libros de texto escaneados: integrar el modelo en un pipeline de OCR de pagina completa (Pix2Text) para obtener LaTeX junto con el texto circundante y los assets extraidos.
-- Conversion de apuntes manuscritos de matematicas: reconocer recortes de formulas tomadas con camara o escaneadas y devolver LaTeX reutilizable en cuadernos digitales.
-- Generacion de bancos de ejercicios y contenido educativo: procesar lotes de imagenes de ecuaciones para poblar bases de datos de problemas en formato LaTeX.
-- OCR en navegador sin servidor: usar la demo de Deriv o integrar el modelo via ONNX Runtime Web para convertir formulas directamente en el cliente, sin enviar imagenes a un backend.
-- Pipelines de publicacion academica: automatizar la conversion de preprints y tesis escaneadas a LaTeX editable dentro de flujos de CI o scripts de procesamiento por lotes.
-- Indexacion y busqueda de contenido matematico: extraer LaTeX de figuras y ecuaciones para habilitar busqueda semantica o indexacion en repositorios documentales.
+- Digitalización de apuntes y libros de matemáticas: pasar páginas escaneadas por el flujo completo de Pix2Text con este paquete como modelo de fórmulas, obteniendo Markdown con LaTeX a partir de PDFs e imágenes.
+- Generación de LaTeX en editores y cuadernos web: el scratchpad de Deriv lo usa para convertir un recorte de ecuación en LaTeX copiable sin servicio servidor, gracias a que el paquete de 76,22 MB se descarga y ejecuta en CPU en el navegador.
+- Pipelines de publicación científica: extraer ecuaciones de artículos en PDF y volcarlas a LaTeX/Markdown para bases de datos o preprints, aprovechando la licencia MIT para uso comercial.
+- Sistemas de estudio y evaluación automática: en una app educativa, el alumno sube una foto de su desarrollo matemático y el modelo extrae las expresiones en LaTeX para compararlas con la solución.
+- Despliegue en entornos sin GPU: servidores modestos, portátiles o dispositivos con Apple M4 pueden ejecutar la inferencia con ONNX Runtime y `CPUExecutionProvider`; las mediciones del autor dan 9,26 s medianos por página en caliente.
+- Preprocesado para modelos de razonamiento matemático: convertir ecuaciones de imágenes en texto LaTeX limpio antes de pasarlas a un LLM que resuelva el problema, reduciendo errores de transcripción.
+- Archivado e indexación de documentación técnica: extraer fórmulas de manuales en PDF hacia formatos estructurados para búsqueda posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Strange Lab) en `model-index`, medidos con Pix2Text 1.1.7 sobre CPU Apple M4, comparando cuatro paginas de PDF frente al modelo FP32 con cache:
+Datos declarados por el autor (Strange Lab, Pix2Text 1.1.7 sobre CPU Apple M4, cuatro páginas PDF comparadas con la versión FP32 cacheada; métricas marcadas como no verificadas en el model-index):
 
-| Metrica | Valor |
-|---|---|
-| Tamano de archivos del modelo (MB) | 76,22 |
-| Tamano de archivos del modelo FP32 de referencia (MB) | 119,83 |
-| Cadenas de formula que coinciden con FP32 cacheado | 94 de 94 |
-| Mediana de tiempo de procesamiento en caliente por pagina (s) | 9,26 |
-| Mediana de tiempo de procesamiento en caliente por pagina, FP32 (s) | 9,49 |
+| Métrica | Valor |
+|---|---:|
+| Tamaño de ficheros del modelo | 76,22 MB |
+| Tamaño de ficheros del modelo FP32 cacheado (referencia) | 119,83 MB |
+| Reducción de descarga | 36,4 % |
+| Cadenas LaTeX idénticas a FP32 cacheado | 94 de 94 |
+| Tiempo mediano de proceso en caliente por página | 9,26 s |
+| Tiempo mediano de proceso en caliente por página (referencia FP32) | 9,49 s |
+| Tamaño del encoder (FP16) | 43,91 MB (frente a 87,51 MB en FP32) |
 
-El autor indica ademas que ambos paquetes devolvieron LaTeX identico en 32 recortes de UniMER-Test y 12 ejemplos de Pix2Text. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Además, el autor indica salidas LaTeX idénticas en 12 ejemplos de Pix2Text y 32 recortes de UniMER-Test seleccionados por hash. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las pruebas miden acuerdo con la versión FP32 cacheada, no precisión absoluta frente a ground truth.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo esta disenado para ejecucion en CPU con ONNX Runtime.
-- GPU recomendadas: no se documentan; el caso de uso principal es CPU (probado en Apple M4).
-- Cabe en consumer GPU: previsiblemente si, dado el tamano de 76,22 MB en disco, aunque no se han medido comportamientos en GPU.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), libreria Pix2Text 1.1.7, y navegador via Deriv (ONNX Runtime Web). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: mediana de 9,26 s por pagina en caliente en CPU Apple M4 para el flujo de pagina completa de PDF; no se reportan cifras de throughput por imagen individual ni en GPU.
+- Tamaño de ficheros: 76,22 MB (encoder FP16 de 43,91 MB + decoder cacheado); el repositorio ocupa 0,1 GB.
+- VRAM/RAM: no se ha medido el uso de memoria en ejecución; por tamaño de pesos es compatible con CPU y con GPUs de consumo básicas, pero el autor indica que el consumo de memoria y el comportamiento en GPU no están medidos.
+- GPUs recomendadas: no disponible (la validación del autor es en CPU Apple M4); el ejecutor ONNX está configurado con `CPUExecutionProvider`.
+- Cabe en cualquier equipo sin GPU: el caso medido es un Apple M4 en CPU.
+- Opciones de despliegue: ONNX Runtime (incluido, ejecución en CPU o navegador), librería Pix2Text 1.1.7 con ONNX Runtime 1.32.0, y `transformers` como librería declarada. No se documentan vLLM, llama.cpp ni TGI (no aplica: es un modelo OCR vision-encoder-decoder).
+- Latencia: 9,26 s medianos por página en caliente en el test de cuatro páginas PDF en M4 CPU (9,49 s para la versión FP32); no se han publicado throughput ni latencias para otros documentos o hardware.
+- Entorno probado: Python 3.12, pix2text 1.1.7, cnstd 1.2.7.1, cnocr 2.3.2.3, torch 2.7.1, torchvision 0.22.1, transformers 4.52.3, optimum 1.27.0, onnxruntime 1.32.0, huggingface-hub 0.36.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage` | no disponible | no disponible | 94/94 cadenas LaTeX identicas a FP32; 9,26 s/pagina en M4 CPU | MIT | Hugging Face |
-| `breezedeus/pix2text-mfr-1.5` (modelo base) | no disponible | no disponible | no disponible en la informacion proporcionada | MIT | Hugging Face |
-| `strangelab/pix2text-mfr-1.5-onnx-cache` (FP32 con cache) | no disponible | no disponible | 119,83 MB; 9,49 s/pagina en M4 CPU | MIT | Hugging Face |
+| Modelo | Tamaño de ficheros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Este paquete (`pix2text-mfr-1.5-onnx-cache-fp16-storage`) | 76,22 MB | no disponible | 94/94 cadenas LaTeX idénticas a FP32; 9,26 s/página (M4 CPU) | MIT | Hugging Face; descarga automática en Deriv |
+| `strangelab/pix2text-mfr-1.5-onnx-cache` (FP32 cacheado) | 119,83 MB | no disponible | Referencia; 9,49 s/página (M4 CPU) | MIT | Hugging Face |
+| `breezedeus/pix2text-mfr-1.5` (modelo base, autor original) | no disponible | no disponible | no disponible | MIT (según el paquete derivado) | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de reconocimiento de formulas matematicas (por ejemplo, variantes de LaTeX-OCR o Nougat) en la informacion proporcionada.
+No se dispone de datos de benchmark de alternativas de la misma categoría (otras librerías de OCR de fórmulas) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las pruebas del autor miden unicamente acuerdo con el paquete FP32 cacheado; no se ha medido la precision absoluta frente a ground truth en documentos externos.
-- El consumo de memoria en tiempo de ejecucion, el comportamiento en GPU y la precision en otros documentos permanecen sin medir segun la propia model card.
-- La demo de Deriv devolvio sintaxis de matriz con binomios en lugar de estructura matricial correcta en el ejemplo del determinante; conviene revisar la estructura de matrices antes de reutilizar el LaTeX.
-- El ejemplo de la integral gaussiana devolvio comandos de espaciado extra; el LaTeX generado puede requerir limpieza.
-- No se documentan sesgos conocidos ni cobertura multilingue; el modelo esta orientado a notacion matematica.
-- Licencia MIT, sin restricciones documentadas para uso comercial, pero se recomienda verificar los terminos del modelo base de BreezeDeus.
-- La dependencia de ONNX Runtime y de versiones concretas de Pix2Text (1.1.7) y librerias asociadas puede complicar la integracion en entornos con versiones distintas.
+- Las pruebas del autor miden acuerdo con la versión FP32 cacheada, no precisión absoluta: no valida la corrección de las fórmulas frente a un ground truth general.
+- El uso de memoria en ejecución, el comportamiento en GPU y la precisión en otros documentos no han sido medidos.
+- La model card advierte de errores en estructuras complejas: en el ejemplo del determinante, el resultado fue correcto pero usó sintaxis de binomio para la matriz; se recomienda revisar la estructura de matrices antes de reutilizar el LaTeX.
+- En el ejemplo de la gaussiana se añadieron comandos de espaciado extra a la salida.
+- Sesgos conocidos: no disponibles en la información proporcionada (no es un modelo generativo de lenguaje abierto; es OCR).
+- Riesgo de alucinación / error de transcripción: el modelo puede producir LaTeX incorrecto en fórmulas complejas; requiere validación posterior en producción.
+- Idiomas: la salida es LaTeX y el modelo no está documentado con capacidades multilingües de texto natural.
+- Licencia MIT heredada del modelo base: permite uso comercial, pero el usuario debe conservar el aviso de licencia.
+- No es un sustituto de un LLM: no hace tool calling, razonamiento de múltiples pasos ni textos generales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage
 - Modelo base: https://huggingface.co/breezedeus/pix2text-mfr-1.5/tree/1cef9f0bdcd6a4c63df7de1311fb0894593340cc
-- Variante FP32 con cache: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache
-- README con mediciones y limitaciones: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage/blob/83d989fa42628bc104e889d370ca13a07de47379/README.md
-- Demo en navegador (Deriv): https://sagbdev.github.io/deriv/simple
-- Repositorio Pix2Text: https://github.com/breezedeus/Pix2Text
+- Versión FP32 cacheada: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache
+- Mediciones y limitaciones de Strange Lab: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage/blob/83d989fa42628bc104e889d370ca13a07de47379/README.md
+- Licencia: https://huggingface.co/strangelab/pix2text-mfr-1.5-onnx-cache-fp16-storage/blob/badfdf117a8029f7ba64331b5a6918ab583eb0fc/LICENSE
+- Demo (scratchpad de Deriv): https://sagbdev.github.io/deriv/simple
 - Dataset UniMER-Test: https://huggingface.co/datasets/wanderkid/UniMER_Dataset/tree/2343ddd963290469da36ca83e3a56c66e068add9
+- Repositorio Pix2Text: https://github.com/breezedeus/Pix2Text

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-computer-architecture` es un modelo especializado en arquitectura de computadores, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir de SmolLM3-3B-Base de Hugging Face TB, al que se incorpora un adaptador especializado fusionado y se cuantiza a GGUF Q4_K_M (unos 1,9 GB), según indica su model card.
+Computer Architecture Specialist es una cuantizacion GGUF Q4_K_M de SmolLM3-3B-Base de Hugging Face, afinada como asistente especializado en arquitectura de computadores por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). El modelo pesa aproximadamente 1,9 GB y esta disenado para responder preguntas tecnicas sobre familias de conjuntos de instrucciones, riesgos de pipeline, ejecucion superescalar, prediccion de saltos, jerarquias de cache y memoria virtual.
 
-El objetivo es ofrecer respuestas concretas sobre jerarquías de caché y coherencia, segmentación de pipelines y peligros (hazards), ejecución superescalar fuera de orden, predicción de saltos, memoria virtual y TLBs, ancho de banda y latencia de memoria, SIMD, nociones básicas de GPU e interconexiones. La propuesta es deliberadamente local y offline: se ejecuta en CPU con llama.cpp u Ollama, sin nube ni cuenta, por lo que encaja en estudio, repaso de asignaturas y preparación de entrevistas.
+Su relevancia practica reside en la combinacion de tres factores: un tamano de 3.075.098.624 parametros que cabe en hardware convencional, una licencia Apache-2.0 permisiva y una ejecucion completamente offline con llama.cpp u Ollama, sin dependencia de la nube ni de inicio de sesion. El autor presenta el modelo como una version gratuita de demostracion, diferenciada de sus kits de pago "Pro" que incorporan un especialista de mayor tamano y bibliografia de referencia consultable.
 
-Su relevancia es limitada pero clara: es un ejemplo de fine-tuning pequeño y verificable (6.000 pares de entrenamiento, examen sellado con mejora de F1) que demuestra cómo un modelo de 3B puede especializarse en un dominio técnico concreto a coste mínimo de despliegue. No es un modelo de propósito general ni competitivo en benchmarks abiertos.
+La model card documenta el proceso de ajuste con datos propios: 6.000 pares de preguntas y respuestas de entrenamiento mas 320 de validacion, 750 pasos, funcion de perdida final de 0,316, y una mejora medida de F1 (0,2394 a 0,3395 en un examen sintetico de 160 preguntas). El idioma declarado es exclusivamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo Llama (heredada de SmolLM3-3B-Base), adaptador especializado fusionado, cuantización GGUF |
-| Parametros totales | 3.075.098.624 (3,08B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (base SmolLM3-3B-Base con adaptador especialista fusionado y cuantizado a GGUF) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF; segun el aviso de entrenamiento, no se listan otras cuantizaciones en el repo) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de 1,9 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B-Base, un transformer denso de 3.075.098.624 parámetros, y añade un adaptador de especialización en arquitectura de computadores que se fusiona en el modelo base antes de cuantizar a GGUF Q4_K_M. La librería declarada es `gguf` y la etiqueta de relación con el modelo base es `quantized`.
+El modelo deriva de HuggingFaceTB/SmolLM3-3B-Base, un transformer de 3.075.098.624 parametros, sobre el que el autor fusiona un adaptador especialista en arquitectura de computadores y posteriormente aplica una cuantizacion Q4_K_M en formato GGUF para llama.cpp. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, atencion, ventana de contexto), por lo que esos datos figuran como no disponibles.
 
-El aviso de entrenamiento registra 6.000 pares de preguntas y respuestas de entrenamiento y 320 de validación, 750/750 pasos y una pérdida final de entrenamiento de 0,316. El autor indica que el entrenamiento completó un examen sellado de 160 preguntas de arquitectura de computadores, con una mejora de F1 sobre conjuntos de tokens de 0,2394 (base) a 0,3395 (ajustado), un delta de +0,1001, frente a un umbral establecido de +0,05. El propio autor advierte que la mejora demuestra aprendizaje en esa distribución sintética, no dominio real de la materia, y que no hubo fuga literal (0/0) y la similitud Jaccard máxima de 4-gramas de prompt fue 0,12. No se detalla la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo sobre 6.000 pares de preguntas y respuestas sinteticos y variados —el autor especifica que no son drills con plantilla— mas 320 pares de validacion, durante 750 pasos, con una funcion de perdida final de 0,316. El autor publica una verificacion de filtracion: Jaccard maximo de 4-gramas de prompt de 0,12 y fuga literal 0/0. La evaluacion se hizo con un examen "sellado" de 160 preguntas creado y congelado antes del entrenamiento: F1 de conjunto de tokens paso de 0,2394 en la base a 0,3395 en el modelo ajustado (delta +0,1001, con umbral exigido de +0,05), marcado como PASS. El propio autor advierte que ese delta demuestra aprendizaje sobre su distribucion sintetica, no dominio real de la materia.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre temas de arquitectura de computadores: jerarquías de caché y coherencia, segmentación y hazards, ejecución superescalar y fuera de orden, predicción de saltos, memoria virtual y TLBs, ancho de banda y latencia de memoria, SIMD e introducción a GPU.
-- Explicación didáctica, comparación entre alternativas de diseño y resolución de ejemplos guiados (según la model card).
-- Generación de preguntas tipo examen o repaso (función de "study partner" descrita por el autor).
-- Ejecución offline en CPU con llama.cpp u Ollama mediante formato de prompt `### Instruction:` / `### Response:`.
-- Compatible con endpoints (etiqueta `endpoints_compatible`) y con el pipeline `text-generation`.
-- No se documentan capacidades de tool calling, function calling, agentes, multimodalidad, audio ni modo de razonamiento explícito (etiquetas think).
+- Generacion de texto tecnica en ingles sobre arquitectura de computadores.
+- Explicacion de jerarquias de cache, localidad y ancho de banda de memoria.
+- Razonamiento sobre riesgo de pipeline, adelantamiento (forwarding) y paradas (stalls).
+- Comparacion de disenos de CPU: ejecucion superescalar fuera de orden frente a pipelines en orden.
+- Descripcion de familias de conjuntos de instrucciones y memoria virtual.
+- Formulacion de ejemplos resueltos y preguntas tipo test para estudio.
+- No se declara soporte de tool calling, function calling ni uso de agentes.
+- No se declara modo de razonamiento explicito ni soporte multimodal (vision o audio).
+- No se declara capacidad multilingue: el unico idioma etiquetado es ingles.
 
 ## Casos de uso
 
-- Repaso académico de asignaturas de arquitectura de computadores: el modelo puede explicar un concepto (por ejemplo, coherencia de caché MESI) y comparar opciones; su formato didáctico y su tamaño permiten ejecutarlo sin nube en un portátil.
-- Preparación de entrevistas técnicas y oposiciones: generar preguntas de examen sobre pipelining, predicción de saltos o jerarquía de memoria, y comprobar la calidad de las propias respuestas antes de la prueba.
-- Estudio sin conexión en contextos sin red: al ejecutarse en CPU con llama.cpp u Ollama, sirve en avión, aula sin Wi-Fi o campo, con una sola descarga de 1,9 GB.
-- Primer borrador de preguntas técnicas para una reunión con un ingeniero de sistemas: obtener formulaciones concretas sobre memoria virtual, TLBs o interconexiones antes de una consulta con un especialista.
-- Material complementario de docencia en asignaturas de sistemas: generar ejemplos resueltos y comparativas conceptuales (por ejemplo, superescalar fuera de orden frente a pipe in-order) como punto de partida para apuntes.
-- Evaluación de pedagogía de modelos pequeños especializados: investigadores pueden replicar el protocolo de examen sellado del autor (160 preguntas, F1 sobre tokens) para medir el efecto de la especialización en dominios concretos.
-- Asistente de búsqueda y aclaración de terminología: obtener una definición inicial de SIMD, TLB o interconexión antes de acudir a especificaciones primarias.
+- Estudio universitario y preparacion de examenes: el modelo puede generar explicaciones y preguntas tipo test sobre caches, pipelines y memoria virtual en ingles, con un formato de prompt sencillo (`### Instruction:` / `### Response:`), lo que lo hace util en sesiones de repaso sin conexion.
+- Diagnostico preliminar de rendimiento en codigo: sirve para plantear por que un bucle o una estructura de datos presenta comportamiento pobre en un procesador concreto (localidad, falsos compartidos, ancho de banda), aunque cualquier conclusion debe verificarse con perfiles reales.
+- Preparacion de entrevistas tecnicas de sistemas: permite formular y responder preguntas clasicas de arquitectura de computadores, y el usuario puede pedir comparaciones entre opciones (superescalar frente a en orden) para articular respuestas.
+- Uso en entornos sin conectividad: al ejecutarse offline con llama.cpp u Ollama, es util en vuelos, trabajo de campo o entornos aislados donde no hay acceso a API en la nube ni inicio de sesion.
+- Prototipado de asistentes especializados en documentacion tecnica: el proyecto demuestra un patron reproducible (base de 3B + adaptador de dominio + cuantizacion Q4_K_M) que se puede replicar para otros dominios con hardware modesto.
+- Generacion de borradores de preguntas para ingenieros de sistemas: el modelo puede ayudar a redactar preguntas tecnicas concretas que luego se revisan contra hojas de datos o libros de referencia.
+- Evaluacion comparativa de modelos pequenos en tareas de dominio: por su licencia Apache-2.0 y su tamano reducido, sirve como referencia en estudios sobre el efecto de un ajuste especializado sobre una base de 3B y la perdida de precision asociada a la cuantizacion Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de evaluación es el examen sellado del propio autor:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion publicado por el autor es propio y sintetico:
 
-| Evaluación | Base | Ajustado | Delta |
+| Evaluacion | Base SmolLM3-3B-Base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Examen sellado de arquitectura de computadores (160 preguntas), F1 sobre conjuntos de tokens | 0,2394 | 0,3395 | +0,1001 (umbral +0,05) |
+| F1 de conjunto de tokens, examen de arquitectura de computadores (160 preguntas) | 0,2394 | 0,3395 | +0,1001 |
 
-El autor indica que la mejora corresponde a la distribución sintética de entrenamiento y no a dominio real de la materia.
+El autor indica que el umbral de aceptacion era un delta mayor o igual a +0,05 y que la prueba fue sellada antes del entrenamiento.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: Q4_K_M de unos 1,9 GB en el repositorio; parámetros completos de 3,08B, lo que sitúa la carga en memoria típicamente en 2-3 GB incluyendo buffers de contexto en ggml/llama.cpp.
-- Cabe holgadamente en GPU de consumo (RTX 3060, RTX 4060, RTX 4070, RTX 4090) y en portátiles con GPU integrada o incluso solo CPU, según el propio diseño del modelo (etiqueta `cpu` y ejecución offline descrita).
-- GPUs de数据中心 como A100, H100 o L40S son innecesarias para este tamaño; podrían ejecutarlo, pero no es su objetivo.
-- Despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-computer-architecture`) y cualquier runner compatible con GGUF; también vLLM o TGI si se dispone de un GGUF convertible, aunque el formato publicado es GGUF.
-- Latencia y throughput: no disponibles. El autor usa `-n 256 --temp 0.7` como parámetros orientativos, sin medir velocidad.
+- Modelo en Q4_K_M de aproximadamente 1,9 GB en disco; la VRAM o RAM necesaria para inferencia ronda esa misma cifra, aunque no se proporciona una estimacion oficial de memoria de trabajo.
+- Tamano apto para GPU de consumo: la model card esta orientada explicitamente a CPU y hardware convencional; no se publican requisitos minimos de GPU.
+- No se recomiendan GPU concretas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-computer-architecture`) y cualquier runner compatible con GGUF; el tag `endpoints_compatible` figura en los metadatos del Hub.
+- Formato de prompt documentado: `### Instruction:\n<pregunta>\n\n### Response:\n`, con parametros de ejemplo `-n 256 --temp 0.7`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialidad | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-computer-architecture | 3,08B | no disponible | Apache-2.0 | Arquitectura de computadores (en) | GGUF, Ollama, HF |
-| HuggingFaceTB/SmolLM3-3B-Base | 3,08B | no disponible | Apache-2.0 | Propósito general, base sin instrucciones | HF |
-| SmolLM3-3B (versión entrenada con instrucciones) | 3,08B | no disponible | Apache-2.0 | Propósito general | HF |
-| Qwen2.5-3B-Instruct | 3,1B (aprox., no confirmado aquí) | no disponible | Apache-2.0 | Propósito general multilingüe | HF |
+| Computer Architecture Specialist (este modelo) | 3.075.098.624 | no disponible | Apache-2.0 | GGUF Q4_K_M | Especialista en arquitectura de computadores, solo ingles, ajuste con 6.000 pares sinteticos |
+| HuggingFaceTB/SmolLM3-3B-Base | 3B (mismo base exacto) | no disponible en la informacion | no disponible en la informacion | safetensors (base) | Modelo base sin ajuste; F1 de 0,2394 en el examen del autor frente a 0,3395 del ajustado |
+| Otros modelos de 3B ajustados en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa directa con otras alternativas especializadas en arquitectura de computadores no está disponible en la información proporcionada. Frente a modelos de 3B generalistas, la ventaja declarada es el ajuste a un dominio concreto y el empaquetado GGUF listo para CPU/Ollama; la desventaja es que el dominio de evaluación es sintético y el idioma es solo inglés.
+La comparacion mas solida disponible es frente al propio base SmolLM3-3B-Base, cuyo resultado en el examen aplicarado por el autor es de 0,2394 frente a 0,3395, con la advertencia del autor de que se trata de una distribucion sintetica propia.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es un "small demo model" que puede ser fluido e incorrecto; recomienda verificar cualquier afirmación crítica con fuentes primarias.
-- La mejora medida (F1 +0,1001) corresponde a un examen sintético de 160 preguntas; no demuestra dominio real de la materia.
-- Solo inglés; no se documentan capacidades multilingües.
-- Sesgos: no se documentan análisis de sesgos; al estar entrenado sobre Q&A sintéticos, puede reflejar simplificaciones de ese corpus.
-- Riesgo de alucinación relevante en detalles de especificaciones de hardware, versiones de ISA o cifras de rendimiento; no debe usarse para decisiones de diseño, compra o evaluación de equipos sin datasheets y benchmarks sobre la carga objetivo.
-- No se documenta longitud de contexto, cuantizaciones distintas a Q4_K_M, ni soporte de tool calling o agentes.
-- Licencia Apache-2.0: permite uso comercial con las condiciones habituales (mantenimiento de avisos); no se indican restricciones adicionales.
-- El repositorio tiene pocas descargas (23) y 0 likes en el momento de la consulta, lo que limita la evidencia comunitaria de calidad.
+- El autor declara explicitamente que es un modelo pequeno de demostracion que "puede ser fluido y equivocado"; aconseja verificar todo dato critico contra fuentes primarias.
+- Riesgo de alucinacion relevante en un dominio tecnico; el propio autor indica que las decisiones de diseno y aprovisionamiento requieren hojas de datos, benchmarks sobre cargas objetivo y revision de ingenieria cualificada.
+- La metrica de mejora procede de un examen sintetico propio, no de un benchmark estandar ni de evaluacion con expertos humanos; el autor reconoce que el delta "demuestra aprendizaje sobre esta distribucion sintetica, no dominio real de la materia".
+- Idioma limitado a ingles: no se declara capacidad en castellano ni en otros idiomas.
+- No se documenta la longitud de contexto real del modelo tras el ajuste y la cuantizacion, ni el impacto de Q4_K_M en la exactitud.
+- La cuantizacion a Q4_K_M introduce perdida de precision adicional frente al modelo base en safetensors.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial con las condiciones de la licencia (atribucion y conservacion de avisos); no obstante, la model card no detalla condiciones adicionales y el autor comercializa kits "Pro" separados cuyo contenido no esta descrito en la informacion disponible.
+- La model card no documenta sesgos conocidos ni datos de composicion del dataset sintetico mas alla del recuento de pares.
+- El repositorio tiene 165 descargas y 0 likes en el momento de la consulta, por lo que existe poca validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-computer-architecture
+- Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-computer-architecture
 - Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-computer-architecture
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Página del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Kits Pro del autor (enlace incluido en la model card): https://drbrentallenjensen.gumroad.com
+- Otros enlaces (papers, blog, repos adicionales): no disponible en la informacion proporcionada.

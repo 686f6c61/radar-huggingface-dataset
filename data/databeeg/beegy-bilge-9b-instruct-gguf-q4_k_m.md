@@ -2,110 +2,98 @@
 
 ## Resumen
 
-Beegy-Bilge-9B-Instruct-GGUF-Q4_K_M es la version cuantizada en 4 bits (formato GGUF, nivel Q4_K_M) del modelo instructivo Beegy-Bilge-9B-Instruct-BF16, publicado por el usuario Databeeg y construido sobre Bilge-9B-base, el modelo de lenguaje turco desarrollado por TÜBİTAK BİLGEM. La ficha corresponde a un artefacto de distribucion para llama.cpp, no a un entrenamiento nuevo: reproduce el modelo BF16 en un unico fichero de pesos cuantizado de 5,5 GB.
+Beegy-Bilge-9B-Instruct-GGUF-Q4_K_M es la version cuantizada a 4 bits (formato Q4_K_M) del modelo instructivo Beegy-Bilge-9B-Instruct, publicado por Databeeg. Se trata de un modelo de generacion de texto orientado a turco e ingles, afinado mediante QLoRA y SFT a partir de una base de 9B llamada Bilge-9B-base, desarrollada por TUBITAK BILGEM. El modelo esta disenado para tareas de chat, seguimiento de instrucciones, salida estructurada en JSON y, de forma destacada, tool calling y function calling en turco.
 
-El modelo esta orientado a generacion de texto conversacional en turco e ingles, con enfasis declarado en seguimiento de instrucciones, tool calling y function calling, y salida estructurada en JSON, lo que lo hace apto para agentes y pipelines de automatizacion. Su relevancia practica esta en que permite ejecutar un modelo de 9B especializado en turco en hardware de consumo, sin depender de infraestructura de GPU de datacenter.
-
-La model card reporta una evaluacion propia en cuatro benchmarks turcos (ARC-Challenge-TR, GSM8K-TR, HellaSwag-TR y PIQA-TR) sobre 5.883 preguntas, con una media macro del 71,41 % en Q4_K_M frente al 59,29 % de la version base, lo que sugiere que el ajuste instructivo con QLoRA y SFT aporta una mejora sustancial en tareas de respuesta.
+La relevancia de esta ficha radica en que el ecosistema de modelos abiertos en turco es limitado, y esta cuantizacion GGUF permite ejecutar un modelo de 9B en hardware de consumo mediante llama.cpp, con una perdida de calidad muy contenida frente a la version BF16 segun las mediciones del autor (71,41 % frente a 71,91 % de media macro en cuatro benchmarks en turco). El repositorio ocupa 5,5 GB y declara compatibilidad con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Bilge-9B; la model card no detalla la arquitectura) |
-| Parametros totales | no disponible (la model card advierte de que el recuento de parametros no esta verificado) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4 bits), formato GGUF; el modelo original se distribuye en BF16 |
-| Idiomas soportados | turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (licencia "other" con nombre propio) |
-| Formato de pesos | GGUF (llama.cpp); el modelo base esta en BF16 |
-
-Otros datos de la ficha de Hugging Face: pipeline de text-generation, libreria gguf, tamano del repositorio 5,5 GB, modelo base Databeeg/Beegy-Bilge-9B-Instruct-BF16 con relacion "quantized", y etiquetas que incluyen qlora, sft, synthetic-data, agent, json y llama-cpp.
+| Arquitectura | No disponible (modelo base denominado Bilge-9B-base; no se detalla en la informacion proporcionada) |
+| Parametros totales | No disponible (el nombre indica 9B, pero el recuento figura como no verificado en los metadatos) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (4 bits, formato GGUF) |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (modelo base en BF16: Databeeg/Beegy-Bilge-9B-Instruct-BF16) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo (tipo de transformer, atencion, normalizacion ni diseño de atencion). Lo que si documenta es el proceso de ajuste: partiendo de Bilge-9B-base, se ha realizado un ajuste supervisado (SFT) tras una fase de QLoRA, con datos sinteticos, para obtener la variante Instruct. Esta version GGUF Q4_K_M es unicamente una conversion cuantizada de ese modelo BF16, sin entrenamiento adicional.
+No se proporciona informacion detallada sobre la arquitectura interna (tipo de transformer, atencion, capas, etc.) en la informacion disponible. El modelo deriva de Bilge-9B-base, de TUBITAK BILGEM, y ha sido afinado en dos etapas segun las etiquetas de la model card: QLoRA y SFT (supervised fine-tuning). Tambien se menciona el uso de datos sinteticos y la construccion con la herramienta Bilge (bilge.gov.tr). El resultado es un checkpoint instructivo con enfasis en seguimiento de instrucciones, generacion de JSON estructurado y llamadas a herramientas.
 
-El autor indica que las pruebas se realizaron abriendo los pesos GGUF y comparandolos con BF16 en el mismo servidor, y advierte de que los resultados pueden variar ligeramente al ejecutar con llama.cpp. No se publican en la informacion disponible datos como numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas de inferencia (decodificacion especulativa, atencion lineal, etc.).
+La cuantizacion Q4_K_M se ha generado a partir del checkpoint BF16 y el autor afirma haber medido el GGUF y el BF16 en el mismo servidor, indicando que los resultados pueden variar ligeramente con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco e ingles.
-- Seguimiento de instrucciones (instruction following) y respuesta a formato.
-- Tool calling y function calling, segun las etiquetas de la ficha.
-- Salida estructurada en JSON, util para integracion con APIs y agentes.
-- Soporte de flujos de agente y razonamiento de varios pasos, segun la etiqueta "agent".
-- Razonamiento de sentido comun y conocimiento practico cotidiano (evaluado en PIQA-TR y HellaSwag-TR).
-- Resolucion de problemas matematicos de tipo escolar (evaluado en GSM8K-TR).
-- Conocimiento de ciencias en formato de opcion multiple (evaluado en ARC-Challenge-TR).
-- Compatibilidad con endpoints y despliegue en llama.cpp.
-- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni contexto multimodal.
+- Generacion de texto conversacional en turco e ingles.
+- Seguimiento de instrucciones (instruction following) y formato de chat instructivo.
+- Generacion de salida estructurada en JSON.
+- Tool calling y function calling, orientado a agentes.
+- Razonamiento y resolucion de problemas de conocimiento general y matematicas (evaluado en ARC-Challenge-TR, GSM8K-TR, HellaSwag-TR y PIQA-TR).
+- Capacidad multilingue limitada a turco e ingles.
+- Compatible con llama.cpp y con endpoints compatibles.
 
 ## Casos de uso
 
-- Atencion al cliente en turco: el modelo puede gestionar conversaciones multi-turno y respuestas con formato fijo; la ventana de contexto exacta no esta disponible, por lo que habria que validarla antes de desplegar.
-- Asistentes de agente con herramientas: las etiquetas de tool calling, function calling y salida JSON indican que puede emitir llamadas estructuradas para integrarse en orquestadores de agentes.
-- Generacion de JSON para integracion de sistemas: util para extraer campos de texto libre en turcos (por ejemplo, formularios, incidencias o pedidos) antes de enviarlos a un backend.
-- Automatizacion de tareas escolares y tutorizacion basica: con un 65,96 % en GSM8K-TR y un 72,70 % en ARC-Challenge-TR en Q4_K_M, es adecuado para asistentes de deberes con revision humana.
-- Clasificacion y respuesta de opcion multiple en turcos: el resultado del 74,70 % en PIQA-TR indica un rendimiento razonable en tareas de eleccion entre alternativas.
-- Despliegue en local o en estaciones de trabajo sin GPU de datacenter: el fichero GGUF de 5,5 GB permite inferencia con llama.cpp en CPU o GPU de consumo, adecuado para prototipos y entornos con requisitos de privacidad de datos.
-- Traduccion y generacion bilingue turcos-ingles: el modelo cubre ambos idiomas, aunque no se publican metricas especificas de traduccion.
+- Atencion al cliente en turco: el modelo puede gestionar conversaciones multi-turno de chat en turco, con seguimiento de instrucciones y salida JSON para integrarse en sistemas de tickets o CRM. La longitud de contexto debe verificarse antes de uso en produccion, ya que no se especifica.
+- Asistentes con funciones (function calling): adecuado para agentes que invocan API externas y necesitan emitir llamadas estructuradas; las etiquetas indican soporte de tool calling en turco.
+- Generacion de codigo y salida estructurada en JSON: util para pipelines que requieren respuestas validadas por esquema, por su enfoque en structured output.
+- Automatizacion de tareas de backend con llama.cpp: al ser un GGUF Q4_K_M de 5,5 GB, se puede desplegar en servidores modestos o en local para tareas de generacion de texto y agentes.
+- Procesamiento de texto y clasificacion en turco: el modelo obtiene resultados solidos en PIQA-TR (74,70 %) y HellaSwag-TR (72,27 %), lo que lo hace util para tareas de inferencia sobre texto diario en turco.
+- Educacion y apoyo en matematicas basicas en turco: con un 65,96 % en GSM8K-TR, puede asistir en problemas aritmeticos y explicaciones paso a paso en turco.
+- Prototipado de agentes en investigacion: su licencia comunitaria y su tamano permiten experimentar en local con un modelo de 9B que habla turco y soporta JSON y function calling.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (5.883 preguntas en total; temperatura 0, sin ejemplos, cada pregunta como mensaje de usuario independiente; 19 respuestas con formato invalido contadas como incorrectas):
+Los resultados publicados por el autor en la model card (instruct GGUF Q4_K_M, BF16 y base Bilge-9B-base) son los siguientes. Nota: los resultados base provienen de la model card de TUBITAK BILGEM y pueden haberse medido con metodologias distintas.
 
 | Benchmark | Preguntas | GGUF Q4_K_M | BF16 | Bilge-9B-base |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | ARC-Challenge-TR (ciencias) | 1.172 | 72,70 % | 72,87 % | 54,35 % |
 | GSM8K-TR (matematicas, solucion corta) | 1.319 | 65,96 % | 67,10 % | 51,48 % |
 | HellaSwag-TR (continuacion de texto) | 1.554 | 72,27 % | 72,27 % | 58,40 % |
 | PIQA-TR (conocimiento practico) | 1.838 | 74,70 % | 75,41 % | 72,91 % |
 | Media macro | 5.883 | 71,41 % | 71,91 % | 59,29 % |
 
-Notas del autor: la media macro es el promedio con pesos iguales de las cuatro pruebas; los resultados de la version base proceden de la model card de BILGEM-AI/Bilge-9B-base y sus metodos de medicion pueden diferir. No hay en la informacion disponible datos de MMLU, HumanEval, MT-Bench ni comparaciones con otros modelos de terceros.
+Metodologia indicada por el autor: cada pregunta se envio como mensaje de usuario independiente, sin few-shot y con temperatura 0; en opcion multiple se evalua la etiqueta de la opcion y en GSM8K-TR el numero de la ultima linea; 19 respuestas que no seguian el formato se contabilizaron como incorrectas. No se han publicado resultados de benchmarks comparativos con otros modelos de la misma categoria en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el repositorio ocupa 5,5 GB, un orden de magnitud coherente con un modelo de ~9B en 4 bits, pero el autor no publica requisitos verificados.
-- GPU recomendadas: no disponible (la model card no especifica GPU).
-- GPU de consumo: no confirmado por el autor; el formato GGUF con llama.cpp permite, en general, ejecucion en GPU de consumo y en CPU, pero debe validarse con el hardware concreto.
-- Opciones de despliegue: llama.cpp (libreria declarada), y en general el ecosistema GGUF; no se documentan vLLM, TGI, Ollama ni TensorRT-LLM.
+- VRAM estimada para inferencia: no proporcionada por el autor. El repositorio ocupa 5,5 GB (GGUF Q4_K_M); una estimacion orientativa de ejecucion en GPU seria de unos 6-8 GB de VRAM incluyendo overhead de contexto, pero debe verificarse con el contexto real (no disponible).
+- GPUs recomendadas: no disponible. Por tamano, resulta ejecutable en GPUs de consumo con 8+ GB de VRAM de forma orientativa; para produccion en servidor se podria usar hardware con mayor VRAM, sin datos especificos del autor.
+- Cabe en GPU de consumo: probable de forma orientativa en tarjetas con 8 GB o mas de VRAM en Q4_K_M, sujeto a la longitud de contexto, que no se especifica.
+- Opciones de despliegue: llama.cpp (mencionado en las etiquetas y en la model card), endpoints compatibles con la API de chat; no se confirman vLLM, TGI ni Ollama en la informacion disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Beegy-Bilge-9B-Instruct-GGUF-Q4_K_M | no disponible (base Bilge-9B, recuento no verificado) | no disponible | Media macro 71,41 % (4 benchmarks turcos) | bilge-community-1.0 | GGUF en Hugging Face |
-| Databeeg/Beegy-Bilge-9B-Instruct-BF16 | no disponible | no disponible | Media macro 71,91 % (mismos tests) | bilge-community-1.0 | BF16 en Hugging Face |
-| BILGEM-AI/Bilge-9B-base | no disponible (denominacion 9B) | no disponible | Media macro 59,29 % (metodo distinto) | no disponible en esta informacion | Hugging Face |
-| Otros modelos turcos de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado comparativas con otros modelos en la informacion disponible. El unico punto de referencia incluido es el modelo base Bilge-9B-base y la version BF16 del propio checkpoint:
 
-La informacion disponible no permite construir una comparativa con modelos de terceros (Llama, Qwen, Gemma o modelos turcos alternativos) porque no se ofrecen resultados comparativos.
+| Modelo | Formato | Media macro (4 benchmarks TR) | Idiomas | Licencia |
+|---|---|---:|---|---|
+| Beegy-Bilge-9B-Instruct GGUF Q4_K_M | GGUF 4 bits | 71,41 % | tr, en | bilge-community-1.0 |
+| Beegy-Bilge-9B-Instruct BF16 | BF16 | 71,91 % | tr, en | bilge-community-1.0 |
+| Bilge-9B-base | no disponible | 59,29 % | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado por la plataforma y la model card no lo detalla; la denominacion "9B" no debe tomarse como medicion confirmada.
-- No se documenta la longitud de contexto: no es posible garantizar ventanas largas sin validacion propia.
-- Cobertura linguistica limitada a turco e ingles; no hay datos de rendimiento en castellano.
-- Riesgo de alucinacion no cuantificado: no se publican tasas de fidelidad, calibracion ni pruebas de verdad factual.
-- Sesgos no evaluados: no hay informacion sobre sesgos demograficos, politicos o culturales en el modelo.
-- La cuantizacion pierde entre 0,5 y 1,14 puntos en las pruebas reportadas (71,41 % frente a 71,91 % en BF16); en GSM8K-TR la perdida es de 1,14 puntos, relevante en tareas aritmeticas.
-- Las pruebas del modelo se hicieron abriendo pesos GGUF en un servidor propio; la model card advierte de que los resultados con llama.cpp pueden variar.
-- Licencia bilge-community-1.0 (categoria "other"): las condiciones de uso comercial, redistribucion y atribucion no estan recogidas en la informacion disponible y deben consultarse en el fichero LICENSE enlazado.
-- Las etiquetas "agent", "tool-calling" y "structured-output" proceden del autor; no se publican tasas de exito de llamadas a herramientas ni de validez JSON.
-- La ficha registra 0 descargas y 0 likes en el momento de la consulta, por lo que existe poca validacion externa.
-- Para entornos de produccion conviene validar el comportamiento en el idioma y dominio objetivo antes de sustituir un modelo ya probado.
+- La informacion sobre arquitectura, contexto y parametros exactos no esta disponible; el recuento de parametros figura como no verificado en los metadatos, por lo que no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Sesgos: no se documentan sesgos especificos; al estar entrenado principalmente en turco e ingles, el rendimiento en otros idiomas es incierto.
+- Riesgo de alucinacion: como todo modelo generativo de 9B, puede producir contenido incorrecto; el autor contabilizo 19 respuestas fuera de formato como incorrectas, lo que indica sensibilidad al formato de instrucciones.
+- Benchmark base: los resultados de Bilge-9B-base provienen de otra model card y pueden no ser directamente comparables por diferencias de metodologia.
+- Licencia: bilge-community-1.0, con restricciones comunitarias (license_link a LICENSE); es necesario revisar el texto completo antes de uso comercial. No se dispone del detalle de restricciones en la informacion proporcionada.
+- Compatibilidad: el autor advierte que los resultados pueden variar ligeramente con llama.cpp; se recomienda validar en el entorno de despliegue final.
+- Contexto desconocido: no se proporciona la longitud de contexto soportada, lo que limita el diseno de aplicaciones con ventanas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Databeeg/Beegy-Bilge-9B-Instruct-GGUF-Q4_K_M
+- Hugging Face: https://huggingface.co/Databeeg/Beegy-Bilge-9B-Instruct-GGUF-Q4_K_M
 - Modelo base BF16: https://huggingface.co/Databeeg/Beegy-Bilge-9B-Instruct-BF16
+- Model card de Bilge-9B-base: https://huggingface.co/BILGEM-AI/Bilge-9B-base#benchmark-results
 - Licencia Bilge: https://bilge.gov.tr/license
-- Model card de Bilge-9B-base (referencia de los resultados base): https://huggingface.co/BILGEM-AI/Bilge-9B-base#benchmark-results
 - Dataset ARC-Challenge-TR: https://huggingface.co/datasets/BILGEM-AI/ARC-Challenge-TR
 - Dataset GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
-- Dataset HellaSwag-TR: https://huggingface.co/datasets/BILGEM-AI/Hellaswag-TR
+- Dataset HellaSwag-TR: https://huggingface.co/datasets/BILGEM-AI/HellaSwag-TR
 - Dataset PIQA-TR: https://huggingface.co/datasets/BILGEM-AI/PIQA-TR

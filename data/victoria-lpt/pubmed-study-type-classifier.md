@@ -2,56 +2,57 @@
 
 ## Resumen
 
-`victoria-lpt/pubmed-study-type-classifier` es un clasificador de texto biomedico desarrollado por el usuario victoria-lpt que lee el titulo y el resumen de un articulo de PubMed y predice su diseno de estudio entre diez categorias: ensayo aleatorizado, cohorte, casos y controles, transversal, metaanalisis, revision sistematica, revision narrativa, ensayo no aleatorizado, caso clinico y estudio preclinico (laboratorio o animal). No es un modelo neuronal: es un `Pipeline` de scikit-learn de unos 11 MB que combina un `TfidfVectorizer` con una regresion logistica multinomial, entrenado en un minuto sobre CPU de portatil.
+El modelo `pubmed-study-type-classifier`, publicado por el usuario victoria-lpt, es un clasificador de texto supervisado que predice el tipo de diseno de estudio de un articulo biomedico a partir de su titulo y resumen. No es una red neuronal ni un transformer: se trata de un pipeline clasico de scikit-learn que combina una vectorizacion TF-IDF (unigramas y bigramas de palabras, 104.038 caracteristicas) con una regresion logistica multinomial de 10 clases. El artefacto completo pesa aproximadamente 11 MB y se entrena en torno a un minuto sobre CPU.
 
-Su relevancia practica radica en que actua como primera fase de `pubmed-appraiser`, una herramienta que evalua si un estudio de PubMed tiene evidencia suficiente para respaldar su propia conclusion. El diseno del estudio marca el techo del tipo de afirmacion que un articulo puede sostener: un ensayo puede demostrar causalidad, mientras que una encuesta solo puede mostrar asociacion. Al ser un modelo pequeno, transparente y de licencia MIT, sirve como linea base reproducible y rapida para clasificacion de texto biomedico.
+Su proposito es servir como primer paso del proyecto `pubmed-appraiser`, una herramienta que evalua si un estudio de PubMed tiene evidencia suficiente para respaldar su propia conclusion. La relevancia practica reside en que el diseno de un estudio establece el techo epistemico de lo que puede afirmar: un ensayo aleatorizado puede demostrar causalidad, mientras que una encuesta solo puede mostrar asociacion. El modelo clasifica 10 categorias (rct, cohort, case_control, cross_sectional, meta_analysis, systematic_review, narrative_review, non_randomised_trial, case_report y preclinical) en abstracts en ingles.
 
-El entrenamiento se realizo sobre 3.960 resumenes (unos 400 por clase), etiquetados automaticamente a partir de la indexacion de la National Library of Medicine de EE. UU. en lugar de anotacion manual. El modelo obtuvo una precision del 0,816 y un F1 macro de 0,812 en un conjunto de validacion retenido del 20%.
+El modelo se distribuye como un bundle joblib con el pipeline y metadatos (`n_train`, `heldout_accuracy`, `heldout_macro_f1`), bajo licencia MIT, y esta disponible en Hugging Face junto con una demo en Spaces, una extension de Chrome y el codigo fuente en GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn: `TfidfVectorizer` (unigramas y bigramas de palabra, `min_df=2`, `max_df=0.9`, TF sublineal) + `LogisticRegression` multinomial (`C=8`, pesos de clase balanceados, 10 clases) |
-| Parametros totales | No disponible como numero de parametros; 104.038 caracteristicas TF-IDF y 10 clases. El artefacto completo pesa aproximadamente 11 MB |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; el modelo procesa titulo y resumen completos como bolsa de n-gramas, sin ventana definida |
-| Tipos de cuantizacion | No aplica; el modelo se distribuye como fichero `joblib` sin cuantizacion |
+| Arquitectura | Pipeline scikit-learn: TfidfVectorizer (unigramas y bigramas, `min_df=2`, `max_df=0.9`, TF sublinear, tildes eliminadas, minusculas) + LogisticRegression (`C=8`, pesos de clase balanceados, 10 clases) |
+| Parametros totales | 104.038 caracteristicas TF-IDF con un coeficiente por clase en la regresion logistica; no disponible el recuento exacto de parametros entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; el modelo procesa titulo y resumen completos del articulo, sin ventana fija documentada |
+| Tipos de cuantizacion | No disponible (modelo clasico de sklearn, no se aplica cuantizacion de pesos) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (pickle serializado de scikit-learn), fichero `design_classifier.joblib` con SHA-256 `24c5200cff4ca0e3b351911f6faf9507d2de2158bf4734b1ffcad6a5c433fab5` |
+| Formato de pesos | joblib / pickle (`design_classifier.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador lineal clasico, no un transformer. El `TfidfVectorizer` genera representaciones de unigramas y bigramas de palabra con `min_df=2`, `max_df=0.9`, ponderacion TF sublineal, minusculas y eliminacion de acentos, produciendo 104.038 caracteristicas. Sobre esa representacion se aplica una regresion logistica multinomial con `C=8` y pesos de clase balanceados para diez categorias. El modelo ve unicamente el titulo y el resumen, nunca la indexacion, de modo que aprende a reconocer el diseno a partir del texto: es lo que se necesita para articulos nuevos aun no indexados.
+El modelo es un clasificador lineal sobre representacion dispersa TF-IDF. El `TfidfVectorizer` extrae unigramas y bigramas de palabras con frecuencia de documento minima 2 y maxima 0,9, aplica TF sublinear, elimina tildes y normaliza a minusculas, produciendo 104.038 caracteristicas. Sobre esa representacion se entrena una `LogisticRegression` con `C=8`, pesos de clase balanceados y 10 clases. No hay decodificacion especulativa, atencion lineal ni componentes neuronales: es un modelo estadistico clasico.
 
-Los datos de entrenamiento proceden de busquedas en PubMed por clase que recogen articulos etiquetados por los indexadores de la National Library of Medicine con tipos de publicacion y encabezados MeSH de diseno de estudio (por ejemplo, `"Randomized Controlled Trial"[pt]` excluyendo metaanalisis y revisiones sistematicas, o `"Cohort Studies"[mh]` excluyendo ensayos, revisiones, casos y controles y estudios transversales). Todas las busquedas se limitaron a articulos en ingles publicados entre 2012 y 2025 con resumen, se barajaron antes del muestreo y descartaron resumenes de menos de 200 caracteres. El conjunto final es de 3.960 resumenes (unos 400 por clase) y el modelo publicado se reentreno sobre los 3.960 tras la evaluacion. No se empleo RLHF, DPO ni ningun proceso de ajuste por preferencias.
+El conjunto de entrenamiento consta de 3.960 abstracts, aproximadamente 400 por clase, extraidos de PubMed mediante una busqueda por clase usando las etiquetas de indizacion del NLM (`publication types` y encabezados MeSH de diseno de estudio). No hubo etiquetado manual: las etiquetas provienen de la indizacion oficial. Las busquedas se limitaron a articulos en ingles de 2012 a 2025 con abstract, se mezclaron antes del muestreo y se descartaron abstracts de menos de 200 caracteres. El modelo solo ve titulo y abstract, nunca la indizacion, de modo que aprende a reconocer el diseno a partir del texto, lo que permite clasificar articulos aun no indizados. El modelo publicado se reentreno sobre los 3.960 ejemplos completos tras la evaluacion.
 
 ## Capacidades
 
-- Clasificacion de diseno de estudio en diez clases: ensayo aleatorizado, estudio de cohorte, casos y controles, transversal, metaanalisis, revision sistematica, revision narrativa, ensayo no aleatorizado, caso clinico y estudio preclinico (laboratorio o animal).
-- Inferencia de probabilidades por clase mediante `predict_proba`, util para umbrales de confianza o revision humana.
-- Entrada estrictamente textual: titulo y resumen concatenados con formato `"{title}\n{abstract}"`, que es el formato usado en entrenamiento.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
-- No dispone de capacidades de vision, audio ni generacion de texto libre.
-- Multilingue: no; solo ingles.
+- Clasificacion de diseno de estudio en 10 categorias: rct, cohort, case_control, cross_sectional, meta_analysis, systematic_review, narrative_review, non_randomised_trial, case_report y preclinical.
+- Prediccion con probabilidades por clase (`predict_proba`), util para umbrales de confianza.
+- Entrada de texto en formato `titulo\nabstract`, que es el formato usado en entrenamiento.
+- Procesamiento rapido en CPU sin necesidad de GPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al ingles: no se ha entrenado ni evaluado en otros idiomas.
+- No genera texto nuevo; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Triaje y ordenacion de resultados de PubMed: clasificar por diseno los articulos recuperados en una busqueda para agruparlos o filtrarlos (por ejemplo, mostrar primero ensayos aleatorizados) antes de la lectura humana.
-- Rellenado previo de tablas de evidencia: preasignar la columna de diseno de estudio en revisiones sistematicas o metaanalisis, que el revisor luego confirma o corrige.
-- Seleccion de comprobaciones metodologicas en `pubmed-appraiser`: decidir que listas de verificacion aplican a un articulo y que fuerza de afirmacion puede sostener, en funcion del diseno predicho.
-- Linea base rapida para clasificacion de texto biomedico: entrenamiento en torno a un minuto en CPU y artefacto de 11 MB, adecuado como referencia frente a modelos transformers en experimentos comparativos.
-- Clasificacion de articulos aun no indexados: cuando no existe indexacion de la NLM, el modelo infiere el diseno a partir del propio texto del titulo y el resumen.
-- Procesamiento por lotes de ficheros de citas: clasificar conjuntos de resumenes exportados de PubMed en local sin GPU, con un coste de inferencia minimo.
-- Filtrado editorial o de contenidos: detectar rapida y aproximadamente el diseno de estudio de articulos entrantes en flujos de curacion bibliografica.
+- Triaje de resultados de PubMed: ordenar los articulos devueltos por una busqueda segun su diseno de estudio para priorizar ensayos y revisiones sistematicas sobre estudios observacionales. Es adecuado porque clasifica en milisegundos de CPU y permite procesar lotes grandes sin GPU.
+- Precarga de tablas de evidencia: en revisiones sistematicas, prellenar la columna de diseno de estudio de cada articulo antes de la revision manual, reduciendo el trabajo de cribado. La precision por clase es alta en categorias como case_report (F1 0,95) y cross_sectional (F1 0,93).
+- Evaluacion automatizada de afirmaciones, como en `pubmed-appraiser`: decidir que comprobaciones aplicar a un articulo y que fuerza puede tener su conclusion segun el diseno detectado. El modelo es el primer paso de ese pipeline.
+- Filtrado de alertas de literatura: en un sistema de vigilancia bibliografica, enrutar articulos a revisores o flujos distintos segun el diseno (p. ej., ensayos a un equipo de evidencia clinica, revisiones a otro).
+- Agrupacion y analisis bibliometrico: clasificar corpus de abstracts para estudiar la distribucion de disenos en un area o periodo. Dado que solo necesita titulo y abstract, funciona con articulos sin indizacion completa.
+- Linea base transparente para clasificacion de texto biomedico: servir como referencia rapida y reproducible frente a modelos neuronales o basados en transformers, con entrenamiento en un minuto.
+- Clasificacion de articulos no indizados: al no depender de las etiquetas NLM en inferencia, puede aplicarse a preprints o nuevos articulos antes de su indizacion, con la cautela de que no se evaluo en esos dominios.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre una particion estratificada retenida del 20% (792 resumenes no vistos), `random_state=13`, con la indexacion de la NLM como verdad de referencia:
+Resultados declarados por el autor sobre un split estratificado del 20 % (792 abstracts no vistos, `random_state=13`):
 
 | Clase | Precision | Recall | F1 | n |
-|---|---:|---:|---:|---:|
+|---|---|---|---|---|
 | case_control | 0,79 | 0,85 | 0,82 | 80 |
 | case_report | 0,92 | 0,98 | 0,95 | 80 |
 | cohort | 0,80 | 0,71 | 0,76 | 80 |
@@ -62,40 +63,49 @@ Resultados declarados por el autor sobre una particion estratificada retenida de
 | preclinical | 0,88 | 0,91 | 0,90 | 80 |
 | rct | 0,72 | 0,79 | 0,75 | 80 |
 | systematic_review | 0,78 | 0,70 | 0,74 | 80 |
-| **Accuracy** | | | **0,816** | 792 |
+| **Global** | | | **Accuracy 0,816** | 792 |
 | **Macro average** | 0,81 | 0,82 | 0,81 | 792 |
 
-No se han publicado en la información disponible otros benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos alternativos. Las métricas anteriores figuran como no verificadas en el model-index.
+Los resultados del model-index oficial son accuracy 0,816 y macro F1 0,812, ambos marcados como `verified: false`. El autor senala que las etiquetas de referencia provienen de la indizacion del NLM, que no es perfecta, por lo que parte del error es ruido de etiquetas. Las clases mas debiles son non_randomised_trial (recall 0,58), systematic_review sin meta-analisis (0,70) y cohort (0,71).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU unicamente: el artefacto ocupa aproximadamente 11 MB y no requiere GPU.
-- VRAM estimada: no aplica (modelo de bolsa de n-gramas + regresion logistica ejecutado en CPU).
-- GPU recomendadas: ninguna; funciona en cualquier equipo, incluidos portatiles.
-- Cabe en cualquier consumer GPU y en equipos sin GPU dedicada.
-- Despliegue: carga directa con `joblib` en Python tras descargar con `huggingface_hub`; el repositorio `pubmed-appraiser` ofrece `uv sync` y `uv run pubmed-appraiser download-models`, que verifica el hash SHA-256. No compatible con vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de pesos tipo transformer.
-- Version de scikit-learn recomendada: 1.9.1, con la que se serializo el modelo, para evitar avisos al deserializar.
-- Latencia y throughput estimados: no disponibles; el autor solo indica que el entrenamiento completo, con 3.960 resumenes, tarda aproximadamente un minuto en CPU de portatil.
+- VRAM para inferencia: no aplica; el modelo corre en CPU y pesa aproximadamente 11 MB, sin requisitos de GPU.
+- GPU recomendadas: no es necesaria ninguna GPU. Cualquier CPU moderna es suficiente.
+- Cabe en GPU consumer: irrelevante para el despliegue; puede ejecutarse en cualquier maquina, incluso en un portatil o en contenedores de bajo consumo.
+- Opciones de despliegue: scikit-learn en Python (carga con joblib), integrado en `pubmed-appraiser`, o expuesto mediante un microservicio (FastAPI, Flask). No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: el autor indica que el entrenamiento tarda aproximadamente un minuto en CPU; no se han publicado cifras de latencia ni throughput en inferencia. Dado el tamano del modelo, la inferencia por lote deberia ser muy rapida en CPU, pero no hay numeros oficiales.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información disponible modelos comparables de la misma categoria (clasificacion de diseno de estudio en PubMed) con datos de parametros, contexto, licencia y rendimiento. Por tanto, la comparativa cuantitativa se considera no disponible. La referencia mas proxima es el propio flujo `pubmed-appraiser`, que utiliza este clasificador solo cuando no existe indexacion de la NLM.
+No se dispone de datos de benchmarks para modelos alternativos en la informacion proporcionada, por lo que los valores de rendimiento no son comparables con cifras verificadas.
+
+| Criterio | pubmed-study-type-classifier | Alternativa neuronal (p. ej. PubMedBERT fine-tuned) | Indizacion NLM directa (publication types) |
+|---|---|---|---|
+| Parametros | Regresion logistica sobre 104.038 caracteristicas TF-IDF | Cientos de millones (aproximado; no disponible en la informacion) | No aplica |
+| Contexto | Titulo y abstract completos, sin ventana documentada | No disponible | No aplica |
+| Rendimiento | Accuracy 0,816 / macro F1 0,812 | No disponible | No disponible |
+| Licencia | MIT | No disponible | No aplica |
+| Disponibilidad | Hugging Face, GitHub release | No disponible | Metadatos de PubMed |
+| Hardware | CPU | GPU recomendada | No aplica |
+
+Cabe senalar que el propio autor compara su enfoque con la indizacion del NLM: cuando la indizacion existe, `pubmed-appraiser` la usa directamente; el modelo esta pensado para articulos aun no indizados.
 
 ## Limitaciones y advertencias
 
-- Solo contempla resumenes en ingles de 2012 a 2025; articulos antiguos, en otros idiomas, preprints y resumenes de congresos no fueron probados.
-- Diez clases unicamente: la aleatorizacion mendeliana y los estudios de exactitud diagnostica se reconocen mediante reglas de redaccion en `pubmed-appraiser`, no por el modelo.
-- Las etiquetas de referencia proceden de la indexacion de la NLM, que no es perfecta, por lo que parte del error es ruido de etiqueta.
-- Clases debiles: ensayos no aleatorizados (recall 0,58), revisiones sistematicas sin metaanalisis (0,70) y estudios de cohorte (0,71).
-- Uso previsto: triaje y herramientas de investigacion; no debe usarse para decisiones clinicas ni para sustituir la indexacion de la NLM o la lectura de los metodos por un revisor.
-- Riesgo de seguridad al cargar el fichero: los ficheros `joblib` son pickles y pueden ejecutar codigo al deserializarse; verificar el SHA-256 indicado antes de usar.
-- Licencia MIT: permisiva para uso comercial y modificacion, siempre que se conserve el aviso de copyright y la licencia.
-- El artefacto fue serializado con scikit-learn 1.9.1; versiones distintas pueden producir avisos de deserializacion.
+- Dominio limitado: solo abstracts en ingles de 2012 a 2025. No se ha evaluado en articulos antiguos, otros idiomas, preprints ni resumenes de conferencias.
+- Cobertura de clases limitada a 10 categorias; disenos como la aleatorizacion mendeliana no estan cubiertos.
+- Sesgos y ruido: las etiquetas de referencia provienen de la indizacion del NLM, que no es perfecta, y parte del error del modelo es ruido de etiquetas. Las clases non_randomised_trial, systematic_review y cohort tienen recall bajo (0,58, 0,70 y 0,71).
+- Riesgo de clasificacion erronea: al tratarse de un clasificador de texto, puede asignar un diseno incorrecto cuando el abstract no es explicito sobre la metodologia o cuando el articulo usa terminologia ambigua.
+- Seguridad al cargar: el formato joblib es un pickle que puede ejecutar codigo al cargarse. Solo deben cargarse ficheros de confianza; el autor proporciona el SHA-256 `24c5200cff4ca0e3b351911f6faf9507d2de2158bf4734b1ffcad6a5c433fab5` y `pubmed-appraiser download-models` lo verifica.
+- Compatibilidad de versiones: el modelo se guardo con scikit-learn 1.9.1; versiones distintas pueden generar avisos al deserializar.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales documentadas. No obstante, no es adecuado para decisiones clinicas ni para sustituir la indizacion del NLM o la lectura de metodos por un revisor.
+- Sin soporte de idiomas distintos del ingles ni de capacidades generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/victoria-lpt/pubmed-study-type-classifier
-- Repositorio GitHub de `pubmed-appraiser`: https://github.com/victoria-lpt/pubmed-appraiser
-- Demo Space: https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser
+- Repositorio en GitHub: https://github.com/victoria-lpt/pubmed-appraiser
+- Release de modelos (`models-v1`): https://github.com/victoria-lpt/pubmed-appraiser/releases/tag/models-v1
 - Extension de Chrome: https://chromewebstore.google.com/detail/pubmed-appraiser/pknfbbcojkoknmnpmkmapdonjdnkflcl
-- Release con el fichero del modelo: https://github.com/victoria-lpt/pubmed-appraiser/releases/tag/models-v1

@@ -1,0 +1,201 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-itc-he",
+  "slug": "helsinki-nlp-opus-mt-tc-big-itc-he",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-he",
+  "created_at": "2022-08-12T12:28:06.000Z",
+  "updated_at": "2026-12-28T18:07:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "ca",
+    "es",
+    "fr",
+    "gl",
+    "he",
+    "it",
+    "pt",
+    "ro"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "ca",
+    "es",
+    "fr",
+    "gl",
+    "he",
+    "it",
+    "pt",
+    "ro",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 49,
+  "trending_score": 0,
+  "parameters": 239000251,
+  "parameters_human": "239.0M",
+  "storage_bytes": 2528708617,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation cat-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23
+    },
+    {
+      "task": "Translation cat-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52457
+    },
+    {
+      "task": "Translation fra-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23.2
+    },
+    {
+      "task": "Translation fra-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52953
+    },
+    {
+      "task": "Translation glg-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 20.8
+    },
+    {
+      "task": "Translation glg-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.50918
+    },
+    {
+      "task": "Translation ita-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 18.3
+    },
+    {
+      "task": "Translation ita-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.49007
+    },
+    {
+      "task": "Translation por-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 24.4
+    },
+    {
+      "task": "Translation por-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.53906
+    },
+    {
+      "task": "Translation ron-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.1
+    },
+    {
+      "task": "Translation ron-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52103
+    },
+    {
+      "task": "Translation spa-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 16.5
+    },
+    {
+      "task": "Translation spa-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.47646
+    },
+    {
+      "task": "Translation fra-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 39.6
+    },
+    {
+      "task": "Translation fra-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.60539
+    },
+    {
+      "task": "Translation ita-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 40
+    },
+    {
+      "task": "Translation ita-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.60264
+    },
+    {
+      "task": "Translation por-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 44.4
+    },
+    {
+      "task": "Translation por-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.63087
+    },
+    {
+      "task": "Translation spa-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 44.5
+    },
+    {
+      "task": "Translation spa-heb",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.63883
+    }
+  ],
+  "sources": []
+}

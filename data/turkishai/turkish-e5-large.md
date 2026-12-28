@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Turkish-e5-large es un modelo de embeddings de frases (feature-extraction) especializado en recuperación de pasajes en turco, obtenido mediante fine-tuning de `intfloat/multilingual-e5-large-instruct` sobre diversos conjuntos de datos turcos. Lo desarrolla el grupo de investigación COSMOS AI del Departamento de Ingeniería Informática de la Universidad Técnica de Yıldız, y la ficha indexada en `turkishai/turkish-e5-large` es un espejo comunitario del repositorio original `ytu-ce-cosmos/turkish-e5-large`, sin modificación de pesos, con la atribución y la licencia añadidas.
+Turkish-e5-large es un modelo de recuperación de pasajes en turco obtenido mediante ajuste fino de intfloat/multilingual-e5-large-instruct sobre diversos conjuntos de datos turcos. Lo publica turkishai como réplica de pesos de ytu-ce-cosmos/turkish-e5-large, desarrollado por el grupo COSMOS AI de la Universidad Técnica de Yıldız (Estambul). El modelo resuelve la tarea de búsqueda semántica y recuperación de pasajes (retrieval) en turco, un idioma con menos recursos que el inglés en el ecosistema de embeddings.
 
-El modelo cuenta con 559.890.432 parámetros (aproximadamente 560 millones) y una arquitectura derivada de XLM-RoBERTa, con un tamaño de repositorio de 2,3 GB en formato safetensors. Su propósito es convertir consultas y documentos en vectores normalizados que permitan búsqueda semántica y recuperación de pasajes en turco con mayor precisión que el modelo multilingüe base.
+Se trata de un modelo de embeddings de tipo encoder (arquitectura xlm-roberta) con 559.890.432 parámetros y formato safetensors, orientado a `feature-extraction`. Su relevancia actual radica en que permite construir pipelines RAG y motores de búsqueda semántica en turco con un modelo abierto, licencia MIT y el formato de instrucciones del linaje E5-instruct, que admite anteponer una descripción de tarea al query.
 
-Resulta relevante porque la recuperación de información en turco, un idioma con menos recursos que el inglés y con morfología aglutinante, se beneficia de ajustes específicos. El trabajo se publicó en la conferencia SIU 2025 con el título "Turkish-e5: E5 Model Enhanced for Turkish with Multi-Positive Contrastive Learning", y se distribuye con licencia MIT, lo que facilita su uso comercial e integración en sistemas RAG.
+El repositorio tiene 38 descargas y 0 likes en el momento de la consulta, fue creado el 24 de diciembre de 2026 y actualizado el 27 de diciembre de 2026. Tamaño del repo: 2,3 GB. El autor recomienda el prefijo de instrucción: "Given a Turkish search query, retrieve relevant passages written in Turkish that best answer the query".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder derivado de XLM-RoBERTa (modelo base: intfloat/multilingual-e5-large-instruct) |
+| Arquitectura | encoder tipo xlm-roberta (familia E5, base intfloat/multilingual-e5-large-instruct) |
 | Parametros totales | 559.890.432 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Turco (tr) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Pipeline | feature-extraction (text embeddings) |
-| Tamano del repositorio | 2,3 GB |
-| Modelo base | intfloat/multilingual-e5-large-instruct |
-| Descargas / likes en el Hub | 0 / 0 (en el momento de la consulta) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `intfloat/multilingual-e5-large-instruct`, un encoder transformer multilingüe basado en XLM-RoBERTa con unos 560 millones de parámetros, y se ajusta con datos turcos mediante fine-tuning orientado a recuperación de pasajes. Según la citación del autor, la mejora se apoya en "multi-positive contrastive learning", una variante de aprendizaje contrastivo con múltiples positivos por consulta para reforzar la calidad de los embeddings en turco.
+El modelo parte de intfloat/multilingual-e5-large-instruct, un encoder de tipo Transformer (etiquetado como xlm-roberta) de unos 560 millones de parámetros, ajustado con conjuntos de datos en turco según indica el autor. El paper asociado es "Turkish-e5: E5 Model Enhanced for Turkish with Multi-Positive Contrastive Learning" (Izdas et al., SIU 2025), que describe un ajuste con aprendizaje contrastivo multi-positivo; no se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset.
 
-El modelo sigue la convención de la familia E5: se antepone una instrucción a la consulta con el formato `Instruct: <tarea>\nQuery: <consulta>`, y la instrucción recomendada es "Given a Turkish search query, retrieve relevant passages written in Turkish that best answer the query". Los embeddings se normalizan y se comparan por producto escalar. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO; en la model card se indica únicamente que se usaron "various Turkish datasets".
+La innovación destacable del linaje es el formato de instrucción de E5-instruct: se antepone al query una cadena `Instruct: <descripción de tarea>\nQuery: <consulta>` que condiciona el embedding para la tarea de recuperación. El modelo genera embeddings normalizables (se recomienda `normalize_embeddings=True` y escalar por 100 la similitud coseno, como muestra el ejemplo del autor). No hay datos disponibles sobre RLHF/DPO, decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes en turco para búsqueda semántica y recuperación de información.
-- Recuperación de pasajes (passage retrieval) a partir de consultas en turco, con puntuación por similitud coseno o producto escalar.
-- Soporte de instrucciones de tarea en la consulta al estilo E5-instruct, lo que permite adaptar el comportamiento de recuperación sin reentrenar.
-- Representación vectorial normalizada, adecuada para índices de vectores (FAISS, Qdrant, Milvus, etc.).
-- Capacidad monolingüe en turco: la model card declara únicamente `tr` como idioma.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso; su salida son vectores.
+- Generación de embeddings de frases y pasajes en turco para búsqueda semántica y recuperación.
+- Tarea principal: passage retrieval / information retrieval en turco, con scores de similitud coseno.
+- Soporte de instrucción por tarea mediante el preformato `Instruct:` / `Query:` del linaje E5-instruct.
+- Capacidad multilingüe heredada del modelo base (multilingual-e5-large-instruct), aunque el ajuste está orientado al turco; el autor declara solo `tr` como idioma.
+- No es un modelo generativo: no produce texto libre, ni soporta tool calling, function calling, agentes ni multi-step reasoning.
+- Sin capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think no aplicables).
 
 ## Casos de uso
 
-- Motor de búsqueda semántica en turco: indexar un corpus de documentos turcos y recuperar los pasajes más relevantes para consultas de usuarios, usando la instrucción recomendada y embeddings normalizados.
-- Sistemas RAG sobre documentación en turco: generar los embeddings de la base de conocimiento y de las preguntas del usuario, y alimentar con los pasajes recuperados a un LLM generador.
-- Atención al cliente y bases de conocimiento: localizar artículos de ayuda o FAQ en turco que respondan a la consulta del cliente antes de que un modelo generativo redacte la respuesta.
-- Búsqueda interna empresarial: recuperar procedimientos, contratos o políticas escritas en turco a partir de consultas en lenguaje natural.
-- Clasificación y deduplicación de documentos: comparar embeddings de documentos turcos para agrupar temas o detectar duplicados.
-- Filtrado y recomendación de contenido: ordenar noticias o publicaciones en turco por afinidad semántica con el perfil o la consulta del usuario.
-- Evaluación de calidad de recuperación: usar el modelo como retriever de referencia en experimentos con conjuntos de datos turcos de recuperación de pasajes.
+- Búsqueda semántica en turco sobre corpus documentales: indexar pasajes en un vector store y recuperar por similitud coseno con queries en turco; adecuado por el ajuste específico en turco y el tamaño manejable de 560 M de parámetros.
+- Sistemas RAG en turco: recuperar los pasajes relevantes de una base de conocimiento turca antes de pasarlos a un LLM generador, usando el prefijo de instrucción recomendado.
+- Atención al cliente automatizada: localizar la sección de FAQs o documentación turca que responde a la consulta del usuario antes de generar la respuesta, por ejemplo en el ejemplo de la model card sobre cambios de billete.
+- Duplicado y deduplicación de contenido: generar embeddings de pasajes turcos y agrupar documentos semánticamente similares en pipelines de limpieza de datos.
+- Clasificación y clusterización semántica: usar los embeddings como features para agrupar noticias, tickets o reseñas en turco sin entrenar clasificadores supervisados.
+- Evaluación de calidad de búsqueda (RAG eval): el autor propone evaluar el modelo sobre el dataset mteb/turkish-rag-eval, contando cuántas consultas colocan la respuesta correcta en el top-5.
+- Búsqueda interna en base de conocimiento empresarial turca: sustituir búsqueda por palabras clave en un portal interno, con embeddings normalizados y similitud coseno como puntuación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card proporcionada incluye un ejemplo de uso con puntuaciones de similitud sobre tres documentos de muestra, pero no tablas de evaluación comparativa (por ejemplo, MIRACL, Mr. TyDi ni BEIR) ni métricas agregadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor describe la evaluación cualitativa sobre el dataset mteb/turkish-rag-eval y muestra en la model card puntuaciones de ejemplo (por ejemplo, 67,36 frente a 31,68 y 7,06 para la consulta de receta de desayuno), pero no se presenta una tabla de métricas comparativas (MRR, nDCG, Recall@k) ni resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 2,2 GB solo de pesos, más overhead de activaciones y del tokenizador.
-- En fp16/bf16: aproximadamente 1,1 GB de pesos, más overhead.
-- GPU recomendadas: se ejecuta con holgura en cualquier GPU con al menos 4 GB de VRAM, incluidas RTX 3060, RTX 4070 y RTX 4090; en entornos de servidor, A100, H100 o L40S ofrecen mayor throughput para indexación masiva.
-- Cabe en GPU de consumo: sí, en modelos con 4 GB de VRAM o más en fp16.
-- Opciones de despliegue: Sentence Transformers (uso recomendado en la model card), integración en pipelines de Hugging Face Transformers, y exportación a servidores de embeddings compatibles con ONNX; no se documenta soporte GGUF en la información proporcionada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del tamaño de los pasajes, el batch y la GPU utilizada.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un encoder de 560 M en fp32 son aproximadamente 2,2 GB de pesos y algo más con activaciones; en fp16/bf16 alrededor de 1,1 GB.
+- GPU recomendadas: no disponible en la información. Por tamaño, cabría en GPU consumer como RTX 3060 12 GB, RTX 4070 o RTX 4090; y en GPU de datacenter como A100, H100 o L4 para procesado por lotes.
+- Cabe en GPU consumer: sí, por tamaño de pesos; no hay requisitos publicados por el autor.
+- Opciones de despliegue: al cargarse con SentenceTransformer, puede servirse mediante bibliotecas de embeddings soportadas por sentence-transformers/Transformers; no se publican configuraciones específicas para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| turkish-e5-large (este modelo) | 559.890.432 | No disponible | Turco | MIT | Hugging Face (original y espejo) |
-| intfloat/multilingual-e5-large-instruct (modelo base) | No disponible en la informacion | No disponible | Multilingüe | MIT | Hugging Face |
-| ytu-ce-cosmos/turkish-e5-large (original) | Igual que este modelo | No disponible | Turco | MIT | Hugging Face |
-| Otros retrieval models en turco | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| turkishai/turkish-e5-large | 559.890.432 | no disponible | MIT | Hugging Face (38 descargas) |
+| ytu-ce-cosmos/turkish-e5-large | no disponible | no disponible | MIT | Hugging Face; versión original con los mismos pesos |
+| intfloat/multilingual-e5-large-instruct | no disponible | no disponible | no disponible | Hugging Face; modelo base multilingüe |
+| Embeddings turcos alternativos (p. ej. modelos de la familia turkish-e5) | no disponible | no disponible | no disponible | no disponible en la información |
 
-La comparativa cuantitativa frente a alternativas (por ejemplo, modelos multilingües base o líneas E5 de tamaño `base`) no está disponible en la información proporcionada. La distinción principal de este modelo es su especialización en turco mediante fine-tuning con aprendizaje contrastivo multi-positivo, según el artículo de SIU 2025.
+Los datos de benchmarks comparativos no están disponibles; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en turco: aunque la arquitectura base es multilingüe, la model card declara únicamente `tr` como idioma, por lo que el rendimiento en otros idiomas no está garantizado.
-- No es un modelo generativo: no puede redactar respuestas ni ejecutar razonamiento simbólico; debe combinarse con un LLM en arquitecturas RAG.
-- La longitud máxima de contexto no está documentada en la información proporcionada, por lo que conviene validar el truncado de pasajes largos antes de producción.
-- El repositorio `turkishai/turkish-e5-large` es un espejo comunitario con 0 descargas y 0 likes en el momento de la consulta; para problemas de soporte o atribución debe acudirse al repositorio original `ytu-ce-cosmos/turkish-e5-large`.
-- Riesgo de alucinación no aplica del mismo modo que en modelos generativos, pero la calidad de la recuperación depende de la distribución del corpus y de la correcta aplicación del prefijo de instrucción; usarlo sin la instrucción recomendada puede degradar los resultados.
-- Sesgos conocidos: no se documentan en la información proporcionada; los sesgos derivados de los datos turcos de entrenamiento y del modelo multilingüe base no están evaluados.
-- Licencia MIT: permite uso comercial y modificación, pero exige mantener el aviso de copyright y la atribución a los autores originales (grupo COSMOS AI, Universidad Técnica de Yıldız).
-- Al ser un espejo sin cambios en los pesos, cualquier avance o corrección publicada por los autores originales no se reflejará automáticamente en este repositorio.
+- Sesgos conocidos: no disponibles datos explícitos del autor; al ser un ajuste sobre un modelo multilingüe con datos turcos, los sesgos del corpus de turco pueden heredarse.
+- Riesgo de alucinación: el modelo no genera texto, por lo que no alucina contenido; el riesgo está en recuperar pasajes irrelevantes si el embedding no separa bien las consultas.
+- Limitaciones de contexto e idioma: el idioma declarado es sólo `tr`; la longitud máxima de contexto no está documentada, y el modelo está optimizado para recuperación de pasajes cortos, no necesariamente documentos largos.
+- Restricciones de licencia: MIT permite uso comercial, pero la model card pide atribuir al trabajo original (ytu-ce-cosmos/turkish-e5-large) y cita el paper de Izdas et al.
+- Caveats para producción: esta réplica de turkishai conserva los pesos de ytu-ce-cosmos pero no es el repositorio original; el `model.encode` del ejemplo de la model card apunta a `ytu-ce-cosmos/turkish-e5-large`, no a `turkishai/turkish-e5-large`, por lo que hay que verificar la ruta concreta al desplegar.
+- El número de descargas y la ausencia de likes no permiten inferir calidad; conviene validar con mteb/turkish-rag-eval antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face (espejo comunitario): https://huggingface.co/turkishai/turkish-e5-large
-- Modelo original: https://huggingface.co/ytu-ce-cosmos/turkish-e5-large
-- Revisión citada del original: https://huggingface.co/ytu-ce-cosmos/turkish-e5-large/tree/02e2362d503bbdeafcb17143b2165c0743f9fdb1
+- Hugging Face: https://huggingface.co/turkishai/turkish-e5-large
+- Modelo original con los pesos: https://huggingface.co/ytu-ce-cosmos/turkish-e5-large
+- Versión concreta de los pesos: https://huggingface.co/ytu-ce-cosmos/turkish-e5-large/tree/02e2362d503bbdeafcb17143b2165c0743f9fdb1
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large-instruct
+- Dataset de evaluación: https://huggingface.co/datasets/mteb/turkish-rag-eval
+- Tarjeta de prueba: https://turkishai-blog.static.hf.space/kartlar/turkish-e5-large.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-rag-arama.html
+- Otros modelos del autor: https://turkishai-blog.static.hf.space/modeller.html
+- Grupo COSMOS AI (Universidad Técnica de Yıldız): https://cosmos.yildiz.edu.tr/
 - Licencia MIT: https://opensource.org/license/mit
-- Grupo de investigación COSMOS AI (Universidad Técnica de Yıldız): https://cosmos.yildiz.edu.tr/
-- Artículo de referencia (SIU 2025), DOI: 10.1109/SIU66497.2025.11112375
+- Paper: Izdas et al., "Turkish-e5: E5 Model Enhanced for Turkish with Multi-Positive Contrastive Learning", SIU 2025, DOI 10.1109/SIU66497.2025.11112375

@@ -1,78 +1,107 @@
 # mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF
 
 ## Resumen
-Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF es la distribucion cuantizada por mradermacher del modelo derivado OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic, una variante decensoreada y abliterada de la familia Muse-Glimmer de 30.000 millones de parametros. El trabajo de mradermacher no reentrena el modelo: convierte los pesos en formato GGUF para facilitar su ejecucion en llama.cpp y entornos compatibles, con el objetivo de servir en inferencia local y despliegues sin dependencia de CUDA de gran escala.
 
-El paquete publicado incluye doce archivos de cuantizacion (desde Q2_K hasta Q8_0, mas dos ficheros mmproj para la parte multimodal) y el repositorio ocupa aproximadamente 197,5 GB. La licencia Apache 2.0 y la compatibilidad con endpoints estandar son los elementos mas relevantes para evaluar su integracion en produccion, mientras que la etiqueta "abliterated" advierte de que se han eliminado deliberadamente capas de rechazo, lo que obliga a plantar controles propios de seguridad.
+Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF es la version cuantizada en formato GGUF del modelo OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic, publicada por mradermacher el 25 de diciembre de 2026. Se trata de una variante "abliterated" (eliminacion de las capas de rechazo mediante tecnicas de abliteration/decensoring) del modelo base Muse-Glimmer 1.5 de 30B, orientada a usos conversacionales sin las restricciones de seguridad tipicas de los modelos alineados.
+
+El modelo cuenta con 27.854.794.240 parametros (aproximadamente 27,9B activos en su totalidad, sin evidencia de arquitectura MoE) y soporta los idiomas ingles y japones. La distribucion incluye 13 cuantizaciones estaticas GGUF (desde Q2_K hasta Q8_0, pasando por IQ4_XS y Q4_K_M), ademas de dos archivos multimodal (mmproj en Q8_0 y f16), lo que indica soporte de entrada de imagenes.
+
+La relevancia actual radica en su licencia Apache 2.0, que permite uso comercial sin restricciones, y en la disponibilidad de cuantizaciones ligeras (Q4_K_M de 17,0 GB) que permiten ejecutarlo en GPUs de consumo y en entornos con limitaciones de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de Muse-Glimmer 1.5, transformer multimodal segun los ficheros mmproj) |
-| Parametros totales | 27.854.794.240 (~27,9 B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS (tag), mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | Ingles y japones |
+| Arquitectura | Transformer (no se especifica si es denso o MoE; los metadatos Hub indican 27.854.794.240 parametros totales sin parametros activos diferenciados) |
+| Parametros totales | 27.854.794.240 (aproximadamente 27,9B) |
+| Parametros activos | no disponible (no se especifica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj Q8_0 y f16 |
+| Idiomas soportados | Ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors de transformers) |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Modelo base | OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic |
+| Tamano del repositorio | 197,5 GB |
+| Descargas | 4.888 |
+| Tipo de cuantizacion | Estatica (static quants); las weighted/imatrix estan en un repo separado (i1-GGUF) |
 
 ## Arquitectura y entrenamiento
-La model card del repositorio cuantizado no aporta informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni los procedimientos de alineacion (RLHF/DPO). Los metadatos del Hub indican 27.854.794.240 parametros en los pesos completos y la existencia de ficheros mmproj-Q8_0 y mmproj-f16, lo que confirma que el modelo original tiene un modulo multimodal complementario, probablemente de vision.
 
-La caracteristica definitoria es el prefijo "Uncensored-Heretic": el modelo base OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic ha sido sometido a un proceso de abliteration y decensoreo para reducir las capas de rechazo. No se publican detalles tecnicos del metodo empleado ni evaluaciones comparativas frente a la version no abliterada. El trabajo de mradermacher se limita a la cuantizacion estatica a GGUF con `convert_type: hf`, sin generar variantes con imatrix ni activos nuevos de entrenamiento.
+No se dispone de informacion detallada sobre la arquitectura interna (tipo de transformer, atencion, atencion lineal, decodificacion especulativa o mecanismos hibrilos) en la documentacion proporcionada. Los metadatos indican que el modelo es un transformer de aproximadamente 27,9B de parametros con soporte multimodal (evidenciado por los archivos mmproj). El modelo ha sido sometido a un proceso de abliteration/decensoring ("heretic", "uncensored", "abliterated") para eliminar las capas de rechazo típicas de los modelos alineados.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO o innovaciones tecnicas especificas. La cuantizacion fue realizada por mradermacher usando cuantizacion estatica de tipo Q-quiant y IQ-quant (version 2 del proceso, output_tensor_quantised: 1).
 
 ## Capacidades
-- Generacion de texto en ingles y japones.
-- Conversacion multi-turno (pipeline "conversational" segun los tags).
-- Capacidad multimodal mediante los ficheros mmproj (modulo visual).
-- Razonamiento y generacion de codigo: no documentados en la ficha; deben validarse en pruebas propias.
-- Tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo "thinking" (etiquetas think): no disponible en la informacion.
-- Decensoreado/abliterado: respuestas sin filtros de rechazo preentrenados (requiere politicas de seguridad propias).
+
+- Generacion de texto conversacional (la model card lo etiqueta como "conversational").
+- Capacidad multimodal: los archivos mmproj (Q8_0 y f16) indican soporte de entrada de imagenes, aunque no se detalla la naturaleza exacta de la vision.
+- Soporte multilingue limitado a ingles y japones.
+- Modelo "abliterated"/"uncensored": ausencia o reduccion de mecanismos de rechazo de contenido sensible.
+- No se dispone de informacion sobre tool calling, function calling, razonamiento multi-paso, agentes, thinking mode, generacion de codigo, matematicas o capacidades de audio.
 
 ## Casos de uso
-- Despliegue local en estaciones de trabajo con GPU consumer: la cuantizacion Q4_K_M (17,0 GB) permite ejecutar el modelo en GPUs de 24 GB como la RTX 4090 usando llama.cpp.
-- Generacion de texto en japones e ingles en aplicaciones de contenido: el soporte bilingue explicito permite atender mercados hispanohablantes solo con traduccion; el uso directo se limita a esos dos idiomas.
-- Investigacion sobre seguridad y abliteration: comparar respuestas del modelo decensoreado frente a la version alineada para estudiar el efecto de eliminar capas de rechazo.
-- Prototipos de asistentes conversacionales con control de seguridad externo: al carecer de filtros propios, se recomienda enclaustrar el modelo con moderacion y politicas de salida.
-- Procesamiento de documentos e imagenes con los ficheros mmproj: cargar el modulo visual para tareas simples de vision junto al modelo de lenguaje.
-- Evaluacion de cuantizaciones en pipelines CI: usar los distintos niveles Q2_K a Q8_0 para medir el impacto de la precision en la calidad de salida antes de elegir un formato de producto.
+
+- Cuantizacion estatica y despliegue en local: el repo ofrece 13 variantes GGUF (desde Q2_K de 10,8 GB hasta Q8_0 de 29,7 GB), permitiendo elegir el equilibrio tamano/calidad segun la VRAM disponible.
+- Despliegue en entornos con poca VRAM: la variante Q4_K_S (16,2 GB) y Q4_K_M (17,0 GB) son recomendadas por el autor para un rendimiento rapido con calidad aceptable, cabiendo en GPUs de consumo de 24 GB (como RTX 3090/4090).
+- Aplicaciones conversacionales sin filtros: al ser una version uncensored/abliterated, puede usarse en investigacion sobre seguridad, red teaming o generacion de contenido sin las restricciones de alineamiento.
+- Integracion multimodal: con los archivos mmproj, el modelo puede procesar imagenes junto con texto en pipelines de vision-lenguaje (descripcion de imagenes, VQA), aunque no se detalla el rendimiento.
+- Uso comercial sin restricciones: la licencia Apache 2.0 permite integrar el modelo en productos comerciales sin obligacion de compartir derivados.
+- Prototipado rapido con llama.cpp/Ollama: el formato GGUF permite ejecutar el modelo via llama.cpp, Ollama o LM Studio, facilitando pruebas en estaciones de trabajo.
+- Investigacion en japones e ingles: util como modelo base para experimentos de fine-tuning o analisis en estos dos idiomas.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~10,8 GB; Q3_K_S ~12,6 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB; Q6_K ~23,0 GB; Q8_0 ~29,7 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o superior para Q4 y Q5; A100 40/80 GB o H100 para Q8_0 y f16.
-- Cabe en GPU consumer: si, con Q4_K_M o inferiores en RTX 4090; Q2_K puede intentarse en GPUs de 12-16 GB (3060 Ti, 4070 Ti) con poco margen para contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners GGUF. vLLM y TGI requieren pesos en safetensors; habria que usar el modelo base.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia (segun cuantizacion, a partir del tamano de los archivos GGUF):
+  - Q2_K: 10,8 GB
+  - Q3_K_S: 12,6 GB
+  - Q3_K_M: 13,8 GB
+  - Q3_K_L: 14,8 GB
+  - IQ4_XS: 15,4 GB
+  - Q4_K_S: 16,2 GB (el autor lo marca como "fast, recommended")
+  - Q4_K_M: 17,0 GB (recomendado)
+  - Q5_K_S: 19,4 GB
+  - Q5_K_M: 19,9 GB
+  - Q6_K: 23,0 GB
+  - Q8_0: 29,7 GB
+  - mmproj (multimodal): 2,2 GB (Q8_0) o 3,9 GB (f16)
+- GPU recomendadas: una RTX 4090 (24 GB) puede ejecutar Q4_K_M, Q5_K_M y Q6_K; para Q8_0 (29,7 GB) se necesita A100/H100 de 40 o 80 GB o una grafica de 32 GB.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones de Q4_K_M hacia abajo; en graficas de 16 GB, Q3_K_L (14,8 GB) o IQ4_XS (15,4 GB) dejan poco margen.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, o cualquier runtime compatible con GGUF. La etiqueta "endpoints_compatible" del repositorio sugiere compatibilidad con Inference Endpoints.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF | ~27,9 B | No disponible | Apache 2.0 | GGUF | Hugging Face |
-| Muse-Glimmer-1.5-30B (base/familia) | ~27,9 B | No disponible | No disponible | Safetensors | Hugging Face |
-| Modelos GGUF de ~30 B de la comunidad (p. ej. cuantizaciones Llama-family) | 30 B aprox. | Variable | Variable | GGUF | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF (este) | ~27,9B | no disponible | Apache 2.0 | GGUF (mradermacher) |
+| OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic | ~27,9B | no disponible | Apache 2.0 | pesos originales (base de este) |
+| mradermacher/...-i1-GGUF (quants ponderados) | ~27,9B | no disponible | Apache 2.0 | GGUF i1 |
+| Otros modelos uncensored de ~30B | no disponible | no disponible | varian | varias |
 
-La comparativa concreta con alternativas de la misma categoria no disponible en los datos proporcionados.
+No se dispone de suficiente informacion para comparar con alternativas concretas (e.g., otros modelos abliterated de tamano similar) mas alla de las variantes del propio modelo base.
 
 ## Limitaciones y advertencias
-- El modelo ha sido abliterado y decensoreado: no aplica filtros de rechazo preentrenados; requiere moderacion externa en produccion.
-- Riesgo alto de alucinacion no evaluado; no hay benchmarks publicados que lo respalden.
-- Solo ingles y japones; no hay declaracion de soporte para castellano.
-- La ficha lo publica mradermacher, no el equipo OS-Software; el repositorio base no se ha verificado aqui.
-- El repositorio pesa 197,5 GB por contener todas las cuantizaciones; la descarga individual varia de 10,8 a 29,7 GB.
-- No hay informacion sobre seguridad de lidad de las cuantizaciones (excepto la nota interna "lower quality" en Q3_K_M) ni sobre el modulo multimodal mmproj en servicio.
-- Licencia Apache 2.0 en los metadatos del Hub; verificar en el modelo base condiciones adicionales antes de uso comercial.
+
+- Al ser una version "abliterated"/"uncensored", el modelo puede generar contenido inapropiado, sensible o danino; no debe desplegarse en produccion con usuarios finales sin controles adicionales.
+- La abliteration puede degradar la calidad general, la coherencia y la adherencia a instrucciones respecto al modelo original.
+- Solo se declaran los idiomas ingles y japones; el rendimiento en castellano no esta garantizado ni documentado.
+- No hay datos publicados sobre sesgos, alucinaciones, benchmarks o evaluacion de seguridad; no se puede cuantificar el riesgo.
+- Los datos de contexto y arquitectura no estan disponibles, lo que impide dimensionar cargas de produccion con precision.
+- La licencia Apache 2.0 permite uso comercial, pero el propio contenido generado esta sujeto a responsabilidad del operador.
+- El modelo es una cuantizacion estatica; las variantes IQ pueden ofrecer mejor calidad por tamano, pero no estan en este repo (estan en i1-GGUF).
 
 ## Enlaces
-- [Hugging Face - Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF](https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF)
-- [Modelo base - OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic](https://huggingface.co/OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic)
-- [Guia GGUF de TheBloke (referencia de uso)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
-- [Notas sobre cuantizaciones de Artefact2](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)
-- [Pagina de solicitudes de mradermacher](https://huggingface.co/mradermacher/model_requests)
+
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF
+- Modelo base: https://huggingface.co/OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic
+- Variante i1 (quants ponderados): https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Heretic-i1-GGUF
+- Pagina de overview del modelo (fuentes): https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ / peticiones de modelo: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Web del autor (nethype GmbH): https://www.nethype.de/

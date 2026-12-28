@@ -2,89 +2,94 @@
 
 ## Resumen
 
-VGR-Searcher-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal VGR-Searcher-9B, desarrollado originalmente por Meituan LongCat y empaquetado por el usuario ggufvault para su ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo combina comprension de imagen y texto (pipeline image-text-to-text) con un total de 9.410 millones de parametros segun la model card, y 8.953.803.264 parametros en los metadatos del Hub. Su proposito es servir como buscador visual conversacional: responde preguntas sobre imagenes y mantiene conversaciones multi-turno con herramientas.
+VGR-Searcher-9B-GGUF es la reedición cuantizada en formato GGUF del modelo multimodal meituan-longcat/VGR-Searcher-9B, publicada por el usuario ggufvault. El modelo original pertenece a la familia VGR-Searcher de Meituan LongCat, un modelo de 9.41B parámetros orientado a tareas de búsqueda y razonamiento sobre información visual y textual (pipeline image-text-to-text), con arquitectura Qwen3_5ForConditionalGeneration.
 
-La relevancia practica de esta publicacion radica en que ofrece cuantizaciones estaticas K-Quant (Q6_K, Q5_K_M, Q4_K_M) del modelo original, lo que permite desplegarlo en hardware de consumo sin depender de infraestructura en la nube. El repositorio, de 22 GB, se publico el 21 de diciembre de 2026 y se actualizo el 24 del mismo mes, acumulando 641 descargas. La licencia Apache 2.0 facilita su adopcion comercial y su integracion en pipelines propios. La arquitectura declarada es Qwen3_5ForConditionalGeneration, con plantilla de chat ChatML compatible con modo de razonamiento y con llamadas a funciones.
+La relevancia de esta reedición radica en que permite ejecutar el modelo en local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin necesidad de infraestructura de GPU de centro de datos. El repositorio incluye ficheros Q6_K, Q5_K_M y Q4_K_M (más Q8_0 según la documentación de cuantización), además de un fichero mmproj para el codificador visual, lo que habilita el procesamiento de imágenes y vídeos en entornos de consumo.
 
-Al tratarse de una conversion de un modelo base de terceros, conviene distinguir entre las capacidades del modelo original (documentadas parcialmente por Meituan LongCat) y las de esta distribucion, que anade el formato GGUF, los archivos mmproj para la torre de vision y un corpus de calibracion propio.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos. La plantilla de chat es ChatML con soporte de etiquetas think, lo que indica capacidad de modo razonamiento, y el repositorio declara compatibilidad con tool calling/function calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, vision + texto) |
-| Parametros totales | 9,41B (model card); 8.953.803.264 en metadatos del Hub |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal imagen-texto) |
+| Parametros totales | 9.41B (8.953.803.264 según metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (esta distribucion); IQ4_NL, IQ4_XS, IQ3_M en el repositorio i1-GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticos); variantes IQ4_NL, IQ4_XS, IQ3_M en el repo ggufvault/VGR-Searcher-9B-i1-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con archivos mmproj para vision |
+| Formato de pesos | GGUF (con fichero mmproj para visión); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa texto e imagenes mediante tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y tambien admite video (`<|video_pad|>`), segun la plantilla Jinja2 embebida en el GGUF. La plantilla aplica un contaje de imagenes y videos por conversacion y prohibe imagenes o videos en mensajes de sistema. El modelo base procede de meituan-longcat/VGR-Searcher-9B, cuya linea upstream pasa por una version SFT (meituan-longcat/VGR-Searcher-9B-SFT), lo que indica que hubo un ajuste supervisado antes de esta publicacion.
+El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa entradas de texto e imagen (y vídeo, según la plantilla Jinja con marcadores `vision_start`, `image_pad`, `video_pad`). El repositorio GGUF incluye un fichero mmproj, que contiene el proyector multimodal necesario para alinear las representaciones visuales con el espacio del modelo de lenguaje.
 
-Esta distribucion no entrena el modelo: aplica conversion estatica K-Quant con llama.cpp sobre el modelo original. El corpus de calibracion declarado es "bartowski_v6", una mezcla hibrida de chat, herramientas, codigo y cadena de pensamiento, compuesta por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset original ni el uso de RLHF o DPO.
+Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La reedición GGUF documenta únicamente el corpus de calibración empleado para la cuantización: "bartowski_v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Este corpus estratifica multi-turno, tool calling, matemáticas y código para preservar esas capacidades tras la cuantización. La cuantización se realizó con llama.cpp mediante K-Quants estáticos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla ChatML.
-- Comprension de imagen y texto (image-text-to-text): lectura de imagenes y videos en la conversacion.
-- Modo de razonamiento compatible con etiquetas think, segun la plantilla "Thinking-Ready".
-- Llamada a herramientas y funciones mediante el formato `<tool_call>` con parametros estructurados.
-- Razonamiento matematico y generacion de codigo, inferidos de la mezcla de calibracion y de los tags del repositorio.
-- Soporte de despliegue local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Compatibilidad con endpoints (tag endpoints_compatible).
+- Generación de texto conversacional en formato ChatML, con plantilla Jinja embebida en el GGUF.
+- Procesamiento multimodal imagen-texto (pipeline image-text-to-text), con soporte declarado de imágenes y vídeos a través del fichero mmproj.
+- Modo razonamiento mediante plantilla "Thinking-Ready" (etiquetas think), según la documentación de la plantilla.
+- Tool calling / function calling con formato `tool_call` y `function=` / `parameter=`, según la plantilla incluida.
+- Capacidad de búsqueda y razonamiento orientada a tareas de search, inferida del nombre VGR-Searcher y de la línea de modelos de Meituan LongCat.
+- Capacidades multilingües: no disponibles en la información proporcionada (el campo idiomas no está populate).
+- Compatibilidad con motores locales: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Compatibilidad con endpoints tipo OpenAI (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Busqueda visual conversacional en atencion al cliente: el usuario envia una foto de un producto o incidencia y el modelo responde con aclaraciones multi-turno, usando los tokens de vision y la plantilla de chat con historial.
-- Asistentes de accesibilidad: descripcion de imagenes y videos enviados por el usuario, con capacidad de mantener contexto entre turnos para refinar la descripcion.
-- Automatizacion con herramientas: integracion en un agente que consulta APIs externas (busqueda, inventario, calendario) mediante el formato de tool calling documentado en la model card.
-- Analisis de documentacion tecnica con capturas: el modelo examina diagramas o pantallas y responde preguntas combinando texto y vision.
-- Prototipado local sin nube para equipos que necesitan procesar imagenes confidenciales en hardware propio con cuantizaciones Q4_K_M o Q5_K_M.
-- Generacion asistida de codigo en entornos de escritorio con LM Studio u Open WebUI, aprovechando la calibracion con instrucciones de Python.
-- Evaluacion academica de modelos multimodales pequenos (9B) mediante los archivos GGUF, comparando cuantizaciones frente al modelo original en safetensors.
+- Asistente multimodal local: el modelo puede responder preguntas sobre capturas de pantalla, documentos escaneados o fotografías gracias al fichero mmproj, ejecutándose en un portátil con GPU consumer mediante Q4_K_M.
+- Búsqueda visual aumentada: combinando la capacidad de procesar imágenes con el razonamiento del modelo, se puede usar para consultas sobre productos, herramientas o mapas, devolviendo respuestas en lenguaje natural.
+- Automatización de atención al cliente con imagen: el modelo puede gestionar conversaciones multi-turno donde el cliente adjunta una foto de un error, un recibo o un producto; el contexto conversacional lo gestiona la plantilla ChatML con etiquetas im_start/im_end.
+- Agentes con tool calling en local: la plantilla incluye el formato `tool_call` con parámetros, lo que permite integrar el modelo en flujos de agente que invocan APIs externas (búsqueda, bases de datos) sin exfiltrar datos a la nube.
+- Generación y revisión de código asistida con contexto visual: el corpus de calibración incluye python_code_instructions y el modelo soporta tool calling, útil para pipelines de CI/CD que analizan logs o capturas de errores.
+- Documentación técnica y extracción de información: dado el pipeline image-text-to-text, se puede usar para transcribir y resumir documentación técnica fotografiada o escaneada, con salida estructurada.
+- Despliegue en entornos sin GPU dedicada: la disponibilidad de Q4_K_M y Q5_K_M permite ejecutar el modelo en CPU con llama.cpp u Ollama, útil para prototipado y pruebas de concepto.
+- Formación y evaluación de modelos: investigadores que necesitan una línea base multimodal cuantizada para comparar técnicas de cuantización (K-Quants frente a iQuants) en tareas de visión y lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la mezcla de calibracion (OpenHermes-2.5, GSM8K, python_code_instructions) pero no aporta puntuaciones de MMLU, HumanEval, GSM8K ni de tareas visuales.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La documentación del repositorio solo describe el corpus de calibración (bartowski_v6 Hybrid) empleado durante la cuantización, sin mencionar métricas de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para 9,41B en GGUF, Q4_K_M ocupa aproximadamente 5-6 GB, Q5_K_M en torno a 6-7 GB y Q6_K alrededor de 7-8 GB, mas la torre de vision (mmproj) y el contexto KV.
-- GPU recomendadas: no documentadas por el autor; modelos de 16-24 GB de VRAM (RTX 4090, A10, L4) permiten cargar Q5_K_M o Q6_K con contexto moderado.
-- GPU de consumo: cabe en tarjetas de 8-12 GB con Q4_K_M y contextos reducidos; el modelo de 9B es manejable en RTX 3060 12 GB o RTX 4070.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; los tags indican compatibilidad con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no se indica de forma explícita en la información; el tamaño del repo es de 22.0 GB, incluyendo todos los ficheros de cuantización (Q8_0, Q6_K, Q5_K_M, Q4_K_M y mmproj). Cada fichero individual de cuantización pesa una fracción del total, pero los tamaños por fichero no se detallan.
+- GPU recomendadas: no disponible. La compatibilidad declarada es con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que permite tanto GPU consumer (RTX 30/40) como CPU.
+- Cabe en GPU consumer: la existencia de Q4_K_M y Q5_K_M y la compatibilidad con LM Studio/Ollama sugieren que sí, pero no se proporcionan requisitos mínimos de VRAM por cuantización.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; motor iQuants disponible en ggufvault/VGR-Searcher-9B-i1-GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VGR-Searcher-9B-GGUF (esta ficha) | 9,41B | no disponible | Si (imagen y video) | Apache 2.0 | Hugging Face, GGUF |
-| meituan-longcat/VGR-Searcher-9B | no disponible | no disponible | Si | Apache 2.0 | Hugging Face (original) |
-| meituan-longcat/VGR-Searcher-9B-SFT | no disponible | no disponible | Si | no disponible | Hugging Face (linea upstream) |
-| ggufvault/VGR-Searcher-9B-i1-GGUF | no disponible | no disponible | Si | Apache 2.0 | Hugging Face (cuantizaciones ponderadas) |
+No se dispone en la información proporcionada de modelos comparables con sus fichas técnicas para enfrentar cara a cara (parámetros, contexto, rendimiento, licencia). Se puede señalar únicamente la existencia de la variante iQuants del propio autor (ggufvault/VGR-Searcher-9B-i1-GGUF) como alternativa de cuantización de la misma familia.
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| VGR-Searcher-9B-GGUF (K-Quants estáticos) | 9.41B | no disponible | Apache 2.0 | Este repositorio |
+| VGR-Searcher-9B-i1-GGUF (iQuants) | 9.41B | no disponible | Apache 2.0 | Disponible en Hugging Face |
+| Modelo base meituan-longcat/VGR-Searcher-9B | 9.41B | no disponible | Apache 2.0 | Disponible en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion de un modelo de terceros, no se documentan sesgos conocidos ni evaluaciones de seguridad en la model card.
-- Riesgo de alucinacion no cuantificado; el formato GGUF no anade garantias sobre el comportamiento del modelo base.
-- No se indica la longitud de contexto real ni la lista de idiomas soportados, lo que limita la planificacion de despliegues multilingues.
-- La plantilla Jinja2 prohibe imagenes o videos en mensajes de sistema y exige un formato estricto de tool calling; los clientes deben usar `--jinja` en llama.cpp.
-- Las cuantizaciones Q4_K_M y Q5_K_M pueden degradar tareas visuales y de razonamiento respecto al modelo en safetensors; se recomienda validar en el caso de uso concreto.
-- El repositorio tiene 0 likes y 641 descargas: la adopcion es baja y la documentacion de produccion es escasa.
-- La licencia Apache 2.0 se declara en esta distribucion, pero conviene verificar las condiciones del modelo base y de su version SFT antes de uso comercial.
+- No se documentan sesgos conocidos en la información disponible; al ser una reedición cuantizada, hereda los sesgos del modelo base, pero no se describe ninguno.
+- Riesgo de alucinación: aplicable a cualquier modelo de lenguaje; no se especifica tasa ni evaluación, y las cuantizaciones agresivas (Q4_K_M) pueden degradar puntualmente capacidades de razonamiento y precisión en comparación con el modelo original en safetensors.
+- Contexto máximo: no documentado; no se debe asumir una ventana mayor que la del modelo base sin verificación.
+- Idiomas: no se enumeran; no hay garantía de cobertura multilingüe más allá de lo que el modelo base soporte.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; sin embargo, conviene revisar las condiciones del modelo base (meituan-longcat/VGR-Searcher-9B) por si impone restricciones adicionales.
+- Fichero mmproj obligatorio para visión: sin él, el modelo solo opera como lenguaje; conviene verificar la compatibilidad entre cuantización y mmproj en los motores de inferencia.
+- Calibración: la cuantización se calibró con un corpus concreto (bartowski_v6 Hybrid) que incluye chat, tool calling, código y CoT; capacidades fuera de esas áreas podrían degradarse más de lo esperado.
+- Etiquetas think: la plantilla está marcada como "Thinking-Ready"; si no se parametriza correctamente el modo razonamiento, la salida puede contener razonamiento no deseado.
+- Repo recién creado (diciembre de 2026) con pocas descargas (759) y sin likes; madurez y validación comunitaria limitadas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/VGR-Searcher-9B-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/ggufvault/VGR-Searcher-9B-GGUF
 - Modelo base: https://huggingface.co/meituan-longcat/VGR-Searcher-9B
-- Version SFT upstream: https://huggingface.co/meituan-longcat/VGR-Searcher-9B-SFT
-- Repositorio i1-GGUF (cuantizaciones ponderadas): https://huggingface.co/ggufvault/VGR-Searcher-9B-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Variante SFT del modelo base: https://huggingface.co/meituan-longcat/VGR-Searcher-9B-SFT
+- Variante iQuants: https://huggingface.co/ggufvault/VGR-Searcher-9B-i1-GGUF
+- Perfil del autor ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

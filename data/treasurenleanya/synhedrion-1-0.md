@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Synhedrion 1.0 es un ensemble enrutado de codigo abierto para imagen medica y vision-lenguaje, publicado por treasurenleanya bajo la libreria kynox. No es un modelo unico entrenado, sino un registro agregado de aproximadamente 600B parametros repartidos entre 34 encoders de modalidad (rayos X, CT, MRI, patologia, retina, ecografia, mamografia, endoscopia, dermatologia y segmentacion), 10 voters VLM medicos independientes, 2 writers de informe, 2 revisores y 6 cabezas de percepcion (cuerpo extrano, hemorragia intracraneal, fractura, neumotorax, nodulo y lesion mamaria). El router selecciona los encoders y voters que coinciden con la modalidad de la imagen, de modo que solo se sirven aproximadamente 114B parametros por peticion y nunca se cargan todos a la vez.
+Synhedrion 1.0 es un sistema de vision-lenguaje médico publicado por Kynox AI (autor `treasurenleanya` en Hugging Face) y etiquetado como `research release — not a medical device`. No es un modelo entrenado desde cero ni un checkpoint fusionado con tensores: es un consejo enrutado (*council*) que combina 25 modelos únicos de imagen médica y codificadores de distintas modalidades, seleccionados según la modalidad detectada en los píxeles del estudio.
 
-La propuesta tecnica es relevante porque aborda un problema real en IA medica: la heterogeneidad de arquitecturas y licencias de los modelos upstream. En lugar de promediar pesos (imposible entre arquitecturas distintas), el ensemble fusiona predicciones y evidencia, y exige consenso de dos familias independientes para declarar un hallazgo. Es una release de investigacion, no un dispositivo medico, y requiere revision clinica.
+El sistema suma 148,27B de parámetros distribuidos en 19 slots de codificadores (8,10B), 6 slots de votantes (5 utilizables: MedGemma-4B, CheXagent-8B, MedGemma-27B, Lingshu-32B y HuatuoGPT-V-34B), 2 redactores (Lingshu-32B y MedGemma-27B) y 1 checkpoint únicamente revisor (Hulu-Med-32B). La decisión de qué hallazgo se publica en el informe sigue un quórum ponderado: 3 de 6 en rutas completas y 2 de 3 en rutas reducidas, con umbrales de puntuación y acuerdo.
+
+Su relevancia ahora es metodológica: propone un contrato verificable de enrutado, evidencia espacial (cajas, máscaras con Dice, medidas), redacción y revisión, con barrido de seguridad en cada estudio. El repo ocupa 943,2 GB y la inferencia se plantea sobre un único B300 de 288 GB de HBM3e.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble enrutado de encoders de imagen medica, VLM voters, writers y cabezas de percepcion (arquitecturas heterogeneas) |
-| Parametros totales | ~600B registrados en el registro agregado |
-| Parametros activos | ~114B servidos por peticion (layout seleccionado: 45 unicos / 480.71B) |
+| Arquitectura | Ensemble enrutado de vision-lenguaje médico (25 modelos únicos, 27 slots); no es un transformer único ni un tensor-merge |
+| Parametros totales | 148,27B (19 slots de codificador: 8,10B; 6 slots votantes; 2 redactores; 1 revisor) |
+| Parametros activos | No aplica (no es MoE); por petición solo se sirven los seats enrutados y el council permanece residente en una B300 |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (encoders), INT4/FP8 (voters), BF16 (writers), GGUF para edge; bandas: 8 BF16/FP16 medidos, 4 FP8/INT8 medidos, 34 FP16 estimados, 13 solo por tamano, 6 con desajuste de bundle |
+| Tipos de cuantizacion | fp16 (codificadores/probes y redactores), fp8 weight-only con fallback a bf16 (votantes) |
 | Idiomas soportados | no disponible |
-| Licencia | other / mixed-upstream (con fuentes research-only y no comerciales que requieren aprobacion explicita) |
-| Formato de pesos | safetensors (no alojados en el repo; se descargan de upstream con verificacion SHA-256), GGUF para edge |
+| Licencia | `other` (licencia `mixed-upstream`; pesos redistribuidos bajo sus licencias aguas arriba, ver `LICENSES.md`) |
+| Formato de pesos | safetensors (redistribuciones directas de archivos upstream con LFS); manifiesto en `indexes/weight_manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-Synhedrion no entrena un modelo base propio: todos los pesos son releases upstream y no existe una capa de adaptadores. El pipeline funciona en seis fases: los pixeles determinan la ruta de la modalidad (el nombre del fichero nunca decide la modalidad), los encoders se ejecutan en FP16 para representacion y recuperacion, las cabezas de percepcion devuelven cajas, contornos o mascaras, los voters responden de forma independiente, los writers componen el informe y una pasada de seguridad revisa en cada estudio cuerpos extranos, dispositivos, fractura, hemorragia, neumotorax, masa/nodulo, artefactos y manipulacion sintetica.
+Synhedrion 1.0 no se entrena como un modelo monolítico: es un pipeline de consejo con cinco etapas. Primero, un enrutador lee estadísticas de imagen y layout (con metadatos DICOM como contraste) para elegir la modalidad con `p(m|x) = softmax(f_router(x))`, aceptando la ruta solo si el margen top-2 cumple `Δ = p₁ − p₂ ≥ δ_route`. Segundo, los codificadores de la modalidad producen representaciones `z_m = φ_m(x)` en fp16 con revisión fijada, cargadas desde almacenamiento local. Tercero, los seats votantes responden de forma independiente y adjuntan evidencia espacial: cajas normalizadas `(x₀,y₀,x₁,y₁)` y máscaras puntuadas con `Dice = 2|A∩B| / (|A|+|B|)`. Cuarto, el quórum se calcula como `Q = Σ_f w_f · s_f` con `Σ w_f = 1` y `w_f ≤ 0.60`, y acuerdo `A = 1 − Var_f(s_f)`; un hallazgo solo se publica si `Q ≥ τ_q`, `A ≥ τ_a` y existe evidencia. Quinto, dos redactores componen la prosa a partir de hallazgos verificados y un checkpoint revisor arbitra el texto en disputa.
 
-La fusion se realiza sobre predicciones y evidencia, no sobre tensores, porque las arquitecturas heterogeneas no admiten promediado de pesos. Un hallazgo solo se declara si lo confirman dos familias independientes, con soporte ponderado suficiente y sin que ninguna familia supere el 60% del peso. El campo `confidence` es una cuota de acuerdo ponderada, no una probabilidad de diagnostico (un acuerdo 3-de-4 es 3/4, no "75% de certeza"). Los writers pueden anadir observaciones no confirmadas, que se etiquetan y marcan y nunca cuentan como hallazgos de voter. No se dispone de datos de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO, porque el modelo no se entrena en este repositorio.
+La calibración por experto se expresa con `Se = TP/(TP+FN)`, `FPR = FP/(FP+TN)` y la métrica publicada FP/TP; cada experto se autoseñala al superar su presupuesto. La puntuación `confidence` es un score de evidencia derivado del escaneo o una cuota de acuerdo ponderado, no una probabilidad diagnóstica, salvo que exista un calibrador ajustado. Se incluye un barrido de seguridad que comprueba cuerpos extraños, dispositivos, fractura, hemorragia, neumotórax, masa/nódulo, artefactos y manipulación sintética en todos los estudios. No se describen datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO, porque los pesos son releases upstream redistribuidos sin adaptador Kynox.
 
 ## Capacidades
 
-- Analisis de imagen medica multimodal en rayos X, CT/3D, MRI/neuro, patologia, retina, ecografia, mamografia, endoscopia y dermatologia.
-- Recuperacion imagen-texto y representacion de estudios mediante encoders especializados (por ejemplo CT-FM, 3DINO, UNI, CONCH, Virchow2, Prov-GigaPath, RETFound, USFM, Mammo-CLIP, EndoFM, DermLIP PanDerm).
-- Segmentacion con cajas, contornos o mascaras cuando esta configurado (MedSAM, MedSAM2, VISTA3D, BrainSegFounder).
-- Deteccion de percepcion en seis hallazgos: cuerpo extrano, hemorragia intracraneal, fractura, neumotorax, nodulo y lesion mamaria.
-- Generacion de informes radiologicos con writers y verificacion cruzada entre familias.
-- Razonamiento multi-paso mediante votacion independiente y consenso ponderado entre familias.
-- Pasada de seguridad automatica en cada estudio, incluso sin peticion explicita del usuario.
-- Bloqueo de imagenes sinteticas para diagnostico cuando se declaran o se detectan.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de informes de imagen médica en pipeline `image-text-to-text` (entrada imagen + texto, salida texto).
+- Enrutado de modalidad basado en píxeles, con metadatos DICOM como comprobación cruzada, no en el nombre del archivo.
+- Evidencia espacial por hallazgo: cajas delimitadoras normalizadas, máscaras y regiones de mapa de calor con su modelo de origen.
+- Segmentación con prompt mediante MedSAM (no hay detector no solicitado de fracturas ni de balas).
+- Quórum ponderado con reglas específicas por ruta (3 de 6 y 2 de 3) y umbrales de puntuación y acuerdo.
+- Redacción de prosa por dos redactores separados y arbitraje por un revisor dedicado (Hulu-Med-32B, solo en modo revisor).
+- Barrido de seguridad configurado para cuerpos extraños, dispositivos, fractura, hemorragia, neumotórax, masa/nódulo, artefacto y manipulación sintética.
+- Bloqueo de diagnóstico para imágenes sintéticas declaradas o detectadas.
+- Reproducibilidad offline: `HF_HUB_OFFLINE=1`, sin `HF_TOKEN`, sin descargas en tiempo de petición, con restauración desde snapshot de memoria GPU tras scale-to-zero.
+- Tool calling, agentes multi-paso, capacidades multilingües o modo de razonamiento con etiquetas think: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Triage de radiografia de torax en urgencias: el router envia la imagen a los encoders de rayos X y a los voters de VLM medico, y la pasada de seguridad comprueba neumotorax, fractura y cuerpo extrano antes de que el clinico revise el estudio, reduciendo el riesgo de omitir hallazgos criticos.
-- Segunda lectura de CT abdominal: los encoders 3D (CT-FM, 3DINO, SMB, VISTA3D) generan representaciones y segmentaciones de organos, y los voters contrastan hallazgos con consenso de dos familias independientes.
-- Apoyo a patologia digital: UNI, CONCH, Virchow2, Prov-GigaPath, Phikon-v2, H-optimus-0 y Hibou-L aportan representaciones de laminas, y el writer compone un borrador de informe revisable por el patologo.
-- Cribado de retina y mamografia: RETFound y Mammo-CLIP alimentan la ruta de retina y mama, con la cabeza de lesion mamaria como apoyo y el requisito de consenso entre familias para declarar hallazgo.
-- Redaccion asistida de informes: los dos writers (report y co-writer) producen el texto y los dos revisores de familia cruzada verifican coherencia; las observaciones no confirmadas quedan etiquetadas para revision humana.
-- Investigacion retrospectiva sobre cohortes: el pipeline de recuperacion imagen-texto y las representaciones FP16 permiten indexar estudios y comparar hipotesis, con la restriccion de que las fuentes no comerciales exigen aprobacion.
-- Despliegue en edge o entornos con recursos limitados: la ruta llama.cpp con GGUF permite ejecutar componentes seleccionados fuera de un cluster, mientras el resto de la ruta se sirve en vLLM/ONNX.
+- Investigación en visión-lenguaje médico: el sistema permite evaluar un protocolo de consejo con quórum y evidencia espacial frente a modelos individuales, usando el arnés descrito en `evaluation/README.md` antes de publicar métricas.
+- Triage asistido de radiografías y estudios de imagen en entorno de investigación: el enrutador decide la modalidad y los votantes emiten hallazgos que solo se promocionan si alcanzan el umbral de quórum, lo que reduce la variabilidad frente a un único modelo.
+- Generación de borradores de informe con revisión humana obligatoria: los dos redactores componen la prosa a partir de hallazgos verificados y el revisor arbitra el texto disputado, encajando en un flujo donde un clínico titulado revisa cada salida.
+- Añadir un verificador independiente a pipelines existentes de IA médica: HuatuoGPT-V-34B como checkpoint revisor, con la salvedad de que Hulu-Med-32B no está operativo por stack de procesador incompleto.
+- Comprobaciones de seguridad de dispositivo médico o cuerpo extraño: el barrido de seguridad se ejecuta en todos los estudios, lo que lo hace útil como segunda barrera en revisión de series.
+- Evaluación de arquitecturas ensemble en el sector salud: los índices de pesos y manifiesto permiten auditar procedencia, licencia y requisitos de aprobación de cada componente.
+- Despliegue de servicio con coste intermitente: el patrón `min_containers=0` más snapshot de memoria GPU encaja en servicios de investigación con picos esporádicos, siempre que se acepte restauración desde snapshot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ofrece ninguna cifra de precision, latencia o disponibilidad sin un run manifest, y que el arnes de evaluacion compara el panel enrutado contra su mejor miembro individual e informa de abstencion. El objetivo de "20 segundos de analisis en frio" se declara como meta, no como medicion.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que en esta release no hay manifiestos de evaluación o validación completados: `evaluation/benchmarks/` y `evaluation/validation/` describen el protocolo y están vacíos de resultados. Tampoco hay comparación cabeza a cabeza contra MedGemma (4B o 27B) ni cifras de precisión, latencia o disponibilidad sin un manifiesto de ejecución. La reducción de falsos positivos se reporta por experto como FP/TP, mientras que la precisión expresada como cuota de aciertos no está publicada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el modelo sirve ~114B parametros por peticion y nunca carga el registro completo (~600B / 480.71B en el layout seleccionado).
-- Encoders en FP16, voters en INT4/FP8 y writers en BF16 implican requisitos heterogeneos por componente; no se publican cifras de VRAM por ruta.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible; la ruta edge con llama.cpp/GGUF sugiere ejecucion parcial en hardware limitado, pero sin datos de VRAM.
-- Opciones de despliegue: ONNX Runtime (FP16) para encoders, ONNX/Triton para percepcion, vLLM (INT4/FP8) para voters, vLLM (BF16) para writers y llama.cpp (GGUF) para edge.
-- Reglas de arranque en frio: hornear o montar los pesos, fijar revisiones, calentar una inferencia antes de readiness y mantener una replica caliente.
-- Latencia y throughput: no disponibles; el objetivo de 20 s en frio no esta medido.
+- El council completo está pensado para permanecer residente en una Modal B300 de 288 GB de HBM3e; el repo ocupa 943,2 GB.
+- Codificadores: 8,10B de parámetros efectivos cargados en fp16 por loaders locales (timm, transformers, open_clip cuando hace falta).
+- Votantes: fp8 weight-only con fallback a bf16; el grueso de los 148,27B está en votantes y redactores, de modo que la VRAM real depende fuertemente de cuántos seats se mantengan residentes.
+- Enrutador: detector de modalidad ligero ejecutado en CPU.
+- Un desglose exacto de VRAM por cuantización no está publicado; la única cifra verificable es el objetivo de 288 GB para la B300.
+- No cabe en GPU de consumidor (24 GB, RTX 4090) si se pretende mantener el council completo residente; para pruebas aisladas solo sería viable un subconjunto de codificadores y modelos pequeños como MedGemma-4B o CheXagent-8B en fp16/bf16, sin quórum completo.
+- Opciones de despliegue mencionadas: transformers sobre Modal B300 para el council, loaders locales de timm/transformers/open_clip para codificadores, enrutador en CPU, y `min_containers=0` con snapshot de memoria GPU. No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card señala que la restauración "en segundos" es un objetivo hasta que `docs/DEPLOY.md` registre una ejecución medida.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (ensembles enrutados de imagen medica) ni datos de rendimiento que permitan una comparacion cuantitativa. Como referencia estructural, el propio modelo se compara internamente contra su mejor miembro individual mediante el arnes de evaluacion, pero no se publican resultados.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Synhedrion 1.0 | 148,27B (ensemble) | no disponible | Council enrutado de VLM médicos con quórum y revisor | mixed-upstream (`other`) | Hugging Face, librería `kynox`, 943,2 GB, 383 descargas |
+| MedGemma-4B | 4B (según model card) | no disponible | VLM médico open individual | no disponible en la fuente | no disponible |
+| MedGemma-27B | 27B (según model card) | no disponible | VLM médico open individual | no disponible en la fuente | no disponible |
+| Hulu-Med-32B | 32B (según model card) | no disponible | VLM médico, en esta release solo como revisor | no disponible en la fuente | incluido en Synhedrion, stack de procesador incompleto |
+
+Comparativa de rendimiento entre Synhedrion 1.0 y los modelos individuales: no disponible, ya que el autor declara no publicar comparación cabeza a cabeza ni cifras por manifiesto. La principal diferencia observada es arquitectónica: Synhedrion agrega consejo, quórum y revisión sobre releases upstream, no mejora un único checkpoint de forma estandarizada.
 
 ## Limitaciones y advertencias
 
-- Release de investigacion, no dispositivo medico; requiere revision por un clinico en cualquier uso real.
-- Licencia mixta: varias fuentes upstream son solo para investigacion o no comerciales y exigen aprobacion explicita (`--accept-noncommercial`); el uso comercial puede estar restringido segun la fuente.
-- Los pesos no se alojan en el repositorio; hay que descargarlos de upstream con verificacion SHA-256, tamano y revision, lo que anade complejidad operativa.
-- Seis entradas presentan desajuste de bundle (incluyen optimizador o multiples ficheros) y sus bytes brutos no equivalen al tamano FP16 de los pesos.
-- No hay detector no solicitado de bala o fractura; la segmentacion funciona solo con prompt.
-- Las imagenes sinteticas se bloquean para diagnostico cuando se declaran o detectan, pero la deteccion no es infalible.
-- `confidence` es una cuota de acuerdo ponderada, no una probabilidad de diagnostico; interpretarla como certeza clinica seria incorrecto.
-- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponibles en la informacion proporcionada.
-- Las observaciones no confirmadas de los writers pueden aparecer en el informe; deben revisarse y no cuentan como hallazgos de voter.
-- El objetivo de 20 s de analisis en frio no esta medido; no hay cifras de latencia ni de disponibilidad sin run manifest.
+- Uso exclusivamente de investigación: no es un dispositivo médico y cada estudio debe revisarlo un clínico cualificado.
+- Sin resultados de evaluación publicados: las carpetas de benchmarks y validación contienen el protocolo, no métricas.
+- Riesgo de alucinación: la confianza reportada no es probabilidad diagnóstica salvo calibrar; conviene mitigar mediante evidencia obligatoria y revisión humana.
+- Hulu-Med-32B: sus pesos están incluidos, pero el stack de procesador upstream está incompleto, por lo que solo opera como revisor y no como votante.
+- Solo cinco de los seis votantes son operativos, lo que reduce el margen de los quórums 3 de 6 si cae alguno adicional.
+- Licencia mixta: componentes upstream research-only o que exigen aprobación; están marcados en `LICENSES.md`, `config/model_registry.json` e `indexes/weight_manifest.json`. Requiere revisión jurídica antes de cualquier uso comercial.
+- No se describe ningún detector no solicitado de fracturas ni de cuerpos extraños; la segmentación puntuada va por MedSAM y solo bajo prompt.
+- Las imágenes sintéticas se bloquean para diagnóstico cuando se declaran o se detectan; no se especifica la fiabilidad del detector de manipulación.
+- Idiomas y longitud de contexto: no disponibles, por lo que la planificación de despliegue multilingüe o de estudios con cientos de vistas DICOM no puede dimensionarse con datos publicados.
+- Restauración "en segundos" tras scale-to-zero: mencionada como objetivo hasta medición documentada, con riesgo de latencia en arranque en frío.
+- Reproducibilidad dependiente del almacenamiento local: el servicio asume volumen montado con rutas fijas y `HF_HUB_OFFLINE=1`; sin ese volumen, el sistema no puede inicializar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/treasurenleanya/Synhedrion-1.0
+- Modelo en Hugging Face: https://huggingface.co/treasurenleanya/Synhedrion-1.0
 - Licencias: https://huggingface.co/treasurenleanya/Synhedrion-1.0/blob/main/LICENSES.md
-- Fuentes upstream: https://huggingface.co/treasurenleanya/Synhedrion-1.0/blob/main/sources.json
-- Documentacion de matematica del ensemble: https://huggingface.co/treasurenleanya/Synhedrion-1.0/blob/main/docs/ENSEMBLE_MATH.md
-- Documentacion de despliegue: https://huggingface.co/treasurenleanya/Synhedrion-1.0/blob/main/docs/DEPLOY.md
-- Script de descarga de safetensors: https://huggingface.co/treasurenleanya/Synhedrion-1.0/blob/main/scripts/pull_safetensors.py
+- Documentación de despliegue (referenciada por la model card): `docs/DEPLOY.md` dentro del repositorio
+- Protocolo de evaluación (referenciado): `evaluation/README.md`
+- No se proporcionan otros enlaces web, papers, blogs o repositorios en la información disponible.

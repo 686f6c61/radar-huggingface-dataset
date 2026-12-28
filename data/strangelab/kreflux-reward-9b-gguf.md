@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Kreflux-Reward-9B-GGUF es la version cuantizada en formato GGUF del modelo de recompensa Kreflux-Reward-9B, publicado por el usuario strangelab a partir del modelo base de Kreflux-AI. Se trata de un reward model de 9B parametros (7.936.688.640 pesos en los metadatos del Hub) disenado para puntuar pares de respuestas a una misma pregunta y determinar cual es preferible, lo que lo hace util para reranking de respuestas generadas y para filtrar pares de entrenamiento DPO/RLHF.
+Kreflux-Reward-9B-GGUF es la version cuantizada en formato GGUF del modelo de recompensa Kreflux-AI/Kreflux-Reward-9B, publicada por el usuario strangelab. Se trata de un scorer escalar disenado para puntuar pares de respuestas a una misma pregunta y decidir cual es preferible, una funcionalidad pensada para filtrar pares de DPO, rerankear salidas generadas y alimentar pipelines de RLHF en local.
 
-El modelo se distribuye como un unico fichero Q8_0 de 8,45 GB para su uso en llama.cpp mediante la API de embeddings, y esta pensado para ejecutarse en local. Su relevancia practica radica en que permite reproducir en hardware de consumo decisiones de filtrado de un reward model BF16 de 15,87 GB con una tasa de coincidencia del 96,9% a un cutoff de 0,5 (62 de 64) y del 98,4% a 1,0 (63 de 64), segun los datos declarados por el autor.
+El modelo base tiene 7.936.688.640 parametros (aproximadamente 7,9 mil millones) y, segun las etiquetas de la model card, deriva de la familia Qwen 3.5. La version publicada pesa 8,4 GB en el repositorio y el archivo Q8_0 ocupa 8.446.826.432 bytes, un 46,8% menos que los 15.873.433.624 bytes del BF16 original. Se ejecuta mediante llama.cpp con la API `/embedding`, que devuelve un unico valor escalar por par pregunta-respuesta.
 
-La arquitectura subyacente es de tipo transformer con etiquetas think (el tokenizador upstream renderiza con `enable_thinking=False`), etiquetada con el tag `qwen3_5`, aunque la model card no detalla la arquitectura del modelo base. El pipeline declarado es `text-classification` y el idioma soportado es unicamente ingles.
+Su relevancia practica reside en que permite reproducir en hardware de consumo decisiones de filtrado casi identicas a las del modelo BF16: 62 de 64 coincidencias con cutoff 0,5 y 63 de 64 con cutoff 1,0. El autor advierte explicitamente de que hay que usar `--embd-normalize -1`, ya que la normalizacion por defecto degrada el rendimiento a 30 de 64 coincidencias por saturar el score a su signo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `qwen3_5`; detalles no disponibles) |
-| Parametros totales | 7.936.688.640 (7,94 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa `-c 1024`) |
-| Tipos de cuantizacion | Q8_0 (GGUF); el modelo base admite BF16; existe variante MLX 4-bit de terceros |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors BF16 |
+| Arquitectura | Transformer (familia Qwen 3.5, segun etiquetas de la model card); no se detalla en la informacion disponible |
+| Parametros totales | 7.936.688.640 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; el ejemplo de ejecucion usa `-c 1024` |
+| Tipos de cuantizacion | Q8_0 (GGUF); el autor referencia tambien MLX 4-bit (4.466.025.747 bytes) y BF16 original |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF; repo de 8,4 GB; Q8 raw de 8.446.826.432 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reward model derivado de Kreflux-AI/Kreflux-Reward-9B, cuantizado a Q8_0 por strangelab. La model card no documenta la arquitectura interna del modelo base, su numero de capas, dimensiones de atencion ni la composicion del dataset de entrenamiento. Los tags indican relacion con DPO y RLHF (`dpo`, `rlhf`, `reward-model`, `preference-ranking`), lo que sugiere que el modelo base fue entrenado con objetivos de preferencia, pero no se aportan detalles sobre el numero de tokens de entrenamiento ni sobre si se uso RLHF adicional, DPO o ambos.
+La model card identifica el modelo base como Kreflux-AI/Kreflux-Reward-9B, con relacion "quantized", y lo etiqueta con `qwen3_5`, `reward-model`, `preference-ranking`, `dpo` y `rlhf`. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas concretas de RLHF o DPO en el modelo original. Tampoco se documenta ninguna innovacion tecnica especifica de arquitectura.
 
-La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en la cuantizacion y su validacion empírica. El autor evalua el impacto de la cuantizacion Q8_0 frente al BF16 original sobre RewardBench 2 (64 prompts en ingles, 48 preferencias humanas y 16 pares con dos respuestas aceptadas), midiendo coincidencia de decisiones a dos cutoffs (0,5 y 1,0) y la magnitud de la brecha entre respuestas aceptadas. Un hallazgo relevante es que la normalizacion por defecto de llama.cpp degrada gravemente el modelo (25 aciertos sobre 48 frente a 40 con puntuacion raw), por lo que el autor recomienda explicitamente `--embd-normalize -1`. El ejemplo de uso emplea el formato de chat con delimitadores `<|im_start|>`/`<|im_end|>`, bloque de razonamiento vacio y salto de linea final.
+La model card si describe el protocolo de uso en inferencia: se envia una unica conversacion completa usuario-asistente por peticion, respetando los delimitadores `<|im_start|>` y `<|im_end|>`, con un bloque de pensamiento vacio (etiquetas think vacias) y salto de linea final. El tokenizador upstream renderiza esto con `enable_thinking=False` y `add_generation_prompt=False`. El modelo devuelve una puntuacion escalar relativa, no una probabilidad, y las puntuaciones de preguntas distintas no son directamente comparables.
 
 ## Capacidades
 
-- Puntuacion escalar de pares de respuestas: dado un prompt de usuario y una respuesta de asistente, devuelve un unico numero (score) mediante el endpoint `/embedding` de llama.cpp.
-- Reranking de respuestas generadas: comparar dos candidatas a la misma pregunta y seleccionar la de mayor puntuacion.
-- Filtrado de pares DPO/RLHF: descartar pares ambiguos o con brecha insuficiente antes de entrenar.
-- Clasificacion de preferencias: pipeline declarado `text-classification`, con evaluacion sobre RewardBench 2.
-- Procesamiento en local: disenado para ejecutarse con llama.cpp b13521 o superior, sin dependencias de API externa.
-- Soporte de formato conversacional de chat: requiere los delimitadores `<|im_start|>`/`<|im_end|>`, bloque de razonamiento vacio y salto de linea final.
-- Capacidades multilingues: limitadas a ingles segun los metadatos.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un scorer escalar, y la model card indica que la generacion de chat y otras APIs de embeddings no estan verificadas.
+- Puntuacion escalar de pares de respuestas a una misma pregunta: la respuesta con mayor score es la preferida.
+- Reranking de respuestas generadas por modelos de lenguaje.
+- Filtrado de pares de preferencia para entrenamiento DPO.
+- Deteccion de pares ambiguos mediante el calculo del margen entre los dos scores y la comparacion con un cutoff configurable (0,5 o 1,0).
+- Soporte de inferencia local via llama.cpp (`/embedding`), con la opcion `--embd-normalize -1` requerida para un comportamiento correcto.
+- Capacidad multilingue: limitada al ingles segun la model card.
+- Funciones no verificadas segun el autor: generacion de chat y otras APIs de embeddings distintas de `/embedding`.
 
 ## Casos de uso
 
-- Reranking de respuestas en pipelines RAG: tras generar varias respuestas candidatas con un LLM, puntuar cada par (pregunta, respuesta) con el endpoint `/embedding` y ordenar por score descendente; el modelo es adecuado porque devuelve un escalar comparable dentro de la misma pregunta.
-- Filtrado de datasets DPO antes de entrenar: para cada par (chosen, rejected), calcular la diferencia de scores y descartar pares con brecha inferior a un cutoff (por ejemplo, 1,0); el autor advierte que conviene revisar manualmente los pares ambiguos.
-- Evaluacion offline de calidad de respuestas: integrar el scorer en un harness de evaluacion que compare checkpoints de un LLM generador sobre un conjunto fijo de prompts, usando la puntuacion como proxy de preferencia humana.
-- Control de calidad en generacion de codigo: el ejemplo de la model card muestra como distinguir una respuesta que muta la lista original (`values.sort()`) de una que devuelve una copia ordenada (`sorted(values)`), util para filtrar respuestas de asistentes de programacion.
-- Seleccion de mejor de N (best-of-N) en produccion: generar N respuestas con un modelo pequeno y usar el reward model para elegir la mejor, reduciendo coste frente a usar un modelo generador mas grande.
-- Investigacion en alineacion: reproducir decisiones de un reward model BF16 en una maquina sin GPU de gran memoria, gracias a la coincidencia del 96,9-98,4% declarada.
-- Validacion de cuantizaciones: usar el modelo como referencia para medir el impacto de distintas cuantizaciones (Q8, MLX 4-bit) sobre la calidad de ranking de preferencias.
+- Filtrado de pares DPO: enviar pregunta y dos respuestas candidatas al endpoint `/embedding` y descartar o marcar los pares cuyo margen entre scores sea inferior al cutoff (0,5 o 1,0), reduciendo la contaminacion del dataset de entrenamiento con pares ruidosos.
+- Reranking de la salida de un LLM: generar variantes N de cada respuesta, puntuarlas con el reward model y seleccionar la de mayor score antes de entregar al usuario, aprovechando que el Q8 reproduce 62 de 64 decisiones del BF16.
+- Control de calidad en pipelines de RLHF: usar el modelo como filtro previo en un bucle de anotacion, priorizando los pares de margen amplio para revision humana y marcando los ambiguos.
+- Evaluacion offline de cambios en prompts o modelos base: comparar los scores obtenidos con dos versiones de un generador para detectar regresiones de calidad, siempre comparando dentro de la misma pregunta.
+- Orquestacion de agentes en local: integrar el scorer como juez rapido en un sistema multiagente que necesite elegir entre propuestas antes de continuar, sin depender de APIs externas.
+- Filtrado de datos sinteticos: dentro de un pipeline de generacion de datos de entrenamiento, descartar las respuestas con score bajo o los pares con diferencia insuficiente para mantener la coherencia del conjunto.
+- Prototipado en Apple Silicon: usar la variante MLX 4-bit (4,47 GB) como alternativa al Q8 para desarrollo en portatiles con memoria unificada, aceptando una pequeña perdida de fidelidad (55 de 64 coincidencias a 0,5).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor sobre RewardBench 2 (muestra corta en ingles, 64 prompts; 48 preferencias humanas y 16 pares con dos respuestas aceptadas). No verificados de forma independiente.
+Datos declarados por el autor del modelo (no verificados) sobre `allenai/reward-bench-2`, muestra corta en ingles de 64 prompts (48 preferencias humanas y 16 con dos respuestas aceptables). Las metricas "matches" incluyen coincidir en la respuesta elegida y en declinar el par.
 
-| Scorer | Peso (GB) | Coincidencias a 0,5 / 64 | Coincidencias a 1,0 / 64 | Respuesta preferida / 48 | Brecha >= 1 en pares aceptados / 16 |
+| Scorer | Pesos (GB) | Coincidencias 0,5 /64 | Coincidencias 1,0 /64 | Preferida /48 | Gap ≥1 en pares aceptables /16 |
 |---|---:|---:|---:|---:|---:|
 | BF16 original | 15,87 | 64 | 64 | 41 | 9 |
 | Q8 raw | 8,45 | 62 | 63 | 40 | 9 |
 | Q8 normalizacion por defecto | 8,45 | 30 | 36 | 25 | 0 |
 | MLX 4-bit | 4,47 | 55 | 56 | 40 | 9 |
 
-Observaciones del autor: la cuantizacion Q8 reduce el tamano un 46,8% frente al BF16 y reproduce 62 de 64 decisiones a cutoff 0,5 y 63 de 64 a cutoff 1,0. La normalizacion por defecto de llama.cpp produce 33 empates exactos en esta muestra y reduce las respuestas preferidas acertadas de 40 a 25, por lo que debe usarse `--embd-normalize -1`. La variante MLX 4-bit de DeepFind-AI es la opcion mas pequena para Apple Silicon, con 55/64 y 56/64 coincidencias.
-
 ## Requisitos de hardware
 
-- VRAM estimada: 8,45 GB para el fichero Q8_0 en pesos; con overhead de contexto (el ejemplo usa `-c 1024`) se recomienda disponer de 9-10 GB de VRAM o memoria unificada.
-- GPU recomendadas: cualquier GPU con 10 GB o mas de VRAM (RTX 3080 10 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100). En Apple Silicon, la variante MLX 4-bit de 4,47 GB permite ejecucion en equipos con 8 GB de memoria unificada.
-- Cabe en GPU de consumo: si, en RTX 3080/4070 o superiores con 10 GB o mas; en GPUs de 8 GB solo con cuantizaciones menores no publicadas en este repositorio.
-- Opciones de despliegue: llama.cpp b13521 o superior mediante `llama-server` con `--embedding` y `--embd-normalize -1`; MLX para Apple Silicon con la variante de DeepFind-AI. No se documenta soporte para vLLM, TGI, Ollama ni transformers.
-- Latencia y throughput: no disponibles. El modelo es un scorer escalar de una sola pasada por par (pregunta, respuesta), por lo que la latencia por par es baja en relacion con un modelo generador del mismo tamano, pero no se aportan mediciones.
+- VRAM estimada: aproximadamente 8,45 GB para el archivo Q8_0 en pesos; ~4,47 GB para la variante MLX 4-bit; el BF16 original necesitaria ~15,87 GB.
+- GPU recomendadas: no se proporciona lista concreta; por tamaño, el Q8 cabe en GPUs con 12 GB o más de VRAM (por ejemplo, RTX 4090, RTX 4080, A10); el BF16 requiere 24 GB o más (A100 40GB, L40S, RTX 4090 en con configuraciones ajustadas).
+- Compatibilidad con GPU de consumo: previsiblemente si en tarjetas con 12 GB o más para Q8 y en Apple Silicon con la variante MLX 4-bit, aunque el autor no lo confirma explicitamente.
+- Opciones de despliegue: llama.cpp vía `llama-server` con `--embedding`, requisito de build b13521 o superior; para Apple Silicon, MLX con la variante 4-bit de DeepFind-AI.
+- Latencias y throughput: no disponibles; el comando de referencia usa `-c 1024 -ub 1024 -b 1024 -np 1`, lo que sugiere un contexto operativo de 1024 tokens y un solo slot de procesamiento en el ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en RewardBench 2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Coincidencias 0,5 (de 64) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kreflux-Reward-9B-GGUF Q8 (este) | 7,94 B | no disponible | 62/64 a 0,5; 63/64 a 1,0 (declarado) | Apache 2.0 | GGUF en Hugging Face |
-| Kreflux-Reward-9B BF16 (base) | 7,94 B | no disponible | 64/64 (referencia) | Apache 2.0 | safetensors en Hugging Face |
-| Kreflux-Reward-9B-MLX-4bit (DeepFind-AI) | 7,94 B | no disponible | 55/64 a 0,5; 56/64 a 1,0 (declarado) | Apache 2.0 | MLX en Hugging Face |
+| Kreflux-Reward-9B BF16 (original) | ~7,9B | safetensors (BF16) | 64 | apache-2.0 (segun model card base) | Hugging Face, Kreflux-AI |
+| Kreflux-Reward-9B-GGUF Q8 (este) | ~7,9B | GGUF Q8_0 | 62 | apache-2.0 | Hugging Face, strangelab |
+| Kreflux-Reward-9B MLX 4-bit | ~7,9B | MLX 4-bit | 55 | apache-2.0 (heredada) | Hugging Face, DeepFind-AI |
 
-No se dispone de datos en la informacion proporcionada sobre otros reward models comparables (por ejemplo, de la familia RewardBench o Skywork-Reward) para ampliar la comparativa.
+No hay otros modelos comparables de la misma categoria documentados en la informacion disponible (no disponible).
 
 ## Limitaciones y advertencias
 
-- Solo ingles: los metadatos declaran `language: en`; el rendimiento en otros idiomas no esta evaluado.
-- Scorer escalar, no generador: no produce texto, no soporta tool calling ni agentes; la generacion de chat y otras APIs de embeddings no estan verificadas.
-- Los scores solo son comparables dentro de la misma pregunta: el autor advierte explicitamente que no deben compararse puntuaciones entre preguntas distintas.
-- Sensibilidad a la normalizacion: con la normalizacion por defecto de llama.cpp el modelo produce empates y pierde precision (25/48 frente a 40/48); es obligatorio usar `--embd-normalize -1`.
-- Brecha entre respuestas aceptadas: en 9 de 16 pares con dos respuestas aceptadas la diferencia de score es de al menos 1,0, lo que puede llevar a descartar pares validos si se usa un cutoff alto sin revision manual.
-- Evaluacion limitada: los benchmarks declarados se basan en 64 prompts cortos en ingles y no han sido verificados de forma independiente.
-- Formato de entrada estricto: requiere los delimitadores de chat, el bloque de razonamiento vacio y el salto de linea final; un formato incorrecto puede degradar la puntuacion.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia del modelo base.
-- Riesgo de sesgo y alucinacion: no se documentan analisis de sesgo; al ser un modelo de preferencias entrenado sobre datos no descritos, puede heredar sesgos de esos datos.
+- Sesgos y alucinacion: no disponibles; la model card no documenta sesgos ni tasas de error mas alla de las metricas de RewardBench 2.
+- Idioma: solo ingles; otros idiomas no estan soportados ni evaluados.
+- Normalizacion critica: usar `--embd-normalize -1` en llama.cpp; con la normalizacion por defecto el score se satura a su signo, produciendo 33 empates exactos y reduciendo las coincidencias de 62 a 30.
+- Comparabilidad: las puntuaciones solo son validas dentro de la misma pregunta; no se pueden comparar entre preguntas distintas ni interpretar como probabilidades.
+- Pares ambiguos: en 9 de 16 pares con dos respuestas aceptables el Q8 produce un margen de al menos 1,0, por lo que conviene revisar manualmente los pares con margen pequeño antes de usarlos en entrenamiento.
+- Interfaz limitada: solo `/embedding` con una conversacion completa por peticion; chat y otras APIs de embeddings no estan verificados.
+- Requisito de formato: respetar los delimitadores exactos y el bloque de pensamiento vacio del ejemplo; desviarse puede invalidar los scores.
+- Licencia: Apache 2.0 heredada del modelo base, sin restricciones conocidas para uso comercial, pero debe verificarse en el modelo original.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/strangelab/Kreflux-Reward-9B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/strangelab/Kreflux-Reward-9B-GGUF
 - Modelo base: https://huggingface.co/Kreflux-AI/Kreflux-Reward-9B
-- Revision del modelo base citada: https://huggingface.co/Kreflux-AI/Kreflux-Reward-9B/tree/3db13fcfcfdffdd976aaa961b08ff4dae4b16372
-- Variante MLX 4-bit de DeepFind-AI: https://huggingface.co/DeepFind-AI/Kreflux-Reward-9B-MLX-4bit/tree/92b68d14b94f4863a7f2b3ca907b0e27fde42254
+- Version BF16 del modelo base (revision referenciada): https://huggingface.co/Kreflux-AI/Kreflux-Reward-9B/tree/3db13fcfcfdffdd976aaa961b08ff4dae4b16372
+- Variante MLX 4-bit: https://huggingface.co/DeepFind-AI/Kreflux-Reward-9B-MLX-4bit/tree/92b68d14b94f4863a7f2b3ca907b0e27fde42254
 - Release de llama.cpp b13521: https://github.com/ggml-org/llama.cpp/releases/tag/b13521
-- Dataset RewardBench 2: https://huggingface.co/datasets/allenai/reward-bench-2

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-hydra-1-flash-i1-GGUF es la coleccion de cuantizaciones GGUF del modelo hydra-1-flash, desarrollado por perplexity-ai y cuantizado por mradermacher. El modelo base es un modelo de 320.759.404.382 parametros (aproximadamente 320,8 mil millones) orientado a agentes, sistemas multi-agente, aprendizaje por refuerzo e investigacion profunda (deep-research), con licencia MIT y soporte principal para ingles.
+hydra-1-flash-i1-GGUF es la cuantizacion en formato GGUF del modelo hydra-1-flash de Perplexity AI, publicada por el usuario mradermacher el 21 de diciembre de 2026. Se trata de una conversion con metodo imatrix (quantize_version 2, output_tensor_quantised 1) del modelo base `perplexity-ai/hydra-1-flash`, orientada a su ejecucion local en entornos con recursos limitados mediante llama.cpp y derivados.
 
-Esta publicacion ofrece cuantizaciones de tipo imatrix/i1 en formatos GGUF que permiten ejecutar el modelo en hardware local o en despliegues con llama.cpp, reduciendo el tamano de los pesos desde cientos de gigabytes hasta rangos que van de unos 79 GB en IQ1_M hasta 175,8 GB en IQ4_XS. La relevancia actual radica en que facilita el uso de un modelo de gran escala especializado en flujos agente y razonamiento multi-paso sin depender exclusivamente de infraestructura en la nube.
+El modelo base es un modelo conversacional de aproximadamente 320.760 millones de parametros (segun los metadatos del Hub) con etiquetas que destacan su uso en agentes, sistemas multi-agente, aprendizaje por refuerzo e investigacion profunda (deep-research), y que la model card identifica como modelo con capacidades de vision. La licencia es MIT, lo que facilita su uso comercial y su integracion en productos.
 
-El repositorio tiene un tamano de 2990,2 GB y acumula 275 descargas y 0 likes en el momento de la consulta. La model card del cuantizador menciona que se trata de un modelo de vision, con archivos mmproj disponibles en el repositorio estatico.
+Su relevancia inmediata radica en la disponibilidad de cuantizaciones desde 71,9 GB (i1-IQ1_S) hasta formatos de mayor fidelidad, lo que permite desplegar un modelo de gran tamano en hardware de servidor o estaciones de trabajo con multiples GPU, y en el ecosistema de herramientas compatibles con GGUF. El repositorio acumula 5.089 descargas en los primeros dias desde su publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; tags indican transformers, fp8, agents, multi-agent y reinforcement-learning |
+| Arquitectura | no disponible (modelo transformer conversacional; etiquetas de agentes, multi-agente y reinforcement-learning) |
 | Parametros totales | 320.759.404.382 (segun metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1/imatrix: IQ1_M, IQ2_XXS, IQ2_M, IQ2_XS, IQ2_S, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_K_S, Q4_K_M, Q4_0, Q4_1, Q5_K_S, Q5_K_M, Q6_K, entre otras listadas en la model card |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con metodo imatrix i1: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, IQ3_S, Q3_K_S, entre otros; tambien cuantizaciones estaticas en el repositorio hydra-1-flash-GGUF |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base usa formato transformers/HF |
+| Formato de pesos | GGUF (cuantizado); el modelo base esta en transformers con pesos FP8 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base, mas alla de las etiquetas del Hub que apuntan a transformers, fp8 y reinforcement-learning. No se especifican datos sobre numero de tokens de entrenamiento, composicion del dataset, procesos de RLHF/DPO ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
+La informacion disponible no detalla la arquitectura interna del modelo base: no se especifica si emplea atencion estandar, atencion lineal, mezcla de expertos (MoE) o una combinacion hibrida, ni el numero de capas, cabezas o dimension del estado oculto. Los metadatos del Hub indican 320.759.404.382 parametros totales y la pipeline declarada es `reinforcement-learning`, lo que sugiere que el modelo ha sido entrenado o ajustado mediante tecnicas de aprendizaje por refuerzo, coherente con las etiquetas `agents`, `multi-agent`, `reinforcement-learning` y `deep-research`.
 
-El repositorio quantizado por mradermacher utiliza cuantizaciones ponderadas con imatrix (metodo i1), lo que permite generar versiones de menor precision manteniendo, segun el autor, una calidad preferible frente a cuantizaciones no-IQ de tamano similar. Se proporciona el archivo imatrix (1,1 GB) para que los usuarios puedan crear sus propias cuantizaciones. La model card indica que existe un repositorio estatico (hydra-1-flash-GGUF) con cuantizaciones estaticas y posibles archivos mmproj para el componente de vision.
+Tampoco se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La model card del repositorio cuantizado no aporta informacion adicional sobre el entrenamiento; unicamente documenta el proceso de cuantizacion: conversion de tipo `hf` a GGUF, cuantizacion de tensores de salida activada y generacion de cuantizaciones ponderadas mediante fichero imatrix. La etiqueta `fp8` en el modelo base indica que los pesos originales se distribuyen en precision FP8.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Orientacion a agentes y sistemas multi-agente, segun los tags del modelo.
-- Razonamiento multi-paso y flujos de investigacion profunda (deep-research).
-- Aprendizaje por refuerzo como pipeline declarado.
-- Posible soporte de vision (la model card del cuantizador indica que es un modelo de vision y remite a archivos mmproj en el repositorio estatico).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documentan de forma explicita capacidades de tool calling, function calling ni modo thinking en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, con soporte multi-turno segun la etiqueta `conversational`.
+- Uso en agentes y sistemas multi-agente, segun las etiquetas `agents` y `multi-agent`.
+- Flujos de investigacion profunda (deep-research) y tareas de razonamiento multi-paso orientadas a agentes.
+- Capacidades de vision: la model card indica explicitamente que es un modelo de vision, con ficheros mmproj (si existen) en el repositorio estatico hydra-1-flash-GGUF.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Ajuste mediante aprendizaje por refuerzo, segun la pipeline declarada.
 
 ## Casos de uso
 
-- Orquestacion de agentes autonomos: el modelo puede actuar como planificador central en sistemas multi-agente, descomponiendo tareas complejas en subtareas y coordinando agentes especializados.
-- Investigacion profunda automatizada: adecuado para pipelines que requieren buscar, sintetizar y contrastar informacion en multiples pasos, gracias a su enfoque en deep-research.
-- Generacion de codigo asistida por agentes: puede integrarse en entornos de desarrollo donde un agente propone, ejecuta y verifica cambios de codigo de forma iterativa.
-- Automatizacion de flujos de trabajo empresariales: uso como motor de decisiones en procesos que necesitan razonamiento secuencial y delegacion entre subagentes.
-- Experimentacion en aprendizaje por refuerzo: util como modelo base para investigacion en RL y evaluacion de politicas de agentes.
-- Despliegue local con cuantizaciones GGUF: gracias a las versiones i1, puede ejecutarse en infraestructura propia con llama.cpp para escenarios con requisitos de privacidad o control de costes.
-- Evaluacion comparativa de agentes: uso como referencia en benchmarks de sistemas multi-agente y razonamiento de largo horizonte.
+- Investigacion profunda automatizada: el modelo puede orquestar busquedas y sintesis de informacion en flujos multi-paso, aprovechando su orientacion a deep-research y su entrenamiento con refuerzo para tareas de agente.
+- Sistemas multi-agente: despliegue como motor de razonamiento de uno o varios agentes coordinados en pipelines de automatizacion, gracias a las etiquetas de agentes y multi-agente del modelo base.
+- Analisis de documentos e imagenes: al tratarse de un modelo con vision (con mmproj en el repositorio estatico), puede procesar capturas, diagramas o documentos escaneados junto con texto.
+- Asistentes conversacionales en ingles: su etiqueta conversacional y su tamano permiten mantener dialogos multi-turno con alta fidelidad, siempre que se disponga de hardware con suficiente VRAM.
+- Evaluacion comparativa de cuantizaciones: el rango de cuantizaciones i1 desde IQ1_S (71,9 GB) a formatos superiores permite a investigadores medir la degradacion de calidad frente al modelo base FP8 en tareas de agentes.
+- Despliegue en infraestructura propia con llama.cpp: la disponibilidad de GGUF con imatrix facilita servir el modelo en servidores con multiples GPU sin depender de APIs externas, con licencia MIT para uso comercial.
+- Generacion de codigo y tareas tecnicas dentro de agentes: aunque no se documenta de forma explicita una evaluacion de codigo, su uso como motor de agentes permite integrarlo en pipelines de automatizacion de desarrollo.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las versiones mas pequenas (i1-IQ1_M, 79,1 GB) requieren al menos unos 80 GB de VRAM o memoria unificada; las versiones medias (i1-IQ3_M, 140,5 GB; i1-Q3_K_M, 158,1 GB) requieren entre 140 y 160 GB; las mayores (i1-IQ4_XS, 175,8 GB) superan los 175 GB.
-- GPU recomendadas: configuraciones multi-GPU con A100 80GB, H100 80GB o similares; no es viable en una unica GPU consumer.
-- Cabe en consumer GPU: no, dado que incluso la cuantizacion mas agresiva supera los 79 GB, muy por encima de la VRAM de GPUs consumer (RTX 4090 con 24 GB, por ejemplo).
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), y potencialmente servidores compatibles con GGUF; el modelo base esta en transformers y es compatible con endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: las cuantizaciones van desde 71,9 GB (i1-IQ1_S) y 79,1 GB (i1-IQ1_M) hasta 144,1 GB (i1-IQ3_S) y superiores; las cuantizaciones IQ2 rondan entre 91,0 GB y 110,7 GB, y las Q2_K entre 113,6 GB y 118,0 GB. Para IQ3 y superiores se requieren aproximadamente 129-145 GB o mas.
+- GPU recomendadas: para las cuantizaciones mas bajas (IQ1-IQ2), configuraciones con 80-160 GB de VRAM agregada, como dos o mas A100 80GB o H100 80GB; para IQ3 y superiores, tres o mas GPU de 80 GB o nodos con memoria unificada.
+- GPU de consumo: no cabe en tarjetas consumer individuales (RTX 4090 con 24 GB); seria necesario repartir el modelo entre varias GPU o usar memoria del sistema con offload, con la penalizacion de rendimiento correspondiente.
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, llama-cpp-python, servidores GGUF); para el modelo base en transformers, vLLM o TGI segun soporte de la arquitectura no confirmado en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| hydra-1-flash-i1-GGUF | ~320,8 B | No disponible | MIT | GGUF cuantizado en HF | Enfoque agentes/multi-agente/deep-research |
-| hydra-1-flash (base) | ~320,8 B | No disponible | MIT | HF (transformers) | Modelo original de perplexity-ai |
-| hydra-1-flash-GGUF (estatico) | ~320,8 B | No disponible | MIT | HF (GGUF) | Cuantizaciones estaticas y posibles mmproj |
+No se dispone de informacion sobre modelos comparables de la misma categoria (mismo tamano y orientacion a agentes/vision) en la documentacion proporcionada.
 
-No se dispone de informacion sobre modelos alternativos de la misma categoria y tamano en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| hydra-1-flash-i1-GGUF | ~320,8 B | no disponible | MIT | Cuantizacion GGUF imatrix del modelo base de Perplexity AI |
+| perplexity-ai/hydra-1-flash | ~320,8 B | no disponible | MIT (segun tags) | Modelo base FP8 en transformers |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; al tratarse de un modelo orientado a agentes y razonamiento, debe validarse en produccion.
-- Limitaciones de contexto o idioma: el unico idioma declarado es el ingles; no se especifica la longitud de contexto maxima.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero debe verificarse la licencia del modelo base y de los componentes de vision.
-- Caveats para produccion: las cuantizaciones de muy baja precision (IQ1_M, IQ2_XXS, Q2_K_S) tienen calidad reducida segun las notas del autor ("mostly desperate", "very low quality"); se recomienda usar cuantizaciones de al menos IQ3 o superiores para tareas exigentes. El tamano del repositorio (2990,2 GB) implica requisitos de almacenamiento considerables. No hay datos de benchmarks que respalden el rendimiento en tareas concretas.
+- Idioma: solo ingles (`en`); no se documenta soporte multilingue.
+- Cuantizaciones muy agresivas: las variantes IQ1 y Q2 (71,9-118 GB) estan marcadas por el autor como "for the desperate", "mostly desperate", "very low quality" o "IQ3_XXS probably better", por lo que no son recomendables para produccion.
+- Vision: los ficheros mmproj no estan en este repositorio sino en hydra-1-flash-GGUF; hay que descargarlos del repositorio estatico para usar las capacidades visuales.
+- Riesgo de alucinacion: no se proporcionan evaluaciones de fiabilidad ni tasas de alucinacion; en tareas de deep-research y agentes conviene validar las salidas.
+- Contexto: se desconoce la longitud de contexto soportada, dato critico para planificar despliegues de agentes.
+- Hardware: el tamano del modelo (mas de 320.000 millones de parametros) exige infraestructura de multiples GPU, lo que limita su uso fuera de entornos de servidor.
+- Arquitectura y entrenamiento: no se documentan detalles tecnicos, lo que dificulta estimar el comportamiento en dominios concretos.
+- Licencia: MIT segun los metadatos, lo que permitiria uso comercial, aunque se recomienda verificar la licencia del modelo base en su propia pagina.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/hydra-1-flash-i1-GGUF
+- Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/hydra-1-flash-i1-GGUF
 - Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/hydra-1-flash-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#hydra-1-flash-i1-GGUF
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/hydra-1-flash-GGUF
+- Pagina de resumen del autor para este modelo: https://hf.tst.eu/model#hydra-1-flash-i1-GGUF
+- Ejemplo de README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

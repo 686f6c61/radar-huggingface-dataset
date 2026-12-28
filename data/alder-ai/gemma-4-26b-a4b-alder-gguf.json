@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "alder-ai/Gemma-4-26B-A4B-Alder-GGUF",
+  "slug": "alder-ai-gemma-4-26b-a4b-alder-gguf",
+  "author": "alder-ai",
+  "url": "https://huggingface.co/alder-ai/Gemma-4-26B-A4B-Alder-GGUF",
+  "created_at": "2026-12-26T07:02:05.000Z",
+  "updated_at": "2026-12-28T15:29:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 67,
+  "trending_score": 0,
+  "parameters": 9402790174,
+  "parameters_human": "9.40B",
+  "storage_bytes": 29237033576,
+  "storage_human": "29.2 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ALDER - Pièces détachées pour camion, poids lourd & semi-remorque",
+      "url": "https://alder.fr/",
+      "snippet": "La société Alder est un des leaders nationaux de la pièce de rechange pour véhicules industriels. Elle déploie aussi un savoir-faire …"
+    },
+    {
+      "title": "Leader national de la pièce de rechange pour véhicules industriels - Alder",
+      "url": "https://alder.fr/content/6-societe",
+      "snippet": "D’une part, Alder est l’un des leaders français de pièces détachées adaptables pour véhicules industriels multimarques. Alder a des …"
+    },
+    {
+      "title": "Société ETS ALDER (973504905) à BEAUVALLON (69700).",
+      "url": "https://www.societe.com/societe/ets-alder-973504905.html",
+      "snippet": "Dirigeants d'ETS ALDER 1968 (57 ans) Président depuis le 20 août 2026 (moins d'un an) Commissaire aux comptes titulaire depuis …"
+    },
+    {
+      "title": "Alder - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Alder",
+      "snippet": "Alder is notably stable when immersed, and has been used for millennia as a material for pilings for piers and wharves. Most of the …"
+    },
+    {
+      "title": "Luminaires, éclairage et décoration | Luminaire Alder",
+      "url": "https://luminairealder.com/",
+      "snippet": "Découvrez Luminaire Alder : une vaste sélection de luminaires, lampes, éclairage extérieur, ventilateurs et décoration pour illuminer …"
+    }
+  ]
+}

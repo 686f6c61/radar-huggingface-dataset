@@ -1,105 +1,106 @@
 # Nukthean/VoxPocket-v6.3-Vulkan-GGUF
 
 ## Resumen
+VoxPocket v6.3 Vulkan GGUF es una conversión comunitaria a formato GGUF del modelo de síntesis de voz VoxPocket v6.3, desarrollado originalmente por Ing Muyleang (muyleanging/VoxPocket-v6) y afinado a partir de OpenBMB VoxCPM 1.5. Resuelve la generación de audio de 44,1 kHz en jemer (khmer) e inglés, con clonación de voz sin transcripción previa, mezcla de idiomas (code-mixing) y control de emoción. El modelo original tiene 888.179.137 parámetros según los metadatos del Hub.
 
-VoxPocket v6.3 Vulkan GGUF es una conversión comunitaria a formato GGUF de VoxPocket v6.3, un sistema de texto a voz (TTS) para jemer (km) e inglés con capacidad de clonación de voz sin transcripción (*no-transcript voice cloning*), desarrollado originalmente por Ing Muyleang a partir de una adaptación fina de OpenBMB VoxCPM 1.5. Esta versión concreta la publica Nukthean y está empaquetada específicamente para el motor `VoxCPM.cpp` con soporte de Vulkan en GPU AMD bajo Windows.
+La conversión la firma el usuario Nukthean y está pensada específicamente para el runtime VoxCPM.cpp con motor Vulkan en Windows sobre GPU AMD, no siendo compatible con audio.cpp ni con VoxGen. Su relevancia actual radica en que reduce el peso en VRAM a 984 MB en la variante Q8_0 con AudioVAE en F16, frente a los 2,95 GB de VoxCPM2 Q8_0, y acelera la inferencia entre 3,7 y 10,8 veces respecto a CPU o alternativas en el mismo hardware, lo que facilita el despliegue local de TTS en tarjetas gráficas de consumo.
 
-El modelo genera audio a 44,1 kHz y está pensado para escenarios de code-mixing jemer-inglés, control de emoción y clonación de voz a partir de un clip de referencia. Con 888.179.137 parámetros en los metadatos del Hub y un repositorio de 2,8 GB, se ofrece en dos cuantizaciones: Q8_0 con AudioVAE en F16 (984 MB) y F16 completo (1,70 GB).
+El repositorio ocupa 2,8 GB e incluye dos ficheros GGUF: uno de cuantización mixta Q8_0/F16 de 984 MB y otro de precisión completa F16 de 1,70 GB. La licencia declarada es Apache-2.0, aunque la descarga está sujeta a un formulario de compromiso ético sobre clonación de voz.
 
-Su relevancia ahora es doble: por un lado, cubre un hueco poco poblado en TTS open source para jemer con mezcla de inglés; por otro, demuestra la viabilidad de ejecutar este tipo de modelos en GPUs AMD de consumo (RX 6700 XT) mediante Vulkan, con una aceleración de entre 4,2× y 10,8× frente a CPU según la métrica del propio autor.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Derivada de OpenBMB VoxCPM 1.5 (LM/DiT + AudioVAE), ejecutada en C++/GGML mediante `VoxCPM.cpp` |
-| Parametros totales | 888.179.137 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | VoxCPM (modelo de lenguaje autoregresivo y DiT, más AudioVAE, según la conversión VoxCPM.cpp) |
+| Parámetros totales | 888.179.137 (0,89 B) |
+| Parámetros activos | No aplica: no es un modelo MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (LM/DiT) + F16 (AudioVAE); F16 completo |
-| Idiomas soportados | Jemer (km) e inglés (en) |
+| Tipos de cuantización | Q8_0 (LM/DiT) con AudioVAE en F16; F16 completa |
+| Idiomas soportados | Khmer (km) e inglés (en), incluyendo mezcla de ambos |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base VoxPocket v6.3 es un TTS derivado de OpenBMB VoxCPM 1.5, con una arquitectura que combina un LM/DiT para la predicción de representaciones de audio y un AudioVAE que codifica y decodifica la referencia de voz y el audio generado a 44,1 kHz. La conversión GGUF separa estas piezas con cuantizaciones distintas: Q8_0 para LM/DiT y F16 para el AudioVAE, de modo que el decodificador de audio mantenga la precisión mientras se reduce el tamaño del modelo principal.
 
-El modelo procede de VoxCPM 1.5 de OpenBMB y se ha adaptado mediante fine-tuning por Ing Muyleang para jemer e inglés con audio a 44,1 kHz. La arquitectura combina un módulo de modelado de lenguaje/difusión (LM/DiT) con un códec de audio neuronal (AudioVAE), que es el componente que codifica y decodifica el audio. En esta conversión GGUF, el LM/DiT se cuantiza a Q8_0 o F16 y el AudioVAE se mantiene en F16 en la variante recomendada, de modo que la cuantización no degrada la calidad del códec.
-
-El autor de la conversión no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se describe ninguna innovación de decodificación especulativa ni de atención lineal. La innovación práctica de este repositorio está en el entorno de ejecución: un motor C++ con `ggml` y backend Vulkan que permite inferencia en GPU AMD bajo Windows, con un CLI en Python que incluye modo batch, división automática de frases jemer/inglés de más de 400 caracteres y gestión de la voz de referencia cacheada en VRAM.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card destaca dos capacidades específicas del modelo: la clonación de voz sin transcripción (se aporta un WAV de referencia y el modelo infiere el timbre) y el manejo de mezcla de idiomas jemer-inglés en una misma frase. El código de conversión y el runtime Vulkan están publicados en el repositorio github.com/NukThean/voxpocket-v6-vulkan.
 
 ## Capacidades
-
-- Síntesis de voz (TTS) a 44,1 kHz para texto en jemer e inglés.
-- Code-mixing jemer-inglés dentro de una misma frase o narración.
-- Clonación de voz sin transcripción: basta un archivo WAV de referencia, sin necesidad de texto alineado.
-- Control de emoción (etiqueta declarada por el autor; no se detalla el mecanismo).
-- Modo batch con carga única del modelo en VRAM para generar múltiples clips.
-- División automática de textos largos en frases de menos de 400 caracteres.
-- Interfaz CLI en Python y servidor local incluidos en el repositorio del motor.
-- Compatibilidad declarada con *endpoints compatible* en el Hub.
-- No se documentan capacidades de tool calling, agentes, visión ni razonamiento multi-paso, que quedan fuera del alcance de un modelo TTS.
+- Síntesis de voz en jemer e inglés a 44,1 kHz, con soporte de frases que mezclan ambos idiomas.
+- Clonación de voz sin transcripción: basta un fichero WAV de referencia para condicionar el timbre.
+- Control de emoción en la generación, según las etiquetas declaradas del repositorio.
+- Partición automática de textos largos: el CLI divide frases de jemer o inglés de más de 400 caracteres.
+- Modo servidor de baja latencia con voz en caché y modo batch que carga el modelo una sola vez en VRAM.
+- Aceleración Vulkan para GPU AMD mediante VoxCPM.cpp (Windows).
+- No dispone de tool calling, llamadas a funciones ni razonamiento multi-paso: es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
-
-- Narración de contenido editorial en jemer: el modelo sintetiza textos largos a 44,1 kHz con una voz clonada propia. El modo batch y la división automática de frases permiten procesar guiones completos sin intervención manual.
-- Doblaje de material formativo bilingüe jemer-inglés: el soporte de code-mixing evita tener que separar manualmente los términos en inglés que aparecen en frases jemer, algo habitual en contenidos técnicos y educativos.
-- Asistentes de voz para productos locales: al clonar una voz con permiso del hablante, se puede mantener una identidad sonora consistente en avisos, menús telefónicos o aplicaciones con interfaz hablada.
-- Prototipado de locuciones en Windows con GPU AMD: el motor Vulkan permite iterar en una RX 6700 XT con RTF de 0,46 a 0,58 en servidor en caliente, sin depender de CUDA ni de servicios en la nube.
-- Accesibilidad para personas con discapacidad visual o de lectura en jemer: generación de audiolibros y lectura de documentos con una voz familiar y a velocidad superior a tiempo real en GPU.
-- Generación por lotes de piezas cortas (anuncios, avisos, vídeos sociales): el modo batch carga el modelo una vez en VRAM y produce varios clips con una única referencia de voz, reduciendo el coste por minuto de audio.
-- Investigación en TTS de bajos recursos: sirve como línea base reproducible para jemer con licencia Apache-2.0, tanto en calidad de audio como en comparación CPU frente a GPU.
+- Narración local en jemer en equipos de consumo: con 984 MB de pesos en VRAM, un RX 6700 XT sintetiza 3,68 s de audio en 3,52 s totales de proceso, un factor adecuado para producción de contenidos en tarjetas de gama media.
+- Doblaje y locución con voz propia: la clonación sin transcripción permite grabar una referencia de unos pocos segundos y mantener el mismo timbre en guiones largos, útil para podcasts o vídeos educativos.
+- Atención al cliente en jemer e inglés: el soporte de mezcla de idiomas permite frases tipo la del benchmark ("សួស្តីបងប្អូនទាំងអស់គ្នា ថ្ងៃនេះយើងរៀន AI ជាមួយគ្នា។") en avisos y respuestas automatizadas bilingües.
+- Servidor TTS en batch: en modo servidor en caliente alcanza RTF de 0,46 a 0,58, por lo que un solo proceso puede generar múltiples cuñas de un guion sin recargar el modelo.
+- Prototipado de audio en Windows AMD sin Python de escritorio pesado: el paquete voxpocket-v6-vulkan-win64.zip incluye un CLI en Python que invoca directamente el backend Vulkan.
+- Evaluación de Voice Cloning en investigación: la variante F16 (1,70 GB) sirve como línea base de máxima precisión para comparar frente a cuantizaciones Q8_0 en métricas de fidelidad de timbre y RTF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica una comparativa de rendimiento de inferencia sobre la misma frase jemer-inglés con clonación de voz sin transcripción (`voxpocket-v6.3-q8_0-audiovae-f16.gguf`, `cfg=2.0`, `steps=10`).
-
-| Metrica | CPU (Intel Core i5-13400F, 8 hilos) | GPU AMD (RX 6700 XT, Vulkan) | Aceleracion |
+| Métrica (misma frase km+en, Q8_0, cfg=2.0, steps=10) | CPU (i5-13400F, 8 hilos) | AMD RX 6700 XT (Vulkan) | Aceleración |
 |---|---:|---:|---:|
-| Velocidad de decodificacion | 5,40 it/s | 22,43 it/s | 4,2× |
+| Velocidad de decodificación | 5,40 it/s | 22,43 it/s | 4,2× |
 | AudioVAE encode (clip de referencia) | 6,441 s | 1,006 s | 6,4× |
 | Inferencia del modelo (prefill + decode) | 13,921 s | 1,961 s | 7,1× |
 | AudioVAE decode (44,1 kHz) | 2,790 s | 0,550 s | 5,1× |
-| Tiempo total CLI en frio | 23,152 s (audio de 3,36 s) | 3,517 s (audio de 3,68 s) | 6,6× |
-| RTF modelo + decode (voz cacheada) | 4,974 | 0,682 (frio) / 0,46–0,58 (servidor en caliente) | 7,3–10,8× |
+| Tiempo total CLI en frío | 23,152 s | 3,517 s | 6,6× |
+| RTF del modelo + decode (voz en caché) | 4,974 | 0,682 en frío / 0,46–0,58 en caliente | 7,3–10,8× |
+
+| Lote de 3 cuñas en caliente (RX 6700 XT, Vulkan) | VoxPocket v6.3 | VoxCPM2 (audio.cpp 0.9.1) | Mejora |
+|---|---:|---:|---:|
+| Cuña 1 (km+en) | 1,93 s / 0,57 RTF | 2,75 s / 0,86 RTF | 33 % |
+| Cuña 2 (en) | 1,93 s / 0,46 RTF | 2,70 s / 0,68 RTF | 31 % |
+| Cuña 3 (km largo) | 4,64 s / 0,48 RTF | 5,88 s / 0,63 RTF | 24 % |
+| Total generación | 8,50 s / 0,50 RTF | 11,33 s / 0,69 RTF | 28 % |
+| Tiempo total con carga | 12,22 s / 0,71 RTF | 15,23 s / 0,92 RTF | 23 % |
+
+| Ejecución CLI en frío de una sola cuña | Tamaño | Audio | Tiempo total |
+|---|---:|---:|---:|
+| VoxPocket v6.3 (voxpocket-v6-vulkan v1.0.1) | 0,89 B / 984 MB | 3,52 s a 44,1 kHz | 6,04 s |
+| VoxCPM2 (audio.cpp 0.9.1 Vulkan) | 2,38 B / 2,95 GB | 3,20 s a 48 kHz | 13,13 s |
+| VoxCPM2 (VoxGen Vulkan) | 2,38 B / 3,60 GB | 3,36 s a 48 kHz | 22,52 s |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la información disponible; al tratarse de un modelo de síntesis de voz no son aplicables.
 
 ## Requisitos de hardware
-
-- VRAM estimada: menos de 1 GB para la variante Q8_0 con AudioVAE en F16 (984 MB de pesos) y alrededor de 1,7 GB para la variante F16, más el espacio de la voz de referencia cacheada.
-- GPU recomendadas: el autor aporta datos medidos en una AMD RX 6700 XT con Vulkan. No se publican cifras para NVIDIA (A100, H100, RTX 4090) ni para otras AMD.
-- Compatibilidad con GPU de consumo: sí, la RX 6700 XT lo ejecuta con un RTF en caliente de 0,46–0,58, por encima de tiempo real. No hay datos de otras GPU de consumo.
-- Opciones de despliegue: `VoxCPM.cpp` con backend Vulkan en Windows (binario `voxpocket-v6-vulkan-win64.zip`) y CLI/servidor en Python. El autor indica explícitamente que esta conversión no es compatible con `audio.cpp` ni con `VoxGen`.
-- Latencia y throughput: 3.517 s de tiempo total en frío para 3,68 s de audio en la RX 6700 XT; 23.152 s en frío en el i5-13400F para 3,36 s de audio. La decodificación alcanza 22,43 it/s en GPU y 5,40 it/s en CPU.
+- VRAM estimada: 984 MB con Q8_0 + AudioVAE F16 (uso diario) y aproximadamente 1,70 GB con la variante F16.
+- GPU recomendadas: AMD Radeon RX 6700 XT con Vulkan, medida y validada por el autor; el backend solo soporta Vulkan en Windows, por lo que se apunta a GPU AMD con soporte Vulkan maduro.
+- Cabe en GPU de consumo: sí, con menos de 1 GB de pesos, encaja en tarjetas de gama media y baja con al menos 2 GB de VRAM libre.
+- Opciones de despliegue: exclusivamente VoxCPM.cpp mediante el paquete voxpocket-v6-vulkan-win64.zip y el CLI en Python (modos speak, batch y servidor). No es compatible con audio.cpp, VoxGen, vLLM, llama.cpp estándar, TGI ni Ollama.
+- Latencia y throughput medidos (RX 6700 XT, Q8_0): 22,43 it/s en decodificación, RTF de 0,46 a 0,58 en modo servidor caliente, 0,682 en frío con voz en caché, y 3,52 s de audio generados en 3,517 s totales en CLI en frío. En CPU (i5-13400F, 8 hilos) el RTF sube a 4,974, inservible para producción en tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada, por lo que la comparación se limita a datos estructurales disponibles.
+| Modelo | Parámetros | Tamaño Q8/F16 en disco | Contexto | Rendimiento en RX 6700 XT Vulkan | Licencia | Compatibilidad |
+|---|---|---|---|---|---|---|
+| VoxPocket v6.3 Vulkan GGUF (esta ficha) | 0,89 B | 984 MB / 1,70 GB | No disponible | 0,50 RTF en lote caliente; 6,04 s en frío | Apache-2.0 | VoxCPM.cpp (Vulkan, Windows) |
+| VoxCPM2 (audio.cpp 0.9.1) | 2,38 B | 2,95 GB Q8_0 | No disponible | 0,69 RTF en lote caliente; 13,13 s en frío | No disponible | audio.cpp Vulkan |
+| VoxCPM2 (VoxGen) | 2,38 B | 3,60 GB | No disponible | 22,52 s en frío | No disponible | VoxGen Vulkan |
+| VoxPocket v6 (original HF, no GGUF) | 0,89 B | No disponible | No disponible | No disponible | Apache-2.0 | Requiere runtime original VoxCPM |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| VoxPocket v6.3 Vulkan GGUF (este) | 888.179.137 | no disponible | km, en | Apache-2.0 | GGUF; `VoxCPM.cpp` + Vulkan |
-| VoxPocket v6 (muyleanging/VoxPocket-v6) | no disponible | no disponible | km, en | Apache-2.0 | Modelo original del que deriva |
-| OpenBMB VoxCPM 1.5 | no disponible | no disponible | no disponible en la info | Apache-2.0 | Arquitectura base |
-| Otros TTS open source (p. ej. modelos tipo VITS o XTTS) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Rendimiento comparado: no disponible, ya que el autor solo publica métricas propias CPU frente a GPU y ningún benchmark cruzado con modelos alternativos.
+Las cifras de RTF y tiempos son las reportadas por el autor de la conversión en el mismo equipo y con la misma cuña de referencia.
 
 ## Limitaciones y advertencias
-
-- Alcance de idiomas restringido: solo jemer e inglés. No hay evidencia de soporte para otras lenguas o acentos.
-- Licencia Apache-2.0 permite uso comercial, pero el autor original impone un compromiso ético en el acceso restringido (*extra_gated*): acreditar a Ing Muyleang y no crear audio engañoso ni suplantar identidades. Conviene hacer constar esa atribución en producción.
-- Riesgo de clonación fraudulenta: la clonación de voz sin transcripción facilita usos indebidos; hay que restringir el acceso a las voces de referencia y registrar el consentimiento del hablante.
-- No se documentan sesgos ni métricas objetivas de calidad (MOS, WER) del modelo, por lo que la evaluación de calidad en producción es responsabilidad del usuario.
-- Compatibilidad de despliegue muy específica: solo `VoxCPM.cpp` con Vulkan. No funciona con `audio.cpp` ni con `VoxGen`, lo que reduce la portabilidad.
-- La conversión es comunitaria y no la mantiene el autor del modelo original; puede quedar desactualizada respecto a VoxPocket v6.3 oficial.
-- No hay datos de comportamiento del modelo en textos muy largos fuera del mecanismo de división en frases de 400 caracteres, ni de manejo de errores con referencias de voz ruidosas o de duración inadecuada.
-- En el momento de la consulta el repositorio presenta 0 descargas y 0 likes, por lo que la validación comunitaria es todavía nula.
+- El backend es # exclusivo: la model card especifica que no es compatible con audio.cpp ni con VoxGen; solo funciona con VoxCPM.cpp y en Windows sobre Vulkan.
+- Idiomas limitados a khmer e inglés; no se reporta soporte para castellano ni otros idiomas.
+- Riesgo de uso indebido en clonación de voz: el modelo puede imitar timbres con una sola referencia de audio; el autor exige un formulario de aceptación para descargar y pide no suplantar identidades ni generar audio engañoso.
+- Licencia Apache-2.0 en el original, con términos éticos de clonación añadidos por el conversor; la redistribución debe acreditar "VoxPocket, Ing Muyleang".
+- La cuantización Q8_0 introduce una pérdida mínima acústica no medida formalmente; el autor recomienda la variante F16 como línea base de máxima precisión.
+- Riesgo de alucinación en prosodia y pronunciación de nombres propios o extranjerismos fuera del par khmer-inglés, no cuantificado.
+- No hay datos sobre sesgos de género, edad o acento en el córpus de entrenamiento, ni sobre la longitud de contexto máxima del LM/DiT.
+- El CLI del conversor auto-parte frases mayores de 400 caracteres; textos muy largos generan múltiples segmentos y pueden perder coherencia prosódica entre ellos.
+- Rendimiento medido solo en RX 6700 XT e i5-13400F: no hay validación publicada en NVIDIA, GPU discretas AMD más nuevas ni CPU ARM.
 
 ## Enlaces
-
 - Repositorio Hugging Face de esta conversión: https://huggingface.co/Nukthean/VoxPocket-v6.3-Vulkan-GGUF
-- Modelo original VoxPocket v6: https://huggingface.co/muyleanging/VoxPocket-v6
-- Arquitectura base OpenBMB VoxCPM 1.5: https://huggingface.co/openbmb/VoxCPM1.5
-- Motor C++ / GGML VoxCPM.cpp: https://github.com/bluryar/VoxCPM.cpp
-- Motor Vulkan para Windows AMD y CLI Python: https://github.com/NukThean/voxpocket-v6-vulkan
-- Releases del motor Vulkan: https://github.com/NukThean/voxpocket-v6-vulkan/releases
-- Librería ggml: https://github.com/ggml-org/ggml
+- Modelo base original: https://huggingface.co/muyleanging/VoxPocket-v6
+- Motor Windows AMD Vulkan y CLI/servidor Python: https://github.com/NukThean/voxpocket-v6-vulkan
+- Releases del motor Vulkan (voxpocket-v6-vulkan-win64.zip): https://github.com/NukThean/voxpocket-v6-vulkan/releases
+- VoxCPM de OpenBMB (arquitectura base): no disponible en la información proporcionada

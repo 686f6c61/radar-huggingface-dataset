@@ -2,114 +2,122 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-4B-ANE-vision-DFLASH2 es una conversión a Core ML del modelo multimodal Qwen3.5-4B, cuantizado de forma ternaria (2 bits) a partir de la variante de Prism ML (`prism-ml/Ternary-Bonsai-2-4B-mlx-2bit`) y empaquetado para ejecutarse íntegramente en el Apple Neural Engine (ANE). Lo publica el usuario `ahmedihamdy` y está pensado para servirse con Astronomical, una aplicación macOS de código abierto (Apache 2.0) para IA local en Apple Silicon.
+Ternary-Bonsai-2-4B-ANE-vision-DFLASH2 es una conversión a Core ML del modelo cuantizado Ternary-Bonsai-2-4B-mlx-2bit de Prism ML, derivado a su vez de Qwen3.5-4B, publicada por el usuario ahmedihamdy. El objetivo es ejecutar un modelo multimodal de 4B parámetros cuantizado en ternario (2 bits) íntegramente sobre la Apple Neural Engine (ANE) de los Mac con Apple Silicon, con 0 GB de memoria de GPU y sin operaciones ejecutadas fuera de la ANE.
 
-El modelo combina 32 capas de decodificador híbridas (24 capas de Gated DeltaNet agrupadas y 8 de Grouped-Query Attention), una torre de visión de 24 bloques (ViT, `hidden = 1024`, salida 2560) y una ventana de contexto nativa de 128K tokens (131.072). Su rasgo diferencial es la decodificación especulativa DFlash2 (`block_size = 16`) implementada también en ANE mediante un drafter de 6 capas, con todas las funciones compiladas como ML Programs multifunción y `MLState` persistente, verificando 0 operaciones fuera del ANE.
+La pieza diferencial es la combinación de tres técnicas en un único paquete Core ML: decodificación especulativa DFlash2 con bloque de 16 tokens, arquitectura híbrida Gated DeltaNet más atención GQA a lo largo de 32 capas, y una torre de visión de 24 bloques para entrada de imagen y texto. Todo ello empaquetado como ML Programs multifunción con estado persistente (`MLState`) y encadenamiento por `IOSurface` sin copias.
 
-La relevancia actual reside en el objetivo de ejecución local completamente privada en Mac: el bundle declara 0 GB de memoria GPU/MLX y 0 % de uso de GPU, con aceleraciones de hasta 2,97× en completado de código respecto a la línea base ANE. Es un artefacto orientado a despliegue en hardware Apple Silicon, no a entrenamiento ni a investigación de arquitectura.
+El modelo es relevante para desarrolladores que quieran inferencia local privada en macOS sin ocupar la GPU: según la model card, alcanza 34-41 tokens por segundo en chat y código con modo razonamiento activado, 607 tok/s de prefill a 5K tokens, y contexto nativo de 128K (131.072 tokens) sobre un Mac con M5 Pro y 48 GB de memoria unificada. La licencia Apache 2.0 facilita su uso comercial y su integración en aplicaciones de escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 32 capas de decodificador (24 Gated DeltaNet agrupadas + 8 Grouped-Query Attention), más torre de visión ViT de 24 bloques y drafter DFlash2 de 6 capas |
-| Parametros totales | 4B (modelo base Qwen3.5-4B); el repositorio ocupa 5,76 GB en disco y 10,7 GB de tamaño de repo |
+| Arquitectura | Transformer híbrido: 24 capas Gated DeltaNet agrupadas + 8 capas Grouped-Query Attention (32 capas en total), con torre de visión ViT de 24 bloques y drafter DFlash2 de 6 capas |
+| Parametros totales | 4B (modelo base Qwen3.5-4B); vocab del cabezal multifunción: 248.320 tokens |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (128K), con cinco niveles: 8K, 16K, 32K, 64K y 128K |
-| Tipos de cuantizacion | Ternaria de 2 bits (pesos empaquetados con escalas y sesgos afines fp16 y signos Hadamard); codebooks Q8 afines de grupo 64 para selector de candidatos |
+| Longitud de contexto | 128K (131.072 tokens), con niveles progresivos 8K, 16K, 32K, 64K y 128K; ventana deslizante de 4096 tokens en el drafter |
+| Tipos de cuantizacion | Cuantización ternaria (2-bit) heredada de Ternary-Bonsai-2-4B-mlx-2bit |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`mlmodelc`, ML Program multifunción) con `MLState`; además ficheros .bin (embeddings, codebooks, position embeddings) |
+| Formato de pesos | Core ML ML Program multifunción (`mlprogram`, `mlstate`); repo en Core ML, tamaño 10,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se hereda de Qwen3.5-4B y se adapta a un esquema híbrido en el que la mayoría de capas (24 de 32) son Gated DeltaNet agrupadas, con `deltanet_head_count: 32` y `deltanet_key_head_count: 16`, y las 8 restantes son Grouped-Query Attention. El decodificador se reparte en 4 chunks de 8 capas (`chunk_00` a `chunk_03`, 920 MiB cada uno), cada uno con 20 funciones multifunción que cubren los cinco niveles de contexto y las operaciones `prompt_128`, `prompt_32`, `reply_1` y `verify_16`. La cabeza de vocabulario (`output_head.mlmodelc`, 639 MiB) es multifunción con 248.320 tokens y tres funciones (`main`, `verify_16`, `draft_15`).
+El modelo parte de `prism-ml/Ternary-Bonsai-2-4B-mlx-2bit`, una versión cuantizada en ternario (2 bits) de Qwen/Qwen3.5-4B. Sobre esa base se ha recompilado todo el grafo a Core ML: las 32 capas del decoder (24 de Gated DeltaNet agrupadas y 8 de atención GQA), los cinco niveles de contexto (8K, 16K, 32K, 64K y 128K, incluido el `verify_16` de estado diferido), el cabezal multifunción de 248.320 tokens (`main`, `verify_16` y `draft_15`), la torre de visión de 24 bloques y el drafter especulativo DFlash2 de 6 capas (`draft_round_16` + `ingest_context_64`, con ventana deslizante de 4096 tokens). En total, 88 funciones compiladas con `MLComputePlan` que sitúa 0 operaciones fuera de la ANE.
 
-La cuantización ternaria procede de la variante de Prism ML (`Ternary-Bonsai-2-4B-mlx-2bit`), con pesos empaquetados de 2 bits, escalas y sesgos fp16 y transformada de Hadamard (`prism_hadamard_qwen35`). Sobre esa base se añade un selector de candidatos con codebooks Q8 afines de grupo 64 (`selector_codebooks.bin`, 129 MiB, `rank = 256`). El drafter DFlash2 (`drafter.mlmodelc`, 626 MiB) implementa `draft_round_16` e `ingest_context_64` con `sliding_window = 4096`. La torre de visión (`vision_tower.mlmodelc`, 632 MiB) es un ViT de 24 bloques con fusión de parches 2×2 en tres buckets (`patches_256`, `patches_576`, `patches_1024`) y una tabla de posiciones aprendidas de 48×48 en fp16. Todo se encadena con IOSurface sin copia y `MLState` persistente (30 buffers por chunk de 8 capas).
-
-No hay información disponible sobre los datos de entrenamiento, el número de tokens, la composición del dataset ni sobre si hubo RLHF o DPO; se trata de un artefacto de conversión, no de un entrenamiento desde cero.
+La decodificación especulativa DFlash2 con `block_size = 16` es la innovación de rendimiento principal: como la ANE expande los pesos cuantizados a bancos FP16 que se leen desde memoria unificada (~205 GB/s), un pase de verificación paralelo de 8-16 tokens amortiza mejor los bytes leídos que una decodificación token a token. El drafter dispone de rewind exacto en conversaciones multi-turno. No se detalla en la información disponible el dataset de entrenamiento original ni si hubo RLHF, DPO u otras fases de alineamiento; esos datos pertenecen al modelo base Qwen3.5-4B y a Prism ML.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y conversación multi-turno con contexto largo de hasta 128K tokens.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`) mediante torre ViT integrada, con resolución de entrada variable en tres buckets.
-- Generación y completado de código, con rendimiento destacado en tareas de código y código estructurado.
-- Decodificación especulativa nativa en ANE (DFlash2, `block_size = 16`) con verificación de hasta 16 tokens por ronda y control adaptativo de coste en tiempo real.
-- Ejecución 100 % en Apple Neural Engine: 80 funciones de decodificador, 3 de cabeza, 3 buckets de visión y 2 de drafter verificadas con 0 operaciones fuera del ANE.
-- Compatibilidad con los niveles de contexto 8K, 16K, 32K, 64K y 128K como funciones separadas del ML Program.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Etiquetas think: no se mencionan en la model card.
+- Generación de texto conversacional multi-turno con modo razonamiento activable mediante etiquetas think (el autor recomienda `T = 0.7` en los benchmarks).
+- Razonamiento paso a paso y resolución de problemas con modo extendido (footnote `/no_think` para respuestas directas).
+- Generación de código Python en contexto de tareas de programación reales (benchmark propio del autor con prompts de 1,3K-5K tokens).
+- Capacidad multimodal de imagen y texto (pipeline `image-text-to-text`), con torre de visión ViT de 24 bloques ejecutada íntegramente en la ANE.
+- Ventana de contexto de hasta 128K tokens, con niveles intermedios gestionados y warmup en segundo plano del siguiente nivel.
+- Decodificación especulativa con bloque de 16 tokens (DFlash2) y rewind exacto del drafter en multi-turno.
+- Caché de prompts en SSD (`astro_ssd_prompt_cache`) que permite restaurar prefijos de 4K tokens sin recomputar.
+- Ejecución con estado persistente (`MLState`) que mantiene el modelo residente entre turnos (1,40 s de TTFT tras pausa de inactividad).
+- Soporte nativo de la Apple Neural Engine de macOS con 0 GB de memoria GPU.
 
 ## Casos de uso
 
-- Completado de código en IDE local: con DFlash2 alcanza 55,0 tok/s en completado de código frente a 18,5 tok/s de la línea base ANE (2,97×) en un M5 Pro, lo que lo hace apto para autocompletado interactivo sin salir del Mac.
-- Generación de código estructurado (por ejemplo, funciones con esquema fijo): el drafter mantiene hasta 7,35 tokens aceptados por ronda, con 165 tokens de borrador aceptados en 26 rondas, lo que reduce el número de pasadas del decodificador.
-- Asistentes privados sobre documentos largos: la ventana nativa de 128K y los cinco niveles de contexto permiten cargar contratos, informes o bases de código extensas sin recuperación externa.
-- Procesamiento local de capturas y documentos escaneados: la torre ViT (`384×384`, `512×384`, `576` y `1024` parches) permite describir imágenes, extraer texto de capturas o resumir diagramas con 70,8 ms de preprocesado visual en 384×384.
-- Chat conversacional con privacidad por diseño: el servidor local de Astronomical expone una API local y mantiene 0 GB de memoria GPU, adecuado para entornos con requisitos de confidencialidad.
-- Aplicaciones de escritorio macOS con IA embebida: al ser un bundle Core ML multifunción con `MLState`, se integra en apps Swift/SwiftUI sin dependencias de MLX ni de frameworks GPU.
-- Evaluación y prototipado de cuantización ternaria: sirve como referencia reproducible para comparar fidelidad de logits (coseno 0,999945 en fin de prompt) y acuerdo top-1 (37/37) frente a la referencia GPU.
+- Asistente de código local en macOS: con 35-41 tok/s en tareas de programación con razonamiento activado y contexto de 128K, permite mantener conversaciones sobre repositorios medianos y autocompletar funciones Python sin salir del equipo ni enviar código a la nube.
+- Estudio de IA privado para documentos extensos: el contexto de 128K y el prefill de 607 tok/s a 5K tokens permiten cargar informes, transcripciones o libros completos y mantener Q&A multi-turno con TTFT de 1,40 s tras pausa de inactividad.
+- Análisis de capturas y diagramas en escritorio: la torre de visión en ANE permite extraer texto de capturas, describir gráficos o resumir slides sin cargar modelos en la GPU, dejando el 100% de la GPU libre para otras aplicaciones.
+- Copiloto de escritura y edición en aplicación nativa: las tasas de 34-38 tok/s en chat creativo con etiquetas think habilitadas permiten generar resúmenes, correos y borradores con razonamiento visible en tiempo cuasi-real.
+- Agente de terminal autónomo en Mac: DFlash2 con rewind exacto y caché de prompts en SSD hacen viable un bucle de agente que encadena comandos y edita ficheros manteniendo el prefijo de sistema residente, con pausas largas entre acciones.
+- Servicio local con API: el autor publica documentación de API local (`local-api.html`) para exponer el modelo a otras herramientas del Mac; útil para pipelines de automatización personal que requieran privacidad total.
+- Evaluación comparativa de cuantización ternaria en Apple Silicon: como artefacto reproducible con 88 funciones y 0 operaciones fuera de ANE, sirve de referencia para investigadores que midan el coste real de cuantizar en ternario frente a FP16 en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-| Carga de trabajo (T = 0,7; 0,0 GB GPU) | Línea base Pure ANE (`reply_1`) | DFlash2 Pure ANE (`block_size = 16`) | Mejora / aceptación |
-|---|---:|---:|---|
-| Completado de código (`code_cell_t07`) | 18,5 tok/s | 55,0 tok/s | 2,97× (5,46 tokens mantenidos/ronda) |
-| Código estructurado (`chat_fib_t07`) | 18,4 tok/s | hasta 7,35 mantenidos/ronda | 165 tokens de borrador aceptados en 26 rondas |
-| Chat mixto / prosa (`chat_bst_t07`, `prose_story_t07`) | 18,4–18,5 tok/s | 17,2–18,7 tok/s | El guard adaptativo mantiene velocidad cuasi basal en prosa |
+Datos publicados en la model card (Apple M5 Pro, 48 GB, `temperature = 0.7`, `top_p = 0.95`, `top_k = 20`, 0,00 GB de GPU):
 
-Prefill y fidelidad:
+| Carga de trabajo | Sin DFlash2 | Con DFlash2 (block 16) | Aceleración |
+|---|---:|---:|---:|
+| Programación Python y razonamiento (etiquetas think, 1,3K-5K prompt) | 18,5-19,3 tok/s | 36,8-40,6 tok/s | 1,9x-2,2x |
+| Chat multi-turno y relato creativo | 18,5 tok/s | 34,3-38,5 tok/s | 1,85x-2,08x |
+| Seguimiento de código 4K con caché SSD | 18,5 tok/s | 35,1 tok/s | 1,90x |
+| Respuestas directas sin think (`/no_think`) | 18,5 tok/s | 52,0-60,4 tok/s | — |
+| Turno tras pausa inactiva | — | 1,40 s TTFT (0 recompilaciones) | — |
+
+Otros datos recogidos en la ficha:
 
 | Métrica | Valor |
-|---|---|
-| Prefill de texto a 1,5K tokens | 502–524 tok/s |
-| Prefill de texto a 5K tokens (nivel 8K) | 605–607 tok/s |
-| Paridad de logits al final del prompt | Coseno 0,999945 (`non_finite = 0`) |
-| Acuerdo top-1 codicioso frente a referencia GPU | 37/37 (100 %) |
-| Torre de visión 384×384 | 70,8 ms, coseno 0,998755 |
-| Torre de visión 512×384 | 164,8 ms, coseno 0,998253 |
+|---|---:|
+| Prefill de texto a 1,5K tokens | 502-524 tok/s |
+| Prefill de texto a 5K tokens | 607 tok/s |
+| Paridad de logits con referencia GPU (coseno) | 0,999945 |
+| Valores no finitos en la paridad | 0 |
+| Operaciones fuera de ANE (MLComputePlan) | 0 |
+| Funciones compiladas | 88 |
+| Huella en disco del bundle residente | 5,76 GB |
+| Memoria de GPU utilizada | 0,00 GB |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros benchmarks de conocimiento o razonamiento; las métricas anteriores son de sistema y fidelidad numérica, no de calidad de tarea.
+El autor indica además que la cuantización 2-bit en MLX sobre GPU era más rápida por paso (achable por streaming de pesos de 1 byte), pero DFlash2 compensa el coste del formato FP16 de la ANE. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Apple Neural Engine; las mediciones se realizaron en un Apple M5 Pro con 48 GB de memoria unificada y macOS 15+.
-- Memoria: el bundle ocupa 5,76 GB en disco (6.179.449.144 bytes) y declara 0,0 GB de memoria GPU/MLX; la memoria unificada debe cubrir como mínimo el peso del bundle más los `MLState` (30 buffers por chunk de 8 capas).
-- GPU: no requiere GPU dedicada; 0 % de uso de GPU por diseño. No aplica a A100, H100 ni RTX 4090.
-- Despliegue: Astronomical (app macOS de código abierto), con API local documentada; también puede cargarse con la librería Core ML directamente (formato `mlmodelc` con ML Program multifunción).
-- Latencia y throughput: 502–607 tok/s de prefill según longitud; 18,4–18,5 tok/s de decodificación base y hasta 55,0 tok/s con DFlash2 en completado de código; torre de visión entre 70,8 y 164,8 ms por imagen.
-- No hay datos de requisitos en plataformas no Apple.
+- Plataforma objetivo: Apple Silicon con macOS y Apple Neural Engine (M-series); pruebas oficiales en Apple M5 Pro con 48 GB de memoria unificada.
+- VRAM dedicada: no aplica; 0,00 GB de GPU y 0,00 GB de memoria MLX. El modelo reside en memoria unificada y el bundle en disco ocupa 5,76 GB.
+- Memoria unificada recomendada: no disponible explícitamente; las pruebas son sobre una configuración de 48 GB.
+- GPU dedicadas (NVIDIA/AMD): no soportadas por este paquete Core ML; esta ficha solo cubre la variante ANE.
+- Opciones de despliegue: Core ML nativo, la aplicación Astronomical (macOS, código abierto) y su API local; no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia de primer token (TTFT): 1,40 s tras pausa de inactividad en Astronomical con el modelo residente; sin recompilaciones.
+- Throughput medido: 34-41 tok/s en uso cotidiano de chat, razonamiento y código; 52-60 tok/s en respuestas sin razonamiento; 607 tok/s de prefill a 5K.
+- HW requerido por familia: el autor sitúa 2B (~43-48 tok/s), 4B (~34-41 tok/s) y 9B (~17-29 tok/s) como niveles de la misma colección.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / hardware | Licencia |
-|---|---|---|---|---|
-| Ternary-Bonsai-2-4B-ANE-vision-DFLASH2 | 4B (2 bits ternarios) | 128K | Core ML, solo ANE en Apple Silicon | Apache 2.0 |
-| prism-ml/Ternary-Bonsai-2-4B-mlx-2bit | 4B (2 bits ternarios) | No disponible | MLX, Apple Silicon (GPU) | No disponible |
-| Qwen/Qwen3.5-4B | 4B | No disponible | Pesos originales (safetensors, presumiblemente) | No disponible |
-| Otras alternativas de 4B multimodal en local | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Ejecución | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Ternary-Bonsai-2-4B-ANE-vision-DFLASH2 | 4B (ternario, 2-bit) | 128K | 100% ANE, 0 GB GPU | Apache 2.0 | Core ML, HF |
+| prism-ml/Ternary-Bonsai-2-4B-mlx-2bit | 4B (ternario) | No disponible | MLX sobre GPU | No disponible | HF (origen de esta conversión) |
+| Qwen/Qwen3.5-4B | 4B | No disponible en la información | Multi-plataforma | No disponible | HF (modelo base) |
+| Familia 2B de la colección ANE | 2B (ternario) | No disponible | 100% ANE | Apache 2.0 (colección) | HF |
+| Familia 9B de la colección ANE | 9B (ternario) | No disponible | 100% ANE | Apache 2.0 (colección) | HF |
 
-Los tres primeros forman la cadena de derivación: el modelo original de Qwen, la cuantización ternaria de Prism ML y esta conversión a Core ML con decodificación especulativa DFlash2 y torre de visión. La diferencia clave entre la variante MLX y esta es el destino de cómputo (GPU frente a ANE) y el añadido del drafter DFlash2 y del pipeline DFlash2 sobre contexto largo.
+Comparado con el modelo MLX del que deriva, esta variante renuncia al 2-bit nativo en GPU a cambio de liberar la GPU por completo, con un DFlash2 que devuelve tasas comparables en tok/s. Frente al Qwen3.5-4B original en FP16, gana en huella de memoria (~5,76 GB de bundle) y velocidad previsible en ANE, pero no hay cifras de calidad de razonamiento (perplejidad, benchmarks) publicadas en la información para validar la pérdida de accuracy por la cuantización ternaria.
 
 ## Limitaciones y advertencias
 
-- Exclusividad de plataforma: requiere Apple Silicon con Apple Neural Engine y macOS 15+; no es ejecutable con vLLM, llama.cpp, Ollama ni TGI.
-- Licencia Apache 2.0 heredada del modelo base, con `NOTICE.txt` de terceros; el repositorio no detalla restricciones adicionales, pero conviene revisar los avisos incluidos.
-- No hay datos de sesgos, idiomas soportados ni evaluación de calidad de tarea (MMLU, HumanEval, GSM8K) en la información disponible.
-- Riesgo de alucinación estándar en modelos de 4B cuantizados de forma agresiva; la cuantización ternaria introduce además error de recuperación de pesos, con coseno 0,999945 en el punto medido (fin de prompt) pero sin cifras equivalentes a lo largo de generaciones largas.
-- El rendimiento de la decodificación especulativa depende del tipo de tarea: el guard adaptativo de tiempo real hace que en prosa el modelo quede cerca de la velocidad base (17,2–18,7 tok/s) en lugar de acelerar.
-- Las cifras publicadas son mediciones del autor en un único equipo (M5 Pro, 48 GB) y no han sido replicadas de forma independiente.
-- El tamaño de contexto de 128K se ofrece como funciones separadas por nivel; el uso simultáneo de niveles altos incrementa la huella de `MLState`.
-- No se documenta soporte explícito de tool calling ni de agentes, por lo que no debe asumirse en producción sin validación.
+- Solo funciona en Apple Silicon con ANE y macOS; no es portable a GPUs NVIDIA/AMD ni a Linux, y el pipeline oficial es la aplicación Astronomical (no vLLM / llama.cpp / Ollama).
+- La cuantización ternaria (2-bit) introduce pérdida de precisión frente al Qwen3.5-4B original; la ficha no publica benchmarks de calidad (MMLU, HumanEval, GSM8K) ni perplejidad, solo paridad numérica con la referencia GPU (coseno 0,999945).
+- El rendimiento "18,5 tok/s sin DFlash2" es más lento que MLX 2-bit sobre GPU en Mac; el beneficio real solo aparece cuando el drafter acepta tokens, así que en tareas muy divergentes la aceleración puede caer.
+- No se especifican idiomas soportados; la calidad multilingüe (castellano incluido) no está verificada, solo hereda lo que ofrezca Qwen3.5-4B sin cuantizar la capa de idioma.
+- Existen intervalos de concordancia expuestos en la model card como etiquetas: no se ha validado en la información la calidad de outputs con etiquetas think desactivadas más allá de los 52-60 tok/s medidos.
+- El paquete expone 88 funciones y API nativa de Core ML con estado: cualquier evolución de macOS o de la ANE puede romper la compatibilidad de las funciones compiladas.
+- Repo de autor individual con 97 descargas y 0 likes en el momento de la consulta; no es un artefacto oficial de Apple ni de Qwen, por lo que conviene fijar el commit del repo antes de integrarlo en producción.
+- Licencia Apache 2.0 del modelo y su base, pero el software cliente Astronomical y la cadena de build no se detallan en la información; revisar licencia de la aplicación antes de uso comercial cerrado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2-4B-ANE-vision-DFLASH2
-- Modelo base ternario de Prism ML: https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-mlx-2bit
-- Modelo original: https://huggingface.co/Qwen/Qwen3.5-4B
-- Astronomical (web): https://getastronomical.com/
-- Astronomical (repositorio): https://github.com/aosama/astronomical
+- Modelo en Hugging Face: https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2-4B-ANE-vision-DFLASH2
+- Modelo base (Prism ML): https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-mlx-2bit
+- Modelo base original (Qwen): https://huggingface.co/Qwen/Qwen3.5-4B
+- Colección ANE (2B/4B/9B): https://huggingface.co/collections/ahmedihamdy/ternary-bonsai-2-apple-neural-engine-vision-dflash2-6b2e9afc6769c17fe3c54969
+- Astronomical (app): https://getastronomical.com/
+- Repositorio GitHub de Astronomical: https://github.com/aosama/astronomical
 - Última release macOS: https://github.com/aosama/astronomical/releases/latest
-- Documentación de la API local: https://getastronomical.com/local-api.html
-- Discord: https://discord.gg/E8a5qmhRhr
+- Documentación de API local: https://getastronomical.com/local-api.html
+- Comunidad Discord: https://discord.gg/E8a5qmhRhr

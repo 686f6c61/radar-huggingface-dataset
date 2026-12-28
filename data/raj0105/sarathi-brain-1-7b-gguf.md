@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Sarathi brain 1.7b es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-1.7B orientado a un asistente de telefono sin conexion (offline), con soporte para ingles y Hinglish. Lo publica el usuario RAJ0105 en Hugging Face bajo licencia Apache 2.0 y se distribuye en formato GGUF cuantizado (repo de 3,3 GB, archivo GGUF de 1107 MB segun la model card). Resuelve tres tareas concretas: convertir comandos del usuario en acciones JSON, clasificar y priorizar mensajes entrantes (triage) y redactar respuestas breves y educadas en nombre del propietario del telefono.
+Sarathi brain 1.7B GGUF es una versión cuantizada en formato GGUF del modelo Qwen3-1.7B de Alibaba, ajustada por el usuario RAJ0105 para funcionar como asistente de teléfono offline en inglés e hinglish (mezcla de hindi e inglés). El modelo está especializado en tres tareas concretas: interpretar comandos del usuario y devolver una acción en JSON, clasificar la importancia de mensajes entrantes (triaje) y generar respuestas cortas y educadas en nombre del propietario del teléfono.
 
-La relevancia del modelo radica en su enfoque estrecho y medido: no es un asistente generalista, sino un componente especializado para function calling y triaje de mensajes, evaluado en un conjunto de test held-out de 670 ejemplos ejecutado en CPU. Los resultados reportados muestran mejoras sustanciales frente al modelo base (por ejemplo, 89,4 % de precision de accion frente a 49,1 % con prompt completo; 77,0 % de precision de triage frente a 6,0 %; 100 % de JSON valido en triage), manteniendo un rendimiento de unos 15 tokens/s en CPU y 1,6 s por peticion de mediana.
-
-Con 1.720.574.976 parametros (aproximadamente 1,7 B), el modelo esta pensado para despliegue en entornos con hardware modesto (telefonos, mini-PC o CPUs sin GPU), con una longitud de contexto que no se detalla en la informacion disponible pero que hereda de la arquitectura del modelo base Qwen3-1.7B.
+La relevancia de este modelo radica en su enfoque práctico: no es un modelo de propósito general, sino un ajuste fino orientado a function calling y automatización de tareas de mensajería en dispositivos con recursos limitados. Con 1.720.574.976 parámetros y un tamaño de repositorio de 4,4 GB, el modelo está diseñado para ejecutarse en CPU, con un rendimiento medido de aproximadamente 15 tokens por segundo y 1,55 segundos por petición en el conjunto de pruebas del autor. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Qwen/Qwen3-1.7B) |
-| Parametros totales | 1.720.574.976 (aprox. 1,7 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizacion concreta no especificada en la informacion; el archivo reportado pesa 1107 MB) |
-| Idiomas soportados | en, hi (ingles, hindi y variante Hinglish) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | GGUF (tamaño del archivo: 1107 MB) |
+| Idiomas soportados | en, hi (hinglish) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen3-1.7B |
-| Repo en Hugging Face | RAJ0105/sarathi-brain-1.7b-gguf |
-| Tamano del repo | 3,3 GB |
-| Descargas / likes | 2 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica detalles de la arquitectura interna ni del procedimiento de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas de alineamiento). Lo unico conocido es que se trata de un fine-tuning del modelo base Qwen/Qwen3-1.7B y que la model card indica el uso de prompts exactos de formato chat (estilo `im_start`/`im_end`), temperatura 0 y parada en la etiqueta `im_end`, lo que sugiere que el ajuste se realizo sobre plantillas de conversacion similares a las del modelo base.
+El modelo se basa en Qwen3-1.7B, un transformer denso de 1.700 millones de parámetros desarrollado por Alibaba. Sobre esta base, el autor realizó un ajuste fino supervisado para especializar el modelo en tres tareas de asistencia telefónica: generación de acciones JSON a partir de comandos en lenguaje natural, triaje de mensajes entrantes con salida JSON estructurada (importancia, razón, resumen) y generación de respuestas cortas y educadas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El modelo se distribuye unicamente en formato GGUF cuantizado (1107 MB en el archivo reportado), lo que permite su ejecucion en CPU. Segun la model card, la evaluacion held-out (670 ejemplos) se ejecuto solo en CPU, con una mediana de 15,0-15,3 tokens/s y 1,6-1,95 s por peticion segun la variante. No se indica si el fine-tuning utilizo tecnicas como LoRA, QLoRA o ajuste completo; este dato no esta disponible.
+La innovación principal del ajuste es la mejora drástica en la validez del formato JSON y en la precisión de las acciones: según los resultados del autor en un conjunto de prueba de 670 ejemplos, la precisión de acción pasa del 49,1 % (modelo base con prompt completo) al 90,0 % tras el ajuste fino, y la validez del JSON de acción sube del 84,5 % al 96,8 %. El modelo está optimizado para ejecutarse en CPU con decodificación determinista (temperatura 0) y parada en la etiqueta `<|im_end|>`.
 
 ## Capacidades
 
-- Generacion de acciones JSON a partir de comandos en lenguaje natural (command -> action), con precision reportada del 89,4 % en el conjunto de test.
-- Function calling / tool calling restringido a un esquema JSON de accion, con un 96,2 % de JSON valido en acciones y 100 % en triage.
-- Triaje de mensajes entrantes: clasificacion de importancia, resumen y razon, con precision del 77,0 % y JSON valido en el 100 % de los casos.
-- Redaccion de respuestas cortas, educadas y sin detalles privados (97 % de todas las comprobaciones superadas en el test).
-- Soporte multilingue: ingles, hindi y Hinglish (precision de accion del 90,5 % en en, 91,9 % en hinglish y 85,1 % en hi).
-- Capacidad de deteccion de mensajes urgentes (MISSED URGENT: 6 de 38 frente a 35-38 de 38 en el modelo base).
-- No se describen capacidades de vision, audio, agentes multi-paso ni modo thinking; no disponible.
+- Generación de texto y razonamiento en inglés e hindi/hinglish.
+- Function calling y generación de acciones estructuradas en JSON (comando → acción).
+- Triaje de mensajes: clasificación de importancia, generación de razón y resumen en JSON.
+- Generación de respuestas cortas, educadas y sin promesas inventadas ni detalles privados.
+- Soporte de conversación multi-turno mediante plantilla de chat con etiquetas `<|im_start|>` y `<|im_end|>`.
+- Capacidad de operar offline en CPU con latencia baja (1,55 s por petición en el conjunto de prueba).
+- No se dispone de información sobre soporte de visión, audio, agentes multi-paso o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de comandos del telefono sin conexion: dado un comando en ingles o Hinglish (por ejemplo, "abre la camara" o "llama a mama"), el modelo devuelve una accion JSON que la app interpreta. Su tamano (~1,7 B) y su ejecucion en CPU (15 tokens/s, 1,6 s/peticion) lo hace adecuado para telefonos de gama media sin acceso a red.
-- Triaje automatico de notificaciones y mensajes (WhatsApp, SMS): el modelo clasifica importancia, genera un resumen y una razon en JSON, lo que permite a una aplicacion filtrar o priorizar avisos en local. El modelo reporta un 100 % de JSON valido y detecta 32 de 38 mensajes urgentes (frente a 0-3 del base en la configuracion de prompt completo).
-- Sugerencia de respuestas cortas para el propietario: a partir del remitente, canal y mensaje, el modelo genera una respuesta breve, educada y sin datos privados (97 % de todas las comprobaciones en test), util para widgets de respuesta rapida o bandejas de entrada asistidas.
-- Integracion en apps de mensajeria Hinglish: gracias a la precision del 91,9 % en hinglish y 85,1 % en hindi, es apto para mercados donde la mezcla de ingles e hindi es comun y no hay conectividad fiable.
-- Prototipado rapido de asistentes con function calling en entornos con recursos limitados: al estar en GGUF y ejecutarse en CPU, puede desplegarse con llama.cpp u Ollama para validar flujos de accion y triage antes de escalar a modelos mayores.
-- Gate local de seguridad para mensajes: su capacidad de no inventar promesas (99 %) y no filtrar detalles privados (100 %) resulta util como paso previo antes de enviar respuestas automatizadas o reenviar mensajes a servicios en la nube.
-- Clasificacion y enrutado de solicitudes en aplicaciones de asistencia personal: el modelo puede etiquetar y priorizar entradas de usuarios antes de que otra capa del sistema decida si requiere intervencion humana o una accion automatica.
+- Asistente de voz offline en teléfono: el modelo interpreta comandos del usuario en inglés o hinglish y devuelve una acción JSON (por ejemplo, abrir una app, enviar un mensaje o crear un recordatorio). Es adecuado porque su precisión de acción alcanza el 90,0 % y la validez del JSON el 96,8 %, con ejecución en CPU a 15 tokens/s.
+- Triaje automático de mensajes de WhatsApp: el modelo clasifica mensajes entrantes como urgentes o ignorables, con un 73,0 % de precisión de triaje y un 95,0 % de validez JSON. Se integraría en un flujo que priorice notificaciones y reduzca interrupciones.
+- Respuestas automáticas cortas y educadas: el modelo genera respuestas en el idioma correcto (99,0 % de acierto), cortas (100 %), educadas (100 %) y sin promesas inventadas (100 %). Útil para autorespuestas en mensajería cuando el propietario está ocupado.
+- Automatización de tareas en dispositivos de bajo recurso: al ejecutarse en CPU con 1107 MB de GGUF, puede desplegarse en teléfonos o mini-PC sin GPU, con 1,55 s de latencia mediana por petición.
+- Filtrado de notificaciones en entornos domésticos o de oficina: el triaje JSON permite construir pipelines que decidan si un mensaje requiere atención inmediata, con 13 de 38 mensajes urgentes detectados correctamente y solo 5 falsas alarmas en el conjunto de prueba.
+- Integración en pipelines de function calling para asistentes personales: el modelo devuelve acciones JSON válidas en el 96,8 % de los casos, lo que permite conectarlo a un ejecutor de acciones (abrir apps, enviar mensajes, programar alarmas) sin post-procesado complejo.
+- Soporte multilingüe en atención al cliente de bajo coste: con 92,3 % de precisión de acción en inglés, 90,7 % en hinglish y 86,5 % en hindi, cubre conversaciones mixtas en mercados del sur de Asia.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el conjunto de test held-out (670 ejemplos, solo CPU):
+Resultados del autor en el conjunto de prueba de 670 ejemplos, ejecutado solo en CPU:
 
-| Metrica | Base, prompt corto | Base, prompt completo | Fine-tuned (Sarathi) |
+| Metrica | Base, prompt corto | Base, prompt completo | Fine-tuned |
 |---|---|---|---|
-| Precision de accion (%) | 9,4 | 49,1 | 89,4 |
-| Precision de argumento (%) | 0,8 | 31,3 | 75,6 |
-| Coincidencia completa (%) | 1,7 | 24,9 | 73,2 |
-| JSON de accion valido (%) | 3,0 | 84,5 | 96,2 |
-| Disparos riesgosos erroneos | 0 | 20 | 5 |
-| Precision de accion en en (%) | 12,5 | 61,9 | 90,5 |
-| Precision de accion en hinglish (%) | 8,7 | 52,2 | 91,9 |
-| Precision de accion en hi (%) | 6,4 | 30,5 | 85,1 |
-| Precision de triage (%) | 0,0 | 6,0 | 77,0 |
-| Urgentes perdidos (de 38) | 38 | 35 | 6 |
-| De esos, marcados como ignorar | 0 | 0 | 2 |
-| Falsas alarmas (no urgente marcado urgente) | 0 | 3 | 7 |
-| JSON de triage valido (%) | 0,0 | 10,0 | 100,0 |
-| Respuesta: idioma correcto (%) | 4,0 | 47,0 | 98,0 |
+| Precisión de acción (%) | 9,4 | 49,1 | 90,0 |
+| Precisión de argumento (%) | 0,8 | 31,3 | 77,1 |
+| Coincidencia completa (%) | 1,7 | 24,9 | 75,5 |
+| JSON de acción válido (%) | 3,0 | 84,5 | 96,8 |
+| Disparos erróneos de riesgo | 0 | 20 | 2 |
+| Precisión de acción en inglés (%) | 12,5 | 61,9 | 92,3 |
+| Precisión de acción en hinglish (%) | 8,7 | 52,2 | 90,7 |
+| Precisión de acción en hindi (%) | 6,4 | 30,5 | 86,5 |
+| Precisión de triaje (%) | 0,0 | 6,0 | 73,0 |
+| Urgentes no detectados | 38 de 38 | 35 de 38 | 13 de 38 |
+| De esos, clasificados como ignorar | 0 | 0 | 5 |
+| Falsas alarmas (no urgente → urgente) | 0 | 3 | 5 |
+| JSON de triaje válido (%) | 0,0 | 10,0 | 95,0 |
+| Respuesta: idioma correcto (%) | 4,0 | 47,0 | 99,0 |
 | Respuesta: corta (%) | 5,0 | 100,0 | 100,0 |
 | Respuesta: educada (%) | 5,0 | 99,0 | 100,0 |
-| Respuesta: sin promesas inventadas (%) | 5,0 | 57,0 | 99,0 |
+| Respuesta: sin promesas inventadas (%) | 5,0 | 57,0 | 100,0 |
 | Respuesta: sin detalles privados (%) | 5,0 | 99,0 | 100,0 |
-| Respuesta: valida (%) | 5,0 | 100,0 | 100,0 |
-| Respuesta: todas las comprobaciones (%) | 4,0 | 24,0 | 97,0 |
-| Segundos de CPU por peticion (mediana) | 1,95 | 1,87 | 1,6 |
-| Tokens/s en CPU (mediana) | 15,0 | 13,2 | 15,3 |
-| Tamano GGUF (MB) | 1107 | 1107 | 1107 |
+| Respuesta: válida (%) | 5,0 | 100,0 | 100,0 |
+| Respuesta: todas las comprobaciones (%) | 4,0 | 24,0 | 99,0 |
+| Segundos CPU por petición (mediana) | 1,94 | 1,82 | 1,55 |
+| Tokens CPU por segundo (mediana) | 15,1 | 13,5 | 15,5 |
+| Tamaño GGUF (MB) | 1107 | 1107 | 1107 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K; las metricas anteriores corresponden a evaluaciones especificas del autor sobre tareas de accion, triage y respuesta.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El archivo GGUF reportado ocupa 1107 MB, por lo que la inferencia cabe en CPU y en GPUs de gama baja con al menos ~2 GB de memoria para los pesos (mas overhead de contexto).
-- Segun la model card, la evaluacion se ejecuto solo en CPU con una mediana de 1,6 s por peticion (variante fine-tuned) y 15,3 tokens/s.
-- No se especifican GPU recomendadas en la informacion disponible; por tamano, cabria en GPUs consumer de gama media y alta (por ejemplo, RTX 3060, RTX 4090) y en aceleradores con >=4 GB de VRAM, pero esta recomendacion no esta verificada en la documentacion.
-- Opciones de despliegue plausibles por formato: llama.cpp, Ollama, o cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni otros servidores en la informacion; no disponible.
-- Latencia y throughput conocidos: 1,6 s/peticion y 15,3 tokens/s en CPU (mediana, variante fine-tuned).
+- VRAM estimada para inferencia: no aplica en modo CPU; el archivo GGUF ocupa 1107 MB, por lo que la memoria RAM necesaria ronda los 1,5-2 GB en función del contexto y del backend.
+- GPU recomendadas: no se especifican en la información disponible; al ser un modelo de 1,7B en GGUF, puede ejecutarse en GPU consumer como RTX 3060, RTX 4060 o RTX 4090 con cuantizaciones adecuadas, aunque el autor lo ha validado en CPU.
+- Cabe en GPU consumer: sí, por tamaño (1,7B parámetros); no se dispone de datos de rendimiento en GPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el autor menciona ejecución en CPU con plantilla de chat estilo Qwen.
+- Latencia y throughput estimados: 1,55 s por petición (mediana) y 15,5 tokens/s en CPU según el conjunto de prueba del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Sarathi brain 1.7b (RAJ0105) | ~1,7 B | no disponible | Test propio: 89,4 % accion, 77,0 % triage, 96,2 % JSON accion valido | Apache 2.0 | Hugging Face, GGUF |
-| Qwen/Qwen3-1.7B (base) | ~1,7 B | no disponible | En el mismo test: 49,1 % accion y 6,0 % triage con prompt completo | Apache 2.0 (segun la informacion del modelo) | Hugging Face |
-| Otros modelos de function calling de ~1-3 B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la ausencia de alternativas verificadas.
+| Sarathi brain 1.7B GGUF | 1.720.574.976 | no disponible | Apache 2.0 | GGUF | Ajuste fino para function calling y triaje en en/hi/hinglish; 90,0 % precisión de acción |
+| Qwen3-1.7B (base) | 1.7B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base sin ajuste; 49,1 % precisión de acción con prompt completo según el autor |
+| Qwen2.5-1.5B | 1.5B | no disponible | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño similar de la familia Qwen; no se dispone de datos comparativos en la información proporcionada |
+| Llama 3.2 1B | 1.2B | no disponible | Llama 3.2 Community License | GGUF | Alternativa de tamaño similar; no se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es un fine-tuning altamente especializado en tres tareas concretas; no se documenta su comportamiento en tareas generales (razonamiento abierto, matematicas, codigo) y no hay benchmarks estandar disponibles.
-- La ventana de contexto no esta documentada en la informacion proporcionada; no se debe asumir un tamano concreto.
-- El triage presenta 6 de 38 urgentes perdidos y 7 falsas alarmas, y 5 disparos riesgosos erroneos en acciones; en produccion conviene anadir reglas o una segunda capa de validacion.
-- El modelo requiere prompts exactos con formato de chat (`im_start`/`im_end`), temperatura 0 y parada en `im_end`; fuera de ese formato el rendimiento puede degradarse y el riesgo de alucinacion aumenta.
-- Solo se ha evaluado en ingles, hindi y Hinglish; otros idiomas no estan soportados de forma documentada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones del modelo base Qwen3-1.7B, cuyas condiciones y sesgos conocidos no se detallan en la informacion disponible.
-- Los resultados provienen de un test de 670 ejemplos ejecutado por el autor; no hay evaluaciones independientes.
-- El modelo tiene muy poca adopcion en el Hub (2 descargas, 0 likes) y se creo el 24-12-2026, por lo que carece de validacion de la comunidad.
+- El triaje de mensajes tiene una precisión del 73,0 % y deja sin detectar 13 de 38 mensajes urgentes en el conjunto de prueba; no es fiable para decisiones críticas sin supervisión humana.
+- Se producen 5 falsas alarmas y 2 disparos erróneos de riesgo en el conjunto de prueba, lo que implica que el modelo puede clasificar incorrectamente mensajes no urgentes como urgentes o ejecutar acciones no deseadas.
+- La precisión de argumento es del 77,1 %, inferior a la precisión de acción (90,0 %), por lo que los parámetros extraídos de un comando pueden ser incorrectos en aproximadamente uno de cada cuatro casos.
+- El modelo está ajustado específicamente para inglés, hindi y hinglish; no se garantiza un rendimiento equivalente en otros idiomas.
+- No se dispone de información sobre la longitud de contexto soportada, lo que limita el diseño de conversaciones multi-turno largas.
+- El ajuste fino se ha validado únicamente en CPU y con prompts muy específicos (temperatura 0, parada en `<|im_end|>`); usarlo fuera de esas condiciones puede degradar la calidad del JSON.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base Qwen3-1.7B y el ajuste fino no incluyen garantías de exactitud; en producción conviene añadir validación de esquema JSON y reglas de seguridad para acciones de riesgo.
+- Riesgo de alucinación en respuestas generadas: aunque el autor reporta un 100 % de respuestas sin promesas inventadas en su conjunto de prueba, no hay evaluación independiente que lo confirme.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RAJ0105/sarathi-brain-1.7b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

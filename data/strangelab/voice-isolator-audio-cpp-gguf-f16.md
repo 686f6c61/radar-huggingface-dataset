@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Voice-Isolator-audio.cpp-GGUF-F16 es una cuantización en FP16 del modelo Voice Isolator de Inworld, empaquetada en formato GGUF para su uso con la librería audio.cpp. El modelo original está diseñado para aislar voz humana y eliminar ruido de fondo en grabaciones de audio, y esta versión permite ejecutarlo completamente en local sobre CPU sin necesidad de GPU ni conexión a internet.
+Voice-Isolator-audio.cpp-GGUF-F16 es una conversión al formato GGUF en precisión F16 del modelo de aislamiento de voz de Inworld (inworld/voice-isolator), empaquetada por el usuario strangelab para su uso con la librería audio.cpp. El modelo resuelve un problema concreto de procesamiento de audio: eliminar el ruido de fondo de grabaciones de voz en local, sin depender de servicios en la nube y ejecutándose sobre CPU.
 
-El paquete ocupa 129 MB (frente a los 256 MB del F32 original, un ahorro del 49,67%) y contiene tanto la configuración como los pesos. Con 64 millones de parámetros, es un modelo compacto orientado a la limpieza de diálogo grabado, con salida en WAV mono a 48 kHz. Su relevancia radica en que ofrece una alternativa offline, ligera y con licencia Apache 2.0 para tareas de reducción de ruido en producción, con una degradación mínima respecto al modelo en precisión completa (diferencia máxima de 0,00141 dB en SI-SDR).
+La versión original en F32 ocupa 256 MB y esta variante F16 reduce la descarga un 49,7 % hasta 129 MB, manteniendo métricas de calidad prácticamente idénticas (SI-SDR mediano de 20,35 dB frente a 20,35 dB del original, y STOI de 0,9677 frente a 0,9678). Los pesos declarados suman 64.047.112 parámetros. El pipeline es audio-to-audio: recibe un WAV ruidoso y devuelve un WAV mono a 48 kHz con la voz aislada.
 
-## Especificaciones técnicas
+Su relevancia ahora radica en que permite desplegar un denoiser de calidad de referencia en hardware modesto, incluidos portátiles Apple silicon, con un paquete ligero y licencia Apache 2.0, lo que facilita su integración en pipelines de producción y en aplicaciones de escritorio.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 64.047.112 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | FP16 (F16); el modelo base dispone de F32 y Q4_K en otros repositorios |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo de audio-to-audio de Inworld; arquitectura interna no especificada en la información) |
+| Parametros totales | 64.047.112 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa clips de audio, no texto) |
+| Tipos de cuantizacion | F16 (esta variante); el autor menciona también F32 de referencia y Q4_K en el ecosistema CrispASR |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (audio.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Se trata de un modelo de audio-to-audio con 64 millones de parámetros, derivado de inworld/voice-isolator y cuantizado a FP16 para su ejecución en audio.cpp. El paquete GGUF incluye configuración y pesos, y produce como salida un archivo WAV mono a 48 kHz.
+No se han publicado detalles sobre la arquitectura interna del modelo base inworld/voice-isolator en la información disponible. Se trata de un modelo de audio-to-audio especializado en separación de voz y reducción de ruido, que produce una salida mono a 48 kHz a partir de una mezcla ruidosa. Los metadatos del Hub indican 64.047.112 parámetros y una relación "quantized" respecto al modelo base, lo que confirma que esta ficha es una conversión de precisión (F32 a F16) y no un reentrenamiento.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona que existe un checkpoint separado para uso en tiempo real con micrófono en directo, distinto de este modelo offline.
+Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens o muestras, ni sobre si se emplearon técnicas de ajuste como RLHF o DPO. La model card documenta únicamente la evaluación y el proceso de empaquetado, no el entrenamiento.
 
 ## Capacidades
 
-- Eliminación de ruido de fondo en grabaciones de voz (speech denoising).
-- Aislamiento de voz humana (voice isolation) en audio con mezclas ruidosas.
-- Mejora de inteligibilidad del habla (speech enhancement).
-- Procesamiento offline completo en CPU, sin dependencia de GPU ni servicios en la nube.
+- Eliminación de ruido de fondo en grabaciones de voz (speech denoising / speech enhancement).
+- Aislamiento de voz (voice isolation) en audio-to-audio.
+- Procesamiento offline en CPU, sin llamadas a servicios externos.
 - Salida en WAV mono a 48 kHz.
-- Ejecución mediante la librería audio.cpp con backend CPU y soporte de hilos configurable.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Mejora de métricas objetivas de calidad: en el conjunto de prueba, mejoró SI-SDR en 48 de 48 clips y STOI en 44 de 48.
+- No ofrece generación de texto, razonamiento, código, visión ni tool calling: es exclusivamente un modelo de audio.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de podcast y entrevistas: el modelo elimina ruido de fondo en diálogo grabado y genera un WAV limpio a 48 kHz, adecuado para publicar o para pasar a un pipeline de transcripción posterior con menor tasa de error.
-- Preprocesado para sistemas de reconocimiento de voz (ASR): al mejorar la relación señal-ruido (SI-SDR de 8,37 dB a 20,35 dB en el conjunto de evaluación), reduce los errores de transcripción en entornos ruidosos antes de alimentar un motor ASR.
-- Atención al cliente y grabaciones de call center: permite limpiar llamadas grabadas con ruido ambiental antes de archivarlas, analizarlas o transcribirlas, ejecutándose en CPU sin coste de GPU.
-- Edición de vídeo y postproducción de audio: como paso previo a la mezcla final, aislar la voz del resto de ruido ambiente en tomas de campo o localizaciones ruidosas.
-- Aplicaciones de accesibilidad y audífonos: mejora de la inteligibilidad (STOI de 0,9349 a 0,9677) en grabaciones para personas con dificultades auditivas.
-- Procesamiento por lotes en servidores sin GPU: al ser un modelo de 129 MB que corre en CPU, permite limpiar grandes volúmenes de audio en infraestructura convencional con bajo consumo de memoria (278 MB de buffer de pesos en CPU según la model card).
-- Integración en pipelines de datos: limpieza automática de datasets de audio antes de entrenar otros modelos de voz o ASR.
+- Limpieza de entrevistas y podcasts: el modelo permite procesar grabaciones con ruido ambiente (teclado, ventilador, tráfico) y obtener una pista de voz aislada a 48 kHz, ejecutándose en CPU local sin enviar audio a la nube.
+- Preprocesado para pipelines de ASR: aplicar el denoiser antes de un sistema de reconocimiento de voz reduce ruido y puede mejorar las tasas de transcripción; el paquete ligero (129 MB) encaja en contenedores de inferencia con memoria limitada.
+- Edición de vídeo y doblaje: limpiar diálogos grabados en localizaciones ruidosas antes de la mezcla final, con salida WAV compatible con herramientas de edición.
+- Aplicaciones de escritorio y utilidades locales: integrar el GGUF en una herramienta nativa para limpiar notas de voz o grabaciones domésticas en portátiles Apple silicon, donde se validó el rendimiento.
+- Atención al cliente con grabaciones de llamadas: mejorar la inteligibilidad de audio telefónico ruidoso antes de su análisis o archivo, dado el incremento de STOI observado.
+- Pipelines de investigación audiovisual: generar datasets de voz limpiados para entrenar o evaluar otros modelos de audio, aprovechando la licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre VoiceBank-DEMAND (48 mezclas de prueba de dos hablantes, remuestreadas de 16 a 48 kHz, ejecutado en CPU Apple M4 con audio.cpp):
+Datos declarados por el autor en la model card (dataset JacobLinCool/VoiceBank-DEMAND-16k, 48 mezclas de prueba de dos hablantes, remuestreadas de 16 a 48 kHz, ejecución en CPU Apple M4 con audio.cpp; valores más altos de SI-SDR y STOI son mejores). No están verificados.
 
-| Métrica | Entrada ruidosa | F32 estándar | F16 (este modelo) |
-|---|---|---|---|
-| Tamaño de descarga | — | 256 MB | 129 MB |
-| SI-SDR mediano vs. voz limpia | 8,37 dB | 20,35 dB | 20,35 dB |
-| STOI mediano | 0,9349 | 0,9678 | 0,9677 |
-| Tiempo mediano por clip | — | 3,62 s | 3,62 s |
-
-| Métrica adicional | Valor |
+| Metrica | Valor |
 |---|---|
-| Ahorro de descarga frente a F32 | 49,67% |
-| Mayor cambio absoluto F16 vs F32 en SI-SDR | 0,00141 dB |
-| Acuerdo F16 vs F32 (SI-SDR mediano) | 77,78 dB |
-| Acuerdo F16 vs F32 (SI-SDR mínimo) | 75,68 dB |
-| Clips donde F16 mejora SI-SDR sobre la entrada | 48 de 48 |
-| Clips donde F16 mejora STOI | 44 de 48 |
+| Tamano del paquete F16 (bytes) | 128.994.944 |
+| Tamano de referencia offline F32 (bytes) | 256.289.664 |
+| Ahorro de descarga frente a F32 (%) | 49,67 |
+| Pares ruidoso/limpio (recuento) | 48 |
+| SI-SDR mediano de entrada (dB) | 8,366379 |
+| SI-SDR mediano F32 (dB) | 20,348977 |
+| SI-SDR mediano F16 (dB) | 20,348940 |
+| Mayor cambio absoluto F16 vs F32 en SI-SDR (dB) | 0,0014085 |
+| STOI mediano de entrada | 0,93492 |
+| STOI mediano F32 | 0,967773 |
+| STOI mediano F16 | 0,967716 |
+| SI-SDR mediano de salida F16 vs F32 (dB) | 77,7792 |
+| SI-SDR minimo de salida F16 vs F32 (dB) | 75,6761 |
+| Pares de confirmación (recuento) | 24 |
+| SI-SDR mediano de confirmacion F32 (dB) | 20,22467 |
+| SI-SDR mediano de confirmacion F16 (dB) | 20,22465 |
+| Tiempo CLI mediano por clip F32 (s) | 3,620017 |
+| Tiempo CLI mediano por clip F16 (s) | 3,617647 |
 
-Conjunto de confirmación adicional (24 clips):
-
-| Configuración | Descarga | SI-SDR mediano vs. voz limpia |
-|---|---|---|
-| audio.cpp F32 en CPU | 256 MB | 20,225 dB |
-| audio.cpp F16 en CPU | 129 MB | 20,225 dB |
-| CrispASR F16 en CPU | 129 MB | 20,226 dB |
-| CrispASR Q4_K en CPU | 90 MB | 20,237 dB |
+En el conjunto de confirmación de 24 clips también se reportan CrispASR F16 en CPU (129 MB, SI-SDR mediano 20,226 dB) y CrispASR Q4_K en CPU (90 MB, 20,237 dB). No se publican comparativas con benchmarks estándar tipo MMLU o HumanEval, ya que el modelo no es de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; la model card indica un buffer de pesos en CPU de 278 MB (más 46 MB adicionales para el archivo de la aplicación si se necesita).
-- GPU recomendadas: no aplica; el modelo está pensado para ejecución en CPU.
-- Cabe en cualquier CPU moderna; probado en Apple M4.
-- Opciones de despliegue: audio.cpp (CLI `audiocpp_cli` con `--task s2s --family voice_isolator --backend cpu`), y como alternativa CrispASR (con `--no-gpu` para evitar el problema de pistas silenciosas observado en la versión probada).
-- Latencia y throughput: mediana de 3,62 segundos por clip en Apple M4 con audio.cpp (tanto F32 como F16), bajo carga variable.
+- VRAM/RAM: el autor indica que ambos ficheros offline (F32 y F16) usan el mismo búfer de pesos de 278 MB en CPU en su Mac; el paquete F16 descarga 129 MB y se recomienda reservar unos 46 MB adicionales para el archivo de la aplicación si se necesita.
+- GPU: no se especifican GPU recomendadas; la evaluación se realizó en CPU Apple M4 (Apple silicon).
+- Cabe en hardware consumer: sí, es un modelo de ~64 M de parámetros y 129 MB en F16, apto para CPU y portátiles.
+- Opciones de despliegue: audio.cpp (CLI `audiocpp_cli`, versión v0.9.8-mr3-acemusic), con backend CPU; el ecosistema CrispASR ofrece también variantes F16 y Q4_K (con caveats, ver más abajo).
+- Latencia/throughput: unos 3,62 segundos por clip en CPU M4 (mediana del CLI, bajo carga variable), sin diferencia apreciable entre F32 y F16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato / tamaño | SI-SDR mediano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/especificidad | Rendimiento (SI-SDR mediano VoiceBank-DEMAND) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Voice-Isolator F16 (este) | 64 M | GGUF, 129 MB | 20,35 dB | Apache 2.0 | Hugging Face (audio.cpp) |
-| Voice-Isolator F32 estándar | 64 M | GGUF, 256 MB | 20,35 dB | Apache 2.0 | Hugging Face (audio.cpp) |
-| Voice-Isolator Q4_K (CrispASR) | 64 M | GGUF, 90 MB | 20,24 dB (confirmación) | Apache 2.0 | Hugging Face (CrispASR) |
-| Voice-Isolator realtime F32 | no disponible | GGUF | no disponible | Apache 2.0 | Hugging Face (streaming) |
+| Voice-Isolator-audio.cpp-GGUF-F16 (este) | 64.047.112 | Audio-to-audio, salida 48 kHz | 20,35 dB (F16), 20,35 dB (F32) | Apache 2.0 | GGUF para audio.cpp |
+| Inworld Voice Isolator F32 (audio.cpp estándar) | 64.047.112 | Mismo modelo base | 20,35 dB | Apache 2.0 | 256 MB, audio.cpp |
+| CrispASR F16 (inworld-voice-isolator-GGUF) | 64.047.112 | Mismo modelo base | 20,226 dB (conjunto de confirmación) | Apache 2.0 | 129 MB, CrispASR |
+| CrispASR Q4_K (inworld-voice-isolator-GGUF) | 64.047.112 | Mismo modelo base | 20,237 dB (conjunto de confirmación) | Apache 2.0 | 90 MB, CrispASR |
 
-La diferencia entre las variantes F16, F32 y Q4_K es mínima en calidad (diferencias por debajo de 0,01 dB en SI-SDR en los datos disponibles); la elección depende del tamaño de descarga y del runtime compatible.
+Alternativas de otros fabricantes no disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados por el autor no están verificados (`verified: false` en el model-index).
-- Las métricas SI-SDR y STOI no indican necesariamente qué grabación suena mejor subjetivamente; la model card recomienda escuchar antes de sustituir el modelo original.
-- El modelo está orientado a audio offline; para uso con micrófono en tiempo real existe un checkpoint separado.
-- En CrispASR v0.8.60 sobre M4, el comando por defecto produjo pistas de voz silenciosas en 47 de 48 ejecuciones; con `--no-gpu` funcionó en los 24 clips probados. Los archivos de CrispASR no cargaron en audio.cpp.
-- No se dispone de información sobre sesgos, idiomas soportados ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
-- No se dispone de información sobre la arquitectura interna ni el proceso de entrenamiento, lo que limita la evaluación de riesgos de generalización fuera del dominio de VoiceBank-DEMAND.
+- Las métricas objetivas (SI-SDR, STOI) no indican qué grabación suena mejor; el autor recomienda escuchar antes de sustituir el modelo original.
+- La model card indica que en CrispASR v0.8.60 en M4 el comando por defecto produjo pistas de voz silenciosas en 47 de 48 ejecuciones; con `--no-gpu` funcionó en todos los clips. Es una advertencia de integración, no un fallo del modelo en audio.cpp.
+- Los ficheros CrispASR no cargan en audio.cpp; cada fichero está pensado para su aplicación.
+- Para uso en micrófono en directo se recomienda un checkpoint de streaming separado (voice-isolator-realtime-f32.gguf), no este fichero offline.
+- Procesa clips completos en modo offline; no está pensado para streaming en tiempo real.
+- No se especifican idiomas soportados, sesgos ni tasas de alucinación; al ser un modelo de audio, no aplica el riesgo de alucinación de texto, pero sí posibles artefactos de audio.
+- Los resultados declarados no están verificados y proceden de un solo entorno de pruebas (Apple M4, CPU).
+- Licencia Apache 2.0: permite uso comercial; conviene conservar el aviso de atribución y el aviso de licencia del modelo base inworld/voice-isolator.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/strangelab/Voice-Isolator-audio.cpp-GGUF-F16
 - Modelo base: https://huggingface.co/inworld/voice-isolator
-- Repositorio audio.cpp (release v0.9.8-mr3-acemusic): https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
-- Repositorio Inworld voice-isolator: https://github.com/inworld-ai/voice-isolator
-- Variante estándar F32 en audio.cpp: https://huggingface.co/Etherll/voice-isolator-GGUF
-- Variante CrispASR: https://huggingface.co/cstr/inworld-voice-isolator-GGUF
-- Dataset de evaluación: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k
+- audio.cpp (repositorio y releases): https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
+- Voice Isolator de Inworld (demo y ejemplos): https://raw.githubusercontent.com/inworld-ai/voice-isolator/c73b3fab81a870410cbac50d2f05f25edc4d10aa/demo/examples/sample_1.wav
+- GGUF estándar de referencia (Etherll): https://huggingface.co/Etherll/voice-isolator-GGUF/tree/76a44d3262a3f248f02d34142857af0cec9c91ce
+- Variante CrispASR: https://huggingface.co/cstr/inworld-voice-isolator-GGUF/tree/c39fed591701e6b2ed4bbf4973b308d66c15d382
+- Dataset de evaluación: JacobLinCool/VoiceBank-DEMAND-16k (en Hugging Face)

@@ -5,10 +5,10 @@
   "author": "qq456cvb",
   "url": "https://huggingface.co/qq456cvb/CanonicalVoting",
   "created_at": "2026-06-13T01:30:10.000Z",
-  "updated_at": "2026-10-06T00:23:26.000Z",
+  "updated_at": "2026-12-25T13:14:10.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "object-detection",
   "library": null,
   "languages": [],
   "tags": [
@@ -16,6 +16,7 @@
     "point-cloud",
     "scannet",
     "sun-rgbd",
+    "object-detection",
     "arxiv:2011.12001",
     "license:mit",
     "region:us"

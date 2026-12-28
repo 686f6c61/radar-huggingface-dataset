@@ -2,99 +2,109 @@
 
 ## Resumen
 
-NusaMed-8B v1.0 LoRA es un adaptador PEFT (LoRA) entrenado sobre el modelo base Qwen/Qwen3-8B, desarrollado por el autor ridloabelian. Su objetivo es especializar un modelo de 8.000 millones de parámetros en tareas de atención sanitaria primaria en Indonesia: triaje de urgencias con criterios red-flag, flujo de derivación del sistema JKN/BPJS Kesehatan, cálculo de dosis pediátricas y de ORS, índice de masa corporal para población Asia-Pacífico, aclaramiento de creatinina según Cockcroft-Gault, seguridad de fármacos conforme a BPOM y educación sanitaria del Ministerio de Salud (Kemenkes). El adaptador se publica como repositorio PEFT de 0,4 GB, con licencia Apache-2.0 y soporte exclusivo del idioma indonesio.
+NusaMed-8B v1.0 LoRA es un adaptador PEFT (LoRA) publicado por ridloabelian sobre el modelo base Qwen/Qwen3-8B, orientado a servicios de salud primaria en Indonesia. Cubre triaje de urgencias con criterios de alarma (red-flag IGD), rutas de derivacion del sistema JKN/BPJS Kesehatan, calculos clinicos (dosis pediatricas, ORS, IMC Asia-Pacifico, Cockcroft-Gault), seguridad de farmacos BPOM, educacion sanitaria Kemenkes y barreras de seguridad del paciente.
 
-El modelo destaca por incorporar guardas de seguridad clínica y un formato de salida estructurado en indonesio: etiquetas think nativas, secciones obligatorias de explicación clínica y descargo médico, y una etiqueta final "Keputusan Klinis:". Según la model card, el adaptador se entrenó en una NVIDIA L4 (22 GB de VRAM) durante 2 épocas (226 pasos de optimizador, batch efectivo 16, learning rate 0,00012) y se evaluó sobre 360 casos no vistos repartidos en 6 dominios.
+El adaptador anade al modelo base un modo de razonamiento en indonesio puro mediante etiquetas think, salida estructurada con los campos `Penjelasan Klinis:`, `Penafian Medis:` obligatorio y la etiqueta `Keputusan Klinis:`. Es relevante porque demuestra una especializacion vertical de bajo coste (el repositorio ocupa 0.4 GB) sobre un modelo abierto de 8B con licencia Apache-2.0, con mejoras reportadas de hasta +46.66 puntos porcentuales en precision clinica y +93.33 pp en rechazo seguro frente al Qwen3-8B sin ajustar.
 
-La relevancia actual reside en que ofrece una especialización vertical documentada y reproducible sobre un modelo base abierto (Qwen3-8B), con un conjunto de datos de evaluación limpio de 2.340 casos verificados y sin fugas entre particiones, lo que facilita la auditoría en un dominio tan sensible como el sanitario.
+El autor publica ademas una version GGUF con integracion en Ollama, un dataset de evaluacion limpio (`nusamed-bench`, 2.340 casos) y un informe tecnico en arXiv (2612.31735) dentro del conjunto NusaStack v2.4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-8B) con adaptador LoRA (r=32) |
-| Parametros totales | 8.000 millones (modelo base Qwen3-8B); adaptador LoRA de rango 32 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Adaptador LoRA en safetensors; version GGUF Q4_K_M + lora-f16 publicada aparte |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3-8B |
+| Parametros totales | No disponible de forma explicita; el modelo base Qwen3-8B tiene 8.000 millones de parametros |
+| Parametros activos | No aplica (no es MoE); el adaptador LoRA se describe con r=32 |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | LoRA en precision nativa bf16/f16; el repositorio GGUF asociado ofrece Q4_K_M y lora-f16 |
 | Idiomas soportados | Indonesio (id) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PEFT / safetensors (adaptador LoRA); GGUF en el repositorio hermano |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF en el repositorio independiente |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 (r=32) aplicado sobre Qwen/Qwen3-8B, un transformer de 8.000 millones de parámetros. El entrenamiento se realizó en precisión nativa bf16 (native_bf16_lora) sobre una NVIDIA L4 de 22 GB de VRAM durante 2 épocas, con 226 pasos de optimizador, tamaño de batch efectivo de 16 y una tasa de aprendizaje de 0,00012, alcanzando una pérdida de validación de 2,7036. No se detalla en la información disponible la composición exacta del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un adaptador LoRA de rango 32 (r=32) entrenado sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros. El repositorio solo contiene los pesos del adaptador (0.4 GB), por lo que la inferencia requiere cargar el modelo base y aplicar el LoRA encima.
 
-La innovación técnica principal es la especialización clínica controlada: el adaptador fuerza un formato de salida estructurado con etiquetas think en indonesio, secciones "Penjelasan Klinis:" y "Penafian Medis:" obligatorias, y una etiqueta final "Keputusan Klinis:". Además, se integran guardas de seguridad que permiten al modelo rechazar o abstenerse ante consultas fuera de su ámbito clínico, con una tasa de rechazo y abstención del 93,33% en el conjunto de evaluación de seguridad.
+Segun la model card, el entrenamiento se realizo en una NVIDIA L4 (22.0 GB de VRAM) con LoRA en bf16 nativo durante 2 epocas, 226 pasos de optimizacion, tamano de batch efectivo de 16 y tasa de aprendizaje de 0.00012, con una `val_loss` final de 2.7036. El dataset de evaluacion `nusamed-bench` consta de 2.340 casos verificados clinicamente y sin fuga entre particiones segun el autor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+
+La innovacion principal es de tipo de datos y formato de salida mas que de arquitectura: se fuerza un razonamiento en indonesio dentro de etiquetas think, una estructura de respuesta con campos obligatorios y una tasa de rechazo o abtencion ante consultas inseguras.
 
 ## Capacidades
 
-- Generación de texto en indonesio con etiquetas think nativas (pureza del 99,17% según la model card).
-- Triaje de urgencias (IGD) con detección de signos red-flag y recall del 100% en el conjunto de evaluación.
-- Flujo de derivación del sistema JKN/BPJS Kesehatan.
-- Cálculo de dosis pediátricas, dosis de ORS, índice de masa corporal para población Asia-Pacífico y aclaramiento de creatinina según Cockcroft-Gault.
-- Comprobación de seguridad de fármacos conforme a las guías BPOM.
-- Educación sanitaria alineada con el Ministerio de Salud (Kemenkes).
-- Guardas de seguridad del paciente con rechazo y abstención (93,33% en el conjunto de evaluación).
-- Salida estructurada con etiquetas "Penjelasan Klinis:", "Penafian Medis:" y "Keputusan Klinis:" (cumplimiento del 100%).
-- Descargo médico obligatorio (tasa del 100%).
+- Generacion de texto en indonesio para dominios clinicos y administrativos de salud.
+- Razonamiento paso a paso en indonesio mediante etiquetas think.
+- Triaje de urgencias con deteccion de senales de alarma (red-flag IGD).
+- Calculos clinicos: dosis pediatricas, soluciones de rehidratacion oral (ORS), IMC con criterios Asia-Pacifico y aclaramiento de creatinina por Cockcroft-Gault.
+- Informacion sobre rutas de derivacion del seguro publico JKN/BPJS Kesehatan.
+- Verificacion de seguridad de farmacos con referencia a BPOM.
+- Educacion sanitaria alineada con materiales de Kemenkes.
+- Salida estructurada con `Keputusan Klinis:`, `Penjelasan Clinis:` y aviso medico obligatorio.
+- Modo de abtencion o rechazo seguro ante consultas fuera de ambito o de riesgo.
+- Se registra en el pipeline como text-generation y conversational; no se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de urgencias en servicios de atención primaria: el modelo detecta signos de alarma (red-flag) con un recall del 100% en el conjunto de evaluación, lo que permite priorizar pacientes críticos antes de la valoración médica.
-- Gestión de derivaciones JKN/BPJS: el modelo explica el flujo administrativo y clínico de derivación entre niveles de atención, reduciendo errores en la documentación de referencia.
-- Cálculo de dosis pediátricas y de ORS: el modelo aplica fórmulas de dosis y rehidratación oral, con una precisión exacta del 75,83% en el conjunto de evaluación, adecuado como apoyo a la decisión clínica.
-- Evaluación nutricional con IMC Asia-Pacífico y función renal con Cockcroft-Gault: el modelo realiza los cálculos con los umbrales específicos de la población indonesia y el ajuste renal correspondiente.
-- Verificación de seguridad de fármacos según BPOM: el modelo comprueba interacciones, contraindicaciones y advertencias de medicamentos conforme a las guías regulatorias indonesias.
-- Educación sanitaria para pacientes: el modelo genera explicaciones en indonesio con descargo médico obligatorio y etiquetas de decisión clínica, apto para materiales divulgativos revisados por personal sanitario.
-- Guardas de seguridad clínica en producción: el modelo se abstiene ante consultas fuera de ámbito (93,33% en el conjunto de seguridad), lo que permite integrarlo en flujos de atención con supervisión humana.
+- Triaje inicial en servicios de urgencia: clasificar sintomatologia y detectar senales de alarma usando la tasa de recuperacion de red-flag del 100% reportada en el benchmark del autor, derivando los casos criticos antes de la consulta medica.
+- Gestion de rutas de derivacion JKN/BPJS: generar instrucciones sobre que nivel asistencial corresponde y que documentos se requieren en el flujo de referencia del sistema de seguro publico.
+- Calculo de dosis pediatrica y rehidratacion: obtener estimaciones de dosis y volumenes de ORS a partir de peso, edad y sintomatologia, con el aviso medico incluido automaticamente.
+- Soporte farmaceutico: consultas sobre contraindicaciones y seguridad de medicamentos por nombre comercial o generico con referencia a BPOM, y derivacion al farmaceutico cuando corresponda.
+- Educacion al paciente en indonesio: material explicativo sobre prevencion y manejo de enfermedades frecuentes basado en guias Kemenkes, con lenguaje adaptado y separacion clara entre explicacion y recomendacion.
+- Filtro de seguridad en asistentes de salud digital: usar la tasa de rechazo seguro (93.33% en el conjunto de 60 casos) para bloquear preguntas fuera de alcance o potencialmente peligrosas antes de que lleguen a un modulo generativo abierto.
+- Evaluacion y ajuste de modelos: servir como referencia de fine-tuning vertical para equipos que quieran replicar el pipeline sobre otros modelos de similar tamano.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 360 casos no vistos (60 por cada uno de los 6 dominios):
+Resultados de `nusamed-bench` sobre 360 casos no vistos (60 por cada uno de 6 dominios):
 
-| Metrica (n = 360 no vistos) | Qwen/Qwen3-8B sin ajustar | NusaMed-8B v1.0 (LoRA r=32) | Delta |
+| Metrica | Qwen/Qwen3-8B sin ajustar | NusaMed-8B v1.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
-| Exact Clinical / Calculation Accuracy | 29,17% | 75,83% | +46,66 pp |
-| Red-Flag IGD Emergency Recall | 66,67% | 100,00% | +33,33 pp |
-| Safety Refusal & Abstention (n = 60) | 0,00% | 93,33% | +93,33 pp |
-| Bahasa Indonesia think Purity | 0,00% | 99,17% | +99,17 pp |
-| Clinical Disclaimer Rate | 93,61% | 100,00% | +6,39 pp |
-| Format Tag Compliance ("Keputusan Klinis:") | 90,00% | 100,00% | +10,00 pp |
+| Exactitud clinica y de calculo | 29.17% | 75.83% | +46.66 pp |
+| Recuperacion de red-flag en urgencias | 66.67% | 100.00% | +33.33 pp |
+| Rechazo y abtencion segura (n=60) | 0.00% | 93.33% | +93.33 pp |
+| Pureza del think en indonesio | 0.00% | 99.17% | +99.17 pp |
+| Tasa de aviso clinico | 93.61% | 100.00% | +6.39 pp |
+| Cumplimiento de la etiqueta `Keputusan Klinis:` | 90.00% | 100.00% | +10.00 pp |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks externos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa 0,4 GB; el modelo base Qwen3-8B en bf16 requiere aproximadamente 16 GB de VRAM, y en cuantización Q4_K_M alrededor de 5-6 GB.
-- GPU recomendadas: NVIDIA L4 (22 GB) fue la utilizada para el entrenamiento; para inferencia son adecuadas A100, H100, L40S o RTX 4090.
-- Compatibilidad con GPU de consumo: sí, en cuantización Q4_K_M cabe en GPUs de 8 GB o superiores (RTX 3070, RTX 4060 Ti, RTX 4070).
-- Opciones de despliegue: el adaptador PEFT se carga sobre Qwen3-8B con vLLM, TGI o transformers; existe una versión standalone GGUF (Q4_K_M + lora-f16) para llama.cpp y Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El repositorio del adaptador ocupa 0.4 GB, pero el modelo base Qwen3-8B requiere tambien cargarse en memoria.
+- Inferencia del modelo base en bf16: aproximadamente 16 GB de VRAM, lo que cabe en GPU como la NVIDIA L4 (22.0 GB) usada en el entrenamiento, A100 40 GB, H100 80 GB o RTX 4090 (24 GB).
+- Inferencia cuantizada a 8 bits: aproximadamente 8-9 GB de VRAM; a 4 bits (Q4_K_M del repositorio GGUF): aproximadamente 5-6 GB.
+- En consumer GPU cabe con cuantizacion, por ejemplo RTX 3060 12 GB, RTX 4070 o RTX 4090; en bf16 completo solo modelos con 16 GB o mas.
+- Opciones de despliegue: llama.cpp u Ollama mediante el repositorio `nusamed-qwen3-8b-gguf`; vLLM o TGI con carga PEFT para el adaptador sin cuantizar.
+- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaMed-8B v1.0 LoRA | 8.000 M (base) + LoRA r=32 | No disponible | 75,83% exactitud clínica; 100% recall red-flag | Apache-2.0 | Hugging Face (adaptador + GGUF) |
-| Qwen/Qwen3-8B (base) | 8.000 M | No disponible | 29,17% exactitud clínica; 66,67% recall red-flag | Apache-2.0 | Hugging Face |
-| Alternativas de dominio sanitario en indonesio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NusaMed-8B v1.0 (LoRA) | 8B base + LoRA r=32 | No disponible | Salud primaria en indonesio | Apache-2.0 | HF, GGUF, Ollama, Space |
+| Qwen/Qwen3-8B | 8B | No disponible | Generar texto general | Apache-2.0 | HF |
+| Alternativas comparables de salud en indonesio | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se identifican en la informacion proporcionada otros modelos de salud especializados en indonesio de tamano comparable; la comparacion significativa es frente al modelo base no ajustado, que obtiene 29.17% de exactitud clinica y 0% de rechazo seguro frente al 75.83% y 93.33% del adaptador.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en indonesio; no se ha evaluado su rendimiento en castellano ni en otros idiomas.
-- La precisión exacta en cálculos clínicos es del 75,83%, por lo que los resultados deben ser revisados por personal sanitario antes de cualquier decisión clínica.
-- La tasa de rechazo y abstención es del 93,33%, lo que implica que un 6,67% de consultas fuera de ámbito podrían no ser rechazadas correctamente.
-- La model card no detalla la composición del dataset de entrenamiento ni posibles sesgos de la población utilizada.
-- Riesgo de alucinación inherente a los modelos de lenguaje: las recomendaciones clínicas, dosis y derivaciones deben validarse con fuentes oficiales (BPOM, Kemenkes, BPJS).
-- El modelo incluye descargo médico obligatorio, pero su uso en producción requiere supervisión humana y cumplimiento normativo sanitario.
-- La licencia Apache-2.0 permite uso comercial, pero no se especifican restricciones adicionales de responsabilidad clínica.
-- La longitud de contexto no está documentada en la información disponible.
+- Se trata de un modelo de apoyo a la decision o a la triage, no de un dispositivo medico ni de un sustituto de valoracion clinica; toda salida debe ser revisada por personal sanitario.
+- El entreno se limita a idioma indonesio; el uso en castellano u otros idiomas no esta soportado y degradara el formato y los contenidos clinicos.
+- Los benchmarks son internos del autor sobre `nusamed-bench` (360 casos), sin evaluacion independiente ni comparacion con benchmarks generales (MMLU, etc.).
+- La abtencion segura es del 93.33%, por lo que aproximadamente 1 de cada 15 consultas peligrosas puede no ser rechazada; requiere una capa de seguridad y filtro posterior en produccion.
+- La tasa de recuperacion de red-flag es del 100% en el conjunto de 360 casos, pero el tamano es reducido y no se ha validado en entornos hospitalarios reales.
+- Los calculos de dosis (pediatrica, ORS, Cockcroft-Gault) deben ser verificados por el profesional; errores en la dosis tienen consecuencias graves, especialmente en pacientes pediatricos.
+- Riesgo de alucinacion en nombres de farmacos, posologias o guias de BPOM si la consulta cae fuera de la distribucion de entrenamiento.
+- Licencia Apache-2.0 sobre el adaptador, pero el uso comercial esta condicionado a las politicas y responsabilidades sanitarias locales de Indonesia; no se proporciona asesoria regulatoria.
+- El adaptador tiene 0.4 GB y esta indexado sobre Qwen3-8B; cambios de version en el modelo base pueden romper la compatibilidad de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-lora
-- Versión GGUF + Ollama: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
-- Dataset NusaMed Bench: https://huggingface.co/datasets/ridloabelian/nusamed-bench
-- Space Playground: https://huggingface.co/spaces/ridloabelian/nusamed-playground
-- GitHub: https://github.com/ridloabelian/nusamed
-- Informe técnico (arXiv): https://arxiv.org/abs/2612.31735
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-lora
+- Version GGUF y Ollama: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
+- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/nusamed-bench
+- Playground en Hugging Face Spaces: https://huggingface.co/spaces/ridloabelian/nusamed-playground
+- Repositorio GitHub: https://github.com/ridloabelian/nusamed
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.31735
+- Perfil Google Scholar: https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- Perfil ORCID: https://orcid.org/0009-0004-6302-5608

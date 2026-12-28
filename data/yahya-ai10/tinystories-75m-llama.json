@@ -5,7 +5,7 @@
   "author": "yahya-ai10",
   "url": "https://huggingface.co/yahya-ai10/tinystories-75m-llama",
   "created_at": "2026-11-14T18:15:23.000Z",
-  "updated_at": "2026-11-14T18:15:33.000Z",
+  "updated_at": "2026-12-27T21:19:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 119,
   "trending_score": 0,
   "parameters": 74998272,
   "parameters_human": "75.0M",

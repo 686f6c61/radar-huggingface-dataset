@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`turkishai/faster-whisper-large-v3-turbo-turkish` es un espejo comunitario del modelo de reconocimiento automático del habla (ASR) en turco `vincespeed/faster-whisper-large-v3-turbo-turkish`, una conversión a CTranslate2 del modelo ajustado `selimc/whisper-large-v3-turbo-turkish`. Es decir, se trata de una cadena de tres eslabones: Whisper Large V3 Turbo de OpenAI como base, un fine-tuning sobre Mozilla Common Voice 17.0 para turco y una conversión de pesos a float16 para acelerar la inferencia con la librería `faster-whisper`.
+`faster-whisper-large-v3-turbo-turkish` es una conversión a CTranslate2 del modelo `selimc/whisper-large-v3-turbo-turkish`, una adaptación al turco de Whisper Large V3 Turbo de OpenAI. Lo publica el usuario `turkishai` y su función es el reconocimiento automático del habla (ASR) en turco con la biblioteca faster-whisper, que acelera la inferencia respecto a la implementación original de Whisper.
 
-El propósito del modelo es transcribir audio en turco con latencia baja. Whisper Large V3 Turbo reduce la profundidad del decodificador respecto a Large V3, lo que recorta el coste computacional manteniendo la arquitectura encoder-decoder de tipo transformer orientada a tareas de voz. El repositorio ocupa aproximadamente 1,6 GB y publica pesos en formato CTranslate2 (float16), listos para cargar con `faster-whisper`.
+El modelo base fue ajustado sobre el conjunto de datos Mozilla Common Voice 17.0 para transcripción en turco. Esta versión no reentrena los pesos: conserva los de `vincespeed/faster-whisper-large-v3-turbo-turkish` y solo los empaqueta en formato CTranslate2 (float16) para reducir latencia y consumo de memoria en producción.
 
-Su relevancia radica en que ofrece una vía lista para producción (o para prototipado rápido) de ASR en turco bajo licencia MIT, sin necesidad de reconvertir pesos, y compatible con herramientas del ecosistema como Open WebUI. Al ser un espejo, no añade entrenamiento propio: solo atribución y licencia.
+Su relevancia práctica es que permite desplegar un Whisper Large V3 Turbo especializado en turco en entornos con recursos limitados (unos 1,6 GB de pesos) y con integración directa en herramientas basadas en CTranslate2, como Open WebUI, sin necesidad de convertir manualmente el checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Whisper (transformer encoder-decoder) convertido a CTranslate2 |
-| Parametros totales | no disponible (el repo declara ~1,6 GB en float16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, 30 s, segun arquitectura base) |
-| Tipos de cuantizacion | float16 (unica incluida en el repo) |
-| Idiomas soportados | turco (`tr`) |
+| Parametros totales | no disponible (Whisper Large V3 Turbo; el repo ocupa ~1,6 GB en float16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | float16 en el repo; CTranslate2 admite otras cuantizaciones (int8, int8_float16, int4) en carga |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (float16) |
+| Formato de pesos | CTranslate2 (model.bin y ficheros de tokenizer/vocabulario) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Whisper Large V3 Turbo: un encoder y un decodificador de tipo transformer entrenados para tareas de reconocimiento del habla, con la variante "turbo" de OpenAI que reduce el numero de capas del decodificador para mejorar la velocidad de inferencia. La conversión a CTranslate2 transforma los pesos originales a un formato optimizado para ejecucion en CPU y GPU con `faster-whisper`.
+El modelo sigue la arquitectura estándar de Whisper Large V3 Turbo: un encoder-decoder de tipo transformer que procesa espectrogramas de audio y genera tokens de texto, con la variante Turbo de OpenAI diseñada para reducir el número de capas del decoder y acelerar la inferencia. Esta versión es una conversión a CTranslate2 en float16 del checkpoint `selimc/whisper-large-v3-turbo-turkish`, que a su vez parte de Whisper Large V3 Turbo y se ajustó sobre Mozilla Common Voice 17.0 para turco.
 
-El punto de partida del fine-tuning es Whisper Large V3 Turbo, ajustado por `selimc` sobre el conjunto Mozilla Common Voice 17.0 en turco para especializar el reconocimiento en ese idioma. No se dispone en la informacion proporcionada de detalles sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion o ajuste fino posterior. El espejo de Turkish AI no modifica pesos: solo anade atribucion y documentacion de licencia.
+No se dispone de datos sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. La model card indica explícitamente que el crédito del entrenamiento original corresponde a `selimc` y que este repositorio solo aporta la conversión a CTranslate2 para faster-whisper; los pesos se conservan de `vincespeed/faster-whisper-large-v3-turbo-turkish`.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en turco.
-- Decodificacion por segmentos con marcas temporales, mediante la API `transcribe` de `faster-whisper`.
-- Inferencia acelerada en CPU y GPU gracias al backend CTranslate2.
-- Integracion con proyectos basados en CTranslate2, como Open WebUI.
-- No dispone de capacidades de generacion de texto, codigo, vision, tool calling ni agentes: es un modelo exclusivamente ASR.
+- Transcripción de voz a texto en turco (ASR) a partir de ficheros de audio.
+- Integración nativa con faster-whisper y proyectos basados en CTranslate2.
+- Detección/forzado de idioma mediante el parámetro `language="tr"` en la API de faster-whisper.
+- Generación de segmentos con marcas temporales por segmento, tal como expone la API de transcripción.
+- Compatibilidad con Open WebUI y otros clientes que consuman modelos CTranslate2.
+- No se documentan capacidades de visión, audio understanding, tool calling ni agentes: es exclusivamente un modelo de transcripción.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en turco: el modelo procesa audio en segmentos y devuelve texto con marcas temporales, util para actas automaticas en equipos que trabajan en turco.
-- Subtitulado de video en turco: la salida segmentada por timestamps permite generar ficheros de subtitulos directamente.
-- Atencion al cliente con analitica de voz: transcripcion de grabaciones para analisis de calidad, clasificacion posterior y extraccion de temas.
-- Integracion en asistentes conversacionales: combinado con `faster-whisper` en pipelines de voz a texto dentro de aplicaciones tipo Open WebUI.
-- Investigacion en ASR turco: base de partida rapida para experimentos que necesiten un modelo Whisper Turbo afinado al turco sin reconvertir pesos.
-- Archivado y busqueda de contenido audiovisual en turco: transcripcion masiva para indexar y hacer buscable material en audio o video.
-- Prototipado en entornos con recursos limitados: el formato float16 y CTranslate2 permiten ejecutar inferencia en GPU de consumo o CPU con latencia moderada.
+- Subtitulado automático de vídeo en turco: el modelo genera segmentos con marcas temporales que pueden convertirse a SRT/VTT en un pipeline de postproducción, aprovechando la velocidad de CTranslate2 frente a Whisper original.
+- Transcripción de reuniones y llamadas en turco: con 1,6 GB de pesos en float16 puede ejecutarse en una GPU de gama media y procesar lotes de audio con faster-whisper.
+- Indexación y búsqueda de archivos de audio: convertir grabaciones (podcasts, entrevistas) a texto para alimentar un motor de búsqueda o un RAG sobre documentos internos.
+- Atención al cliente con voz: transcripción de llamadas grabadas para auditoría de calidad o generación de resúmenes posteriores.
+- Integración en asistentes de escritorio o navegador mediante Open WebUI: el modelo se carga como backend de transcripción sin cambios de código adicionales.
+- Investigación lingüística sobre turco hablado: transcripción de corpus de Common Voice u otros conjuntos para análisis fonético o de vocabulario.
+- Accesibilidad: generación de transcripciones para contenido audiovisual dirigido a personas con discapacidad auditiva.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 1,6-2 GB para los pesos en float16; hay que anadir memoria para el audio y los activaciones, por lo que en la practica se recomienda al menos 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 4 GB de VRAM (RTX 3050, RTX 3060, RTX 4060, RTX 4090); en servidor, A100, H100 o L4 son suficientes de sobra.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien hay opcion de ejecucion en CPU con CTranslate2.
-- Despliegue: `faster-whisper` (backend CTranslate2), integracion con Open WebUI; no aplica vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de generacion de texto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1,6 GB para los pesos en float16, más overhead de activaciones y buffers de CTranslate2; en la práctica se recomienda reservar 2-3 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funcionan RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (por ejemplo RTX 3050, RTX 3060, RTX 4060).
+- Opciones de despliegue: faster-whisper (Python), Open WebUI, y cualquier proyecto basado en CTranslate2. También puede ejecutarse en CPU con cuantización int8 mediante CTranslate2, aunque la model card no documenta cifras de rendimiento en CPU.
+- Latencia y throughput: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| turkishai/faster-whisper-large-v3-turbo-turkish | no disponible (~1,6 GB float16) | ventana de audio Whisper (30 s) | no disponible | MIT | Hugging Face |
-| vincespeed/faster-whisper-large-v3-turbo-turkish | no disponible (~1,6 GB float16) | ventana de audio Whisper (30 s) | no disponible | MIT | Hugging Face |
-| selimc/whisper-large-v3-turbo-turkish | no disponible | ventana de audio Whisper (30 s) | no disponible | no disponible | Hugging Face |
-| openai/whisper-large-v3-turbo | no disponible | ventana de audio Whisper (30 s) | no disponible | MIT | Hugging Face |
+| faster-whisper-large-v3-turbo-turkish (este) | no disponible (1,6 GB float16) | audio 30 s (Whisper) | tr | MIT | Hugging Face |
+| selimc/whisper-large-v3-turbo-turkish | no disponible | audio 30 s (Whisper) | tr | no disponible en la informacion | Hugging Face |
+| vincespeed/faster-whisper-large-v3-turbo-turkish | no disponible | audio 30 s (Whisper) | tr | no disponible en la informacion | Hugging Face |
+| openai/whisper-large-v3-turbo | no disponible | audio 30 s (Whisper) | multilingue | MIT | Hugging Face / API OpenAI |
+
+Los cuatro son variantes de Whisper Large V3 Turbo; las tres primeras están especializadas en turco y la cuarta es el modelo multilingüe original. No hay datos de benchmarks publicados para comparar rendimiento entre ellas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un espejo comunitario: no se han verificado cambios en los pesos, pero conviene citar y priorizar el modelo original `selimc/whisper-large-v3-turbo-turkish` y la conversion de `vincespeed`.
-- Especializado solo en turco; el rendimiento en otros idiomas no esta garantizado.
-- Alta probabilidad de errores en audio con ruido, acentos marcados, dialectos o solapamiento de voces, como ocurre en modelos ASR de este tipo.
-- Riesgo de alucinacion en silencios, musica o audio ininteligible: conviene aplicar filtros de VAD en produccion.
-- La licencia MIT permite uso comercial, pero se recomienda mantener la atribucion a los autores originales.
-- No hay datos publicados de benchmarks ni de rendimiento medido, por lo que cualquier evaluacion debe realizarse localmente antes de desplegar.
+- Solo soporta turco; no debe usarse para otros idiomas salvo que se verifique empíricamente.
+- Riesgo de alucinación en pasajes de audio con ruido, silencios largos o habla solapada, comportamiento intrínseco a Whisper.
+- La model card no documenta sesgos específicos; al entrenarse sobre Common Voice 17.0, puede heredar los sesgos de ese corpus (acentos, edades y calidad de grabación).
+- La licencia MIT permite uso comercial, pero el autor recomienda usar el trabajo original (`vincespeed/faster-whisper-large-v3-turbo-turkish` o `selimc/whisper-large-v3-turbo-turkish`) para citas y atribución.
+- Es una conversión, no un reentrenamiento: cualquier limitación del modelo base se mantiene.
+- No se publican métricas de precisión (WER) ni de throughput; conviene evaluar en el dominio objetivo antes de llevarlo a producción.
+- La ventana de audio de Whisper es de 30 segundos; audios más largos requieren segmentación o el pipeline de chunking de faster-whisper.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/turkishai/faster-whisper-large-v3-turbo-turkish
-- Modelo original convertido: https://huggingface.co/vincespeed/faster-whisper-large-v3-turbo-turkish
-- Fine-tuning turco: https://huggingface.co/selimc/whisper-large-v3-turbo-turkish
+- Modelo base: https://huggingface.co/selimc/whisper-large-v3-turbo-turkish
+- Réplica de pesos: https://huggingface.co/vincespeed/faster-whisper-large-v3-turbo-turkish
+- Árbol de la réplica de pesos: https://huggingface.co/vincespeed/faster-whisper-large-v3-turbo-turkish/tree/9155d21dbb68f11ca836fb255af870f3f582723b
 - faster-whisper (repositorio): https://github.com/SYSTRAN/faster-whisper
 - Open WebUI: https://github.com/open-webui/open-webui
+- Dataset Khan Academy turco: https://huggingface.co/datasets/ysdede/khanacademy-turkish
+- Tarjeta de demostración: https://turkishai-blog.static.hf.space/kartlar/faster-whisper-large-v3-turbo-turkish.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Listado de modelos del autor: https://turkishai-blog.static.hf.space/modeller.html
 - Licencia MIT: https://opensource.org/license/mit

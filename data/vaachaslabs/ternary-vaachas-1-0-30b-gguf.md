@@ -2,105 +2,97 @@
 
 ## Resumen
 
-Ternary Vaachas 1.0 30B es una cuantizacion ternaria del modelo Muse Glimmer 1.5 30B (desarrollado por meta-models), publicada por VaachasLabs en formato GGUF para su uso con llama.cpp. El modelo conserva 27,9B de parametros de lenguaje mas 1,9B de vision, y comprime todos los pesos de atencion y MLP a un formato ternario propietario mientras mantiene la torre de vision en BF16 completo. El resultado pesa 13,1 GB, frente a los aproximadamente 56 GB del donante en BF16, lo que permite servirlo en una sola GPU de consumo NVIDIA (16 GB para texto, 24 GB para multimodal).
+Ternary Vaachas 1.0 30B es una cuantizacion ternaria propietaria del modelo Muse Glimmer 1.5 30B de meta-models, publicada por VaachasLabs el 25 de diciembre de 2026 bajo licencia vaachas-open-weights-license. Transforma todos los pesos de atencion y MLP en un formato ternario comprimido de 13,1 GB (frente a los aproximadamente 56 GB del donante en BF16), mientras mantiene la torre de vision en BF16 completo. El objetivo es claro: hacer que un modelo de 27,9B de parametros de lenguaje mas 1,9B de vision quepa en una unica GPU de consumo NVIDIA de 16 GB (texto) o 24 GB (multimodal).
 
-La propuesta es relevante porque demuestra que la compresion ternaria agresiva puede aplicarse a un modelo agentico de 30B con perdidas de capacidad muy contenidas: alrededor del 98% de retencion media en una suite amplia de cinco tareas y paridad practica en razonamiento numerico (96,0 frente a 96,5 en GSM8K). Incluye soporte nativo de tool calling, modo de razonamiento con etiquetas think y una arquitectura con ventana de 1M tokens, lo que lo situa en el nicho de agentes locales en hardware de consumo.
+La relevancia no esta solo en la compresion: la model card reporta retencion media del 98% en una suite de cinco tareas de generacion de opcion multiple y paridad practica con el donante BF16 en matematicas (96,0% frente a 96,5% en GSM8K) y en tool calling (79/100 simple y 65/100 en multiples en BFCL-live). El coste de esta ganancia es una dependencia dura de un runtime propietario: los pesos usan un layout ternario comprimido que llama.cpp estandar, LM Studio, Ollama y los runners GGUF genericos no pueden cargar, pese al tag `gguf` del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cuantizacion ternaria propietaria en pesos de atencion y MLP; torre de vision en BF16 |
-| Parametros totales | 27.854.794.240 (27,9B de lenguaje + 1,9B de vision) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1M tokens (arquitectura); recuperacion validada con prueba de needle 2/2 |
-| Tipos de cuantizacion | Ternaria propietaria (pesos de atencion y MLP); vision en BF16; distribuido en GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | Vaachas Open Weights License (licencia "other", archivo LICENSE.md) |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 17,0 GB (peso del modelo: 13,1 GB) |
-| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Arquitectura | Transformer denso (base: Muse Glimmer 1.5), sin datos adicionales de detalle |
+| Parametros totales | 27,9B de lenguaje + 1,9B de vision (27.854.794.240 en metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 1M tokens de arquitectura; 16k por defecto en GPU en el quickstart |
+| Tipos de cuantizacion | Ternaria propietaria comprimida (atencion y MLP); torre de vision en BF16; proyector de vision de 3,85 GB en variante multimodal |
+| Idiomas soportados | No disponible |
+| Licencia | vaachas-open-weights-license (licencia "other" en el Hub) |
+| Formato de pesos | Etiquetado como GGUF, pero con layout ternario comprimido propio; repo de 19,9 GB (pesos principales de 13,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse Glimmer 1.5 30B, un donante de 30B disenado para trabajo agentico y de codigo. VaachasLabs aplica una cuantizacion ternaria propietaria a todos los pesos de atencion y MLP, mientras que la torre de vision se mantiene en BF16 exacto respecto al donante. La arquitectura subyacente es un transformer con una ventana de contexto de 1M tokens, capacidad de razonamiento en cadena larga (mas de 1500 tokens coherentes en todos los niveles de esfuerzo low/high/xhigh) y soporte nativo de llamadas a herramientas mediante un canal de tool calling.
+El modelo deriva de Muse Glimmer 1.5 30B, un donante disenado por meta-models para trabajo agentico y de codigo. VaachasLabs convierte todos los pesos de atencion y MLP a un formato ternario comprimido propietario y mantiene la torre de vision sin cuantizar, en BF16. El resultado declara una arquitectura de hasta 1M de tokens que hereda del donante, aunque el quickstart fija 16k de contexto por defecto en GPU. No se dispone de detalles sobre tablas de calor de capas, proporciones de cuantizacion ni codigos de correccion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el donante o en la cuantizacion. La cuantizacion se evalua mediante comparaciones emparejadas (mismo harness y protocolo) entre el artefacto ternario y el donante BF16, con auditoria de cambios de respuesta (paired-flip) para distinguir ruido de compresion de degradacion real. El runtime de despliegue es un runtime Vaachas multiarquitectura compatible con llama.cpp.
+No hay informacion publica sobre el proceso de entrenamiento del donante ni sobre calibracion o post-entrenamiento especificos de la version ternaria. Lo que si se documenta es el metodo de evaluacion: todas las comparaciones son pareadas contra el donante BF16 pasando por el mismo harness. La unica innovacion tecnica destacada es la propia codificacion ternaria comprimida, que exige el runtime Vaachas; como opcion de rendimiento, el runtime soporta decodificacion especulativa mediante cache de n-gramas (`--spec ngram`), con una aceleracion medida de aproximadamente 1,4x en tareas repetitivas de codigo y agentes, sin memoria adicional y a costa de variar la formulacion de salida entre ejecuciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en cadena larga con modo think (etiquetas think) en niveles low, high y xhigh.
-- Tool calling nativo validado de extremo a extremo con BFCL-live (79/100 simple, 65/100 multiple en xhigh, n=100).
-- Capacidades agenticas y razonamiento multi-paso orientadas a flujos de agentes.
-- Generacion de codigo (LiveCodeBench v6 latest-100: 47,0 de tasa de problemas resueltos).
-- Razonamiento matematico y numerico (GSM8K-200: 96,0 exact match).
-- Capacidades multimodales de vision con torre en BF16: OCR, conteo y lectura de graficos validados en sondas controladas.
-- Recuperacion en contexto largo (prueba de needle retrieval 2/2).
-- Capacidad de ejecucion en dispositivo (on-device) en una GPU de consumo.
+- Generacion de texto general y conversacion multi-turno, con modo de pensamiento y niveles de esfuerzo low/high/xhigh; razonamiento en cadenas coherentes de mas de 1500 tokens en todos los niveles.
+- Razonamiento numerico y matematico: 96,0% en GSM8K frente al donante BF16.
+- Generacion de codigo evaluada en LiveCodeBench v6 (100 casos mas recientes): 47,0% de problemas resueltos exactamente.
+- Tool calling y function calling nativos, validados de extremo a extremo en el canal de herramientas desplegado (BFCL-live: 79/100 simple y 65/100 en multiples).
+- Soporte para agentes y razonamiento multi-paso; el runtime expone una API compatible con OpenAI.
+- Capacidades multimodales: entrada de imagen mediante la variante `--mm` (proyector de vision de 3,85 GB); en sondas controladas de OCR, conteo y lectura de graficos el resultado coincide exactamente con el donante BF16.
+- Multilingue: no disponible en la informacion proporcionada.
+- Etiquetas think para el modo de razonamiento (heredado del diseno del donante).
 
 ## Casos de uso
 
-- Agentes locales con tool calling en estacion de trabajo: el modelo puede orquestar llamadas a herramientas en multiples pasos con un canal nativo de function calling y caber en una GPU de 24 GB, lo que permite ejecutar agentes sin depender de la nube.
-- Asistente de codigo integrado en IDE o pipeline CI/CD: con 47,0 en LiveCodeBench v6 y soporte de tool calls, puede generar parches, ejecutar comprobaciones y encadenar acciones en flujos automatizados de revision.
-- Procesamiento documental multimodal: la torre de vision en BF16 permite OCR y lectura de graficos en local con 24 GB de VRAM, adecuado para digitalizar facturas o informes sin enviar datos a terceros.
-- Razonamiento matematico asistido en entornos educativos o financieros: el 96,0 en GSM8K-200 y el modo de razonamiento xhigh permiten resolver problemas numericos paso a paso con trazas verificables.
-- Analisis de repositorios o documentacion extensa: la ventana de 1M tokens de arquitectura y la recuperacion en contexto largo permiten cargar grandes volumenes de codigo o texto en una sola sesion.
-- Atencion al cliente automatizada multi-turno: la combinacion de contexto largo, tool calling y ejecucion on-device facilita desplegar conversaciones con acceso a sistemas internos en hardware propio.
-- Despliegue en entornos con requisitos de privacidad: al pesar 13,1 GB y ejecutarse con llama.cpp en una GPU de consumo, encaja en escenarios donde no se permite salida a servicios externos.
+- Agentes de codigo en estaciones de trabajo locales: el modelo combina 47,0% en LiveCodeBench v6 con tool calling nativo y decodificacion especulativa n-gram (aproximadamente 1,4x en rutinas repetitivas), por lo que encaja en editores tipo agente sin salir de una GPU de 16 GB.
+- Automatizacion de acciones via function calling: los resultados de BFCL-live (79/100 simple, 65/100 multiples) permiten construirlo como planificador de llamadas a APIs internas desplegado en un servidor o incluso en portatil con GPU NVIDIA.
+- Analisis de documentos con imagenes: con `--mm`, la torre de vision en BF16 procesa OCR, conteo y graficos manteniendo la calidad del donante; la validacion es en CUDA, por lo que conviene usarlo en servidor o estacion con GPU.
+- Asistente local de razonamiento matematico: el 96,0% en GSM8K a eficiencia numerica del BF16 lo hace apto para tutoria o resolucion de problemas en informes financieros y operaciones con coste predecible en una GPU de consumo.
+- Chat de atencion al cliente o soporte tecnico multi-turno: la arquitectura soporta hasta 1M de tokens (16k por defecto en el despliegue recomendado), suficiente para conversaciones largas con historial, y la API compatible con OpenAI facilita integrarlo con frameworks existentes.
+- Procesamiento por lotes en servidor sin GPU de datacenter: la ruta CPU validada en Linux permite ejecutar el modelo cuando no hay NVIDIA disponible (AMD e Intel no estan soportados todavia), util para pruebas, CI o despliegues internos modestos.
+- Aplicaciones on-device o de borde con privacidad estricta: al caber texto-only en 16 GB de VRAM y existir un script de instalacion para Apple Silicon (experimental), sirve para procesar datos sensibles en la propia estacion sin enviarlos a la nube.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados son comparaciones emparejadas con el donante BF16 bajo el mismo harness. Mayor es mejor; en negrita el mejor de la fila.
+Todas las cifras son comparaciones pareadas contra el donante Muse Glimmer 1.5 BF16 con el mismo harness y presupuesto de generacion (maximo 8192 tokens de respuesta, esfuerzo xhigh salvo indicacion). Mayor es mejor.
 
-| Benchmark | Metrica | Vaachas Ternary 30B (13,1 GB) | Donante Muse Glimmer 1.5 BF16 |
+| Benchmark | Metrica | Vaachas Ternario 30B (13,1 GB) | Donante BF16 |
 |---|---|---:|---:|
-| BFCL-live simple n=100 | precision AST estricta | **79,0** | 77,0 |
-| BFCL-live multiple n=100 | precision AST estricta | **65,0** | 63,0 |
-| LiveCodeBench v6 latest-100 | tasa de problemas resueltos | 47,0 | **48,0** |
-| GSM8K-200 | exact match | 96,0 | **96,5** |
-| GPQA-Diamond direct-answer | precision, cota inferior | 43,9 | **45,5** |
-| MMLU-513 canonical | precision | 87,7 | **89,7** |
-| IFEval first-200, xhigh | prompt strict accuracy | 89,0 | **91,5** |
-| IFEval first-200, xhigh | instruction strict accuracy | 90,6 | **93,1** |
-| Suite gen-MC de cinco tareas | media, n=300/tarea | 83,4 | **84,9** |
-| Vision: sondas OCR/conteo/grafico | exact-match | exacto | exacto |
-| Needle retrieval | pass | **2/2** | 2/2 |
+| GSM8K | precision | 96,0 | 96,5 |
+| BFCL-live simple n=100 | exactitud AST estricta | 79,0 | 77,0 |
+| BFCL-live multiple n=100 | exactitud AST estricta | 65,0 | 63,0 |
+| LiveCodeBench v6 latest-100 | problemas resueltos exactos | 47,0 | 48,0 |
+| Suite amplia generacion-MC (5 tareas) | retencion media de puntuacion | ~98% (delta medio -1,5 puntos) | linea base |
 
-Notas del autor: las pequenas diferencias positivas en BFCL y negativas en LCB e IFEval se consideran ruido de compresion segun la auditoria de flips; en IFEval se alcanzo el limite de 8192 tokens de finalizacion en 15/200 filas del artefacto frente a 10/200 del donante. El dato de GPQA es de respuesta directa y no es comparable con cifras de leaderboard en modo thinking. La suite gen-MC cubre ARC-Easy, ARC-Challenge, Winogrande, PIQA y TruthfulQA-MC1. No se han publicado resultados de benchmarks en la informacion disponible para la comparativa con modelos de terceros; el autor justifica no mezclar cifras publicas de competidores por usar harness y presupuestos distintos.
+Las dos diferencias positivas en BFCL (79 frente a 77 y 65 frente a 63 sobre n=100) el propio autor las califica de ruido de muestra pequena, no de mejora por compresion. No hay resultados publicados de comparacion con modelos de terceros, y la model card explica que no mezcla cifras publicas de competidores por usar harnesses y presupuestos distintos. Tampoco hay cobertura completa de benchmarks de vision: solo sondas controladas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB para servicio solo de texto; 24 GB para multimodal (vision). El artefacto pesa 13,1 GB, frente a los ~56 GB del donante BF16.
-- GPU recomendadas: una GPU NVIDIA de consumo; 16 GB para texto y 24 GB para multimodal. No se detallan modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, siempre que se disponga de 16 GB (texto) o 24 GB (multimodal).
-- Opciones de despliegue: formato GGUF compatible con llama.cpp; runtime Vaachas multiarquitectura; el autor menciona descarga de cache n-gram con `--spec-draft-n-max 3` para decodificacion especulativa en cargas repetitivas.
-- Latencia y throughput: la informacion disponible incluye una tabla de velocidad medida con el runtime Vaachas (decode tok/s, prefill tok/s, throughput agregado con concurrencia 8 y valores especulativos en sonda repetitiva), pero los valores numericos por GPU no estan completos en la informacion proporcionada.
+- VRAM estimada: texto-only cabe en 16 GB (pesos de 13,1 GB); la variante multimodal con proyector de 3,85 GB necesita 24 GB. El quickstart activa automaticamente la GPU NVIDIA si detecta 15 GB o mas de VRAM; en caso contrario usa la ruta CPU validada.
+- GPU recomendadas: cualquier NVIDIA con 16 GB para texto y 24 GB para multimodal; la vision esta validada en CUDA. En Apple Silicon existe runtime Metal precompilado (macOS 15+) pero es experimental y no se ha validado en hardware M1-M4 real. AMD e Intel no estan soportados.
+- Opciones de despliegue: solo el runtime Vaachas (script de quickstart para Linux, macOS Apple Silicon y WSL2 en Windows, con script PowerShell para Windows). llama.cpp estandar, LM Studio, Ollama y los runners GGUF genericos no pueden cargarlo por el layout ternario propietario. El runtime expone una API compatible con OpenAI en `http://127.0.0.1:8080` y una interfaz de chat.
+- Throughput y latencia: no se publican cifras absolutas; el unico dato es la aceleracion de aproximadamente 1,4x con decodificacion especulativa n-gram en cargas repetitivas de un usuario, sin coste de memoria adicional.
+- Ruta CPU: validada en Linux para entornos sin GPU NVIDIA; permite ejecutar el modelo en hardware de solo CPU, aunque sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vaachas Ternary 1.0 30B | 27,9B + 1,9B vision | 1M (arquitectura) | Ternario, 13,1 GB GGUF; ~98% retencion frente al donante | Vaachas Open Weights License | Hugging Face, GGUF |
-| Muse Glimmer 1.5 30B (donante BF16) | 30B | 1M (arquitectura) | BF16, ~56 GB; referencia de los benchmarks emparejados | no disponible en la informacion | Referenciado como base_model |
-| Builds oficiales NVFP4/INT4 del donante | 30B | no disponible | NVFP4 (Blackwell) / INT4 (Apple) | no disponible | No comparables segun el autor (runtimes propietarios) |
+| Ternary Vaachas 1.0 30B | 27,9B + 1,9B vision | 1M de arquitectura, 16k por defecto | GSM8K 96,0; LCB v6 47,0; BFCL-live 79/65 (canal propio) | vaachas-open-weights-license | Solo runtime Vaachas |
+| Muse Glimmer 1.5 30B (donante BF16) | 30B totales | No disponible | GSM8K 96,5; LCB v6 48,0; BFCL-live 77/63 | No disponible | No disponible |
+| Construcciones oficiales NVFP4/INT4 del donante | 30B | No disponible | No disponible | No disponible | Solo runtimes especificos de fabricante (Blackwell NVFP4, INT4 de Apple/proveedor) |
 
-El autor declina comparar con otros modelos de terceros porque usan harnesses y presupuestos de generacion distintos a los de la tabla de benchmarks.
+La model card menciona explicitamente las builds oficiales NVFP4 e INT4 del donante como alternativas, pero rechaza compararlas por dirigirse a runtimes de proveedor distintos al ecosistema GGUF de consumo que este modelo atiende. No hay otros modelos comparables documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La mayoria de los benchmarks se ejecutan con un limite fijo de 8192 tokens de finalizacion; en IFEval ese limite se alcanza en 15/200 filas del artefacto frente a 10/200 del donante, lo que penaliza la comparacion.
-- Las diferencias en BFCL-live y en LCB/IFEval estan dentro de ruido segun la auditoria de flips (por ejemplo, BFCL-simple 4 aciertos solo del artefacto frente a 2 solo del donante); no deben interpretarse como ganancias o perdidas de capacidad.
-- Las pruebas de velocidad especulativa se miden en una sonda altamente repetitiva y no representan la decodificacion general.
-- El artefacto es una cuantizacion ternaria propietaria: la fidelidad numerica es limitada y las perdidas de compresion se aprecian en MMLU (-2,0 puntos), IFEval (-2,5 / -2,5) y GPQA-Diamond direct-answer (-1,6).
-- No hay informacion sobre sesgos, idiomas soportados ni cobertura completa de benchmarks de vision: solo se validaron sondas controladas de OCR, conteo y lectura de graficos.
-- La licencia es "other" (Vaachas Open Weights License): es necesario revisar el LICENSE.md antes de cualquier uso comercial.
-- El modelo deriva de un donante; sus condiciones de uso pueden acumularse sobre las restricciones de la licencia base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad especificas del artefacto ternario; TruthfulQA-MC1 solo se reporta dentro de la suite gen-MC sin desglose.
-- La compatibilidad se centra en GGUF y el runtime Vaachas/llama.cpp; no se garantiza funcionamiento en otros runners.
+- Dependencia total del runtime Vaachas: los pesos no cargan en llama.cpp, Ollama, LM Studio ni runners GGUF genericos, pese al tag `gguf`. La integracion en produccion obliga a desplegar ese runtime propietario.
+- Licencia vaachas-open-weights-license (etiquetada como "other" y con fichero LICENSE.md): las condiciones de uso comercial no se detallan en la informacion disponible y deben revisarse antes de produccion.
+- Soporte de plataformas limitado: sin AMD, sin Intel; ruta Apple Silicon experimental y no validada en M1-M4; la multimodalidad esta validada solo en CUDA.
+- Riesgo de alucinacion comun a los modelos de lenguaje; la model card no publica estudios de calibracion ni tasas de alucinacion. Las diferencias de BFCL son pequenas y el propio autor advierte que pueden ser ruido.
+- Cobertura de evaluacion de vision incompleta: solo sondas controladas de OCR, conteo y lectura de graficos, sin benchmarks formales.
+- Contexto: aunque se anuncia arquitectura de 1M tokens, el despliegue por defecto trabaja con 16k; no hay datos sobre calidad mas alla de ese limite.
+- La decodificacion especulativa n-gram puede alterar la formulacion de salida entre ejecuciones, algo a tener en cuenta si necesitas salidas deterministas.
+- Perplejidad y metricas de calidad fuera de las tareas reportadas no disponibles; los resultados de terceros no se incluyen por diferencias de harness.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF](https://huggingface.co/VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF)
-- [Modelo base: meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
-- [Licencia (LICENSE.md)](https://huggingface.co/VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF/blob/main/LICENSE.md)
-- Repositorio VaachasLabs en Hugging Face: https://huggingface.co/VaachasLabs
+- Repositorio en Hugging Face: https://huggingface.co/VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF
+- Runtime Vaachas y quickstart: https://huggingface.co/VaachasLabs/vaachas-runtime
+- Script de instalacion Linux/macOS/WSL: https://huggingface.co/VaachasLabs/vaachas-runtime/resolve/main/vaachas-quickstart.sh
+- Script de instalacion Windows PowerShell: https://huggingface.co/VaachasLabs/vaachas-runtime/resolve/main/vaachas-quickstart.ps1
+- Modelo donante: meta-models/Muse-Glimmer-1.5-30B (no se proporciono URL directa en la informacion disponible)

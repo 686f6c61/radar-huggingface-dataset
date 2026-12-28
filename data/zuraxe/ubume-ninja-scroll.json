@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "renderoverse/ubume-ninja-scroll",
+  "renamed_at": "2026-12-28T15:40:18.963Z",
   "benchmarks": [],
   "sources": []
 }

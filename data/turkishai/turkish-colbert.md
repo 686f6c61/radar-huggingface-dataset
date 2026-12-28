@@ -1,108 +1,91 @@
 # turkishai/turkish-colbert
 
 ## Resumen
+Turkish-ColBERT es un modelo de recuperación de pasajes en turco basado en la arquitectura ColBERT (interacción tardía de múltiples vectores) y publicado bajo el identificador `turkishai/turkish-colbert` en Hugging Face. Se trata de una réplica de pesos del modelo original `ytu-ce-cosmos/turkish-colbert`, que parte del checkpoint `ytu-ce-cosmos/turkish-base-bert-uncased` y se afinó sobre 500.000 tripletas (consulta, pasaje positivo, pasaje negativo) procedentes de una traducción al turco del conjunto MS MARCO. El modelo resuelve el problema de la búsqueda semántica y la recuperación densa de pasajes en turco, un idioma con poca cobertura en los sistemas de embeddings multilingües genéricos.
 
-Turkish-ColBERT es un modelo de recuperación de pasajes en turco basado en la arquitectura ColBERT (late interaction o interacción tardía), desarrollado originalmente por el equipo YTU COSMOS de la Universidad Técnica de Yıldız y distribuido en este repositorio como espejo por la comunidad Turkish AI. Se obtiene mediante fine-tuning del modelo Cosmos Turkish Base BERT sobre 500.000 tripletas (consulta, pasaje positivo, pasaje negativo) extraídas de una versión traducida al turco del dataset MS MARCO.
+El modelo está orientado a pipeline `sentence-similarity` y se utiliza como recuperador multi-vector: cada consulta y cada documento se representan como una matriz de embeddings por token que se comparan mediante MaxSim. Con 110.813.952 parámetros y un repositorio de 0,4 GB, es lo bastante pequeño para ejecutarse en GPU de consumo y para integrarse en pipelines de RAG en turco. La licencia MIT facilita su uso comercial, y la disponibilidad de formatos `safetensors` y de integración con Sentence Transformers y RAGatouille lo hace directamente desplegable.
 
-El modelo resuelve el problema de la búsqueda semántica y el ranking de pasajes en turco, un idioma con menos recursos que el inglés en el ecosistema de recuperación de información. A diferencia de los modelos bi-encoder clásicos que producen un único vector por texto, ColBERT genera una matriz de embeddings por token y calcula la puntuación mediante MaxSim, lo que mejora la precisión en la recuperación a costa de un mayor almacenamiento.
+La relevancia actual radica en que la mayoría de modelos de recuperación densa están entrenados o evaluados principalmente en inglés; Turkish-ColBERT cubre el hueco de la recuperación léxico-semántica en turco, incluyendo el tratamiento de la «i sin punto» (ı), un detalle de preprocesado crítico para el tokenizador uncased.
 
-Con 110,8 millones de parámetros y un tamaño de repositorio de 0,4 GB, es un modelo ligero y desplegable en hardware modesto, relevante para pipelines RAG en turco y para sistemas de búsqueda documental que necesiten buena precisión sin recurrir a modelos multilingües de mayor tamaño.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT base (transformer encoder) con cabeza ColBERT de interacción tardía multi-vector |
-| Parametros totales | 110.813.952 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo BERT base; la model card no declara el máximo) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers, no declarada por el autor) |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | BERT (transformer encoder) con interacción tardía ColBERT |
+| Parámetros totales | 110.813.952 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en `safetensors`; admisible cuantización genérica de BERT, sin valores publicados) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | ytu-ce-cosmos/turkish-base-bert-uncased |
-| Dimension de embedding por token | 256 (según el ejemplo de la model card: forma (32, 256)) |
-| Libreria | sentence-transformers (>= 6.0.0, MultiVectorEncoder) |
+| Formato de pesos | Safetensors (repositorio de 0,4 GB) |
+| Librería | sentence-transformers (MultiVectorEncoder) |
 | Pipeline | sentence-similarity / passage-retrieval |
+| Modelo base | ytu-ce-cosmos/turkish-base-bert-uncased |
+| Dimensión de embedding por token | 256 (según el ejemplo de la model card) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura ColBERT: un encoder tipo BERT que produce un embedding por cada token de la consulta y del documento, y una puntuación de relevancia calculada mediante MaxSim (para cada token de la consulta se toma el máximo de similitud con los tokens del documento y se suman). El checkpoint base es `ytu-ce-cosmos/turkish-base-bert-uncased`, un BERT base para turco con vocabulario uncased.
 
-El modelo sigue la arquitectura ColBERT: un encoder BERT base que proyecta cada token de la consulta y del documento a un vector de 256 dimensiones, y una puntuación de relevancia calculada mediante MaxSim (para cada token de la consulta se toma el máximo de similitud coseno con los tokens del documento y se suman). Esta interacción tardía combina la eficiencia de la búsqueda vectorial con la precisión de los modelos cross-encoder.
-
-El entrenamiento consistió en fine-tuning supervisado sobre 500.000 tripletas (query, positive passage, negative passage) procedentes de una traducción al turco de MS MARCO (`parsak/msmarco-tr`). No se documenta en la información disponible el uso de RLHF, DPO ni otras fases de alineación. El modelo base es `ytu-ce-cosmos/turkish-base-bert-uncased`, un BERT base entrenado para turco por el mismo equipo.
-
-Una particularidad técnica importante: el modelo se entrenó con texto en minúsculas y requiere convertir manualmente la entrada con `text.replace("I", "ı").lower()` para gestionar correctamente la i sin punto del turco, debido a un problema conocido del tokenizador de transformers.
+El ajuste fino se realizó sobre 500.000 tripletas (consulta, pasaje positivo, pasaje negativo) derivadas de la traducción al turco de MS MARCO (`parsak/msmarco-tr`). No se indica en la información disponible la composición exacta del dataset, el número total de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO (no procede en un modelo de recuperación). La innovación destacable es la interacción tardía, que permite recuperación de pasajes con mayor fidelidad léxica que los embeddings de frase únicos, y el preprocesado específico para el turco: convertir la «I» mayúscula a «ı» antes de pasar a minúsculas (`text.replace("I", "ı").lower()`) para compensar una incidencia conocida del tokenizador uncased.
 
 ## Capacidades
-
-- Recuperación de pasajes (passage retrieval) en turco mediante puntuación MaxSim de interacción tardía.
-- Similitud semántica entre consultas y documentos en turco.
-- Generación de embeddings multi-vector por token (no un único vector por texto).
-- Integración con Sentence Transformers mediante `MultiVectorEncoder` (versión >= 6.0.0).
-- Integración con RAGatouille para indexación y búsqueda de documentos.
-- Compatible con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- No es un modelo generativo: no produce texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al turco; no se declaran otros idiomas.
+- Recuperación de pasajes (passage retrieval) en turco mediante puntuación MaxSim de múltiples vectores.
+- Similitud semántica entre consultas y documentos (pipeline `sentence-similarity`).
+- Generación de embeddings por token (multi-vector), no un único vector por frase.
+- Integración con Sentence Transformers (`MultiVectorEncoder`) y con RAGatouille para pipelines de RAG.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Soporte de búsqueda léxico-semántica sensible a términos exactos, útil en dominios con jerga o nombres propios.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un modelo de representación y recuperación.
 
 ## Casos de uso
-
-- Búsqueda documental en turco: indexar un corpus de documentos turcos con RAGatouille y recuperar los pasajes más relevantes para consultas de usuario, aprovechando la puntuación MaxSim para mayor precisión que un bi-encoder.
-- Pipelines RAG en turco: usar el modelo como retriever en un sistema de generación aumentada por recuperación, alimentando un LLM generativo con los pasajes recuperados de una base documental turca.
-- Atención al cliente con base de conocimiento: recuperar artículos de ayuda o FAQ en turco relevantes para la consulta del usuario antes de generar una respuesta.
-- Búsqueda jurídica o administrativa: localizar fragmentos de normativa o expedientes en turco a partir de consultas en lenguaje natural.
-- Búsqueda académica: recuperar pasajes de artículos científicos en turco, escenario para el que se evaluó el modelo con el dataset Scifact-tr.
-- Sistemas de preguntas y respuestas extractivas: combinar el retriever con un modelo de lectura para localizar y extraer la respuesta a preguntas factuales en turco.
-- Indexación de documentación interna: construir un buscador semántico sobre manuales, wikis o documentación técnica en turco para uso interno de una organización.
+- Búsqueda documental en turco: indexar un corpus de documentos y recuperar los pasajes más relevantes para una consulta del usuario mediante MaxSim, aprovechando la representación por token para capturar coincidencias parciales.
+- RAG sobre conocimiento en turco: usar el modelo como recuperador en un pipeline RAG para alimentar a un LLM generador con pasajes turcos relevantes, integrando vía RAGatouille.
+- Atención al cliente en turco: recuperar respuestas de una base de conocimiento a partir de preguntas de usuarios, con preprocesado correcto de la «I» mayúscula para no degradar la recuperación.
+- Búsqueda jurídica o administrativa: localizar artículos o cláusulas relevantes en documentación turca donde los términos exactos importan y los embeddings de frase únicos fallan.
+- Evaluación de recuperación en turco: servir como sistema de referencia en experimentos sobre el conjunto `trmteb/tquad` u otros benchmarks de recuperación turcos.
+- Filtrado previo en pipelines de clasificación: recuperar candidatos relevantes de un corpus grande antes de aplicar un modelo más costoso (reranker o generador).
+- Búsqueda en catálogos y e-commerce en turco: encontrar productos o descripciones similares a una consulta del usuario con coincidencia léxica fina.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados en la model card del modelo original:
-
-| Dataset | R@1 | R@5 | R@10 | MRR@10 |
-|---|---|---|---|---|
-| Scifact-tr | 48,38 | 67,85 | 75,52 | 56,88 |
-| WikiRAG-TR | 31,21 | 75,63 | 79,63 | 49,08 |
-
-No se han publicado en la información disponible resultados comparativos frente a otros modelos de recuperación en turco.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo tiene 110,8 millones de parámetros y un repositorio de 0,4 GB en safetensors; en fp32 ocupa aproximadamente 0,45 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4090, A100, H100 y también en CPU para volúmenes moderados.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer actuales.
-- Opciones de despliegue: sentence-transformers (MultiVectorEncoder), RAGatouille, text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Hay que considerar que el almacenamiento de embeddings multi-vector (una matriz por documento) es mayor que en un bi-encoder, lo que incrementa el coste de índice y de búsqueda.
+- VRAM estimada para inferencia: los pesos son de 110.813.952 parámetros; en FP16 rondan 0,22 GB de pesos, y en FP32 unos 0,44 GB. Con overhead de activaciones y embeddings multi-vector, la huella práctica es de aproximadamente 1-2 GB en GPU.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problema. En A100/H100 el rendimiento estará limitado por el tamaño del corpus indexado, no por el modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más; también en CPU para cargas pequeñas.
+- Opciones de despliegue: Sentence Transformers (MultiVectorEncoder), RAGatouille, Text Embeddings Inference (TGI), y Hugging Face Inference Endpoints (`endpoints_compatible`). No se ha publicado integración específica con vLLM, llama.cpp u Ollama (son orientados a modelos generativos).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables de recuperación en turco (como bi-encoders multilingües tipo multilingual-e5 o paraphrase-multilingual-MiniLM) que permitan una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| turkish-colbert | 110,8 M | no disponible | ColBERT multi-vector | MIT | Hugging Face (espejo de ytu-ce-cosmos/turkish-colbert) |
-| Modelos bi-encoder multilingües | no disponible | no disponible | bi-encoder | variable | Hugging Face |
+| turkishai/turkish-colbert | BERT + ColBERT (multi-vector) | 110,8 M | No disponible | MIT | Hugging Face |
+| ytu-ce-cosmos/turkish-colbert | BERT + ColBERT (multi-vector) | 110,8 M | No disponible | MIT | Hugging Face (original) |
+| ytu-ce-cosmos/turkish-base-bert-uncased | BERT encoder | No disponible en la búsqueda | No disponible | No disponible | Hugging Face (modelo base) |
+
+El modelo `turkishai/turkish-colbert` conserva los pesos del original `ytu-ce-cosmos/turkish-colbert`; la diferencia es la autoría de la ficha y los ejemplos, no la arquitectura ni el entrenamiento. Frente al BERT base sin ajuste, ColBERT añade la cabeza de recuperación multi-vector y el ajuste sobre tripletas de MS MARCO traducido, que es lo que le permite funcionar como recuperador de pasajes.
 
 ## Limitaciones y advertencias
-
-- Requiere convertir manualmente el texto a minúsculas con `text.replace("I", "ı").lower()` antes de la inferencia; omitir este paso degrada los resultados por un problema conocido del tokenizador.
-- Solo soporta turco; no está entrenado ni evaluado para otros idiomas.
-- No es un modelo generativo: no puede responder preguntas ni generar texto, solo puntuar relevancia entre consultas y pasajes.
-- Riesgo de alucinación no aplica directamente al ser un retriever, pero sí puede recuperar pasajes irrelevantes si la consulta está fuera de dominio.
-- El almacenamiento de embeddings multi-vector es más costoso en memoria y disco que el de un bi-encoder, lo que afecta a la escalabilidad de índices grandes.
-- La licencia MIT permite uso comercial sin restricciones, pero se recomienda citar el repositorio original ytu-ce-cosmos/turkish-colbert.
-- Este repositorio es un espejo mantenido por la comunidad Turkish AI; los derechos y la atribución corresponden a los autores originales.
-- No se documentan sesgos específicos ni evaluaciones de robustez fuera de los dos datasets de la model card.
+- Requiere preprocesado manual de la «I» mayúscula a «ı» antes de pasar a minúsculas; omitir este paso degrada la calidad de la recuperación en consultas con mayúsculas (problema conocido del tokenizador uncased).
+- Entrenado únicamente en turco; no está destinado a otros idiomas.
+- Al ser un modelo de recuperación, puede devolver pasajes irrelevantes o alucinar relevancia cuando la consulta está fuera de dominio; no genera texto ni respuestas.
+- La licencia MIT permite uso comercial, pero el autor pide citar el trabajo original (`ytu-ce-cosmos/turkish-colbert`) en lugar de la réplica.
+- Es una copia del modelo original; para citas y trazabilidad debe referenciarse la versión de `ytu-ce-cosmos`.
+- No hay datos publicados de benchmarks ni de longitud de contexto máxima, por lo que el comportamiento con pasajes muy largos no está documentado.
+- La cuantización no está documentada específicamente para este modelo; cualquier cuantización aplicada debe validarse empíricamente para no degradar la puntuación MaxSim.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/turkishai/turkish-colbert
-- Repositorio original: https://huggingface.co/ytu-ce-cosmos/turkish-colbert
+- Modelo en Hugging Face: https://huggingface.co/turkishai/turkish-colbert
+- Modelo original: https://huggingface.co/ytu-ce-cosmos/turkish-colbert
+- Versión fuente (commit): https://huggingface.co/ytu-ce-cosmos/turkish-colbert/tree/d6cd4638259216e769feac1cacf6a3bc29c272ac
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/turkish-base-bert-uncased
-- Dataset MS MARCO turco: https://huggingface.co/datasets/parsak/msmarco-tr
-- Dataset Scifact-tr: https://huggingface.co/datasets/AbdulkaderSaoud/scifact-tr
-- Dataset WikiRAG-TR: https://huggingface.co/datasets/Metin/WikiRAG-TR
+- Dataset de entrenamiento (MS MARCO traducido): https://huggingface.co/datasets/parsak/msmarco-tr
+- Dataset de evaluación (trmteb/tquad): https://huggingface.co/datasets/trmteb/tquad
 - Paper de ColBERT: https://doi.org/10.48550/arXiv.2112.01488
-- Paper de los modelos BERT turcos: https://arxiv.org/abs/2307.14134
-- Issue del tokenizador de transformers: https://github.com/huggingface/transformers/issues/6680
-- Sentence Transformers: https://www.sbert.net/
-- RAGatouille: https://github.com/AnswerDotAI/RAGatouille
+- Incidencia conocida del tokenizador: https://github.com/huggingface/transformers/issues/6680
+- Tarjeta interactiva de Turkish AI: https://turkishai-blog.static.hf.space/kartlar/turkish-colbert.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-rag-arama.html
+- Otros modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
+- Licencia MIT: https://opensource.org/license/mit

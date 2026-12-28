@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "tuvgibji/dqn-SpaceInvadersNoFrameskip-v4",
+  "slug": "tuvgibji-dqn-spaceinvadersnoframeskip-v4",
+  "author": "tuvgibji",
+  "url": "https://huggingface.co/tuvgibji/dqn-SpaceInvadersNoFrameskip-v4",
+  "created_at": "2026-12-28T16:56:01.000Z",
+  "updated_at": "2026-12-28T17:01:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "stable-baselines3",
+  "languages": [],
+  "tags": [
+    "stable-baselines3",
+    "SpaceInvadersNoFrameskip-v4",
+    "dqn",
+    "reinforcement-learning",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 54519657,
+  "storage_human": "55 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "SpaceInvadersNoFrameskip-v4",
+      "metric": "mean_reward",
+      "value": 583
+    }
+  ],
+  "sources": []
+}

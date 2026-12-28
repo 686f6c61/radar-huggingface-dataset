@@ -1,107 +1,92 @@
 # ridloabelian/nusaverif-mmbert-onnx
 
 ## Resumen
+NusaVerif-mmBERT v1.0 es un detector de alucinaciones a nivel de token diseñado para respuestas generadas por sistemas RAG en indonesio. Lo desarrolla el autor independiente ridloabelian y se construye sobre `jhu-clsp/mmBERT-small` (arquitectura ModernBERT de 22 capas y 384 dimensiones ocultas), afinado como clasificador de tokens con dos etiquetas: soportado o alucinado.
 
-NusaVerif-mmBERT v1.0 es un modelo de clasificación de tokens (detección de tramos de texto alucinado) desarrollado por ridloabelian, afinado a partir de jhu-clsp/mmBERT-small. Su propósito es localizar a nivel de carácter los fragmentos no soportados o fabulados (cifras, referencias legales, negaciones, afirmaciones sin respaldo) que un generador de respuestas produce sobre un contexto recuperado en un sistema RAG en indonesio. Se trata de la primera etapa del sistema de verificación NusaVerif, integrado en la trilogía NusaStack.
+Su rasgo diferencial es la ventana de contexto de 8.192 tokens, que permite localizar el fragmento exacto (span de caracteres) en el que una respuesta contradice, niega o inventa datos respecto a la evidencia recuperada, incluso cuando esta aparece muy al final de un documento largo. Se distribuye en dos formatos: pesos PyTorch FP16 (`model.safetensors`, unos 267 MB) y un ONNX cuantizado a QUInt8 de 255,71 MB con paridad casi exacta frente a FP16 (caída de F1 de 0,0000 en las suites propias).
 
-El modelo emplea la arquitectura ModernBertForTokenClassification con 22 capas, dimensión oculta de 384 y 140.642.306 parámetros totales, con una ventana de contexto RoPE de 8.192 tokens. Se distribuye en dos formatos: pesos PyTorch en FP16 (model.safetensors, unos 267 MB) y un artefacto ONNX cuantizado a QUInt8 (255,71 MB) verificado para ejecución en CPU sin PyTorch.
+Es relevante para equipos que despliegan RAG en indonesio, javanés, sundanés o inglés y necesitan verificación barata en CPU: el autor incluye un ejemplo de inferencia que funciona solo con `onnxruntime`, `numpy` y un tokenizador BPE propio, sin PyTorch.
 
-Es relevante porque combina etiquetado a nivel de token con contexto largo, algo poco habitual en detectores de fidelidad RAG (que suelen truncar a 512 tokens), y porque su artefacto int8 mantiene paridad casi exacta con FP16 (tasa de cambio de etiquetas 0,0000, similitud coseno de probabilidades 0,999998), lo que permite desplegarlo en CPU con onnxruntime.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBertForTokenClassification (jhu-clsp/mmBERT-small, 22 capas, dimensión oculta 384, RoPE) |
-| Parametros totales | 140.642.306 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (validado hasta 2.048 tokens en evaluación y ONNX CPU) |
-| Tipos de cuantizacion | ONNX QUInt8 (int8) y FP16 en safetensors |
-| Idiomas soportados | indonesio (id), javanés (jv), sundanés (su), inglés (en) |
+| Arquitectura | ModernBERT (`ModernBertForTokenClassification`), 22 capas, 384 d de dimensión oculta |
+| Parámetros totales | 140.642.306 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (ventana RoPE); validado hasta 2.048 tokens en evaluación y ONNX CPU |
+| Tipos de cuantización | FP16 (PyTorch `safetensors`), QUInt8 (ONNX int8) |
+| Idiomas soportados | Indonesio (id), javanés (jv), sundanés (su), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch FP16) y ONNX (QUInt8) |
-| Etiquetas | 0 = supported, 1 = hallucinated |
-| Umbral recomendado | 0,40 (calibrado sobre 600 filas de validación no vistas; val_score = 0,9657) |
-| Tamano del repo | 0,6 GB |
+| Formato de pesos | `safetensors` (PyTorch, ~267 MB) y ONNX (`onnx/nusaverif-mmbert-v1-int8.onnx`, 255,71 MB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingüe con atención RoPE que soporta ventanas de 8.192 tokens. Sobre esa base se aplica un cabezal de clasificación de tokens con dos clases (`0: supported`, `1: hallucinated`). El ajuste fino emplea entropía cruzada asimétrica con pesos `[1.0, 1.4]` e `ignore_index=-100`, lo que penaliza algo más los falsos negativos en la detección de spans alucinados.
 
-El modelo parte de jhu-clsp/mmBERT-small, un transformer tipo encoder (ModernBERT) de 22 capas y 384 dimensiones ocultas, adaptado a clasificación de tokens. Se afinó con entropía cruzada asimétrica por token (weight = [1.0, 1.4], ignore_index = -100), lo que penaliza más los falsos negativos en la clase "hallucinated". El entrenamiento empleó 7.200 filas totales: 4.800 de ridloabelian/nusaverif-bench repartidas en 56 clústeres de entrenamiento, más 2.400 pares de anclaje extraídos de TyDiQA-ID en Wikipedia indonesia con cero fuga de datos. No hay solapamiento de clúster, contexto ni respuesta con las particiones de validación y prueba.
-
-La entrada sigue el formato "Konteks:\n...\n\nPertanyaan:\n..." frente a la respuesta generada, de modo que el modelo detecta tramos problemáticos dentro de la respuesta condicionados al contexto y la pregunta. El artefacto ONNX int8 se verificó con la variante C5_gather_only_int8, con paridad frente a FP16: token_flip_rate 0,0000, prob_cosine_sim 0,999998 y caída de F1 de 0,0000. No se documenta en la información disponible el uso de RLHF o DPO.
+Los datos de entrenamiento proceden del corpus `ridloabelian/nusaverif-bench` (4.800 filas en 56 clústeres de entrenamiento) enriquecido con 2.400 pares de grounding en Wikipedia en indonesio derivados de TyDiQA-ID train, para un total de 7.200 filas y sin solapamiento de clúster, contexto ni respuesta con los splits de validación y test. El umbral recomendado es 0,40, calibrado sobre 600 filas de validación no vistas con `val_score = 0,9657`.
 
 ## Capacidades
-
-- Detección a nivel de token y localización de tramos por carácter de contenido alucinado en respuestas RAG.
-- Detección específica de fabricaciones numéricas y legales (cifras, artículos, referencias).
-- Detección de negaciones y afirmaciones no soportadas por el contexto.
-- Razonamiento sobre contextos largos (ventana RoPE de 8.192 tokens; evaluación con documentos de 750 palabras o más).
-- Clasificación binaria por token (supported / hallucinated) con umbral calibrado.
-- Ejecución en CPU sin PyTorch mediante onnxruntime + numpy + tokenizador BPE puro en Python.
-- Soporte multilingüe para indonesio, javanés, sundanés e inglés.
-- No es un modelo generativo ni un NLI general: no produce texto, no usa tool calling y no gestiona agentes multi-paso.
+- Clasificación de tokens a nivel de span: identifica qué caracteres concretos de una respuesta RAG son alucinados o no están soportados por la evidencia.
+- Detección de fabricaciones numéricas y legales (cifras, cláusulas, fechas).
+- Detección de negaciones y afirmaciones no soportadas.
+- Localización en contexto largo: funciona con evidencias situadas después del token 512, dentro de una ventana de hasta 8.192 tokens.
+- Multilingüe en indonesio, javanés, sundanés e inglés.
+- Ejecución sin PyTorch en CPU con `onnxruntime` + `numpy` + tokenizador BPE en Python puro.
+- Paridad FP16/INT8: `token_flip_rate = 0,0000` y similitud de coseno de probabilidades de 0,999998.
+- No es un clasificador NLI de tres clases; no está publicado como herramienta de generación, tool calling ni agentes.
 
 ## Casos de uso
-
-- Verificación de respuestas RAG en producción: el modelo compara la respuesta generada con el contexto recuperado y marca los tramos fabulados antes de mostrar la salida al usuario, con ventana de 8.192 tokens que evita el truncado de evidencias largas.
-- Auditoría de cifras y referencias legales: detecta números y citas normativas inventadas en informes generados, con Char-Span F1 de 0,9761 en fabricaciones numéricas y legales.
-- Control de fidelidad en asistentes sobre base documental indonesia: integrado en un pipeline de post-procesado que resalta fragmentos con probabilidad superior a 0,40 y permite reintentar la generación.
-- Despliegue en CPU de bajo coste: el ONNX QUInt8 (255,71 MB) se ejecuta con onnxruntime y numpy sin PyTorch, adecuado para entornos sin GPU o con presupuesto reducido.
-- Monitorización de derivas de calidad en sistemas LLM: al etiquetar minúsculas contra el contexto, permite medir tasas de alucinación por lote sobre bases de preguntas y respuestas en indonesio.
-- Filtrado previo en evaluación de conjuntos de datos: aplicar el detector sobre respuestas generadas para etiquetar automáticamente pares problema-respuesta no fieles antes de construir benchmarks o datasets de ajuste.
-- Detección de negaciones y contradicciones extrínsecas: en respuestas médicas o legales, marcar frases que niegan datos presentes en el contexto, con Char-Span F1 de 0,9611 en esta categoría.
+- Verificación de respuestas de un chatbot RAG en indonesio: antes de entregar la respuesta al usuario, se pasa el par contexto + pregunta + respuesta por el modelo y se resaltan los spans marcados como alucinados para revisión o re-generación.
+- Control de calidad de atención al cliente automatizada: con contexto de hasta 8.192 tokens, el modelo puede procesar hilos largos con múltiples turnos y la documentación recuperada al final del prompt, algo que falla en clasificadores con recorte a 512 tokens.
+- Filtrado de contenido generado en bases de conocimiento jurídicas o financieras: es especialmente fuerte en fabricaciones numéricas y legales (F1 de span de 0,9761 en la suite `test_span_numeric_legal`), por lo que encaja en pipelines de documentos contractuales o tablas regulatorias.
+- Auditoría de outputs en pipelines de evaluación continua: sirve como metica automática de fidelidad (faithfulness) que mide spans, no solo una etiqueta global, y puede combinarse con métricas semánticas.
+- Despliegue en infraestructura modesta: el ONNX int8 de 255,71 MB con `onnxruntime` en CPU permite verificar cientos de respuestas por segundo en servidores sin GPU o en el borde, a un coste computacional bajo.
+- Investigación multilingüe en la región Nusa: el modelo cubre javanés y sundanés además de indonesio e inglés, útil para estudios de alucinación en lenguas poco representadas.
+- Guardarraíl pre-commit o pre-publicación en CMS: validar borradores generados por LLM contra fuentes citadas y bloquear los que contengan cifras o afirmaciones sin respaldo.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (no verificados externamente) sobre NusaVerif-Bench y dos suites zero-shot. La tabla siguiente representa los resultados publicados por el autor frente a tres modelos comparables (también reportados por el autor):
 
-Resultados declarados por el autor del modelo (dataset ridloabelian/nusaverif-bench; Kicaulah/rag-faithfulness-benchmark; mteb/indonli test_expert):
-
-| Modelo | Numeric & Legal (n=400) Ex-Macro F1 / Char-Span F1 | Negation & Unsupported (n=400) Ex-Macro F1 / Char-Span F1 | Long-Context >=750w (n=300) Ex-Macro F1 / Char-Span F1 | Kicaulah rag-faithfulness (n=93) Ex-Macro F1 / ROC-AUC | mteb/indonli test_expert (n=2.040) Ex-Macro F1 / ROC-AUC |
+| Modelo | `test_span_numeric_legal` (n=400) Ex-Macro F1 / Char-Span F1 | `test_span_negation_unsupported` (n=400) Ex-Macro F1 / Char-Span F1 | `test_long_context_hallucination` (n=300, ≥750w) Ex-Macro F1 / Char-Span F1 | Kicaulah rag-faithfulness (n=93) Ex-Macro F1 / ROC-AUC | mteb/indonli `test_expert` (n=2.040) Ex-Macro F1 / ROC-AUC |
 |---|---:|---:|---:|---:|---:|
-| jhu-clsp/mmBERT-small sin afinar | 0,3333 / 0,1463 | 0,3333 / 0,1695 | 0,3333 / 0,1616 | 0,5360 / 0,4233 | 0,3525 / 0,5099 |
-| MoritzLaurer/mDeBERTa-v3-base-mnli-xnli (512 tokens) | 0,7251 / no disponible | 0,7520 / no disponible | 0,3407 / no disponible | 0,6171 / 0,7604 | 0,7966 / 0,8742 |
-| KRLabsOrg/lettucedect-v2-mmbert-base | 0,8519 / 0,7967 | 0,7659 / 0,5998 | 0,8897 / 0,7197 | 0,5828 / 0,8233 | 0,6855 / 0,7411 |
-| NusaVerif-mmBERT v1.0 (FP16) | 0,9775 / 0,9761 | 0,9675 / 0,9611 | 0,9800 / 0,9824 | 0,6702 / 0,8196 | 0,5325 / 0,5480 |
-| NusaVerif-mmBERT v1.0 (QUInt8 ONNX, C5) | 0,9775 / 0,9761 | 0,9675 / 0,9611 | 0,9800 / 0,9824 | 0,6702 / 0,8189 | 0,5319 / 0,5477 |
+| `jhu-clsp/mmBERT-small` sin afinar | 0,3333 / 0,1463 | 0,3333 / 0,1695 | 0,3333 / 0,1616 | 0,5360 / 0,4233 | 0,3525 / 0,5099 |
+| `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (límite 512) | 0,7251 / — | 0,7520 / — | 0,3407 / — | 0,6171 / 0,7604 | 0,7966 / 0,8742 |
+| `KRLabsOrg/lettucedect-v2-mmbert-base` | 0,8519 / 0,7967 | 0,7659 / 0,5998 | 0,8897 / 0,7197 | 0,5828 / 0,8233 | 0,6855 / 0,7411 |
+| **NusaVerif-mmBERT v1.0 FP16** | 0,9775 / 0,9761 | 0,9675 / 0,9611 | 0,9800 / 0,9824 | 0,6702 / 0,8196 | 0,5325 / 0,5480 |
+| **NusaVerif-mmBERT v1.0 QUInt8 ONNX (C5)** | 0,9775 / 0,9761 | 0,9675 / 0,9611 | 0,9800 / 0,9824 | 0,6702 / 0,8189 | 0,5319 / 0,5477 |
 
-Ventajas declaradas frente a lettuce-detect-v2: +17,94 puntos de Char-Span F1 en fabricaciones numéricas y legales, +36,13 en negación extraspectiva y +26,27 en contexto largo. Advertencia del autor: mDeBERTa-v3-mnli-xnli, embutido en 512 tokens, cae a 0,3407 Macro F1 en documentos largos porque la evidencia queda truncada. NusaVerif-mmBERT es peor en el conjunto NLI de mteb/indonli (0,5325 frente a 0,7966), lo que refleja su especialización en detección de tramos RAG y no en implicación semántica generalista.
+Diferencias destacadas reportadas por el autor: +17,94 puntos de Char-Span F1 sobre `lettucedect-v2-mmbert-base` en fabricación numérica/legal, +36,13 puntos en negación/no soportado y +26,27 puntos en contexto largo; `mDeBERTa-v3-mnli-xnli` cae de 0,7520 a 0,3407 en contexto largo porque el recorte a 512 tokens elimina la evidencia. En `mteb/indonli` (NLI de tres clases) el modelo queda por detrás de los clasificadores NLI entrenados, lo que el autor describe como frontera de especialización.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia FP16: alrededor de 0,6 GB de pesos (267 MB) más activaciones; en práctica cabe con holgura en cualquier GPU con 8 GB o más.
-- GPU recomendadas: innecesarias; el formato ONNX QUInt8 (255,71 MB) está pensado para CPU con onnxruntime. Para lotes grandes o baja latencia, cualquier GPU moderna (RTX 3060 en adelante) es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 4-8 GB; el despliegue natural es CPU.
-- Opciones de despliegue: onnxruntime (vía inference_example.py con numpy y tokenizador BPE puro en Python) y transformers con PyTorch. Compatible con endpoints en el Hub (etiqueta endpoints_compatible).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Requisito de memoria de contexto: ventana validada hasta 2.048 tokens en CPU ONNX; la arquitectura soporta hasta 8.192, lo que aumenta el consumo de memoria proporcionalmente a la longitud de entrada.
+- Inferencia en CPU: viable con el ONNX QUInt8 de 255,71 MB y `onnxruntime` + `numpy`; sin requisitos especiales de memoria.
+- FP16 PyTorch: pesos de unos 267 MB; requiere aproximadamente 0,6-1,5 GB de VRAM según tamaño de lote y longitud de secuencia (estimación a partir del tamaño del checkpoint y del contexto de 2.048 tokens validado).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4070, RTX 4090) es suficiente para FP16; A100, H100 o L4 son adecuadas para lotes grandes en producción.
+- Opciones de despliegue: `transformers` (PyTorch), `onnxruntime` (CPU o GPU), y el ejemplo incluido `inference_example.py`; no se ha publicado integración con vLLM, TGI, llama.cpp ni Ollama (estos dos últimos no aplican al ser un encoder de dos clases).
+- Latencia y throughput: no disponibles en la documentación aportada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Foco principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NusaVerif-mmBERT v1.0 (este) | ~140,6 M | 8.192 (validado a 2.048) | Detección de tramos de alucinación en RAG en indonesio | MIT | Hugging Face, formatos safetensors y ONNX QUInt8 |
-| KRLabsOrg/lettucedect-v2-mmbert-base | no disponible en la información | no disponible en la información | Detección de alucinación RAG multimodal (inglés) | no disponible | Hugging Face |
-| MoritzLaurer/mDeBERTa-v3-base-mnli-xnli | no disponible en la información | 512 tokens | NLI multilingüe de tres clases | no disponible | Hugging Face |
-| jhu-clsp/mmBERT-small (base) | ~140,6 M | 8.192 | Encoder multilingüe moderno | no disponible | Hugging Face |
+| Modelo | Base | Contexto | Tarea | Licencia | Punto fuerte | Punto débil |
+|---|---|---|---|---|---|---|
+| NusaVerif-mmBERT v1.0 | mmBERT-small (141 M parámetros) | 8.192 tokens | Span de alucinación en RAG indonesio | MIT | Localización de spans y contexto largo | Bajo en NLI general (`indonli` 0,5325) |
+| `KRLabsOrg/lettucedect-v2-mmbert-base` | mmBERT-base | Contexto largo | Detección de alucinación RAG multilingüe | No disponible en la información aportada | Buen equilibrio general | -26 a -36 puntos en las suites indonesias del autor |
+| `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` | mDeBERTa-v3-base | 512 tokens | NLI de tres clases | No disponible en la información aportada | Mejor en NLI (`indonli` 0,7966) | Sin localización de spans y fallo en contexto largo |
+| `jhu-clsp/mmBERT-small` sin afinar | ModernBERT small | 8.192 tokens | Encoder base | No disponible en la información aportada | Base flexible | No detecta alucinaciones por sí solo |
 
 ## Limitaciones y advertencias
-
-- Especialización acotada: está entrenado como detector de tramos sobre el formato "Konteks: ... Pertanyaan: ..." frente a una respuesta generada; no debe usarse como clasificador NLI generalista. En mteb/indonli obtiene 0,5325 frente a 0,7966 de un modelo NLI dedicado.
-- Idiomas: aunque declara id, jv, su e inglés, el entrenamiento se basa en datos indonesios (Wikipedia y TyDiQA-ID); su rendimiento real en javanés y sundanés no está verificado en los benchmarks disponibles.
-- Riesgo de alucinación del propio detector: la etiqueta depende del umbral (0,40 recomendado); un contexto ruidoso o ambiguo puede generar falsos positivos o negativos, y el modelo no explica por qué un tramo es falso.
-- Sin validación independiente: los resultados de benchmarks están declarados por el autor con verified: false en el model-index; no consta replicación externa.
-- Longitud: el autor advierte que la evaluación y el ONNX CPU están validados hasta 2.048 tokens; el resto del contexto de 8.192 no está verificado experimentalmente en el artefacto publicado.
-- Licencia MIT: no impone restricciones comerciales, pero conviene comprobar la licencia del modelo base jhu-clsp/mmBERT-small, cuyo dato de licencia no figura en la información disponible.
-- Desempeño débil en tareas generales: fuera de RAG/verificación de tramos, su precisión es baja; no lo use como clasificador genérico ni como evaluador de factualidad sin el formato esperado.
-- Sin soporte de generación, herramientas ni agentes; es un modelo solo de clasificación de tokens.
+- Es un detector de spans para el formato concreto contexto + pregunta + respuesta; como NLI genérico rinde notablemente peor (0,5325 en `mteb/indonli`).
+- Los resultados de benchmarks son declarados por el autor, no verificados de forma independiente (campo `verified: false` en el model-index).
+- Sesgos concretos, idiomas de exclusión y riesgos de alucinación del propio modelo no están documentados en la información disponible.
+- Los idiomas soportados son id, jv, su y en; otros idiomas regionales de Indonesia no están cubiertos explícitamente.
+- La ventana de 8.192 tokens está respaldada por la arquitectura de la base, pero la evaluación y el ONNX CPU solo se validaron hasta 2.048 tokens.
+- La licencia MIT permite uso comercial y modificación con atribución y sin garantía; conviene conservar el aviso de copyright.
+- El umbral recomendado (0,40) está calibrado para las suites del autor; en dominios distintos conviene recalibrar.
+- El modelo está orientado a tokens y no genera reformulaciones ni explicaciones: produce marcas sobre la respuesta original.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaverif-mmbert-onnx
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/nusaverif-bench
-- Referencia de la trilogía NusaStack: https://huggingface.co/ridloabelian
-- Benchmark NusaRAG: https://huggingface.co/datasets/ridloabelian/nusarag-bench
-- Kicaulah rag-faithfulness-benchmark: https://huggingface.co/datasets/Kicaulah/rag-faithfulness-benchmark (referencia del autor)
-- lettuce-detect-v2-mmbert-base: https://huggingface.co/KRLabsOrg/lettucedect-v2-mmbert-base (referencia del autor)
-- mDeBERTa-v3-base-mnli-xnli: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli (referencia del autor)
-- Paper (arXiv:2612.31735): https://arxiv.org/abs/2612.31735 (referencia del autor)
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/ridloabelian/nusaverif-bench
+- Dataset hermano NusaRAG: https://huggingface.co/datasets/ridloabelian/nusarag-bench
+- Referencia arXiv citada en tags: arxiv:2612.31735 (URL canónica no incluida en la información aportada)
+- Perfil del autor con el resto de piezas de la trilogía NusaStack: https://huggingface.co/ridloabelian

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`ggufvault/zet-1-granite-v4-i1-GGUF` es un repositorio de cuantizaciones GGUF en formato iMatrix (perfiles `IQ3_M`, `IQ4_XS` e `IQ4_NL`) del modelo `dryson/zet-1-granite-v4`, un modelo de lenguaje de 3,66 mil millones de parámetros derivado de la familia IBM Granite 4.2 (concretamente de `ibm-granite/granite-4.2-3b`). Lo publica el usuario ggufvault el 21 de diciembre de 2026 y está pensado para ejecución local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+zet-1-granite-v4-i1-GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo dryson/zet-1-granite-v4, una variante derivada del linaje IBM Granite 4.2 3B. Lo publica el usuario ggufvault el 21 de diciembre de 2026 y ofrece cuantizaciones no lineales IQ (IQ4_NL, IQ4_XS e IQ3_M) generadas con llama.cpp y calibradas con iMatrix, pensadas para ejecución local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo resuelve el problema de desplegar un LLM conversacional con ventana de contexto muy larga (131.072 tokens) y soporte de tool calling en hardware de consumo, sacrificando precisión mediante cuantización no lineal con protección de tensores de salida y embeddings en `Q8_0`. La plantilla de chat es ChatML compatible con modo de razonamiento (etiquetas think), con soporte de parámetros `enable_thinking`, `low_effort` y `truncate_history_thinking`.
+El modelo base tiene 3.659.737.600 parámetros (3,66 B), arquitectura GraniteForCausalLM y una ventana de contexto de 131.072 tokens (128K). Su orientación declarada por los tags es conversacional con especial atención a revisión de código y corrección de errores (code-review, bugfix), con plantilla de chat ChatML compatible con modo de razonamiento y con tool calling.
 
-Es relevante ahora porque combina una línea base corporativa con licencia Apache 2.0, contexto de 128K y cuantizaciones agresivas de ~3-4 bits que reducen el peso a un rango manejable en GPU de 8-16 GB, con un corpus de calibración híbrido orientado a chat, código y matemáticas.
+Es relevante ahora porque demuestra que un modelo de ~3,7 B con 128K de contexto puede distribuirse en cuantizaciones de 2-4 bits con protección de tensores de salida y de embeddings a Q8_0, lo que permite ejecutarlo en GPUs de consumo y en CPU con llama.cpp manteniendo un perfil de calidad razonable para asistentes de código y chat local. La licencia Apache 2.0 facilita su uso comercial y su integración en productos derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`GraniteForCausalLM`) |
-| Parametros totales | 3.659.737.600 (3,66B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF iMatrix: IQ3_M, IQ4_XS, IQ4_NL (con proteccion Q8_0 en salida y embeddings); K-quants estandar en repo separado |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors/transformers |
+| Arquitectura | GraniteForCausalLM (decoder-only transformer) |
+| Parametros totales | 3.659.737.600 (3,66 B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (i1-GGUF / iMatrix); los K-quants estandar Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en un repositorio separado |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el repositorio base se publica tambien como safetensors via transformers |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura `GraniteForCausalLM`, un transformer decoder-only de 3,66B parámetros con contexto máximo de 131.072 tokens, heredado de `ibm-granite/granite-4.2-3b` a través del modelo intermedio `dryson/zet-1-granite-v4`, que es un modelo fusionado (merged-model) según las etiquetas del repositorio. No se dispone de detalles sobre número de capas, dimensiones ocultas, tipo de atención ni datos de preentrenamiento en la información proporcionada.
+La arquitectura es GraniteForCausalLM, un transformer decoder-only de la familia IBM Granite, con 3,66 B de parametros y una ventana maxima de 131.072 tokens. El autor de la cuantizacion no detalla en la model card la composicion exacta del conjunto de entrenamiento del modelo base mas alla del linaje ibm-granite/granite-4.2-3b y de la indicacion de que es un modelo fusionado (merged-model). Tampoco se documentan fases de RLHF, DPO u otras tecnicas de alineacion en la informacion proporcionada.
 
-El repositorio no entrena el modelo: aplica cuantización con llama.cpp usando un perfil de protección de tensores (`sota_protect`) y un corpus de calibración denominado `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Este mix estratifica conversación multiturno, tool calling, razonamiento matemático de cadena de pensamiento y fragmentos de código. Se desconoce si el modelo base empleó RLHF o DPO.
+La contribucion tecnica del repositorio es el proceso de cuantizacion: se aplica iMatrix con una mezcla de calibracion denominada bartowski_v6 (GGUFVault v6 Hybrid, que combina chat, tool, codigo y cadena de pensamiento), compuesta por el archivo calibration_datav5.txt de Bartowski, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Ademas se protegen los tensores de salida y de embeddings en Q8_0 (perfil sota_protect), tactic que reduce el deterioro de calidad típico en cuantizaciones de 3-4 bits. La plantilla de chat ChatML con soporte de razonamiento y tool calling viene heredada del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno con plantilla ChatML.
-- Modo de razonamiento configurable mediante etiquetas think y parámetros `enable_thinking`, `reasoning_effort` y `low_effort`.
-- Soporte de tool calling / function calling con formato `<tool_call>` en JSON y bloque `<tools>` en el prompt de sistema.
-- Revisión de código y corrección de errores (etiquetas `code-review` y `bugfix`).
-- Razonamiento matemático de cadena de pensamiento (el corpus de calibración incluye GSM8K).
-- Contexto largo de hasta 131.072 tokens, adecuado para documentos extensos e historiales de conversación largos.
-- Compatibilidad con ejecución en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multturno con contexto de hasta 131.072 tokens.
+- Razonamiento con modo de pensamiento (plantilla ChatML "thinking-ready"), con control de esfuerzo via "reasoning_effort" y trazas historicas truncables.
+- Soporte de tool calling y function calling en formato JSON (bloque tool_call con nombre y argumentos).
+- Capacidad de agentes y razonamiento multi-paso, al menos en cuanto a formato de plantilla: el modelo puede encadenar llamadas a herramientas y observar resultados.
+- Enfoque declarado en revisión de código y corrección de errores (code-review, bugfix), reforzado por el dataset de calibracion con instrucciones de código Python.
+- Generacion de codigo general y matematicas, apoyada por la inclusion de gsm8k en la mezcla de calibracion.
+- Capacidades multilingues: no disponible en la informacion.
 
 ## Casos de uso
 
-- Revisión de código en local: el modelo puede analizar diffs o ficheros completos dentro de su ventana de 128K tokens y devolver sugerencias de corrección; las etiquetas `code-review` y `bugfix` indican que el ajuste está orientado a esta tarea.
-- Asistente de programación integrado en el IDE: mediante el formato `<tool_call>` puede invocar funciones como búsqueda en el repositorio o ejecución de tests desde un agente de codificación local.
-- Atención al cliente automatizada: la ventana de 131.072 tokens permite mantener conversaciones multiturno con historial extenso sin truncar, ejecutándose en una GPU de consumo.
-- Generación de documentación técnica: con contexto de 128K puede resumir y explicar bases de código o manuales largos que no cabrían en modelos de 4K-8K.
-- Automatización de agents multi-paso: el soporte de function calling y de modo de razonamiento permite cadenas de planificación-ejecución en entornos locales sin coste de API.
-- Tutoría de matemáticas con trazado de razonamiento: el modo think y la calibración con GSM8K permiten mostrar el razonamiento intermedio en ejercicios.
-- Despliegue offline en estaciones de trabajo sin conexión: al ser GGUF sobre llama.cpp, funciona en portátiles o servidores sin GPU dedicada mediante Ollama o LM Studio.
+- Asistente de revision de codigo en pull requests: integrar el GGUF en un slack bot o en un pipeline de CI que reciba diffs y genere comentarios de revisión, aprovechando la ventana de 128K para incluir varios archivos de contexto.
+- Autocompletado y corrección de errores en local: usar Ollama o LM Studio para ejecutar IQ4_XS/IQ4_NL en un portatil con GPU discreta de 8 GB y corregir errores de código sin enviar código a la nube.
+- Chat conversacional local con privacidad: despliegue con Open WebUI para equipos que no pueden exfiltrar datos y necesitan conversaciones de varias vueltas largas gracias al contexto de 128K.
+- Agente que consulta herramientas: utilizar la plantilla ChatML con bloque de tools para exponer APIs internas (búsqueda, ticketing, base de datos) y ejecutar llamadas encadenadas con el formato tool_call.
+- Razonamiento paso a paso con control de esfuerzo: desplegar con "reasoning_effort" bajo para consultas rapidas y con esfuerzo alto en tareas de depuración compleja, ajustando el coste de tokens generados.
+- Generación de documentación técnica a partir de fragmentos largos: usar la ventana extendida para resumir varios archivos y producir changelogs o documentación de APIs.
+- Tutor de ejercicios de programación y matemáticas: el modelo ha sido calibrado con datos de gsm8k y código Python, lo que lo hace adecuado para entornos educativos offline.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco del repositorio completo: 6,6 GB (incluye varias cuantizaciones; cada fichero individual es menor).
-- IQ3_M (~3 bits): estimación orientativa de ~1,8-2,0 GB, puede ejecutarse en GPUs de 4 GB de VRAM o incluso en CPU.
-- IQ4_XS / IQ4_NL (~4 bits): estimación orientativa de ~2,3-2,5 GB, cómodo en GPUs de 6-8 GB como RTX 3060, RTX 4060 o RTX 4070.
-- Contexto completo de 131.072 tokens: requiere KV cache adicional; con cuantización de KV cache (`q8_0`/`q4_0`) puede caber en GPUs de 16-24 GB (RTX 4090, RTX 3090, A5000); sin cuantizar la KV cache puede necesitar 24-48 GB según capas y batch.
-- GPUs de datacenter (A100 80GB, H100) no son necesarias para inferencia, pero pueden usarse en despliegues multi-usuario con batching.
-- Opciones de despliegue: llama.cpp (binario `llama-server`), Ollama, LM Studio, Jan, Open WebUI; la plantilla Jinja está integrada en el GGUF (`--jinja`).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Ajustes recomendados del autor: `temperature=1.0`, `top_p=0.95` según `generation_config.json` del modelo base.
+- VRAM estimada: para IQ3_M aproximadamente 1,7-2,0 GB de pesos (mas KV cache y overhead de llama.cpp); para IQ4_XS en torno a 2,1-2,4 GB; para IQ4_NL alrededor de 2,2-2,5 GB. Con 128K de contexto el KV cache anade varios GB adicionales, por lo que debe dimensionarse según la ventana efectiva usada.
+- GPU recomendadas: placas de consumo con 8 GB o mas (RTX 3060 8GB, RTX 4060 Ti, RTX 4070/4090) son suficientes para cuantizaciones IQ4 y contextos moderados; A100, H100 y L40S permiten ventanas completas de 128K con throughput alto.
+- Compatibilidad con GPU de consumo: si, cabe en GPUs de 4-6 GB con IQ3_M y contexto reducido, y en GPUs de 8-12 GB con IQ4_XS/IQ4_NL y contexto amplio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mencionados por el autor), y compatibilidad con el formato GGUF; vLLM y TGI no se documentan en la informacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `ggufvault/zet-1-granite-v4-i1-GGUF` (este) | 3,66B | 131.072 | Apache 2.0 | GGUF iMatrix (IQ3_M, IQ4_XS, IQ4_NL) |
-| `ggufvault/zet-1-granite-v4-GGUF` | 3,66B | 131.072 | Apache 2.0 | GGUF K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
-| `dryson/zet-1-granite-v4` | 3,66B | 131.072 | Apache 2.0 | Pesos base sin cuantizar |
-| `ibm-granite/granite-4.2-3b` | ~3B | no disponible en la ficha | Apache 2.0 | Pesos oficiales IBM Granite |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibles | Notas |
+|---|---|---|---|---|---|
+| zet-1-granite-v4-i1-GGUF | 3,66 B | 131.072 | apache-2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizado iMatrix; enriquecido con tool calling y code-review |
+| dryson/zet-1-granite-v4 | 3,66 B | 131.072 segun la card | no disponible (hereda apache-2.0 del linaje) | safetensors, transformers | Modelo base fusionado |
+| ibm-granite/granite-4.2-3b | ~3 B (no confirmado) | no disponible | apache-2.0 | safetensors | Modelo upstream de IBM |
+| ggufvault/zet-1-granite-v4-GGUF | 3,66 B | 131.072 | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Variante estándar K-quants del mismo autor |
 
-La diferencia principal entre las variantes GGUF es el esquema de cuantización: el repositorio i1-GGUF emplea cuantizaciones no lineales IQ con protección Q8_0 de tensores sensibles, mientras que el repo K-quants ofrece cuantizaciones estandar más conservadoras. No hay benchmarks comparativos publicados en la información disponible para confirmar una ventaja cuantitativa de las IQ sobre las K.
+No hay datos de benchmarks publicados para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Al estar cuantizado a IQ3_M/IQ4_*, se produce degradación de calidad frente a los pesos originales, especialmente en el nivel IQ3_M; en tareas sensibles a precisión (matemáticas de varios pasos, generación de código) conviene probar IQ4_NL antes que IQ3_M.
-- No se dispone de evaluación publicada sobre alucinación, sesgos ni robustez de esta cuantización concreta.
-- Idiomas soportados no disponibles: no hay confirmación en la ficha de un multilingüismo amplio; el modelo base Granite está orientado principalmente a inglés.
-- El modelo base es un merged-model de segunda línea (`dryson/zet-1-granite-v4` sobre `ibm-granite/granite-4.2-3b`); si el autor de la fusión introdujo datos o ajustes no documentados, la procedencia exacta de los pesos no queda garantizada por este repositorio.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base en `ibm-granite/granite-4.2-3b` y del propio `dryson/zet-1-granite-v4` antes de desplegar en producción.
-- El contexto de 131.072 tokens es el máximo teórico; en la práctica la calidad decae en posiciones muy lejanas y la VRAM necesaria crece linealmente con el tamaño de la KV cache.
-- El prompt contiene etiquetas think y manejo explícito de `enable_thinking`; si el cliente no soporta estas etiquetas (por ejemplo, configuraciones sin `--jinja` en llama.cpp), el modelo puede emitir tokens de razonamiento en la respuesta visible.
-- Requiere un runtime que soporte GGUF IQ* reciente (versiones antiguas de llama.cpp u Ollama pueden no reconocer IQ3_M/IQ4_XS correctamente).
+- No se documentan sesgos conocidos ni evaluación de seguridad en la informacion disponible.
+- Riesgo de alucinación propio de modelos de 3-4 B: al ser un modelo pequeño, la fiabilidad en tareas de razonamiento largo es menor que en modelos de mayor tamaño.
+- Las cuantizaciones de 3-4 bits (especialmente IQ3_M) introducen pérdida de calidad medible frente a FP16; conviene validar tareas críticas con IQ4_XS o con la versión K-quant Q6_K/Q8_0 del repositorio separat.
+- La ventana nominal de 128K depende del runtime: con llama.cpp el KV cache puede consumir mucha VRAM y obligar a reducir el contexto efectivo.
+- Idiomas soportados no declarados: aunque el modelo base es probablemente multilingüe, no hay garantía explícita.
+- Restricciones de licencia: licencia Apache 2.0, permite uso comercial con atribución y sin copyleft; el repositorio de cuantización hereda esta licencia, pero el modelo base fusionado conviene verificar su procedencia antes de producción.
+- Modelo fusionado: la fusión de pesos puede introducir comportamientos inesperados no evaluados.
+- La model card no proporciona datos de benchmarks ni de evaluación, por lo que la calidad debe validarse empíricamente antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/zet-1-granite-v4-i1-GGUF
-- Cuantizaciones K-quants del mismo autor: https://huggingface.co/ggufvault/zet-1-granite-v4-GGUF
-- Modelo base fusionado: https://huggingface.co/dryson/zet-1-granite-v4
-- Modelo upstream IBM: https://huggingface.co/ibm-granite/granite-4.2-3b
+- Repositorio GGUF: https://huggingface.co/ggufvault/zet-1-granite-v4-i1-GGUF
+- Repositorio con K-quants estándar: https://huggingface.co/ggufvault/zet-1-granite-v4-GGUF
+- Modelo base dryson: https://huggingface.co/dryson/zet-1-granite-v4
+- Linaje IBM Granite 4.2 3B: https://huggingface.co/ibm-granite/granite-4.2-3b
 - Perfil del autor en Hugging Face: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Haru v4 Reasoning es un modulo experimental y opcional publicado por alice-noa-chan que refina el estado oculto de un decodificador de historias en coreano. No es un modelo autonomo: requiere cargar uno de los modelos base emparejados (Haru v4, Haru v4 Large o Haru v4 Student) y anade entre 241.985 y 959.105 parametros extra segun la variante.
+Haru v4 Reasoning es un conjunto de tres modulos opcionales muy pequenos (241.985, 959.105 y 241.985 parametros extra, respectivamente) que se acoplan a los modelos base Haru v4, Haru v4 Large y Haru v4 Student, todos ellos decodificadores de historias en coreano. Lo desarrolla el usuario alice-noa-chan y se publica bajo licencia MIT. No es un modelo autonomo: requiere el modelo base correspondiente para funcionar.
 
-El modulo aplica pases adicionales de refinamiento sobre el estado oculto mediante un bloque de decodificador reutilizado y un pequeno revisor causal, con una puerta aprendida que controla la actualizacion. El numero de pases extra es configurable (0, 1, 2, 4 u 8, segun el nivel de esfuerzo), pero el propio autor documenta que incrementar los pases no aumenta el numero de respuestas correctas en las pruebas realizadas.
+El mecanismo consiste en pasar el estado oculto por un bloque del decodificador reutilizado y un pequeno revisor causal, con una compuerta aprendida que controla la actualizacion. El numero de pasadas extra es configurable via el nivel de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`, equivalentes a 0, 1, 2, 4 u 8 pasadas). No genera una transcripcion visible de razonamiento: el proceso es interno.
 
-Su relevancia es limitada pero informativa: se publica como evidencia negativa sobre si un mecanismo ligero de revision causal mejora el razonamiento en generacion de historias. En la muestra fija de 64 pasajes y 48 pares de preguntas, Haru v4 Large respondio correctamente ambos enunciados en 2 de 48 pares en todos los niveles de esfuerzo, mientras que las dos variantes menores obtuvieron 0 de 48. El modelo se distribuye bajo licencia MIT y el dataset de origen (Tiny-Ko-Stories) mantiene CC BY 4.0.
+Su relevancia es limitada y experimental: el propio autor documenta que, en una muestra fija de 64 pasajes y 48 pares de preguntas, aumentar las pasadas cambio algunas salidas pero no incremento el numero de pares correctos. Large acerto ambos formatos en 2 de 48 pares en todos los ajustes; los dos modelos pequenos obtuvieron 0 de 48. Es un experimento de refinamiento de estado oculto, no una solucion de razonamiento general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modulo de refinamiento de estado oculto sobre decodificador transformer; reutiliza un bloque del decodificador base y un revisor causal pequeno con puerta aprendida |
-| Parametros totales | No aplica de forma aislada; parametros extra del modulo: 241.985 (haru_4 y haru_4_student) y 959.105 (haru_4_large) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del decodificador base, no especificada) |
+| Arquitectura | Modulos de refinamiento de estado oculto sobre decodificador causal (reutiliza un bloque del decodificador + revisor causal + compuerta aprendida) |
+| Parametros totales | No disponible para el modelo base; el modulo anade 241.985 (haru_4, haru_4_student) o 959.105 (haru_4_large) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Coreano (ko) |
-| Licencia | MIT (pesos y codigo incluido); dataset de origen CC BY 4.0 |
-| Formato de pesos | safetensors (descargados y verificados por checksum por el CLI) |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (el CLI descarga Safetensors y tokenizer y verifica checksums) |
 
 ## Arquitectura y entrenamiento
 
-Cada pase de refinamiento reutiliza un bloque del decodificador base y un revisor causal pequeno, y una puerta aprendida decide cuanto se actualiza el estado oculto. El modulo no produce una transcripcion visible de razonamiento. Se ofrecen cinco niveles de esfuerzo (none, low, medium, high, xhigh) que corresponden a 0, 1, 2, 4 y 8 pases extra; el valor por defecto es ninguno (0 pases).
+Se trata de un modulo de refinamiento del estado oculto ligado a un decodificador de historias en coreano. Cada pasada reutiliza un bloque del decodificador junto con un pequeno revisor causal, y una compuerta aprendida decide cuanto se actualiza el estado. Los niveles de esfuerzo determinan el numero de pasadas extra: 0 para `none`, 1 para `low`, 2 para `medium`, 4 para `high` y 8 para `xhigh`. No se genera transcripcion visible de razonamiento.
 
-Cada revisor se entreno durante 120 actualizaciones sobre 480 ventanas de entrenamiento reproducidas, con los pesos del modelo base congelados. Los tres modulos usaron un split filtrado derivado de Tiny-Ko-Stories. Los parametros del modulo se emparejan con un modelo base concreto segun la tabla del autor: haru_4 con Haru v4, haru_4_large con Haru v4 Large y haru_4_student con Haru v4 Student. El archivo bindings.json lista los digests del modelo, tokenizador y revisor, y no se requieren checkpoints en formato pickle ni estados de optimizador.
+Cada revisor se entreno durante 120 actualizaciones sobre 480 ventanas de entrenamiento reproducidas, con los pesos del modelo base congelados. Los tres usaron una particion filtrada derivada del dataset psymon/Tiny-Ko-Stories. No se distribuyen ejemplos de entrenamiento en el repositorio. No hay informacion sobre volumen total de tokens, composicion del dataset ni sobre RLHF o DPO.
 
 ## Capacidades
 
-- Refinamiento del estado oculto de un decodificador de historias en coreano mediante pases adicionales opcionales.
-- Control del numero de pases mediante niveles de esfuerzo (none, low, medium, high, xhigh).
-- Integracion con el CLI de Haru en Python 3.11 o superior, con descarga y verificacion de checksums de safetensors y tokenizador.
-- Generacion de historias solo en combinacion con el modelo base emparejado; no genera texto de forma autonoma.
-- No produce transcripcion visible de razonamiento (no hay salida de etiquetas think).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues mas alla del coreano.
+- Refinamiento interno del estado oculto de un decodificador de historias en coreano, con numero de pasadas configurable (0, 1, 2, 4 u 8).
+- Generacion de historias y pasajes narrativos en coreano (heredada del modelo base, no del modulo).
+- No genera transcripcion visible de razonamiento: las etiquetas think no aparecen en la salida.
+- No hay soporte documentado de tool calling ni de function calling.
+- No hay soporte documentado de agentes ni de razonamiento multi-paso.
+- No hay capacidades de vision ni audio documentadas.
+- Multilingue limitado al coreano (`language: ko`).
 
 ## Casos de uso
 
-- Estudio de mecanismos de revision causal: el modulo permite medir si pases adicionales de refinamiento sobre el estado oculto cambian la calidad de las respuestas, en un entorno reproducible con 64 pasajes y 48 pares de preguntas fijos.
-- Investigacion de evidencia negativa en razonamiento: sirve como referencia documentada de que aumentar los pases (de 1 a 8) no incrementa el numero de pares resueltos correctamente.
-- Generacion de historias en coreano con control de esfuerzo: se puede ejecutar el CLI con el modelo base y comparar configuraciones none frente a high o xhigh para evaluar el efecto en el texto generado.
-- Sanity check de infraestructura de despliegue: los ficheros safetensors con digests verificados en bindings.json facilitan validar pipelines de descarga y verificacion de checksums en un entorno limpio.
-- Pipeline de investigacion de bajo coste: al anadir solo entre 241.985 y 959.105 parametros a un modelo congelado, el entrenamiento y la evaluacion de nuevas variantes del revisor son economicos frente a reentrenar el decodificador.
-- Reproduccion academica de ablaciones: permite reproducir la comparativa publicada en docs/prompt_comparison.md con Python 3.11+ y el checkout de la rama v4.0.0 del repositorio.
-- Evaluacion de riesgos en contenido infantil: dado que el autor advierte de contradicciones con el prompt y contenido inapropiado, el modulo puede usarse para construir filtros de revision antes de compartir historias con ninos.
+- Generacion de cuentos cortos en coreano con control de esfuerzo: el modulo permite elegir entre 0 y 8 pasadas extra segun el coste computacional asumible, util para experimentar con el equilibrio entre coste y calidad en narraciones breves.
+- Investigacion sobre refinamiento iterativo de estado oculto: dado que el modulo reutiliza un bloque del decodificador con pesos congelados, sirve como banco de pruebas controlado para estudiar el efecto de pasadas adicionales en un decodificador pequeno.
+- Prototipado de modelos estudiantes: la variante `haru_4_student` (241.985 parametros extra) esta pensada para acoplarse a un modelo base destilado y sirve de ejemplo de como anadir un revisor a un student pequeno.
+- Evaluacion comparativa sobre Tiny-Ko-Stories: la particion filtrada del dataset permite reproducir la medicion del autor con 64 pasajes y 48 pares de preguntas.
+- Experimentos academicos de bajo coste: al anadir menos de un millon de parametros y requerir Python 3.11 o superior sin checkpoints pickle, es viable ejecutar pruebas en entornos modestos con el modelo base correspondiente.
+- Analisis de sensibilidad al nivel de esfuerzo: el barrido `none`/`low`/`medium`/`high`/`xhigh` permite estudiar si las pasadas adicionales alteran la salida y en que casos empeoran la coherencia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | haru_4 | haru_4_student | haru_4_large |
-|---|---|---|---|
-| Pares de preguntas respondidos correctamente (mejor version), sobre 48 | 0 | 0 | 2 |
-| Pares correctos en todos los niveles de esfuerzo | 0 | 0 | 2 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica medicion reportada por el autor es la siguiente:
 
-Datos procedentes de la comparativa del autor con una muestra fija de 64 pasajes de historia y 48 pares de preguntas. Mas pases cambiaron algunas salidas pero no aumentaron el numero de pares correctos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Muestra de evaluacion | 64 pasajes de historia y 48 pares de preguntas |
+| Resultado Haru v4 Large (3 epocas) | 2 de 48 pares correctos en ambas versiones, en todos los ajustes |
+| Resultado Haru v4 y Haru v4 Student | 0 de 48 pares correctos |
+| Efecto de mas pasadas | Cambian algunas salidas; no aumenta el numero de pares correctos |
 
 ## Requisitos de hardware
 
-- No se dispone de cifras de VRAM especificas: el modulo anade solo 241.985 parametros (haru_4 y haru_4_student) o 959.105 (haru_4_large), pero el requisito dominante depende del decodificador base emparejado.
-- El tamano del repositorio en Hugging Face se lista como 0,0 GB, coherente con un modulo muy pequeno; los pesos base se descargan por separado.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- No se confirma compatibilidad con GPU de consumo; depende del modelo base.
-- Despliegue: el autor proporciona un CLI propio (python -m haru.hub_inference) que descarga safetensors y tokenizador y verifica checksums. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El coste adicional por pase se limita a la ejecucion del bloque reutilizado y el revisor causal.
+- VRAM estimada: no disponible. Depende integramente del modelo base (Haru v4, Large o Student) y de su cuantizacion, datos no publicados en esta ficha.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Despliegue: el autor proporciona un CLI de inferencia (`python -m haru.hub_inference`) desde el repositorio GitHub con rama v4.0.0, Python 3.11 o superior, que descarga Safetensors y tokenizer y verifica checksums. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Solo se conoce que cada nivel de esfuerzo anade 0, 1, 2, 4 u 8 pasadas adicionales sobre el estado oculto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros extra | Modelo base | Licencia | Pares correctos |
-|---|---|---|---|---|
-| haru_4 | 241.985 | Haru v4 | MIT | 0 de 48 |
-| haru_4_student | 241.985 | Haru v4 Student | MIT | 0 de 48 |
-| haru_4_large | 959.105 | Haru v4 Large | MIT | 2 de 48 |
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (decodificadores de historias en coreano con modulos de refinamiento). La unica comparacion interna es entre las tres variantes de Haru v4 Reasoning:
 
-No se han encontrado en la informacion disponible modelos comparables de otros autores en la misma categoria (modulos de refinamiento de estado oculto para decodificadores de historias en coreano): no disponible.
+| Variante | Modelo base emparejado | Parametros extra |
+|---|---|---|
+| haru_4 | Haru v4 | 241.985 |
+| haru_4_large | Haru v4 Large | 959.105 |
+| haru_4_student | Haru v4 Student | 241.985 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no puede generar frases por si solo y requiere el modelo base emparejado correcto.
-- El valor por defecto esta desactivado (nivel none); el autor recomienda empezar con la revision deshabilitada.
-- Aumentar el numero de pases no incrementa el numero de respuestas correctas en la medicion publicada; los dos modelos pequenos puntuan 0 de 48.
-- El modulo no genera una transcripcion visible de razonamiento, por lo que no ofrece trazabilidad interpretable de los pases aplicados.
-- El modelo puede contradecir el prompt o generar material inapropiado; el autor recomienda revisar las historias antes de compartirlas con ninos.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Solo coreano (ko); no se documenta soporte multilingue.
-- Riesgo de alucinacion en generacion de historias: no cuantificado en la informacion disponible.
-- Licencia MIT para pesos y codigo, con uso comercial permitido por la licencia; el dataset de origen Tiny-Ko-Stories tiene CC BY 4.0, que exige atribucion. El repositorio no distribuye ejemplos de entrenamiento.
-- No hay checkpoints en pickle ni estados de optimizador; el despliegue depende de las versiones compatibles del CLI y de la rama v4.0.0 del repositorio GitHub.
+- Rendimiento muy bajo en la evaluacion propia: 0 de 48 pares correctos en los dos modelos pequenos y 2 de 48 en Large, en todos los niveles de esfuerzo.
+- Mas pasadas de refinamiento no mejoran la tasa de acierto segun el autor; conviene empezar con el revisor desactivado (`none`).
+- El modelo puede contradecir el prompt y generar contenido inapropiado; el autor recomienda revisar las historias antes de compartirlas con menores.
+- No produce transcripcion de razonamiento visible, por lo que no sirve para tareas que requieran trazabilidad del proceso.
+- Requiere obligatoriamente el modelo base correspondiente; no es autonomo.
+- Idioma limitado al coreano; no hay datos de calidad en otros idiomas.
+- Sin datos publicados de longitud de contexto, cuantizaciones soportadas, sesgos conocidos ni riesgo de alucinacion medido.
+- Licencia MIT para pesos y codigo, con el dataset fuente bajo CC BY 4.0; no es una restriccion comercial, pero si exige atribucion al dataset si se redistribuye.
+- Tamano del repositorio de 0.0 GB y 0 descargas: proyecto experimental sin validacion de la comunidad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/alice-noa-chan/haru_4_reasoning
+- Pagina en Hugging Face: https://huggingface.co/alice-noa-chan/haru_4_reasoning
 - Modelo base Haru v4: https://huggingface.co/alice-noa-chan/haru_4
-- Modelo base Haru v4 Large: https://huggingface.co/alice-noa-chan/haru_4_large
-- Modelo base Haru v4 Student: https://huggingface.co/alice-noa-chan/haru_4_student
+- Variante Large: https://huggingface.co/alice-noa-chan/haru_4_large
+- Variante Student: https://huggingface.co/alice-noa-chan/haru_4_student
 - Coleccion Haru: https://huggingface.co/collections/alice-noa-chan/haru-6abb683d0a8b9677162d7704
 - Repositorio GitHub: https://github.com/alice-noa-chan/haru
-- Comparativa de prompts (documentacion): https://github.com/alice-noa-chan/haru/blob/main/docs/prompt_comparison.md
+- Documento de comparacion: https://github.com/alice-noa-chan/haru/blob/main/docs/prompt_comparison.md
 - Dataset Tiny-Ko-Stories: https://huggingface.co/datasets/psymon/Tiny-Ko-Stories
+- Licencia MIT: https://huggingface.co/alice-noa-chan/haru_4_reasoning/blob/main/LICENSE
+- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/

@@ -2,58 +2,51 @@
 
 ## Resumen
 
-Hy4.1-flash es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Tencent Hunyuan. Acepta entradas de texto e imagen y genera texto, con una ventana de contexto de hasta 1 millón de tokens (1.048.576). Su interés principal reside en la relación entre capacidad y coste de inferencia: de los 220.000 millones de parámetros totales, solo 12.000 millones se activan por token (11.300 millones de texto y 430 millones de visión), lo que permite desplegar un modelo de gran escala con un coste computacional por token reducido.
+Hy4.1-flash es un modelo de lenguaje multimodal de la familia Hunyuan de Tencent, disenado como la variante mas coste-eficiente de la serie Hy. Combina un backbone de 42 capas con arquitectura Mixture-of-Experts (41 capas MoE y 1 densa), 220B parametros totales (incluyendo 63,5B de parametros Engram) y solo 12B parametros activos por token, lo que reduce drasticamente el coste de inferencia frente a modelos densos de tamano comparable.
 
-La ficha corresponde a la publicación `AMAImedia/Hy4.1-flash-BF16-GGUF`, un repositorio de cuantizaciones en formato GGUF derivado de `bartowski/Hy4.1-flash-GGUF` y, en última instancia, del modelo original `tencent/Hy4.1-flash`. El repositorio ocupa 576,8 GB e incluye cuantizaciones BF16 y otras variantes, orientadas a ejecución local y a despliegues con memoria limitada.
+El modelo acepta entradas de texto e imagen de forma nativa mediante un codificador visual adaptado de SigLIP2-So400m-Patch16-Res512 conectado a traves de un proyector MLP, y soporta una ventana de contexto de hasta 1M tokens. Incorpora ademas un drafter interno de 5 capas (DFly2.1, 0,85B parametros) para decodificacion especulativa de bajo coste constante en contextos largos.
 
-Arquitectónicamente combina atención híbrida (atención dispersa IndexPool intercalada con atención de ventana deslizante en proporción 1:3), enrutamiento LatentMoE con 16 de 512 expertos activados por token más un experto compartido, y embeddings de n-gramas (Engram) recuperados mediante búsquedas hash multi-cabecera. Incluye además un draft model integrado de 5 capas (DFly2.1, 0,85B) para decodificación especulativa.
+La ficha corresponde al repositorio de cuantizaciones GGUF en BF16 publicado por AMAImedia a partir del modelo base de Tencent y de la cuantizacion de bartowski. Es relevante para desarrolladores que necesitan evaluar un modelo multimodal de contexto muy largo con activacion dispersa y despliegue local o en servidores propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con atención híbrida (IndexPool sparse + sliding-window attention 1:3), LatentMoE y embeddings Engram; encoder de visión SigLIP2-So400m-Patch16-Res512 con proyector MLP |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, backbone de 42 capas (1 densa + 41 MoE), atencion hibrida (sparse IndexPool + sliding-window attention en ratio 1:3), LatentMoE, N-gram embedding (Engram), iHC con 4 flujos residuales |
 | Parametros totales | 220B (155,5B backbone + 63,5B Engram + 0,43B ViT + 0,85B DFly2.1) |
-| Parametros activos | 12B por token (11,3B texto + 0,43B visión) |
+| Parametros activos | 11,3B texto + 0,43B vision por token (16 de 512 expertos enrutados + 1 compartido) |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | GGUF (BF16 y otras variantes según repositorio); safetensors en el modelo base |
-| Idiomas soportados | en, zh |
-| Licencia | tencent-hy-license (license: other) |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | GGUF (este repositorio en BF16; el modelo base dispone de cuantizaciones adicionales publicadas por bartowski y AngelSlim) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Tencent Hy License (licencia "other") |
+| Formato de pesos | safetensors (modelo base) y GGUF (este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El backbone de lenguaje tiene 42 capas: una capa densa de feed-forward y 41 capas MoE, con tamaño oculto de 3.072 y vocabulario de 120.832 tokens. Las conexiones residuales utilizan iHC (identity Hyper-Connections) con 4 flujos residuales para el flujo de información entre capas. La atención híbrida intercala atención dispersa (IndexPool) con atención de ventana deslizante en proporción 1:3. En el LatentMoE, los expertos enrutados operan en un espacio latente de menor dimensión; cada token activa 16 de 512 expertos enrutados más un experto compartido.
+El backbone linguistico consta de 42 capas: una capa densa de feed-forward y 41 capas MoE con LatentMoE, donde los expertos enrutados operan en un espacio latente de menor dimension. Cada token activa 16 de 512 expertos enrutados mas un experto compartido. El tamano oculto es 3.072 con un vocabulario de 120.832 tokens y conexiones residuales iHC (identity Hyper-Connections) con 4 flujos residuales.
 
-El modelo incorpora embeddings de n-gramas (Engram) aprendidos para bigramas y trigramas, recuperados mediante búsquedas hash multi-cabecera, lo que añade 63,5B de parámetros no activados por token. La entrada visual se procesa mediante un encoder de visión adaptado de SigLIP2-So400m-Patch16-Res512 (0,43B de parámetros) conectado al backbone a través de un proyector MLP. Para decodificación especulativa se integra un draft model de 5 capas, DFly2.1 (0,85B), que reutiliza la caché KV y los índices dispersos del modelo objetivo para operar en contexto largo a coste constante.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del conjunto de datos ni sobre si se aplicaron técnicas de RLHF o DPO. El modelo se distribuye como instruct y admite el pipeline image-text-to-text.
+La atencion es hibrida: atencion dispersa (IndexPool) y sliding-window attention se intercalan en proporcion 1:3. Se anade un mecanismo Engram de N-gram embeddings (bigramas y trigramas aprendidos, recuperados mediante busquedas hash multi-cabeza) que aporta 63,5B parametros adicionales. La vision se procesa mediante un codificador SigLIP2-So400m-Patch16-Res512 de 0,43B parametros conectado por un proyector MLP. Para decodificacion especulativa incorpora DFly2.1, un drafter de 5 capas y 0,85B parametros que reutiliza la cache KV y los indices dispersos del modelo objetivo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas de texto e imagen.
-- Procesamiento multimodal: acepta imágenes y texto combinados como entrada.
-- Razonamiento en contexto larga gracias a la ventana de 1M de tokens.
-- Desarrollo frontend, según los apartados destacados de la model card (Frontend development).
-- Computer use: interacción con entornos informáticos según la model card.
-- "Everyday knowledge work": tareas de conocimiento general destacadas por el autor.
-- Capacidades multilingües limitadas a inglés (en) y chino (zh).
-- Modo instruct y compatibilidad con endpoints.
-- Decodificación especulativa mediante el draft model DFly2.1 integrado.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto y razonamiento en contextos de hasta 1M tokens.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Desarrollo frontend y tareas de computer use, segun los apartados destacados de la model card.
+- Trabajo de conocimiento cotidiano (everyday knowledge work).
+- Conversacion instructiva multi-turno.
+- Decodificacion especulativa integrada mediante el drafter DFly2.1.
+- Idiomas: ingles y chino.
+- No se menciona soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente y asistentes conversacionales de contexto largo: la ventana de 1M de tokens permite mantener historiales extensos y documentos de referencia sin truncado, con un coste por token contenido gracias a los 12B de parámetros activos.
-- Análisis de documentos con imágenes: el encoder SigLIP2 permite procesar capturas, diagramas y páginas escaneadas junto con texto, útil para extracción de información en flujos documentales.
-- Desarrollo frontend asistido: la model card destaca mejoras en frontend development, por lo que puede integrarse en herramientas de generación de componentes y código de interfaz.
-- Automatización de "computer use": el modelo puede actuar en entornos donde se requiera interpretar pantallas y decidir acciones, según el apartado de la model card dedicado a computer use.
-- Tareas de conocimiento general ("everyday knowledge work"): redacción, resumen y transformación de información en inglés y chino.
-- Despliegue local y en hardware heterogéneo: la disponibilidad de cuantizaciones GGUF (incluida BF16) permite ejecución en entornos con memoria limitada mediante frameworks que consumen GGUF.
-- Decodificación especulativa en contexto largo: DFly2.1 reutiliza la caché KV del modelo objetivo y mantiene un coste constante, adecuado para aplicaciones de baja latencia con prompts muy largos.
-- Doblaje y automatización multilingüe: el repositorio se publica en el marco de la plataforma NOESIS de automatización de doblaje, aunque los idiomas del modelo se limitan a en y zh.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales muy largos gracias a su ventana de 1M tokens y a la atencion dispersa, que reduce el coste de atender contextos extensos.
+- Analisis de documentos extensos: ingesta de manuales, contratos o informes de cientos de miles de tokens en una sola pasada, sin troceado ni recuperacion externa.
+- Generacion de codigo frontend: el modelo esta orientado explicitamente a desarrollo frontend, por lo que puede usarse para generar componentes y maquetacion a partir de descripciones e imagenes de referencia.
+- Automatizacion de computer use: agentes que interpretan capturas de pantalla y generan acciones sobre interfaces, aprovechando la entrada visual nativa.
+- Procesamiento de imagenes con texto asociado: extraccion y resumen de informacion de capturas, graficos o documentos escaneados combinados con instrucciones textuales.
+- Despliegue local con cuantizacion GGUF: investigadores y desarrolladores pueden ejecutar el modelo en entornos con memoria limitada usando las cuantizaciones del repositorio, aunque el BF16 completo requiere hardware de gran memoria.
+- Traduccion y asistencia bilingue ingles-chino: el modelo soporta ambos idiomas de forma nativa.
 
 ## Benchmarks y rendimiento
 
@@ -61,47 +54,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El repositorio ocupa 576,8 GB e incluye variantes GGUF y BF16; la model card no detalla presupuestos de VRAM por cuantización.
-- GPU recomendadas: no disponible en la información proporcionada para el modelo en producción. El autor del repositorio cuantizado menciona el uso de H200/Blackwell alquiladas para cuantizaciones de clase 9B o superior.
-- Cabe en GPU de consumo: no disponible. El repositorio indica que las cuantizaciones de clase 0,6–35B pueden trabajar en RAM en una máquina con RTX 3060 Laptop de 6 GB, 64 GB de DDR5 e i7-12700H; para 9B en adelante se requieren GPU alquiladas.
-- Opciones de despliegue: Transformers, vLLM, SGLang y API compatible con OpenAI, según la model card. El formato GGUF permite además su uso con frameworks que lo consumen.
-- Latencia y throughput: no disponible en la información proporcionada. La decodificación especulativa con DFly2.1 se describe como de coste constante en contexto largo, pero sin cifras.
+- El repositorio GGUF en BF16 ocupa 576,8 GB, por lo que la inferencia en BF16 completa requiere multiples aceleradores de gran memoria (clase H200 o superior); no cabe en GPU de consumo.
+- El modelo activa 11,7B parametros por token, lo que reduce el coste computacional por token frente a un modelo denso de 220B, pero la memoria de pesos sigue dominada por los 220B totales.
+- Las cuantizaciones de menor precision del modelo base (publicadas por bartowski y AngelSlim) reducen el requisito de VRAM, aunque no se dispone de cifras concretas de VRAM por cuantizacion en la informacion proporcionada.
+- El autor del repositorio indica que las tareas de cuantizacion de modelos de 9B o superiores se realizan en H200 o Blackwell alquilados (aproximadamente 100 USD por cuantizacion).
+- Frameworks de despliegue citados en la model card: Transformers, vLLM, SGLang, API compatible con OpenAI y DFly2.1 para decodificacion especulativa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4.1-flash (Tencent Hunyuan) | 220B | 12B | 1M | tencent-hy-license | Hugging Face, ModelScope, AtomGit |
-| Hy4 (modelo previo de la familia) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
-La model card menciona a Hy4 como predecesor directo de Hy4.1 Flash y enumera tres cambios arquitectónicos, pero no incluye una comparativa de parámetros, contexto ni rendimiento con modelos de otros desarrolladores. No se dispone de datos para comparar con alternativas de la misma categoría.
+| Aspecto | Hy4.1-flash | Alternativas |
+|---|---|---|
+| Parametros totales | 220B (12B activos) | no disponible |
+| Contexto | 1M tokens | no disponible |
+| Modalidad | Texto e imagen | no disponible |
+| Licencia | Tencent Hy License | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia tencent-hy-license (marcada como "other"): es necesario revisar las condiciones de uso comercial en el enlace de licencia antes de desplegar en producción.
-- Idiomas soportados limitados a inglés y chino; no se garantiza calidad en castellano u otros idiomas.
-- Riesgo de alucinación: no se documentan tasas ni técnicas de mitigación en la información disponible.
-- Sesgos conocidos: no disponible.
-- No se detallan los datos de entrenamiento ni técnicas de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de comportamiento.
-- Las cuantizaciones GGUF pueden degradar la calidad frente a los pesos BF16; las variantes de cuantización no están detalladas en la información disponible.
-- El repositorio es una derivación de terceros (AMAImedia sobre bartowski), no la publicación oficial de Tencent; conviene contrastar los pesos con el modelo base original.
-- El repositorio pesa 576,8 GB, lo que implica requisitos de almacenamiento y tiempos de descarga considerables.
-- Las capacidades de tool calling, agentes y decodificación especulativa no están cuantificadas en la información disponible.
-- Las etiquetas de la model card no documentan el uso de etiquetas think ni de modo de razonamiento extendido.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados en la informacion disponible.
+- La licencia Tencent Hy License impone condiciones especificas de uso comercial que deben revisarse antes de desplegar en produccion.
+- El repositorio BF16 de 576,8 GB no es viable en hardware de consumo; es necesario recurrir a cuantizaciones de menor precision o a infraestructura de servidor.
+- El repositorio es una cuantizacion de terceros (AMAImedia) sobre el modelo de Tencent y la cuantizacion de bartowski; la calidad de la cuantizacion no esta verificada por el autor original.
+- No se documentan sesgos conocidos en la informacion disponible.
+- El recuento de parametros del repositorio no esta verificado; el tamano de pesos y la VRAM no deben inferirse a partir de el.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AMAImedia/Hy4.1-flash-BF16-GGUF
-- Modelo base original: https://huggingface.co/tencent/Hy4.1-flash
-- Repositorio GGUF base: https://huggingface.co/bartowski/Hy4.1-flash-GGUF
-- Repositorio GGUF alternativo: https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Cuantizacion de referencia: https://huggingface.co/bartowski/Hy4.1-flash-GGUF
+- Cuantizacion alternativa: https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF
 - Licencia: https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE
 - Web oficial: https://hy.tencent.ai/research/hy4-flash
 - GitHub: https://github.com/Tencent-Hunyuan/Hy4.1-flash
 - ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
 - AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
-- Organización AMAImedia: https://www.amaimedia.com
+- Organizacion AMAImedia: https://www.amaimedia.com
 - X (Twitter): https://x.com/AMAImediacom
-- LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram: https://t.me/AMAImediacom
+- LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov

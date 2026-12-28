@@ -1,105 +1,98 @@
 # Xylolabs/Hy-MT3-30B-A3B-tt-model
 
 ## Resumen
-Hy-MT3-30B-A3B-tt-model es un paquete de despliegue cuantizado y adaptado por Xylolabs para ejecutar en hardware Tenstorrent Blackhole P150 (un solo chip) el modelo base tencent/Hy-MT3-30B-A3B, un modelo MoE de 30B parámetros totales y 3B parámetros activos orientado a generación de texto.
 
-El paquete se apoya en el stack de Xylolabs (tensix-runner y tensix-kernels) sobre ttnn 0.83.0 y expone un servidor HTTP compatible con la API de OpenAI, gestionado mediante la herramienta tt-model-manager. La motivación principal es habilitar la inferencia del modelo de Tencent en silicio no NVIDIA con cuantización bfp4, algo que el modelo original no ofrece de fábrica.
+Hy-MT3-30B-A3B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo `tencent/Hy-MT3-30B-A3B` (un modelo de 30.000 millones de parámetros con arquitectura A3B, es decir, con aproximadamente 3.000 millones de parámetros activos por token, lo que indica un diseño de mezcla de expertos) sobre una única chip Tenstorrent Blackhole P150. No redistribuye pesos nuevos: es un bundle de scripts, manifiesto y kernels (`tensix-runner`, `tensix-kernels`, `tt-model-manager`) que carga pesos cuantizados en formato `bfp4m-packed` desde el repositorio `Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix` (24,39 GB).
 
-Es relevante porque permite evaluar un MoE de 30B sin GPU convencional y porque documenta de forma transparente parámetros operativos (pesos de 24,39 GB en formato bfp4m-packed, `max_num_seqs = 1`, `max_model_len = 4224`). Publicado el 21 de diciembre de 2026 y actualizado el 24 de diciembre de 2026, el repositorio no registra todavía descargas ni likes.
+El interés es doble. Por un lado, demuestra la portabilidad de un modelo MoE de gran tamaño a hardware no NVIDIA mediante un servidor HTTP compatible con OpenAI, con ventana de contexto limitada a 4.224 tokens y `max_num_seqs = 1`. Por otro, sirve como referencia documental de cuantización binaria de coma flotante (BFP4) y compilación de kernels TT-NN para aceleradores Tensix, con tiempos de arranque medidos (99 segundos en 4 núcleos de un Ryzen 9 9950X tras la primera compilación).
 
-## Especificaciones técnicas
+El modelo base procede de Tencent y su licencia Apache-2.0 se mantiene en los pesos; el bundle de scripts añade también Apache-2.0 con copyright de Jiyong Youn y Xylolabs. La ficha se actualiza al día siguiente de su creación con mejoras en el manejo de tool calling y errores de petición.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de tencent/Hy-MT3-30B-A3B, detalles internos no disponibles en esta ficha) |
-| Parámetros totales | 30B (según identificador del modelo base) |
-| Parámetros activos | 3B (según identificador del modelo base) |
-| Longitud de contexto | 4224 tokens en el servidor HTTP (`max_model_len = 4224`) |
-| Tipos de cuantización | bfp4 (bfp4m-packed) para los pesos; el stack JSON se empaqueta sobre Tenstorrent Blackhole |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del paquete; pesos según tencent/Hy-MT3-30B-A3B) |
-| Formato de pesos | bfp4m-packed (24,39 GB); no disponible formato adicional |
-| Hardware objetivo | 1x Tenstorrent Blackhole P150 |
-| Runtime | tensix-runner + tensix-kernels sobre `ttnn==0.83.0`; servidor HTTP compatible OpenAI |
-| Gestión de despliegue | tt-model-manager (`tt-model pull/serve/check/stop`) |
-| Requisitos de sistema | Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (provisto por `install.sh`) |
-| Concurrencia | Single-request (`max_num_seqs = 1`) |
-| Tamaño del bundle de pesos | 24,39 GB (repo `Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix`, revisión `b78ad8b0b410`) |
-| Fecha de publicación | 2026-12-21 |
-| Última actualización | 2026-12-24 |
+| Arquitectura | No disponible en detalle; el sufijo A3B y la presencia de «expertos» en el changelog indican mezcla de expertos (MoE) con unos 3.000 millones de parámetros activos |
+| Parametros totales | 30B (por nombre del modelo) |
+| Parametros activos | ~3B (por nombre del modelo, arquitectura A3B) |
+| Longitud de contexto | 4.224 tokens (`max_model_len = 4224` en el servidor) |
+| Tipos de cuantizacion | BFP4 (`bfp4m-packed`), packing específico para Blackhole |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (scripts y manifiesto); pesos siguen la licencia de `tencent/Hy-MT3-30B-A3B`, también Apache-2.0 |
+| Formato de pesos | `bfp4m-packed/` (24,39 GB), no safetensors estándar ni GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente, tencent/Hy-MT3-30B-A3B, es un transformer con mezcla de expertos (MoE) de 30B parámetros totales de los que 3B se activan por token. La ficha de la model card de este paquete no detalla capas, número de expertos, algoritmo de enrutamiento, tamaño del dataset ni fases de entrenamiento (pretraining, SFT, RLHF o DPO), por lo que esos datos deben consultarse en la card del modelo base de Tencent.
 
-La contribución específica de Xylolabs es la portabilidad: empaqueta los pesos del modelo en bfp4m-packed (24,39 GB), recompila los kernels de expertos mediante tensix-kernels y los expone a través de tensix-runner sobre ttnn 0.83.0 con un servidor HTTP compatible con OpenAI. No se documenta cuantización de activaciones, decodificación especulativa ni cambios en la arquitectura del modelo base.
+De la información disponible no se detalla la arquitectura interna del modelo base. Los indicios del nombre (`Hy-MT3-30B-A3B`, tags `hy_v3`) y del changelog («repacks the experts») apuntan a un transformer con mezcla de expertos dispersa (MoE): 30.000 millones de parámetros totales y unos 3.000 millones activos por token. No se publican en esta ficha datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF, DPO u otras técnicas de alineamiento.
+
+La innovación relevante de este bundle es el backend de ejecución: cuantización BFP4 empaquetada para la ISA Tensix de Blackhole, kernels propios compilados con TT-NN (`ttnn==0.83.0`) y un servidor HTTP compatible con la API de OpenAI, todo orquestado por `tt-model-manager`. En el primer arranque se reempaquetan los expertos y se compilan los kernels; los lanzamientos posteriores evitan ese coste (99 segundos en 4 núcleos de un Ryzen 9 9950X).
 
 ## Capacidades
-- Generación de texto en modo chat y en formato de finalizaciones, en el formato esperado por la API HTTP compatible con OpenAI.
-- Servicio HTTP con endpoint compatible con la API de OpenAI, apto para integrarse con clientes existentes.
-- Ejecución de un modelo MoE de 30B parámetros totales con 3B activos sobre silicio Tenstorrent Blackhole P150.
-- Cuantización bfp4 de los pesos para reducir huella a 24,39 GB sin GPU discreta.
-- Gestión del ciclo de vida mediante tt-model-manager (`pull`, `serve`, `check`, `stop`).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking"; si el modelo base las ofrece, deben verificarse en la card de tencent/Hy-MT3-30B-A3B.
-- Multilingüismo: no disponible.
+
+- Generación de texto en modo chat (pipeline `text-generation`); el benchmark habitual de este tipo de bundles demuestra el protocolo de chat, pero no se detallan dominios específicos.
+- Tool calling / function calling: el changelog del 2026-12-27 indica que los resultados de herramientas se presentan en el formato del modelo, las llamadas a herramientas se reconocen y las etiquetas de herramientas se conservan en las respuestas.
+- Servidor HTTP compatible con OpenAI para integrarse en clientes y frameworks existentes.
+- Capacidad multilingüe: no disponible.
+- Modo de razonamiento con etiquetas think: no disponible.
+- Visión, audio u otras modalidades: no disponible (el pipeline declarado es solo texto).
+- Ejecución en una única Blackhole P150 con 24,39 GB de pesos, lo que permite despliegues de borde sin GPU NVIDIA.
 
 ## Casos de uso
-- Evaluación de Tenstorrent Blackhole P150: desplegar un MoE de 30B real con `tt-model pull --with-weights` y `tt-model serve` para medir capacidad y latencia del chip en un entorno reproducible, aprovechando el stack tensix-runner + ttnn 0.83.0.
-- Prototipado de servicios LLM en entornos sin GPU NVIDIA: el servidor HTTP compatible con OpenAI permite conectar clientes existentes (por ejemplo, bibliotecas que hablan la API de OpenAI) sin reescribir la capa de acceso.
-- Investigación de cuantización bfp4: analizar la degradación de calidad de un modelo MoE de 30B al pasar a pesos bfp4m-packed de 24,39 GB frente al modelo base en precisión original.
-- Integración en pipelines de generación de texto con contexto moderado (hasta 4224 tokens), útil para resúmenes, reescritura y clasificación de documentos cortos donde la ventana de 4K sea suficiente.
-- Benchmarking de infraestructura: comparar el rendimiento de Blackhole P150 frente a GPU con `max_num_seqs = 1`, ya que el servidor está limitado a una petición simultánea, lo que acota el experimento a una cola secuencial.
-- Entorno de desarrollo local con agentes: la card ofrece un prompt listo para agente que ejecuta `tt-model pull` y sigue el slowstart documentado, apropiado para que un agente de programación aprovisione el servicio en Linux x86_64.
-- Reproducibilidad académica de cuantizaciones: al fijar commits en `install.sh` y una revisión concreta del repo de pesos (`b78ad8b0b410`), sirve para experimentos que exigen versiones exactas de kernels y binarios.
+
+- Servir un modelo de 30B en hardware Tenstorrent: el bundle elimina la complejidad de compilar kernels y reempaquetar expertos, dejando un flujo de tres comandos (`pull`, `serve`, `check`) para levantar un endpoint compatible con OpenAI en una Blackhole P150.
+- Prototipado de aplicaciones con tool calling sobre hardware alternativo: el servidor reconoce llamadas a herramientas y devuelve los resultados en el formato esperado por el modelo, útil para agentes sencillos en entornos sin GPU.
+- Evaluación comparativa de cuantización BFP4: al cargar pesos `bfp4m-packed` y exponer métricas de precisión en el repositorio de destino (`Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix`), sirve para medir la pérdida de calidad frente al modelo original en fp16/bf16.
+- Pruebas de integración en CI de inferencia: un servidor de una sola petición simultánea y contexto fijo de 4.224 tokens es suficiente para suites de humo de prompts y validación de formato de herramientas.
+- Reproducción de experimentos en laboratorios con aceleradores Tenstorrent: el pin de versiones (`ttnn==0.83.0`, SFPI `7.96.0`, commits fijados en `install.sh`) permite versionado reproducible de entornos.
+- Desarrollo de kernels TT-NN: `tensix-runner` y `tensix-kernels` expuestos en este bundle sirven como base para adaptar el modelo a otras configuraciones (p. ej. `quietbox2`), aunque el soporte documentado en esta card es P150 único.
+- Formación de desarrolladores en despliegue alternativo: la guía «Slowstart for humans» y el prompt para agentes de código reducen la barrera para experimentar con inferencia potente fuera del ecosistema NVIDIA.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La card remite a `Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix` para mediciones de rendimiento y precisión, pero esos datos no están incluidos en la información proporcionada.
 
-Datos operativos sí documentados:
-- Tiempo de arranque inicial (tras descarga, en 4 núcleos de Ryzen 9 9950X): 16 minutos, debido a reempaquetado de expertos y compilación de kernels TT-NN.
-- Tiempo de arranque posterior: 99 segundos.
-- Concurrencia máxima: 1 secuencia (`max_num_seqs = 1`).
-- Longitud máxima de contexto del servidor: 4224 tokens.
+No se han publicado resultados de benchmarks en la información disponible. La card remite a `Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix` para informes de precisión y mediciones de rendimiento.
 
 ## Requisitos de hardware
-- Acelerador obligatorio: 1 chip Tenstorrent Blackhole P150 (silicio Tensix). No hay variante documentada para GPU convencional.
-- VRAM: no disponible; el modelo no se distribuye para GPU en esta ficha. El paquete ocupa 24,39 GB de pesos en formato bfp4m-packed.
-- GPU recomendadas: no disponibles; el objetivo declarado es Blackhole P150.
-- Compatibilidad con GPU de consumo: no aplica a esta publicación (no es un despliegue CUDA).
-- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (instalado por `install.sh` si falta), ttnn 0.83.0.
-- Despliegue: tt-model-manager con comandos `pull --with-weights`, `serve --port 20000`, `check` y `stop`; servidor HTTP compatible con OpenAI.
-- Otros runtime citados en tags: vLLM (tag declarado), sin instrucciones específicas de despliegue para ese backend en la card.
-- Latencia y throughput: no disponibles; solo se documentan tiempos de arranque (16 min inicial, 99 s en reinicios).
+
+- VRAM equivalente: 24,39 GB de pesos en BFP4 para el modelo de 30B, más overhead de memoria de la pila TT-NN.
+- Acelerador: una Tenstorrent Blackhole P150 (un chip); requiere Linux x86_64 y TT-KMD >= 2.11.
+- Cuantización soportada: `bfp4m-packed`; no hay variantes GGUF ni safetensors listadas para este bundle.
+- Despliegue: `tt-model pull` / `serve` (proyecto `tt-model-manager`), con `tensix-runner` y `tensix-kernels`; no se documenta vLLM, llama.cpp ni Ollama. La etiqueta `vllm` aparece en los tags, pero no se detalla su uso en la card.
+- Concurrencia: `max_num_seqs = 1`; no es un servidor para alto throughput.
+- Latencia/arranque: primera ejecución con reempaquetado y compilación de kernels; renovaciones posteriores en 99 segundos (4 núcleos de Ryzen 9 9950X). No se aportan tokens/s.
+- Consumo y GPU: no cabe en GPU consumer; no se ofrecen equivalentes CUDA.
+- Provisión: SFPI 7.96.0 instalado automáticamente en el venv del bundle.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/Hy-MT3-30B-A3B-tt-model | 30B | 3B | 4224 tokens (servidor) | Tenstorrent Blackhole P150 | Apache-2.0 (paquete y pesos) | Hugging Face, 0 descargas, 0 likes |
-| tencent/Hy-MT3-30B-A3B (modelo base) | 30B | 3B | no disponible | GPU estándar (según su card) | Apache-2.0 | Hugging Face (referenciado) |
-| Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix | no disponible en esta ficha | no disponible | no disponible | Tenstorrent Blackhole P150 | Apache-2.0 (indicado en la card del paquete) | Hugging Face (revisión `b78ad8b0b410` con pesos) |
+| Modelo | Parámetros (total/activo) | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Hy-MT3-30B-A3B-tt-model | 30B/~3B (MoE) | 4.224 | Blackhole P150 (1 chip) | Apache-2.0 | Tensofrent-compatible bundle en HF (0 descargas al publicar la ficha) |
+| tencent/Hy-MT3-30B-A3B | 30B/~3B (MoE) | No disponible | GPU (formato estándar) | Apache-2.0 | Repositorio oficial en HF |
+| Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix | 30B/~3B | No disponible | Blackhole | Apache-2.0 (presumible) | Repositorio de pesos `bfp4m-packed` |
 
-No se dispone de otros modelos comparables del mismo tamaño y tarea con datos concretos en la información proporcionada.
+No hay disponibles modelos homólogos de terceros para comparar con precisión; la comparativa se limita a las variantes oficiales del mismo modelo base.
 
 ## Limitaciones y advertencias
-- Concurrencia restringida: `max_num_seqs = 1` implica que el servidor atiende una única petición a la vez, lo que impide despliegues en producción con carga concurrente.
-- Contexto limitado: `max_model_len = 4224` tokens, sensiblemente menor que los modelos actuales de 32K o 128K, y muy por debajo de lo habitual en MoE de 30B.
-- Arranque inicial costoso: 16 minutos en la primera ejecución por reempaquetado de expertos y compilación de kernels TT-NN, aunque los reinicios bajen a 99 segundos.
-- Dependencia dura de hardware: requiere Blackhole P150, TT-KMD >= 2.11 y SFPI 7.96.0; no hay ruta CUDA en esta publicación.
-- Riesgo de alucinación: al ser un modelo de lenguaje, existe riesgo de alucinación; no se documentan tasas ni benchmarks de fiabilidad.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; conviene verificar la card del modelo base antes de usar en un dominio lingüístico concreto.
-- Licencia: paquete Apache-2.0 con copyright de Jiyong Youn (hletrd) y Xylolabs Inc.; los pesos siguen la licencia de tencent/Hy-MT3-30B-A3B (Apache-2.0). Debe mantenerse el NOTICE correspondiente.
-- Aviso legal: proyecto comunitario independiente, no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Estado incipiente: 0 descargas y 0 likes en el momento de la consulta (24 de diciembre de 2026), lo que implica escasa validación comunitaria.
-- La card no documenta benchmarks, lo que dificulta evaluar la pérdida de calidad frente al modelo base antes de producción.
-- El servidor se expone como compatible con OpenAI, pero no se detallan endpoints, parámetros de muestreo ni límites de peticiones, por lo que conviene validar la compatibilidad real.
+
+- Restricción de contexto: la ventana se limita a 4.224 tokens en el servidor entregado, menor de lo habitual para un modelo de 30B, y afecta a tareas con documentos largos.
+- Concurrencia única (`max_num_seqs = 1`): no apto para producción con múltiples usuarios simultáneos; latencia por petición encolada.
+- Idiomas soportados no informados; no se puede asumir español.
+- Precisión: la cuantización BFP4 introduce pérdida de exactitud respecto al modelo original; no hay datos de benchmarks que cuantifiquen la degradación.
+- Riesgo de alucinación: inherente a un modelo generativo sin datos de evaluación pública en este bundle.
+- Sesgos: no disponibles; no se han publicado análisis de sesgo.
+- Licencia: los scripts y manifiesto son Apache-2.0; los pesos heredan los términos de `tencent/Hy-MT3-30B-A3B` (Apache-2.0), por lo que el uso comercial es legalmente viable en ambos niveles, aunque conviene revisar avisos de terceros en las dependencias (TT-KMD, SFPI, `ttnn`).
+- Requiere Linux x86_64, driver TT-KMD >= 2.11 y una placa Blackhole P150; no es portable a GPU sin reescritura.
+- Marcas: proyecto comunitario, sin afiliación con Tenstorrent; los nombres Blackhole, Tensix y Wormhole son marcas de Tenstorrent.
+- Estado experimental: 0 descargas y 0 likes al cierre, sin datos de producción; el bundle se actualizó el 2026-12-27 con cambios en formato de herramientas y tolerancia a errores.
+- La primera compilación de kernels puede tardar y requiere espacio de disco para SFPI 7.96.0 y el paquete de pesos.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-tt-model
+
+- Ficha del modelo: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-tt-model
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- Repositorio de pesos y benchmarks: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Recurso gráfico de la card: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
-- Recurso gráfico (tema oscuro): https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup-dark.svg
+- Pesos cuantizados y benchmarks: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-Tenstorrent-Tensix
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/hy-mt3-30b-a3b-tt-model/
+- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- Runtime: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

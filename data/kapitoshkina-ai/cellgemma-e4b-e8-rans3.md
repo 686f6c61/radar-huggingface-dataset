@@ -1,78 +1,112 @@
 # kapitoshkina-ai/CellGemma-E4B-E8-RANS3
 
 ## Resumen
-CellGemma-E4B-E8-RANS3 es un checkpoint derivado de google/cellgemma-e4b, orientado a biología computacional de células individuales (transcriptómica y biología de perturbaciones), publicado por kapitoshkina-ai bajo licencia Apache-2.0. El autor lo describe como una cuantización nativa "zero-HLUT4" sobre retícula E8 de Gosset con codificación entrópica rANS64, manteniendo en BF16/FP32 sin pérdida los tensores de atención, embeddings, PLE y decodificadores de perturbación.
 
-Según la model card, se cuantizan 126 matrices MLP FFN (1045,346 MiB de payload cuantizado, 2,654848 bpw ponderados, 13,8960 dB de SQNR medio) y se conservan 539 tensores en precisión original, en un único fichero de 9490,40 MiB. La card lo presenta como infraestructura de metrología computacional aislada (air-gapped) con sellos NIST FIPS 205, pero no incluye resultados de evaluación estándar de modelos de lenguaje.
+CellGemma-E4B-E8-RANS3 es una release independiente y cuantizada del modelo google/cellgemma-e4b, desarrollada por kapitoshkina-ai (bespoke ontology). Se trata de un modelo de generación de texto orientado al dominio de célula única (single-cell), empaquetado con un stack de compresión nativa propio denominado E8-RANS, basado en codificación entrópica rANS sobre la retícula de Gosset E8. La ficha publicada corresponde a la ola 13 del proyecto, con identificador de release v2.1.0-stage-i-passive-3d-kvblk-v3-e8-kdl.
 
-Es relevante ahora por su propuesta de despliegue regulado en instalaciones sanitarias o de investigación con hardware propio (AMD Instinct MI50, Tenstorrent Blackhole P150A) y porque declara trazabilidad documental compatible con ISO 13485, IEC 62304 e ISO 14971. No obstante, muchas afirmaciones de la card no están respaldadas con datos verificables en la información disponible.
+La relevancia del modelo reside menos en su calidad lingüística que en su encuadre de ingeniería: se distribuye sin binarios de pesos en GitHub, con un checkpoint de 9.661 GiB, verificación formal parcial en Lean 4 con nanoda, sellado NIST FIPS 205 (SLH-DSA-SHA2-256s) de 29.792 B y una batería de gates de auditoría interna (ISO 13485, ISO 27001, ISO 42001, ISO 5725-2). El modelo base conserva la licencia Apache-2.0 de Google.
+
+Todo el contenido técnico de la model card es autorreportado por el autor del modelo y no se ha validado de forma independiente. No se publican cifras de parámetros, contexto efectivo ni benchmarks de calidad, por lo que la evaluación de su rendimiento real queda fuera del alcance de la información disponible.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de google/cellgemma-e4b (familia gemma4_text); cuantización nativa E8-RANS3 sobre retícula E8 de Gosset con rANS64 |
-| Parametros totales | No disponible explícitamente; el nombre E4B sugiere aproximadamente 4.000 millones, pero no se confirma en la información |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | E8-RANS3 (1045,346 MiB en 126 matrices MLP FFN, 2,654848 bpw ponderados); tensores de atención, PLE, embeddings, normas y decodificador de perturbación en BF16/FP32 sin pérdida |
-| Idiomas soportados | Inglés (etiqueta language: en); otros no disponibles |
-| Licencia | Apache-2.0 (pesos upstream y código "bespoke ontology") |
-| Formato de pesos | safetensors (checkpoints nativos DMA-aligned de 8.192 B según la card); repositorio de 10,0 GB |
+| Arquitectura | Transformer (modelo base google/cellgemma-e4b, familia Gemma 4 text); 42 capas según la model card, más 13 decodificadores Stage-2 |
+| Parametros totales | No disponible (la model card no desglosa el conteo de parámetros; el checkpoint ocupa 9.661 GiB) |
+| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 1.048.576 tokens según la model card (B=4..8 page leases de 4.096 x 256 tokens); no disponible en el modelo base |
+| Tipos de cuantizacion | E8-RANS3 (codificación entrópica rANS sobre retícula E8); no disponible el detalle de bits por peso |
+| Idiomas soportados | Inglés (tag `en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
+| Libreria / runtime | bespoke-dsv41-cpp17 (C++17 bare-metal, sin Python) |
+| Tamano del checkpoint | 9.661 GiB |
+| Tamano del repositorio | 10.0 GB |
+| Modelo base | google/cellgemma-e4b (relación: quantized) |
+| Descargas | 226 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura gemma4_text del modelo base google/cellgemma-e4b y aplica una transformación de pesos hacia un formato propio denominado E8-RANS3: cuantización sobre la retícula de Gosset E8 combinada con codificación entrópica rANS64 en flujo de 64 bits. La card indica que 126 matrices MLP FFN se cuantizan con 2,654848 bpw ponderados y 13,8960 dB de SQNR medio, mientras que 539 tensores (atención, PLE, embeddings, normas y decodificación de perturbaciones) permanecen en BF16/FP32. El autor afirma que no existen tensores HLUT4 ni WHT128 heredados.
 
-No se proporcionan datos sobre el entrenamiento original de google/cellgemma-e4b (número de tokens, composición del dataset, si hubo RLHF o DPO). La tarjeta menciona estudios internos del autor (estudio 4 con 42 capas y despliegues en MI50, 225.113 células inmunes humanas y 1.152 aristas de kinoma AlphaFold, con reducción de error CVaR_0,96 de 9,9932x y un codificador de confusión Lüders certificado según ISO/IEC 4879, ICH M15 y ASME V&V 40), pero no se aportan conjuntos ni metodologías reproducibles. Tampoco se documenta la especificación del tokenizador ni innovaciones verificables como decodificación especulativa.
+La arquitectura de partida es un transformer de la familia Gemma 4 con 42 capas más 13 decodificadores Stage-2, según se indica en la model card. Sobre ese modelo base, el autor aplica una capa de compresión propia: codificación entrópica rANS con cuantización sobre la retícula E8 de Gosset, denominada E8-RANS3, y un almacén de embeddings denominado Engram-E8-HiFi8 con filas de 280 B (396.026.528 filas, 110.887.427.840 B, 103,26 GiB canónicos). La vocabulario técnico de la model card se refiere a bloques KV de superpágina de 8.192 B (`KVBLKV03`) y a un mecanismo KDL con ortogonalidad entre ejecución y contaminación (`P_exec * P_taint == 0`).
+
+El entrenamiento o fine-tuning efectivo no se detalla: la model card no indica número de tokens, composición del dataset, ni el uso de RLHF, DPO o supervisión de preferencias. Los únicos elementos verificables declarados son de auditoría interna: 30 claves de receipt bloqueadas, 48/48 mutantes, 5/5 teoremas en Lean 4 con nanoda (0 `sorry`), 26/26 gates CA-01..CA-21E, un sellado NIST FIPS 205 SLH-DSA-SHA2-256s de 29.792 B, un coeficiente Clopper-Pearson de 0,939497 y una concordancia de 225.113 células. También se menciona una ejecución en flota heterogénea (5x AMD Instinct MI50, 3x Tenstorrent Blackhole P150A, AMD EPYC 7542 de 26 núcleos), pero sin métricas de throughput ni de calidad.
 
 ## Capacidades
-- Generación de texto en inglés, con etiqueta pipeline text-generation.
-- Aplicabilidad declarada a transcriptómica de célula única y biología de perturbaciones (por herencia del modelo base CellGemma).
-- Preservación sin pérdida de tensores de atención, PLE, embeddings, normas y decodificadores de perturbación, según la card.
-- Posibilidad de firmas post-cuánticas NIST FIPS 205 (SLH-DSA-SHA2-256s) e instantáneas DMA-aligned para verificación de integridad del release.
-- Tool calling, function calling, agentes multietapa, modo razonamiento, visión o audio: no disponibles; la información no los documenta.
-- Capacidades multilingües adicionales del inglés: no disponibles.
+
+- Generación de texto en inglés, con foco declarado en el dominio de célula única (single-cell).
+- Concordancia Kolmogorov de 225.113 células declarada en la model card como métrica de fidelidad de la cuantización.
+- Ventana de contexto de 1.048.576 tokens según la model card, gestionada mediante page leases B=4..8 de tokens de 256.
+- Runtime nativo en C++17 (bespoke-dsv41-cpp17) y soporte de flota multi-silicon: x86 (EPYC), AMD MI50 (`gfx906`), Tenstorrent Blackhole, TPU v6e y CUDA 13.0.
+- Soporte declarado de decodificación de contexto con bloques KV de 8.192 B y verificación formal Lean 4 de las invariantes.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
-- Análisis de transcriptómica de célula única en red local: ejecutar inferencia sobre matrices de expresión génica dentro de la organización, sin salida a internet (zero-egress), aprovechando la orientación del modelo a datos single-cell y su dependencia de hardware own.
-- Investigación en biología de perturbaciones con soporte de decodificador: emplear los tensores del decodificador de perturbación en BF16 para predecir respuestas celulares a perturbaciones manteniendo precisiones de referencia.
-- Entornos regulados con hardware propio: desplegar sobre AMD Instinct MI50 (gfx906) o Tenstorrent Blackhole P150A en instalaciones sanitarias o de biotecnología que requieran documentación ISO 13485, IEC 62304 o ISO 14971 en su QMS.
-- Evaluación interna de cuantización E8-RANS3: servir como referencia para comparar SQNR y fidelidad frente a cuantizaciones línea base (BF16, FP16, INT8) en pipelines propios de investigación.
-- Prototipos de infraestructura "air-gapped" sin Python: integración con la librería bespoke-ontology-cpp17 para pipelines C++17 en servidores aislados (127.0.0.1), evitando dependencias runtime.
-- Verificación criptográfica de releases: usar las firmas NIST FIPS 205 incluidas en el repositorio como parte de un proceso de integridad y auditoría de artefactos dentro de un sistema de calidad.
-- Cumplimiento documental en estudios pediátricos o de seguridad de producto: aplicar las plantillas y recibos de la card como evidencia de trazabilidad, aunque requieren validación adicional del usuario.
+
+- Análisis de transcriptómica de célula única: generación y clasificación de texto asociado a matrices celulares, aprovechando el filtro de fidelidad de concordancia Kolmogorov declarado por el autor para verificar que la compresión E8 no distorsiona la salida.
+- Despliegue en entornos air-gapped: el runtime C++17 bare-metal sin Python y el sello de integridad NIST FIPS 205 permiten verificar el binario y el checkpoint antes de cargarlos en una instalación aislada.
+- Procesamiento de expedientes largos: la ventana declarada de 1.048.576 tokens, con page leases de 256 tokens, es adecuada para tareas de concatenación de informes sin trocear el contexto.
+- Portabilidad en flotas heterogéneas: los repositorios de CUDA 13.0, TPU v6e y bare-metal permiten ejecutar el mismo modelo en MI50, Blackhole o aceleradores x86 con la misma cuantización.
+- Integración en pipelines clínicos con requisitos documentales: la model card referencia ISO 13485 e ISO 27001, lo que encaja en procesos con trazabilidad y control de cambios.
+- Evaluación de cuantización E8-RANS como objeto de investigación: el repositorio sirve para reproducir las métricas de concordancia y comparar fidelidad frente al modelo base google/cellgemma-e4b.
+- Verificación de integridad de artefactos en cadena: el sellado SLH-DSA y los SHA512SUMS permiten auditar el checkpoint completo antes de desplegarlo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La card incluye métricas internas (13,8960 dB de SQNR medio, 2,654848 bpw ponderados, reducción CVaR_0,96 de 9,9932x en un estudio propio) que no son benchmarks comparables con MMLU, HumanEval o GSM8K. No se inventan números.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye métricas de auditoría interna y de compressión, resumidas a continuación a título informativo y sin validación independiente:
+
+| Metrica (autorreportada) | Valor |
+|---|---|
+| Concordancia Kolmogorov | 225.113 células |
+| Mutantes superados | 48/48 |
+| Gates CA-01..CA-21E | 26/26 |
+| Teoremas Lean 4 + nanoda | 5/5 (0 sorry) |
+| Coeficiente Clopper-Pearson | 0,939497 |
+| Sello NIST FIPS 205 | 29.792 B (SLH-DSA-SHA2-256s) |
+| Checkpoint | 9.661 GiB |
+
+No hay cifras de latencia, throughput ni comparativas de calidad frente a modelos de referencia.
 
 ## Requisitos de hardware
-- VRAM estimada: el fichero de pesos mide 9490,40 MiB (aproximadamente 9,3 GiB) en BF16/FP32 mezclados, más overhead de activaciones y KV cache. Una inferencia en BF16 requeriría al menos unos 10-12 GiB de VRAM; la información no indica requisitos exactos.
-- GPU recomendadas según la card: AMD Instinct MI50 (ROCm gfx906) y Tenstorrent Blackhole P150A; también menciona AMD EPYC 7542 con 512 GiB de DDR4-3200 ECC como host.
-- Cabe en consumer GPU: no confirmado en la información; un fichero de 9,5 GiB podría cargarse en GPUs de 16-24 GiB, pero no se especifica compatibilidad con RTX 4090 ni similares.
-- Opciones de despliegue: la librería declarada es bespoke-ontology-cpp17; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI. El autor destaca despliegues bare-metal C++17 sin Python.
-- Latencia y throughput: no disponibles; no hay cifras publicadas.
-- Firmas y verificación: el release incluye un sello NIST FIPS 205 de 29.792 B y checkpoints DMA-aligned de 8.192 B, orientados a integridad de archivos.
+
+- VRAM estimada para inferencia: no disponible de forma exacta. El checkpoint declarado es de 9.661 GiB y la tabla Engram-E8-HiFi8 ocupa 103,26 GiB canónicos, por lo que la huella práctica es muy superior a la de un modelo de 4.000 M de parámetros en bf16.
+- GPU recomendadas según la model card: 5x AMD Instinct MI50 (`gfx906`, 300 CUs, 128 GiB HBM2), 3x Tenstorrent Blackhole P150A (330 worker cores, 4,8 Tbps K_3) y CPU AMD EPYC 7542 de 26 núcleos; también hay repositorios de CUDA 13.0 y TPU v6e.
+- GPU de consumo: no puede confirmarse. Los 9.661 GiB de checkpoint y los más de 100 GiB de la tabla de embeddings configuran un despliegue multi-acelerador y no encajan en una GPU de consumo estándar (RTX 4090 de 24 GiB) sin cuantización adicional no documentada.
+- Opciones de despliegue: runtime propietario bespoke-dsv41-cpp17 (C++17 bare-metal). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El formato safetensors se distribuye con cuantización E8-RANS3 propia.
+- Latencia y throughput: no disponible. La model card menciona estabilidad de 0 ULP frente a B=1 en los page leases, pero no publica tiempos por token.
+- Almacenamiento: el repositorio ocupa 10,0 GB en disco; el almacén Engram citado en la documentación supera los 100 GiB.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CellGemma-E4B-E8-RANS3 | No confirmado (nombre sugiere ~4B) | No disponible | Sin benchmarks estándar; solo métricas internas de cuantización (SQNR 13,8960 dB, 2,654848 bpw) | Apache-2.0 | Hugging Face, 177 descargas, 1 like |
-| google/cellgemma-e4b (base) | No disponible | No disponible | No disponible | Apache-2.0 (según base_model) | Hugging Face (modelo base) |
-| CellGemma-E4B-E8-RANS4 | No confirmado | No disponible | SQNR 21,4632 dB, 4,291803 bpw (según la card) | Apache-2.0 | Mencionado en la card como tier adyacente |
-| Biomed E8-RANS3 / E8-RANS4 | No disponible | No disponible | 186 matrices cuantizadas; SQNR 14,6313 dB / 21,4632 dB | Apache-2.0 | Mencionado en la card |
+| CellGemma-E4B-E8-RANS3 | No disponible | 1.048.576 (según model card) | E8-RANS3 | Apache-2.0 | Hugging Face (kapitoshkina-ai) |
+| google/cellgemma-e4b (base) | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face (google) |
+| CellGemma-E4B-E8-RANS4 (hermano) | No disponible | No disponible | E8-RANS4 | Apache-2.0 | Hugging Face (kapitoshkina-ai) |
+
+La única comparativa posible con la información disponible es frente al propio modelo base y el hermano RANS4; no se dispone de datos de parámetros, contexto, rendimiento ni cuantización de esos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados; el modelo se declara en inglés y orientado a genómica, lo que puede limitar el rendimiento en otros dominios o idiomas.
-- Riesgo de alucinación: no evaluado; no se aportan métricas de fidelidad en tareas generativas.
-- Contexto e idiomas: la longitud de contexto no se especifica; solo se declara inglés, por lo que el uso en castellano no está garantizado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la card incluye afirmaciones de cumplimiento regulatorio (ISO 13485, ISO 14971, IEC 62304, ICH M15, ASME V&V 40, NIST FIPS 205) que corresponden al autor y no sustituyen la validación IQ/OQ/PQ de la instalación usuaria.
-- Trazabilidad: las etiquetas y afirmaciones sobre "zero-PII", "zero-egress", "lean4-verified" y "nanoda-dual-kernel" no se verifican con artefactos accesibles en la información disponible.
-- Producción: el repositorio tiene 177 descargas y 1 like; la madurez del ecosistema (librería bespoke-ontology-cpp17) es baja y no se documenta soporte de frameworks convencionales.
-- División de responsabilidad: la card indica que el usuario debe integrar y validar el sistema dentro de su propio sistema de calidad; el proveedor no asume responsabilidad clínica ni operativa.
-- Hardware: la dependencia de MI50 (gfx906, arquitectura ROCm legacy) y Tenstorrent Blackhole puede complicar el despliegue en infraestructuras estándar de nube.
-- Co-autoría inusual: la card atribuye co-autoría a "DeepSeek-V4.1-Flash-1214" y "Google DeepMind / Gemini"; no hay evidencia verificable en la información disponible de dicha colaboración.
+
+- Modelo de nicho: el repositorio es una release independiente de un autor particular, con 226 descargas y 1 like; no hay evidencia de evaluación externa de calidad.
+- Todas las métricas de auditoría (Lean 4, ISO, Clopper-Pearson, NIST FIPS 205, concordancia Kolmogorov) son autorreportadas y no se han verificado de forma independiente.
+- No hay benchmarks publicados de calidad: no se puede inferir su rendimiento en razonamiento, código o matemáticas.
+- Solo inglés: la model card únicamente declara el tag `en`; no hay información sobre soporte multilingüe.
+- Riesgo de alucinación: no se documenta temperatura recomendada ni calibración; al ser un modelo de dominio (single-cell) sin evaluación de factualidad, no es adecuado para preguntas abiertas de conocimiento general sin verificación.
+- Restricciones de licencia: la licencia del repo es Apache-2.0, pero la model card incluye un aviso de la familia Gemma indicando que el modelo de Google se rige por su propia licencia; deben cumplirse ambas al utilizarlo comercialmente.
+- Stack no estándar: el runtime bespoke-dsv41-cpp17, la compresión E8-RANS3 y los formatos `.kvblk v3` / KDL no tienen interoperabilidad documentada con los ecosistemas de inferencia habituales, lo que complica la integración en producción.
+- Huella de memoria muy alta: la tabla Engram-E8-HiFi8 (103,26 GiB) y el checkpoint (9.661 GiB) hacen inviable el despliegue en una única GPU de consumo.
+- Contenido de la model card muy orientado a auditoría y marketing técnico: la mayor parte de los términos no presentan definiciones verificables ni pseudocódigo público.
+- No se documenta el proceso de fine-tuning ni el dataset, por lo que no se puede evaluar la contaminación de benchmark ni el sesgo de los datos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS3
-- Modelo base: google/cellgemma-e4b (referencia en la card; sin URL directa proporcionada)
-- Estándares y normativas citados en la card (sin URL): NIST FIPS 205, ISO 5725-2, California AB 2013, California SB 942, ISO 13485, ISO 14971, ISO 27001, ISO 42001, IEC 62304, ISO/IEC 4879, ICH M15, FDA ASME V&V 40, 15 USC 9401, 21 CFR 201.57
-- Repositorio de la librería bespoke-ontology-cpp17: no disponible como URL en la información proporcionada
+
+- Hugging Face: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS3
+- Repositorio hermano en HF: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS4
+- Modelo base: https://huggingface.co/google/cellgemma-e4b
+- GitHub Track 1 (bare-metal): https://github.com/bespokeontology/cellgemma-e4b-e8-rans
+- GitHub Track 2 (TPU v6e): https://github.com/bespokeontology/cellgemma-e4b-e8-rans-tpu
+- GitHub Track 3 (CUDA 13.0): https://github.com/bespokeontology/cellgemma-e4b-e8-rans-cuda
+- Fleet anchor: https://github.com/bespokeontology/dsv41-flash-1214-e8-rans
+- Sitio del autor: https://bespokeontology.com

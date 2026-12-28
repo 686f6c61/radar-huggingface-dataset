@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-13-41-46",
+  "slug": "hanspeterlyngsoeraaschoujensen-ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-13-41-46",
+  "author": "hanspeterlyngsoeraaschoujensen",
+  "url": "https://huggingface.co/hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-13-41-46",
+  "created_at": "2026-12-28T16:44:40.000Z",
+  "updated_at": "2026-12-28T16:50:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "tinker",
+    "lora",
+    "ttt-discover",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5938090772,
+  "storage_human": "5.9 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How To Add a Link To Your TikTok Bio & Drive Sales in 2025 - Later",
+      "url": "https://later.com/blog/tiktok-link-in-bio/",
+      "snippet": "Feb 4, 2025 · Learn how to add a link to your TikTok bio and how to use Link in Bio by Later to turn your profile into an optimized …Read more"
+    },
+    {
+      "title": "How to Add a Link to Your TikTok Bio | Free Tool Included - Simplified",
+      "url": "https://simplified.com/blog/ai-social-media/add-a-link-to-your-tiktok-bio",
+      "snippet": "Aug 20, 2024 · Learn how to easily add a link to your TikTok bio and boost your profile's impact. Follow our step-by-step guide and …Read more"
+    },
+    {
+      "title": "7 Best Link In Bio Tools For Instagram (2026 Comparison)",
+      "url": "https://adamconnell.me/link-in-bio-tools-instagram-tiktok/",
+      "snippet": "Dec 14, 2026 · Looking for the best link in bio tools? You’re in the right place. These tools make it easy to build a single mobile …Read more"
+    },
+    {
+      "title": "A step-by-step guide to adding links to your TikTok bio",
+      "url": "https://www.rebrandly.com/blog/how-to-add-link-tiktok-bio",
+      "snippet": "May 15, 2025 · Learn how to add a link to your TikTok bio, who’s eligible, and strategies for optimizing links for higher clicks."
+    }
+  ]
+}

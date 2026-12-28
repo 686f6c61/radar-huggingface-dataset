@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-fi-zls",
+  "slug": "helsinki-nlp-opus-mt-tc-big-fi-zls",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-fi-zls",
+  "created_at": "2022-08-12T16:46:33.000Z",
+  "updated_at": "2026-12-28T18:08:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "bg",
+    "fi",
+    "hr",
+    "sl",
+    "sr"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "bg",
+    "fi",
+    "hr",
+    "sl",
+    "sr",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 47,
+  "trending_score": 0,
+  "parameters": 237786651,
+  "parameters_human": "237.8M",
+  "storage_bytes": 2512823126,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation fin-bul",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 26.2
+    },
+    {
+      "task": "Translation fin-bul",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54912
+    },
+    {
+      "task": "Translation fin-hrv",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 21.3
+    },
+    {
+      "task": "Translation fin-hrv",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.51468
+    },
+    {
+      "task": "Translation fin-slv",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.3
+    },
+    {
+      "task": "Translation fin-slv",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.51226
+    },
+    {
+      "task": "Translation fin-srp_Cyrl",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 21.8
+    },
+    {
+      "task": "Translation fin-srp_Cyrl",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.50774
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/RAD-DINO-Figshare",
   "created_at": "2026-12-24T18:52:07.000Z",
-  "updated_at": "2026-12-26T13:51:34.000Z",
+  "updated_at": "2026-12-27T20:44:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 110,
+  "downloads_30d": 216,
   "trending_score": 0,
   "parameters": 86582787,
   "parameters_human": "86.6M",

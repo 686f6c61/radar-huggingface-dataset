@@ -2,101 +2,99 @@
 
 ## Resumen
 
-NusaEdu-8B v1.0 LoRA es un adaptador PEFT (LoRA de rango 32) sobre el modelo base Qwen/Qwen3-8B de Alibaba, entrenado por Ridlo Abelian para razonamiento educativo en indonesio. El modelo está especializado en tareas de evaluación y oposición indonesias: UTBK-SNBT, CPNS/PPPK (TIU/TWK/TKP), currículo Merdeka STEM, fiscalidad para pymes y olimpiadas OSN, con un flujo de razonamiento en indonesio puro mediante etiquetas think y un formato estandarizado de respuesta final.
+NusaEdu-8B v1.0 LoRA (identificador `ridloabelian/nusaedu-qwen3-8b-lora`) es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base Qwen/Qwen3-8B, desarrollado por Ridlo Abelian. Su objetivo es el razonamiento educativo en bahasa indonesio: prepara al modelo para resolver preguntas de exámenes de acceso indonesios (UTBK-SNBT, CPNS/PPPK en sus apartados TIU, TWK y TKP), contenidos del Kurikulum Merdeka de STEM y fiscalidad para pymes, problemas de la olimpiada OSN y tareas de pedagogía con abstención.
 
-El adaptador resuelve un problema concreto: los modelos generalistas como Qwen3-8B derivan al inglés durante el razonamiento matemático y no siguen rúbricas de corrección del sistema educativo indonesio. Según la model card, el ajuste eleva la precisión exacta verificable del 42,78% al 69,72% en un conjunto de test no visto de 360 problemas, y la pureza de razonamiento en indonesio del 0% al 99,44%.
+El adaptador impone un flujo de razonamiento mediante etiquetas think en bahasa indonesio puro y un formato estandarizado de respuesta final ("Jawaban Akhir: ..."). El modelo base tiene 8.000 millones de parámetros y el adaptador ocupa 0,4 GB en el repositorio. La relevancia del proyecto radica en su enfoque de dominio soberano: un ajuste orientado a un currículo y un sistema de exámenes concretos, con un conjunto de evaluación verificado con SymPy de 2.340 problemas y cero fugas entre particiones del conjunto de datos.
 
-Es relevante porque demuestra un caso de ajuste fino pequeño (0,4 GB de adaptador, entrenado en una NVIDIA L4 de 22 GB durante 2 épocas) que mejora drásticamente el comportamiento lingüístico y de formato de un modelo de 8B, con datos de entrenamiento verificados con SymPy y sin fugas entre particiones. La licencia Apache-2.0 y la existencia de una versión GGUF para Ollama facilitan su despliegue.
+No se dispone de datos sobre la longitud de contexto del adaptador ni sobre cuantizaciones oficiales del LoRA; ambos aspectos dependen del modelo base Qwen3-8B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA (r=32) |
-| Parametros totales | ~8B en el modelo base; adaptador LoRA de 0,4 GB en disco (número exacto de parámetros del adaptador no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | Q4_K_M disponible en la versión GGUF publicada; el adaptador se distribuye en safetensors (PEFT) y lora-f16 para GGUF |
-| Idiomas soportados | Indonesio (id) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PEFT/safetensors (adaptador); GGUF + lora-f16 en el repositorio ridloabelian/nusaedu-qwen3-8b-gguf |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-8B |
+| Parámetros totales | No disponible (el adaptador tiene rango r=32; el base tiene 8.000 millones de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B) |
+| Tipos de cuantización | No disponible en el LoRA; existe adaptación GGUF Q4_K_M con lora-f16 en el repositorio hermano |
+| Idiomas soportados | Bahasa indonesio (id) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT), con variante GGUF + Ollama disponible aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 montado sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros. El entrenamiento se realizó en una NVIDIA L4 con 22,0 GB de VRAM en precisión nativa bf16, durante 2 épocas, con 226 pasos de optimizador, tamaño de lote efectivo de 16 y tasa de aprendizaje de 0,00015, alcanzando una pérdida de validación de 1,3.
+El modelo es un adaptador LoRA de rango r=32 aplicado sobre Qwen/Qwen3-8B. El entrenamiento se realizó en una NVIDIA L4 con 22,0 GB de VRAM mediante `native_bf16_lora`, durante 2 épocas, con 226 pasos de optimizador, tamaño de lote efectivo 16, tasa de aprendizaje 0,00015 y una pérdida de validación de 1,3. No se especifica el número de tokens de entrenamiento ni la composición exacta del conjunto.
 
-Los datos provienen del dataset ridloabelian/nusaedu-bench, compuesto por 2.340 problemas verificados con SymPy o Python exacto, con cero fugas entre particiones de entrenamiento y test. El ajuste enseña al modelo a razonar íntegramente en indonesio dentro de las etiquetas think y a emitir la respuesta con el formato "Jawaban Akhir: ...". La evaluación se realiza sobre un conjunto no visto de 360 problemas (60 por cada uno de 6 dominios).
+La innovación técnica pasa por el conjunto de datos de entrenamiento y evaluación `ridloabelian/nusaedu-bench`, compuesto por 2.340 problemas verificados con SymPy o cálculo exacto en Python, sin fugas entre particiones. El flujo de razonamiento se restringe a etiquetas think con contenido en bahasa indonesio y una salida estructurada de respuesta final. No se menciona uso de RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso en indonesio, con etiquetas think y formato de respuesta final estandarizado.
-- Resolución de problemas STEM verificables (matemáticas, física, química) con respuestas exactas comprobables.
-- Preparación de exámenes indonesios: UTBK-SNBT, CPNS/PPPK (TIU, TWK, TKP) y olimpiadas OSN.
-- Aplicación de rúbricas de corrección del currículo Merdeka, con completitud de pasos evaluada al 82,85%.
-- Capacidad de abstención calibrada: el modelo reconoce cuándo no puede responder (76,67% de acierto en abstención sobre 60 casos).
-- Razonamiento en indonesio puro con tasa de deriva a otros idiomas del 0,28%.
-- Soporte de conversación multi-turno (pipeline conversational).
-- Tool calling, function calling, agentes y visión: no disponibles en la información proporcionada (el adaptador se centra en razonamiento textual educativo).
+- Generación de texto y razonamiento matemático y de STEM en bahasa indonesio.
+- Resolución de preguntas de tipo UTBK-SNBT, CPNS/PPPK (TIU, TWK, TKP) y Kurikulum Merdeka.
+- Problemas de olimpiada OSN y de fiscalidad para pymes.
+- Pedagogía con abstención: el modelo está ajustado para reconocer cuándo no debe responder (tasa de acierto de abstención del 76,67 %).
+- Flujo de razonamiento interno con etiquetas think en indonesio puro.
+- Formato de salida estandarizado con la marca "Jawaban Akhir:".
+- No se documenta soporte de tool calling, function calling, capacidades de agente, visión, audio ni razonamiento multipaso fuera del dominio educativo.
 
 ## Casos de uso
 
-- Preparación de UTBK-SNBT: el modelo genera explicaciones paso a paso en indonesio para preguntas de matemáticas, física y química, siguiendo el formato de rúbrica del examen; su 82,85% de completitud de pasos lo hace adecuado como tutor automático de repaso.
-- Simulacros de CPNS/PPPK: puede resolver y justificar preguntas de TIU (razonamiento numérico y verbal), TWK y TKP con respuestas verificables, útil para plataformas de formación de funcionarios.
-- Corrección automática de ejercicios STEM: con un 69,72% de precisión exacta en problemas no vistos y verificación SymPy en el dataset, sirve como primer filtro de corrección en plataformas educativas, derivando los casos dudosos a revisión humana.
-- Asistente de fiscalidad para pymes: el ajuste cubre el dominio "Pajak UMKM" (impuestos para microempresas), permitiendo responder consultas sobre obligaciones fiscales indonesias con razonamiento trazable.
-- Tutor con abstención responsable: en escenarios donde el modelo no tiene información suficiente, su 76,67% de precisión de abstención evita respuestas inventadas, algo crítico en contextos educativos donde un error se propaga al alumno.
-- Despliegue local en aulas o dispositivos con recursos limitados: la versión GGUF Q4_K_M con lora-f16 permite ejecutar el modelo en Ollama sobre hardware modesto, sin depender de API externa ni conexión a internet.
-- Generación de material didáctico en indonesio: redacción de soluciones modelo y explicaciones curriculares con pureza lingüística del 99,44%, evitando mezclas con inglés en el razonamiento.
+- Tutoría de exámenes UTBK-SNBT: el adaptador genera pasos de resolución en bahasa indonesio y una respuesta final verificable, útil para plataformas de preparación de selectividad indonesia.
+- Generación de materiales para preparación CPNS/PPPK: resuelve preguntas de lógica, valores nacionales y juicio profesional con un formato de respuesta estandarizado.
+- Plataformas de refuerzo escolar STEM bajo el Kurikulum Merdeka: el modelo responde preguntas de matemáticas y ciencias en indonesio con pasos completos (completitud de rúbrica del 82,85 %).
+- Asistencia fiscal para pymes: el adaptador se ha entrenado en problemas de fiscalidad indonesia de pequeñas empresas y puede usarse en herramientas de simulación o consulta.
+- Entrenamiento para olimpiadas científicas: resuelve problemas de nivel OSN con razonamiento matemático verificable.
+- Sistemas de evaluación y abstención: la capacidad de abstención (76,67 % en el conjunto de 60 preguntas) permite usarlo en entornos donde debe negarse a responder cuando la pregunta queda fuera de su dominio o no es resoluble.
+- Evaluación de currículums o corrección de respuestas: los pasos con rúbrica completa (82,85 %) permiten usar el modelo como generador de soluciones de referencia para revisores humanos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en NusaEdu-Bench Unseen Test (360 problemas, 60 por dominio, 6 dominios):
+Resultados declarados por el autor en NusaEdu-Bench Unseen Test (360 problemas, 6 dominios); todos los valores están marcados como no verificados (`verified: false`) en el model-index:
 
-| Metrica (n = 360 no vistos) | Qwen/Qwen3-8B sin ajustar | NusaEdu-8B v1.0 (LoRA r=32) | Delta |
+| Métrica | Qwen/Qwen3-8B sin ajustar | NusaEdu-8B v1.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
-| Exact Verifiable Answer Accuracy | 42,78% | 69,72% | +26,94 pp |
-| Bahasa Indonesia Reasoning Purity | 0,00% | 99,44% | +99,44 pp |
-| Non-Indonesian Drift Rate (menor es mejor) | 56,94% | 0,28% | -56,66 pp |
-| Rubric Step Completeness | 36,69% | 82,85% | +46,16 pp |
-| Abstention Accuracy (n = 60) | 58,33% | 76,67% | +18,34 pp |
+| Exact Verifiable Answer Accuracy (n=360) | 42,78 % | 69,72 % | +26,94 pp |
+| Bahasa Indonesia Reasoning Purity | 0,00 % | 99,44 % | +99,44 pp |
+| Non-Indonesian Drift Rate (menor es mejor) | 56,94 % | 0,28 % | -56,66 pp |
+| Rubric Step Completeness | 36,69 % | 82,85 % | +46,16 pp |
+| Abstention Accuracy (n=60) | 58,33 % | 76,67 % | +18,34 pp |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son declarados por el autor y figuran como no verificados en el model-index.
+No se han publicado además otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA añade solo 0,4 GB en disco; el modelo base Qwen3-8B en bf16 requiere aproximadamente 16 GB de VRAM, y en cuantización Q4_K_M alrededor de 5-6 GB (estimación basada en el tamaño del modelo base, no en datos publicados del autor).
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA L4 de 22 GB; para inferencia en bf16 se recomienda A100 40 GB, H100 o L40S; en cuantización Q4_K_M cabe en RTX 4090 (24 GB) y GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: sí, mediante la versión GGUF Q4_K_M con lora-f16.
-- Opciones de despliegue: Ollama (versión GGUF publicada), llama.cpp con soporte de adaptadores LoRA, vLLM y TGI con el adaptador PEFT cargado sobre Qwen3-8B. El repositorio incluye un Space de playground.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia con el adaptador LoRA: requiere cargar Qwen/Qwen3-8B en bf16 (unos 16 GB de pesos) más el adaptador de 0,4 GB; en la práctica, cabe en una GPU de 22-24 GB (L4, RTX 4090) con margen razonable.
+- La variante GGUF del repositorio hermano (`ridloabelian/nusaedu-qwen3-8b-gguf`) con cuantización Q4_K_M ocuparía aproximadamente 4,5-5 GB de memoria, por lo que puede ejecutarse en GPU de consumo de 8 GB o incluso en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama (variante GGUF), vLLM o TGI (cargando el base y adaptador PEFT). No se ha documentado throughput ni latencia.
+- El entrenamiento de referencia se realizó en una NVIDIA L4 de 22 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NusaEdu-8B v1.0 LoRA | 8B (base) + LoRA r=32 | No disponible | 69,72% exactitud verificable; 99,44% pureza en indonesio | Apache-2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen/Qwen3-8B (base) | 8B | No disponible | 42,78% exactitud verificable; 0% pureza en indonesio | Apache-2.0 | Hugging Face |
-| Otros modelos de razonamiento educativo en indonesio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NusaEdu-8B v1.0 LoRA | Qwen3-8B | No disponible | Apache 2.0 | HF, GGUF y Ollama |
+| Qwen/Qwen3-8B (sin ajustar) | — | No disponible | Apache 2.0 | HF |
+| Otros LoRA educativos en indonesio | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación directa disponible es contra el modelo base sin ajustar, que muestra una mejora de +26,94 puntos porcentuales en exactitud y +99,44 puntos en pureza lingüística. No se han identificado en la información proporcionada alternativas especializadas en educación indonesia para comparar.
+Comparado con su base Qwen/Qwen3-8B, el adaptador gana 26,94 pp en precisión exacta y pasa del 0 % al 99,44 % de pureza en razonamiento en indonesio, a costa de restringir el modelo al dominio educativo en indonesio. No se han identificado otros adaptadores educativos indonesios comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y figuran como no verificados en el model-index; no hay evaluación independiente publicada.
-- El modelo está especializado exclusivamente en indonesio y en dominios educativos indonesios; su rendimiento fuera de esos dominios o en otros idiomas no está caracterizado.
-- La precisión exacta del 69,72% implica que aproximadamente 3 de cada 10 problemas no vistos se responden incorrectamente; no es apto para corrección automática sin supervisión humana.
-- La tasa de abstención del 76,67% significa que en cerca de 1 de cada 4 casos en los que debería abstenerse, el modelo responde igualmente, con riesgo de alucinación en contenido educativo.
-- Al ser un adaptador LoRA, requiere cargar el modelo base Qwen/Qwen3-8B, lo que añade dependencia de versión y complejidad de despliegue frente a un modelo fusionado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propias condiciones que deben revisarse.
-- No hay información sobre sesgos demográficos, culturales o de género en la model card.
-- El tamaño del adaptador (0,4 GB) sugiere que el ajuste se concentra en comportamiento de formato y dominio; capacidades generales del modelo base no evaluadas en la model card podrían haberse degradado.
+- Sesgo de dominio: el adaptador está especializado en exámenes y currículos indonesios; su uso fuera de ese ámbito (conversación general, código, inglés) degradaría su rendimiento.
+- Todos los resultados de benchmark están marcados como no verificados por el autor; conviene reproducirlos antes de usarlos como criterio de selección.
+- Riesgo de alucinación en problemas no cubiertos por los 2.340 problemas del conjunto de entrenamiento; el modelo dispone de una capacidad de abstención parcial (76,67 %).
+- Solo bahasa indonesio: el adaptador está diseñado para razonar en indonesio puro (tasa de deriva al inglés del 0,28 %), por lo que no es apto para tareas multilingües.
+- Licencia Apache 2.0 (sin restricciones comerciales), pero el uso debe respetar la licencia del modelo base Qwen3-8B.
+- No se documentan cuantizaciones específicas del adaptador LoRA; la ejecución en GPU de consumo requiere convertir a GGUF a partir del repositorio hermano.
+- Contexto no especificado en la model card: la ventana efectiva depende del modelo base y debe validarse en la práctica.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-lora
-- Versión GGUF para Ollama: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-gguf
-- Dataset NusaEdu-Bench: https://huggingface.co/datasets/ridloabelian/nusaedu-bench
-- Space de playground: https://huggingface.co/spaces/ridloabelian/nusaedu-playground
+- Repositorio Hugging Face: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-lora
+- Variante GGUF + Ollama: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-gguf
+- Conjunto de datos de evaluación: https://huggingface.co/datasets/ridloabelian/nusaedu-bench
+- Space de demostración: https://huggingface.co/spaces/ridloabelian/nusaedu-playground
 - Repositorio GitHub: https://github.com/ridloabelian/nusaedu
-- Informe técnico (arXiv): https://arxiv.org/abs/2612.31735
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Informe técnico arXiv: https://arxiv.org/abs/2612.31735
+- Perfil del autor en Google Scholar: https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- Perfil del autor en ORCID: https://orcid.org/0009-0004-6302-5608

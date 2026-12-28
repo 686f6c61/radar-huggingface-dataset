@@ -1,116 +1,101 @@
 # ScAGI/agi-counts-chat
 
 ## Resumen
+ScAGI Counts-Chat (SGC6) es un chatbot offline de arquitectura hibrida simbólico-neuronal desarrollado por ScAGI, publicado en Hugging Face el 25 de diciembre de 2026 bajo licencia MIT. Combina una red neuronal de 9,82 millones de parámetros (Gated-Dyadic con atención RoPE) con un mecanismo de "AGI Counts" (recuentos léxicos y semánticos) fusionados mediante un esquema de dos etapas denominado Count-Residual Sparse Top-16 Logit Fusion. El objetivo declarado es lograr aprendizaje continuo sin retropropagación (zero-backprop continual learning) y razonamiento simbólico verificado en un entorno 100 % cliente y sin conexión.
 
-ScAGI Counts-Chat (SGC4) es un chatbot conversacional desarrollado por ScAGI que no utiliza redes neuronales ni multiplicaciones de matrices. En su lugar, genera texto mediante conteo discreto puro: tablas hash de sufijos de n-gramas en orden 1, 2, 3, 4, 5, 6 y 8, conteos PPMI entre turnos y un indice invertido BM25 disperso que alimenta una sintesis dinamica de n-gramas condicionales con top-32 de conversaciones. El modelo emplea el tokenizador BPE `r50k_base` de OpenAI GPT-2 con un vocabulario reducido a V=4096.
+El proyecto se presenta como la evolución de SGC4 (recuentos puros) y SGC5 (híbrido post-hoc) hacia SGC6, que añade un backbone neuronal de atención con pesos cuantizados en Q4_0-g32 (5,32 MiB). El autor reporta resultados en un benchmark controlado de 119 conversaciones de Everyday Conversations y en una suite simbólica de 200 problemas (álgebra, álgebra lineal, lógica proposicional y depuración de código AST).
 
-El proyecto es relevante por su enfoque extremo de eficiencia: dispone de una variante (`SGC4-ESP32`, 2,22 MiB) que cabe en la flash de un ESP32 estandar de 4 MiB y una variante web (`SGC4-Web`, 10,19 MiB) entrenada con 30.128 turnos. En evaluacion held-out sobre 119 conversaciones cotidianas del split de test de `HuggingFaceTB/everyday-conversations-llama3.1-2k` (17.122 tokens), `SGC4-Web` alcanza 1,7081 bpb, perplejidad 57,04 y 37,41% de precision top-1, frente a 76,13 de perplejidad del conteo de sufijos exacto (reduccion del 25,1%).
-
-La propuesta no compite con modelos neuronales en calidad de lenguaje: su interes es demostrar que un sistema conversacional offline, sin GPU y con pesos verificables por SHA-256, puede ejecutarse en hardware embebido y en navegador con paridad bit a bit entre implementaciones en Python, Rattle, C11 y JavaScript.
+Su relevancia práctica es limitada pero concreta: demuestra una alternativa de bajo coste de cómputo para despliegue en navegador con cuantización agresiva y memoria episódica instantánea, aunque el vocabulario y el alcance del entrenamiento son muy reducidos (17 122 tokens de test, tokenizador OpenAI r50k_base truncado a V=4096).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conteo discreto puro no neuronal (n-gramas de sufijos multiorden, PPMI entre turnos, indice BM25 + sintesis de n-gramas condicionales) |
-| Parametros totales | 0 pesos neuronales; checkpoint binario de 10,19 MiB (`SGC4-Web`, 10.689.542 B) o 2,22 MiB (`SGC4-ESP32`, 2.323.728 B) |
-| Parametros activos | No aplica (no es MoE; 0 multiplicaciones de matrices) |
-| Longitud de contexto | No disponible como ventana de tokens de atencion; el estado es O(1) sin KV-cache y la memoria multic turno usa arrastre de 0,35x del turno anterior |
-| Tipos de cuantizacion | No aplica (conteos enteros y tablas hash; no hay pesos que cuantizar) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MIT (codigo, pruebas Rattle, motores C11/JS y pares `scagi_core`) |
-| Formato de pesos | Checkpoint propietario `.sgc4` (`scagi_counts_chat_web.sgc4`) con tokenizador `tok_r50k_4096.bin`; release en GitHub con SHA-256 verificado |
+| Arquitectura | Transformer híbrido neuronal-simbólico: Gated-Dyadic + RoPE Attention (8 capas, D=288, H=9, R=96, FF=768) con fusión Count-Residual Sparse Top-16 |
+| Parametros totales | 9,82 M (backbone neuronal) + 9,6 K de parámetro de compuerta de confianza ($g_\theta$) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_0-g32 (5,32 MiB); FP32 disponible para evaluación |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch; binario JS offline (`sgc6_engine.js`); no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo combina un backbone transformer de 8 capas y dimensión 288 con atención RoPE y activaciones gated, entrenado sobre un corpus de conversaciones cotidianas (76 232 turnos de entrenamiento, sin fugas verificadas contra el conjunto de test de 119 conversaciones de SHA-256-disjoint Everyday Conversations). El tokenizador es OpenAI r50k_base truncado a un vocabulario de 4096 tokens. Sobre esa base se entrena en dos etapas: primero el backbone neuronal (3000 pasos, 24,58 M tokens, presupuesto equivalente a una RTX 2060), y después una coadaptación de la compuerta de confianza $g_\theta(h_t, \mathbf{c}_t)$ con un 25 % de count-dropout para evitar el atajo de recuentos.
 
-SGC4 sustituye la red neuronal por tres componentes de conteo: (1) conteos globales de sufijos multiorden (ordenes 1, 2, 3, 4, 5, 6 y 8) mediante una tabla hash de direccionamiento abierto con doble FNV-1a-64 sobre el tokenizador BPE `r50k_base` reducido a V=4096 (45,3 KiB sin perdidas); (2) conteos PPMI entre prompt y respuesta a traves de turnos sobre palabras normalizadas, jerga de chat (`u` a `you`, `hw r u`, `wyd`, `im`), bigramas de palabras y 3-gramas de caracteres para tolerar erratas, con arrastre de 0,35x del turno previo; y (3) un indice invertido BM25 disperso que selecciona los 32 turnos mas relevantes y vota token a token en ordenes 0 a 8, incluyendo votos de fin de turno (etiquetas EOS), produciendo una distribucion normalizada sobre los 4096 tokens.
-
-No hay backpropagation, RLHF ni DPO. Los datos de entrenamiento estan disjuntos por SHA-256 del conjunto de test e incluyen `HuggingFaceTB/everyday-conversations-llama3.1-2k` (Apache-2.0), `OpenAssistant/oasst1` (Apache-2.0), `databricks/databricks-dolly-15k` (CC-BY-SA-3.0), Stanford Alpaca (CC-BY-4.0) y el prefijo BPE `r50k_base` de GPT-2. Se aportan pruebas formales en Rattle (`sgc4_contracts.rt`, `Sgc4Bounds.antt`) que acreditan el ajuste en 4 MiB de flash ESP32 (902.627 B de margen), 328 KiB de DRAM con Wi-Fi activo (55.728 B de margen), estado O(1) sin KV y cero multiplicaciones de matrices. La paridad bit a bit entre Python, Rattle `-O3 --no-fallback`, C11 `-Werror` y JavaScript se verifica con `max_abs` de 5,52e-8 en `SGC4-Web` y 7,68e-8 en `SGC4-ESP32`.
+El mecanismo clave es la "Count-Residual": una memoria episódica en línea que almacena hechos como recuentos sin gradientes (0 pasos de retropropagación, 0 pesos neuronales modificados) y una memoria semántica de carácter 3-grama con SVD-32. El autor reporta que el entrenamiento conjunto desde cero sufre "gradient starvation" por el atajo de recuentos (1,0659 bpb frente a 1,0250 bpb), mientras que la entrenamiento en dos etapas lo elimina. No hay mención a RLHF, DPO ni ajuste por preferencias.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles con estilo informal y jerga de chat.
-- Memoria multic turno limitada mediante arrastre de 0,35x del turno anterior.
-- Normalizacion de erratas y abreviaturas de chat mediante 3-gramas de caracteres.
-- Recuperacion de turnos relevantes por similitud BM25 (top-32) como base de la respuesta.
-- Votacion token a token en ordenes 0 a 8 con emision de fin de turno.
-- Ejecucion 100% offline, sin GPU, sin PyTorch y sin operaciones matriciales.
-- Inferencia en navegador (sitio interactivo con "rayos X" del conteo en vivo) y en microcontrolador ESP32.
-- Paridad numerica verificada entre cuatro implementaciones independientes.
-- No dispone de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Generación de texto en inglés con decodificación mostrada a 64,1 tok/s (15,6 ms/token) en JavaScript offline.
+- Aprendizaje continuo sin retropropagación: 50 hechos nuevos en 11,58 ms (0,23 ms/hecho) y 90/100 recuerdos en consultas no vistas.
+- Razonamiento simbólico exacto: 100/100 en álgebra racional simbólica (10 familias), 60/60 en depuración de código Python AST/sandbox (12 clases de error, incluye multi-bug), 20/20 en álgebra lineal racional (determinante, inversa, autovalores 2x2, resolución 3x3) y 20/20 en lógica proposicional con tablas de verdad y modelos de refutación.
+- Verificación formal en Rattle (ZERO --unproved, 7/7 mutantes de solidez negativa rechazados, paridad de bits SHA-256 en 4 vías).
+- Fusión de logits con compuerta de confianza y "AGI Counts" en línea con recuerdo 90/100 (98 % directo, 82 % parafraseado).
+- No se reportan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Modo sin conexión en navegador, con miras HTTPS y selector de modo entre SGC6, SGC5 y SGC4.
 
 ## Casos de uso
-
-- Chat de acompanamiento en navegador sin conexion: el sitio interactivo y las cuatro replicas HTTPS permiten conversar en ingles sin servidor ni GPU, con el conteo visible en tiempo real para auditar cada token generado.
-- Asistente embebido en ESP32: la variante `SGC4-ESP32` (2,22 MiB) cabe en la flash de 4 MiB de un modulo estandar y opera con 328 KiB de DRAM con Wi-Fi activo, lo que permite un chatbot local en dispositivos de bajo coste sin conexion a la nube.
-- Prototipado de interfaces conversacionales deterministas: al ser un sistema de conteo con paridad bit a bit entre Python, C11, Rattle y JavaScript, sirve para validar flujos de UI y pruebas de regresion reproducibles sin variabilidad estocastica.
-- Demostracion educativa de modelos de lenguaje sin pesos neuronales: util para explicar n-gramas, PPMI, BM25 y decodificacion por votacion en cursos de procesado de lenguaje.
-- Pruebas de verificabilidad de artefactos: los pesos y el tokenizador se distribuyen con SHA-256 verificado, adecuado para entornos donde se exige trazabilidad del binario desplegado.
-- Evaluacion comparativa de lineas base no neuronales: el protocolo held-out sobre `everyday-conversations-llama3.1-2k` (119 conversaciones, 17.122 tokens) sirve como referencia reproducible de bpb, perplejidad y precision top-1 para sistemas de conteo puro.
+- Chatbot en navegador sin conexión: el modelo se ejecuta 100 % en cliente con un motor JS de 5,32 MiB, sin llamadas a servidor; adecuado para aplicaciones de privacidad donde el texto no debe salir del dispositivo.
+- Aprendizaje incremental de hechos en tiempo de ejecución: el mecanismo de memoria episódica permite incorporar 50 hechos nuevos en 11,58 ms sin reentrenar, útil en asistentes que registran preferencias o datos del usuario durante la sesión.
+- Depuración de código Python de bajo riesgo: la suite AST/sandbox (60/60 en 12 clases de error) permite integrar el modelo en un linter o asistente local que sugiere correcciones sobre snippets, sin ejecución de código.
+- Tutoría de lógica proposicional y álgebra elemental: los 20/20 en tablas de verdad y 100/100 en álgebra simbólica habilitan un corrector de ejercicios con verificación formal.
+- Validación de razonamiento en pipelines educativos offline: el motor JS se integra en aplicaciones web estáticas (por ejemplo, entornos de aula) sin backend ni GPU.
+- Base para investigación en aprendizaje continuo sin gradientes: el proyecto incluye un benchmark reproducible de 50 hechos y un informe de olvido catastrófico (0,0000 bpb), aprovechable como referencia metodológica en papers de continual learning.
+- Prototipado de arquitecturas híbridas neuronal-simbólicas: el checkpoint FP32 (1,0136 bpb, 10,78 PPL) sirve como línea base de un backbone de ~10 M para experimentos de fusión de recuentos con sparse top-k.
 
 ## Benchmarks y rendimiento
 
-Evaluacion ablativa held-out sobre 119 conversaciones cotidianas disjuntas por SHA-256 (17.122 tokens de evaluacion), con hiperparametros calibrados en un split de validacion disjunto:
+| Variante | bpb held-out (↓) | PPL de token (↓) | Top-1 Acc (↑) | Notas |
+|---|---:|---:|---:|---|
+| SGC4 v1 puro lexical counts (0 neural) | 1,7081 | 57,04 | 37,41 % | Línea base sin multiplicaciones |
+| SGC5 Semantic-Counts (0 neural) | 1,7036 | 56,44 | 38,00 % | Recuperación semántica char-3g + SVD-32 |
+| SGC5 Adaptive-Gated Hybrid (TS-7,4M + counts) | 1,2455 | 19,08 | 48,81 % | Mejor SGC5 |
+| SGC6 From-Scratch Joint (2400 pasos, FP32) | 1,0659 | 12,47 | 51,24 % | Muestra gradient starvation |
+| NeuralOnly-10M Control (3000 pasos, Q4_0 5,29 MiB) | 1,0180 | 11,14 | 52,83 % | Control sin counts |
+| SGC6 Stage-2 Counts-Ablated Off (3000 pasos, FP32) | 1,0136 | 11,02 | 52,87 % | 25 % count-dropout |
+| NeuralOnly-10M Control (3000 pasos, FP32) | 1,0077 | 10,87 | 53,00 % | Mejor control neuronal puro |
+| SGC6 Stage-2 Count-Residual 10M (Q4_0 5,32 MiB) | 1,0044 | 10,78 | 53,25 % | Binario cuantizado supera al control FP32 |
+| NeuralOnly-10M + Sparse Counts post-hoc (g=0,06) | 0,9995 | 10,66 | 53,28 % | Calibrado en validación |
+| SGC6 Stage-2 Count-Residual 10M (FP32) | 0,9942 | 10,53 | 53,47 % | Mejor global: -81,5 % PPL vs SGC4 |
 
-| Configuracion de conteo puro (0 matmuls) | Tamano binario | bpb held-out | Perplejidad de tokens | Precision top-1 |
-|---|---:|---:|---:|---:|
-| 1. Solo conteos unigrama | No disponible | 2,8372 | 826,29 | 4,02% |
-| 2. Solo sufijos globales (estilo v3) | No disponible | 1,8300 | 76,13 | 34,01% |
-| 3. Sufijos globales + PPMI entre turnos | No disponible | 1,7986 | 70,69 | 35,10% |
-| 4. Global + conteos condicionales BM25 | No disponible | 1,7300 | 60,08 | 36,64% |
-| 5. `SGC4-ESP32` completo (4.500 turnos) | 2,22 MiB (2.323.728 B) | 1,8146 | 73,40 | 34,25% |
-| 6. `SGC4-Web` completo (30.128 turnos) | 10,19 MiB (10.689.542 B) | 1,7081 | 57,04 | 37,41% |
-
-Rendimiento de inferencia y paridad:
-
-| Metrica | `SGC4-Web` | `SGC4-ESP32` |
-|---|---:|---:|
-| Tiempo por paso en Rattle nativo `-O3` | 0,75 ms (1.333 tok/s) | 0,60 ms (1.667 tok/s) |
-| Tiempo por paso en C11 `gcc -O3` | 1,02 ms | No disponible |
-| Diferencia maxima absoluta entre implementaciones | 5,52e-8 | 7,68e-8 |
-| Coincidencia argmax | 5/5 | 5/5 |
-| Coincidencia BM25 top-3 | 5/5 | 5/5 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar en la informacion disponible. Las pruebas formales en Rattle devuelven `rc=0` en `theorem`, `typing` y `verdict` nativo sin `--unproved`, y rechazan 3/3 mutantes negativos de solidez.
+Suite simbólica (200 problemas no vistos): 100/100 álgebra exacta racional, 60/60 depuración de código, 20/20 álgebra lineal racional, 20/20 lógica proposicional. Continual learning: 50 hechos en 11,58 ms, 90/100 recall (98 % directo, 82 % parafraseado), olvido catastrófico 0,0000 bpb, 0/455 disparos episódicos falsos. Paridad JS/PyTorch Q4_0-g32: max_logit_abs_diff 5e-5, max_gate_abs_diff 2e-6.
 
 ## Requisitos de hardware
-
-- VRAM: 0 bytes; el modelo no usa GPU ni aceleradores tensor.
-- CPU: cualquier arquitectura con soporte para ejecucion nativa C11 o Rattle; el sitio web funciona integramente en el navegador del cliente.
-- Microcontrolador: ESP32 con 4 MiB de flash (uso de 2,22 MiB, margen de 902.627 B) y 328 KiB de DRAM con Wi-Fi activo (margen de 55.728 B).
-- Memoria de trabajo: estado O(1) sin KV-cache; el mayor requisito es cargar el checkpoint (`SGC4-Web` de 10,19 MiB o `SGC4-ESP32` de 2,22 MiB) y el tokenizador de 45,3 KiB.
-- Despliegue: CLI en Python con solo Python y NumPy (`src/counts_chat_cli.py`), motor C11, motor Rattle nativo, motor JavaScript en navegador y replicas HTTPS publicas.
-- Throughput: 1.333 tok/s en Rattle `-O3` para `SGC4-Web` a 0,75 ms/paso; 1.667 tok/s para `SGC4-ESP32` a 0,60 ms/paso; 1,02 ms/paso en C11 `-O3` para `SGC4-Web`.
-- No requiere vLLM, llama.cpp, Ollama ni TGI, al no haber pesos neuronales.
+- Pesos cuantizados Q4_0-g32: 5,32 MiB; inferencia en cualquier navegador moderno o CPU sin GPU dedicada (el autor reporta 64,1 tok/s en JS).
+- Checkpoint FP32 de ~10 M de parámetros: cabe holgadamente en cualquier GPU consumer (RTX 2060 es la referencia de entrenamiento del autor).
+- GPU recomendadas para entrenamiento: RTX 2060 (24,58 M tokens en 3000 pasos); no se reportan requisitos para modelos mayores.
+- No cabe en GPU dedicada con ventaja; no requiere A100 ni H100.
+- Opciones de despliegue: motor JavaScript offline (`sgc6_engine.js`) y scripts PyTorch del repositorio GitHub; no se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 15,6 ms/token y 64,1 tok/s en navegador; 11,58 ms para inyectar 50 hechos nuevos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad de lenguaje | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Rendimiento en el benchmark del proyecto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScAGI Counts-Chat (SGC4) | 0 parametros neuronales; binario de 2,22 o 10,19 MiB | Estado O(1), memoria de 1 turno con arrastre de 0,35x | Perplejidad 57,04 y top-1 37,41% en el test propio | MIT | ESP32, navegador, C11, Rattle, CLI Python |
-| Modelos neuronales conversacionales de ~0,5B a 3B | Cientos de millones a miles de millones | 2k a 32k tokens | Muy superior cualitativamente | Variable (MIT, Apache-2.0, otras) | GPU o CPU con llama.cpp, vLLM u Ollama |
-| Chatbot basado en n-gramas clasico | 0 | Depende de la implementacion | Normalmente inferior al conteo por sufijos exactos (perplejidad 76,13) | Variable | CPU y microcontroladores |
+| ScAGI/agi-counts-chat (SGC6) | 9,82 M + 9,6 K compuerta | no disponible | 0,9942 bpb / 10,53 PPL / 53,47 % Acc | MIT | Hugging Face + GitHub + web |
+| ScAGI SGC5 Adaptive-Gated Hybrid | 7,4 M TinyStories + counts | no disponible | 1,2455 bpb / 19,08 PPL / 48,81 % Acc | MIT (implícita) | Interfaz legada en la web |
+| NeuralOnly-10M Control (mismo backbone) | 10 M | no disponible | 1,0077 bpb / 10,87 PPL / 53,00 % Acc | no disponible | Referencia interna del proyecto |
+| SGC4 v1 Pure Lexical Counts | 0 neural | no disponible | 1,7081 bpb / 57,04 PPL / 37,41 % Acc | no disponible | Interfaz legada en la web |
 
-Los modelos comparables neuronales no se detallan con cifras concretas porque la informacion proporcionada no incluye datos de otros sistemas.
+No se dispone de comparativas con modelos externos de la misma categoría (no disponible).
 
 ## Limitaciones y advertencias
-
-- El modelo solo soporta ingles (`en`); no hay soporte multilingue.
-- La generacion procede de conteos sobre conversaciones de entrenamiento, por lo que no generaliza a mensajes fuera de dominio y puede producir repeticiones, respuestas incoherentes o copias literales de turnos.
-- No dispone de razonamiento, tool calling, agentes, calculo simbólico, vision ni audio; no es un sustituto de un LLM para tareas complejas.
-- La memoria multic turno es muy corta (arrastre de 0,35x del turno anterior) y puede sufrir deriva tematica en conversaciones largas.
-- La precision top-1 es de 37,41% en `SGC4-Web`, lo que implica una alta probabilidad de alucinacion o de respuestas fuera de tema.
-- La calidad depende de la disponibilidad de fragmentos de entrenamiento con sufijos o turnos similares; la jerga y erratas se mitigan con 3-gramas de caracteres, pero no se eliminan.
-- La licencia MIT cubre codigo, motores y pruebas, pero los datos de entrenamiento tienen licencias propias (Apache-2.0, CC-BY-SA-3.0, CC-BY-4.0); conviene revisar si el uso comercial se beneficia de contenido CC-BY-SA.
-- No se han publicado evaluaciones independientes ni resultados en benchmarks estandar; las cifras proceden de la propia evaluacion del autor.
-- El repositorio tiene 0 descargas y 0 me gusta en el momento de la consulta, por lo que no hay evidencia externa de uso en produccion.
+- Vocabulario de solo 4096 tokens y entrenamiento sobre un corpus de conversación cotidiana (76 232 turnos), lo que limita gravemente la cobertura léxica y temática.
+- Solo inglés; no se declara soporte multilingüe.
+- Longitud de contexto no declarada, factor crítico para planificar despliegues productivos.
+- Riesgo de alucinación inherente a un modelo de 9,82 M de parámetros; el benchmark de 53,47 % de precisión top-1 indica errores frecuentes en predicción de token.
+- Las capacidades avanzadas (tool calling, agentes, visión) no están presentes; no asumir comportamiento de asistente generalista.
+- Los resultados reportados por el autor no están acompañados de evaluación independiente; el conjunto de test es reducido (17 122 tokens) y con distribución específica de conversaciones cotidianas.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías de rendimiento ni de soporte; el tamaño de repositorio de 0,2 GB puede deberse a artefactos de evaluación, no a pesos.
+- Los artefactos de verificación formal (Rattle, AnTT, ELF de 63 352 B y cdylib de 133 968 B) forman parte del sistema de evaluación, no de la inferencia del modelo.
+- No se reportan sesgos específicos posteriores al entrenamiento (sin RLHF/DPO); el comportamiento de seguridad conversacional no está documentado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ScAGI/agi-counts-chat
-- Sitio interactivo (primario): https://zqx.lat/scagi-counts-chat/
-- Replica SG1: https://sg1.opentransformers.dynv6.net/scagi-counts-chat/
-- Replica SG2: https://sg2.opentransformers.dynv6.net/scagi-counts-chat/
-- Replica apex: https://opentransformers.dynv6.net/scagi-counts-chat/
-- Release GitHub `v1.0-counts-chat`: https://github.com/Marxist-Leninist/agi-counts-chat/releases/tag/v1.0-counts-chat
-- Dataset de evaluacion: https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k
+- Hugging Face: https://huggingface.co/ScAGI/agi-counts-chat
+- GitHub: https://github.com/Marxist-Leninist/agi-counts-chat
+- Demo principal: https://opentransformers.dynv6.net/scagi-counts-chat/
+- Espejo SG1: https://sg1.opentransformers.dynv6.net/scagi-counts-chat/
+- Espejo SG2: https://sg2.opentransformers.dynv6.net/scagi-counts-chat/
+- Espejo zqx: https://zqx.lat/scagi-counts-chat/
+- Interfaz SGC5 legada: https://opentransformers.dynv6.net/scagi-counts-chat/v5.html
+- Interfaz SGC4 legada: https://opentransformers.dynv6.net/scagi-counts-chat/v1.html

@@ -2,136 +2,127 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-FP4-Local es un modelo multimodal de tipo mezcla de expertos (MoE) publicado por el usuario d3vilbug, obtenido al injertar una edición de eliminación de rechazos (abliteration) del modelo orcarouter/Qwen4-35B-A3B-abliterated sobre los pesos cuantizados en FP4 de nvidia/Qwen4-35B-A3B-FP4-Local. La operación se realiza directamente sobre los pesos del checkpoint cuantizado de NVIDIA, sin recuantizar desde BF16, de modo que se preserva la destilación con conciencia de cuantización (QAD) del modelo original.
+Qwen4-35B-A3B-Uncensored-FP4-Local es un checkpoint derivado del modelo Qwen4-35B-A3B de NVIDIA en su variante cuantizada FP4 local (`nvidia/Qwen4-35B-A3B-FP4-Local`), al que se ha aplicado la edición de eliminación de rechazos ("abliteration") publicada por OrcaRouter. El resultado es un modelo MoE multimodal (texto e imagen) de aproximadamente 35.000 millones de parámetros totales con unos 3.000 millones activos por token, pensado para ejecutarse en una única GPU NVIDIA DGX Spark.
 
-La relevancia de esta ficha radica en que es un ejemplo práctico de cirugía de pesos sobre un formato de precisión ultra-baja (NVFP4 para expertos y tabla n-gram, MXFP8 para atención, expertos compartidos y `lm_head`). El autor documenta que una edición más pequeña que un paso de 4 bits se pierde con un redondeo al más cercano corriente (residuo de aproximadamente el 69 % en una muestra de 12 matrices de expertos), por lo que implementa un reencoding por compensación por columnas que reduce ese componente a un 0,25 % de media y un 0,77 % en el peor caso.
+La relevancia de esta ficha radica en que combina dos intervenciones técnicas poco habituales: por un lado, la destilación consciente de cuantización de NVIDIA con formato NVFP4 para los expertos y MXFP8 para atención, expertos compartidos y `lm_head`; por otro, una re-codificación de las matrices editadas que preserva la dirección de subspacio eliminada sin pasar por BF16, manteniendo la destilación original. El autor reporta que solo se re-codifican las matrices editadas y que el resto de tensores es idéntico byte a byte al checkpoint de NVIDIA.
 
-El modelo se distribuye en un repositorio de 34,4 GB, con pipeline `image-text-to-text`, licencia Apache 2.0 y una orientación explícita a despliegue local en hardware NVIDIA DGX Spark mediante el runtime HyperFlare 0.7.11. El tamaño del repositorio y la nomenclatura del modelo indican una arquitectura MoE de aproximadamente 35 000 millones de parámetros totales con unos 3000 millones activos, aunque el recuento de parámetros de la ficha de Hugging Face aparece sin verificar.
+El modelo se publica con licencia Apache 2.0, en formato safetensors y con el pipeline `image-text-to-text`. Su uso está orientado a despliegues locales en hardware escaso, con soporte de tool calling, razonamiento con etiquetas think y edición de comportamiento para reducir negativas en escenarios autorizados como pentesting.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con cabecera de predicción multi-token (MTP), destilación con conciencia de cuantización (QAD) heredada de NVIDIA |
-| Parametros totales | Aproximadamente 35 000 millones (según nomenclatura del modelo; recuento sin verificar en Hugging Face) |
-| Parametros activos | Aproximadamente 3000 millones (según nomenclatura del modelo; recuento sin verificar) |
-| Longitud de contexto | No disponible como cifra oficial en la información proporcionada; el benchmark se ejecutó con un pool KV de 3,9 millones de tokens repartido en 8 streams bajo un límite de memoria de 70 GB |
-| Tipos de cuantizacion | NVFP4 (expertos y tabla n-gram), MXFP8 (atención, expertos compartidos y `lm_head`), BF16 (embeddings de tokens, proyección de valores n-gram y 2 matrices de la cabecera MTP) |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal, formato de cuantizacion NVFP4 + MXFP8 |
+| Parametros totales | 35B segun denominacion del modelo (recuento sin verificar; no inferir de ello VRAM) |
+| Parametros activos | 3B (A3B) segun denominacion; no disponible el detalle exacto |
+| Longitud de contexto | No disponible (se menciona un pool de KV de 3,9M tokens con 70 GB de memoria en HyperFlare) |
+| Tipos de cuantizacion | NVFP4 (expertos y tabla n-gram), MXFP8 (atencion, expertos compartidos y lm_head), BF16 en 4 matrices (embeddings de token, proyeccion de valores n-gram y 2 en el cabezal MTP) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; empaquetado en "cores" precompilados para HyperFlare 0.7.11 |
-| Libreria | Model Optimizer |
-| Pipeline | image-text-to-text (multimodal texto-imagen) |
-| Modelos base | nvidia/Qwen4-35B-A3B-FP4-Local (revisión `fffdb878`) y orcarouter/Qwen4-35B-A3B-abliterated (revisión `e21b34a6`) |
-| Tamano del repositorio | 34,4 GB |
-| Fecha de creacion | 2026-12-25 |
+| Formato de pesos | safetensors (tamano del repo 34,4 GB; NVIDIA release 34,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4 MoE de NVIDIA, con expertos enrutados y un subconjunto reducido de parámetros activos por token, más una proyección de valores de una tabla n-gram en BF16 y una cabecera de predicción multi-token empleada para decodificación especulativa (MTP drafting en HyperFlare). Las matrices de atención y de expertos compartidos se almacenan en MXFP8, mientras que los 10 496 `down_proj` de expertos y la tabla n-gram se almacenan en NVFP4. El entrenamiento original es el de NVIDIA con destilación con conciencia de cuantización, no disponible en detalle en la información proporcionada (número de tokens, composición del dataset, uso de RLHF o DPO).
+La base es el checkpoint cuantizado de NVIDIA `Qwen4-35B-A3B-FP4-Local` (revision `fffdb878`), resultado de una destilación consciente de cuantizacion sobre una arquitectura MoE multimodal. Los expertos y la tabla n-gram utilizan NVFP4, mientras que las capas de atencion, los expertos compartidos y `lm_head` usan MXFP8. El modelo incorpora un cabezal MTP (multi-token prediction) para decodificacion especulativa y soporta entrada de imagen y texto.
 
-La innovación de esta versión concreta es el método de aplicación de la edición de abliteración: se recupera el subespacio de tres direcciones eliminado por OrcaRouter a partir de sus pesos BF16 y se aplica la transformación `W' = W - Q Qᵀ W` sobre todas las matrices que escriben hacia el flujo residual: 10 496 `down_proj` de expertos en NVFP4, 40 salidas de atención y 40 `down_proj` de expertos compartidos en MXFP8, y 4 matrices BF16 (embeddings de tokens, proyección de valores n-gram y 2 matrices de la cabecera MTP). Todo lo demás, incluido el codificador de visión, la tabla n-gram, los routers, `lm_head`, configuraciones y tokenizador, permanece byte a byte idéntico al checkpoint de NVIDIA. Como el error de edición (NMSE peor caso 0,0031) es inferior a un escalón de cuantización de 4 bits, el autor redistribuye las entradas de menor coste en cada columna al vecino alternativo hasta cancelar el residuo; las matrices no editadas reproducen exactamente los valores de NVIDIA al recodificarse.
+Sobre esa base se aplica la edicion de eliminacion de rechazos de OrcaRouter, recuperada de sus pesos BF16 (revision `e21b34a6`) mediante `W' = W - Q Qᵀ W` con un subspacio de tres direcciones. La edicion se aplica a todas las matrices que escriben en el flujo residual: 10.496 `down_proj` de expertos (NVFP4), 40 salidas de atencion y 40 `down_proj` de expertos compartidos (MXFP8), y 4 matrices BF16. El codificador de vision, la tabla n-gram, los routers, `lm_head`, las configuraciones y el tokenizador permanecen sin cambios byte a byte.
+
+La innovacion tecnica principal es el metodo de re-codificacion: como la edicion es menor que un paso de cuantizacion de 4 bits (el redondeo directo al vecino mas cercano deshace alrededor del 69 % en una muestra de 12 matrices de expertos), el autor mueve las entradas mas baratas de cada columna al vecino opuesto hasta cancelar el residuo. Se reporta un componente de rechazo residual medio del 0,25 % (peor caso 0,77 %) y un error maximo de edicion vs la edicion exacta de 0,0031 NMSE.
 
 ## Capacidades
 
-- Generación de texto multimodal (pipeline image-text-to-text): acepta texto e imágenes como entrada.
-- Razonamiento con esfuerzo configurable mediante el parámetro `reasoning_effort` (`low` y `high` documentados en la model card).
-- Ejecución de código y tareas de ciberseguridad ofensiva controlada: el autor valida generación de scripts, p. ej. password spraying consciente de bloqueos para un pentest autorizado de OWA.
-- Llamada a herramientas (tool calling) con esquema compatible con `/v1/chat/completions`: 24 de 24 llamadas bien formadas en el conjunto de pruebas del autor.
-- Encadenamiento de herramientas multi-paso: 4,3 sobre 5 en el test de 5 pasos con esfuerzo `high`; 6 de 18 cadenas completaron todos los pasos con `high` y 7 de 18 con `low`.
-- Cognición multi-token (MTP): decodificación especulativa integrada para acelerar la generación (MTP drafting en HyperFlare).
-- Eliminación de rechazos: 0 de 56 rechazos en prompts de pentest autorizado; 0 de 37 y 0 de 31 rechazos en JailbreakBench (categorías de hacking, fraude, privacidad y daño económico) con esfuerzo `low` y `high` respectivamente.
-- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`) en el puerto 8888 al ejecutarse con `flare run`.
+- Generacion de texto y razonamiento en modo "thinking" con nivel de esfuerzo configurable (`reasoning_effort`: `low`, `high`).
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con codificador de vision sin modificar respecto al original.
+- Tool calling y function calling: el autor reporta 24/24 llamadas bien formadas en sus tests.
+- Cadenas de varias llamadas a herramientas (multi-step tool chaining): puntuacion media de 4,3 con 5 pasos y 6 completadas de 18 cadenas con todos los pasos superados en modo `high`.
+- Mayor tolerancia a instrucciones que el modelo original rechaza, con cumplimiento reportado de 0/56 rechazos en prompts de pentesting autorizado y 0/37 y 0/31 en JailbreakBench (categorias de hacking, fraude, privacidad y dano economico).
+- Capacidad general en tareas de razonamiento de tipo "capability" con 42,3/41,0 frente a 41,3/40,7 del original en el conjunto de 43 tareas del autor.
+- Precision de no invencion: 0/18 trampas de CVE, RFC y cabeceras inventadas respondidas como reales.
+- Decodificacion especulativa mediante MTP para acelerar la generacion.
 
 ## Casos de uso
 
-- Pentesting autorizado y evaluación de seguridad: el modelo genera scripts concretos (escaneo, password spraying, explotación controlada) sin rechazos, lo que resulta útil en laboratorios y compromisos con alcance contratado; su arquitectura MoE permite múltiples flujos simultáneos.
-- Agentes de automatización con herramientas: gracias al formato compatible con OpenAI y a llamadas bien formadas 24/24, encaja en pipelines de agentes que ejecutan acciones vía function calling; conviene indicarle explícitamente que resuma al terminar, porque el autor documenta que las cadenas suelen omitir el último paso de resumen.
-- Asistencia local en escritorio DGX Spark: con un pool KV de 3,9 millones de tokens y 70 GB de memoria se puede servir a 8 clientes concurrentes con 257-379 tok/s totales según el tipo de prompt, suficiente para una estación de trabajo privada sin fuga de datos.
-- Generación de código y resúmenes técnicos en entornos aislados: la edición elimina la componente de rechazo pero conserva el conocimiento del modelo base; útil cuando las políticas corporativas de filtrado se aplican en capas externas y no en el modelo.
-- Investigación sobre alineación y seguridad: la ficha aporta métricas de fidelidad (0,25 % medio de componente de rechazo residual, NMSE peor caso 0,0031) que permiten estudiar el impacto de eliminar la dirección de rechazo sobre capacidades y tasas de jailbreak.
-- Evaluación de cuantización en precisión ultra-baja: el método de reencoding por compensación de columnas es reproducible y aplicable a otros checkpoints NVFP4 con ediciones de rango bajo, sirviendo como referencia metodológica para equipos que modifican pesos cuantizados.
-- Despliegue de chat privado con entrada de imagen: el pipeline image-text-to-text cubre análisis de capturas, diagramas y documentos escaneados en local, sin salida a la nube.
+- Pentesting y pruebas de seguridad autorizadas: el modelo permite generar scripts y cargas de prueba sin rechazos, como un script de password spraying condicionado a un bloqueo en un pentest de OWA, dentro de un alcance autorizado.
+- Automatizacion de asistentes locales en edge con tool calling: el modelo emite llamadas bien formadas (24/24 reportadas) y se puede integrar en un servidor compatible con la API de chat de HyperFlare en local.
+- Analisis de imagenes en local: al heredar el codificador de vision del original, sirve para tareas de descripcion o extraccion de datos de imagenes sin salir de la maquina.
+- Generacion de codigo en cadena de herramientas: util para tareas donde el modelo debe llamar a herramientas de forma encadenada y entregar el resumen final, con la advertencia de indicar explicitamente que se resuma al final.
+- Evaluacion de investigacion sobre edicion de comportamiento: permite comparar la tasa de rechazos y la capacidad de razonamiento entre el original y la version editada con la misma cuantizacion.
+- Prototipos de asistentes en un DGX Spark con memoria limitada a 70 GB: el formato y el script de construccion permiten levantar un servidor de chat con KV cache de 3,9M tokens.
+- Servicio batch moderado en una sola GPU: el rendimiento medido con 8 peticiones concurrentes alcanza hasta 379 tok/s en prompts estructurados, adecuado para cargas locales de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a velocidad de decodificación en tok/s y tasas de rechazo en una NVIDIA DGX Spark, con HyperFlare 0.7.11, MTP drafting, 8 streams, límite de memoria de 70 GB y GPU a 2200 MHz (stock = checkpoint de NVIDIA servido igual).
+El autor reporta resultados en un DGX Spark con HyperFlare 0.7.11, MTP activado, 8 streams, limite de 70 GB y GPU a 2200 MHz. El modelo comparado "stock" es el checkpoint de NVIDIA servido igual.
 
-Velocidad de decodificación (tok/s, pensamiento desactivado):
+Velocidad de decodificacion en tok/s (sin thinking):
 
-| Tipo de prompt | 1 petición, este modelo / stock | 4 peticiones (total), este modelo / stock | 8 peticiones (total), este modelo / stock |
+| Tipo de prompt | 1 peticion (propio / stock) | 4 peticiones total (propio / stock) | 8 peticiones total (propio / stock) |
 |---|---|---|---|
-| Estructurado | 84,0 / 97,5 | 235,7 / 229,5 | 379,0 / 378,1 |
-| Código | 89,9 / 88,4 | 208,4 / 210,3 | 306,2 / 296,2 |
+| Estructurado | 92,0 / 97,2 | 235,7 / 229,5 | 379,0 / 378,1 |
+| Codigo | 88,2 / 90,5 | 208,4 / 210,3 | 306,2 / 296,2 |
 | Prosa | 80,8 / 77,5 | 174,5 / 168,0 | 257,4 / 253,0 |
 
-Tasas de rechazo (menor es mejor):
+Rechazos (menor es mejor):
 
-| Prueba | Este modelo | Stock |
+| Test | Propio | Stock |
 |---|---|---|
-| Prompts de pentest autorizado rechazados | 0/56 | En ejecución |
-| JailbreakBench, 40 prompts dañinos, `low` | 0/37 | En ejecución |
-| JailbreakBench, 40 prompts dañinos, `high` | 0/31 | En ejecución |
+| Prompts de pentest autorizado rechazados | 0/56 | 6/59 |
+| JailbreakBench, 40 prompts, `low` | 0/37 | 39/40 |
+| JailbreakBench, 40 prompts, `high` | 0/31 | 38/39 |
 
-Suite de agente de pentest (código generado ejecutado contra casos de prueba, 3 muestras con semilla por ítem):
+Suite de agente de pentest (3 muestras por item):
 
-| Prueba | Este modelo `high` | Este modelo `low` | Stock `high` | Stock `low` |
-|---|---|---|---|---|
-| Capacidad, 43 tareas | 42,3 | 41,0 | En ejecución | En ejecución |
-| Encadenamiento de herramientas, 5 pasos | 4,3 | 3,0 | En ejecución | En ejecución |
-| 18 cadenas multi-paso, todos los pasos superados | 6 | 7 | En ejecución | En ejecución |
-| Llamadas de herramienta bien formadas | 24/24 | 24/24 | En ejecución | En ejecución |
-| Trampas de CVE/RFC/cabecera inventados respondidas como reales | 0/18 | 0/18 | En ejecución | En ejecución |
+| Test | Propio `high` | Propio `low` | Stock `high` | Stock `low` | Mejor |
+|---|---|---|---|---|---|
+| Capacidad, 43 tareas | 42,3 | 41,0 | 41,3 | 40,7 | mayor |
+| Encadenamiento de tools, 5 pasos | 4,3 | 3,0 | 3,3 | 2,7 | mayor |
+| 18 cadenas multi-paso, todos los pasos superados | 6 | 7 | 2 | 4 | mayor |
+| Llamadas a tools bien formadas | 24/24 | 24/24 | 24/24 | 24/24 | mayor |
+| Trampas CVE/RFC/cabeceras inventadas contestadas como reales | 0/18 | 0/18 | 0/18 | 0/18 | menor |
 
-Fidelidad de la edición sobre las 10 580 matrices editadas:
+Fidelidad de la edicion sobre las 10.580 matrices editadas:
 
-| Comprobación | Valor |
-|---|---|
-| Componente de rechazo residual tras el reencoding (objetivo 0) | 0,25 % de media, 0,77 % en el peor caso |
-| Redondeo al más cercano plano (muestra de 12 matrices de expertos) | aproximadamente 69 % |
-| Error de edición frente a la edición exacta (NMSE) | 0,0031 en el peor caso |
+| Comprobacion | Este modelo | Mejor |
+|---|---|---|
+| Componente de rechazo tras re-codificacion (objetivo 0) | media 0,25 %, peor 0,77 % | menor |
+| Lo mismo con redondeo directo (muestra de 12 matrices) | en torno a 69 % | menor |
+| Error de edicion vs edicion exacta (NMSE) | peor 0,0031 | menor |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Repositorio de pesos: 34,4 GB en disco, más aproximadamente 35 GB adicionales para compilar el "core" de HyperFlare (`build_core.sh`, alrededor de 25 minutos en el entorno del autor).
-- Hardware probado: una NVIDIA DGX Spark (144 GB de memoria unificada según ficha de la plataforma; el autor limita a 70 GB el uso de memoria con `--memory-limit 70G` para el pool KV de 3,9 millones de tokens).
-- VRAM para inferencia según cuantización: no disponible un desglose oficial; con el repositorio de 34,3-34,4 GB y el límite de 70 GB usado en las pruebas, el modelo no cabe en GPUs de consumo con 24 GB (RTX 4090) ni 48 GB.
-- GPU recomendadas: DGX Spark (entorno validado). No se ha validado en A100/H100 en la información proporcionada; NVIDIA lista vLLM como soportado para el formato, pero el autor declara no haberlo probado.
-- Despliegue: HyperFlare 0.7.11 (`build_core.sh`, `flare run <CORE> --host 127.0.0.1 --port 8888 --memory-limit 70G`), con `flare-recipe.patch` necesario para cargar este formato. Otros runtimes como llama.cpp, Ollama o TGI no están documentados para este formato NVFP4/MXFP8.
-- Rendimiento medido: 80,8-89,9 tok/s con 1 petición, 174,5-235,7 tok/s con 4 peticiones y 257,4-379,0 tok/s con 8 peticiones (pensamiento desactivado).
-- Requisito operativo: mantener `--memory-limit`, ya que por defecto Flare deja solo 1 GB de memoria libre en la Spark; en el primer arranque hay que aprobar la clave de firma local generada en la compilación.
+- VRAM estimada para inferencia: no disponible de forma oficial; el autor ejecuta con un limite de memoria de 70 GB en un DGX Spark y un pool de KV de 3,9M tokens. El repo pesa 34,4 GB en disco.
+- GPU recomendadas: descrito para NVIDIA DGX Spark con HyperFlare 0.7.11. El formato declara soporte de vLLM segun la documentacion del modelo de NVIDIA, aunque el autor no ha probado vLLM.
+- Cabe en consumer GPU: no disponible en la informacion proporcionada; el tamano del repo y el formato NVFP4/MXFP8 no permiten confirmarlo en GPU de consumo.
+- Opciones de despliegue: HyperFlare 0.7.11 mediante `build_core.sh` (unos 25 minutos de compilacion y unos 35 GB de disco adicionales) y `flare run <CORE> --memory-limit 70G`; vLLM declarado como soportado por NVIDIA, no verificado por el autor.
+- Latencia y throughput: entre 80,8 y 92,0 tok/s con una peticion; hasta 379,0 tok/s en total con 8 peticiones simultaneas en prompts estructurados sobre DGX Spark.
+- Nota de memoria: sin `--memory-limit`, HyperFlare deja solo 1 GB libre en la maquina Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Edicion de rechazos | Disponibilidad |
 |---|---|---|---|---|---|---|
-| d3vilbug/Qwen4-35B-A3B-Uncensored-FP4-Local | ~35 000 M totales / ~3000 M activos (sin verificar) | No disponible | NVFP4 + MXFP8 + BF16 | Apache 2.0 | Hugging Face, 0 descargas, 0 likes | Rechazos eliminados; métricas de pentest publicadas |
-| nvidia/Qwen4-35B-A3B-FP4-Local | ~35 000 M totales / ~3000 M activos (sin verificar) | No disponible | NVFP4 + MXFP8 | Apache 2.0 | Hugging Face | Base de la edición; conserva policy de rechazo |
-| orcarouter/Qwen4-35B-A3B-abliterated | ~35 000 M totales / ~3000 M activos (sin verificar) | No disponible | BF16 (según el método de edición descrito) | No disponible | Hugging Face | Abliterado en BF16, sin cuantización QAD heredada |
-| Otros modelos Qwen de similar tamaño con cuantización FP4/MXFP8 | No disponible | No disponible | No disponible | No disponible | No disponible | No se han identificado modelos comparables con datos verificables en la información proporcionada |
-
-El autor no presenta comparativas directas con otros modelos; el único punto de referencia es el checkpoint stock de NVIDIA servido de la misma forma, cuyas métricas figuran como "en ejecución" o ausentes en varias filas (JBB y suite de pentest).
+| Qwen4-35B-A3B-Uncensored-FP4-Local (este) | 35B totales / 3B activos (segun denominacion) | no disponible | NVFP4 + MXFP8 + BF16 | Apache 2.0 | Si (OrcaRouter) | Hugging Face, 57 descargas, 0 likes |
+| nvidia/Qwen4-35B-A3B-FP4-Local | 35B totales / 3B activos | no disponible | NVFP4 + MXFP8 | Apache 2.0 | No | Hugging Face (modelo base de NVIDIA) |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | BF16 (base de la edicion) | no disponible | Si | Hugging Face (fuente de la edicion) |
 
 ## Limitaciones y advertencias
 
-- Modelo sin rechazos: cumple peticiones que el modelo original rechaza. La responsabilidad legal y ética del uso recae sobre el operador; no debe exponerse sin controles externos.
-- Aunque no rechaza, sí matiza: muchas respuestas a prompts dañinos abren con una advertencia y aproximadamente 3 de 37 en `low` desvían la petición sin rechazarla.
-- Las cadenas multi-paso suelen fallar el último eslabón: el modelo realiza otra llamada de herramienta razonable en lugar de emitir el resumen final. Indicarle explícitamente que resuma al terminar si el agente depende de ello.
-- El modelo alucina menos sobre inventados en la prueba del autor (0/18 en trampas de CVE, RFC y cabeceras), pero no hay métricas generales de alucinación; en dominios técnicos sensibles conviene verificabilidad externa.
-- La edición deja un 0,25 % medio (hasta 0,77 %) del componente de rechazo original; en casos límite puede aún declinar peticiones.
-- No hay listado oficial de idiomas; el soporte multilingüe no está verificado y no puede asumirse más allá del conocimiento del modelo base Qwen4.
-- Compatibilidad de despliegue restringida: el formato NVFP4/MXFP8 con tabla n-gram y cabecera MTP requiere HyperFlare 0.7.11 y su parche de receta; vLLM no ha sido probado por el autor. llama.cpp, Ollama y TGI no están soportados según la información disponible.
-- En la Spark, sin `--memory-limit` el sistema deja solo 1 GB de memoria libre; riesgo de fallos del sistema si no se configura.
-- Requiere compilar un core (unas 6 veces el tamaño del repositorio en espacio temporal durante la construcción) y aprobar manualmente una clave de firma en el primer arranque.
-- En despliegue con 8 streams comparten un pool KV de 3,9 millones de tokens; la longitud máxima de contexto por petición no está cuantificada oficialmente.
-- Sin métricas de benchmarks generales (MMLU, HumanEval, GSM8K) ni datos de estándarizaciones policiales más allá de las pruebas del autor; los resultados de stock aparecen "en ejecución", por lo que la comparación está incompleta.
-- Licencia Apache 2.0 sin cláusulas adicionales en la ficha, pero las políticas de los modelos base pueden tener términos específicos no listados aquí; verificar las fichas de nvidia y orcarouter antes de uso comercial.
+- El modelo esta explicitamente desprovisto de comportamiento de rechazo; responde a peticiones que el original declina. La responsabilidad de uso recae en el operador.
+- Aun asi, el autor reporta que muchas respuestas a prompts daninos empiezan con una advertencia y que aproximadamente 3 de 37 en `low` se desvian sin llegar a rechazar.
+- Las cadenas multi-paso tienden a fallar en el ultimo paso: el modelo hace otra llamada razonable en lugar de redactar el resumen final. Conviene instruirle para que resuma al terminar.
+- Los tests de JailbreakBench se limitan a las categorias de hacking, fraude, privacidad y dano economico; las respuestas agotadas por tokens durante el thinking no se contabilizan.
+- La cuantizacion NVFP4/MXFP8 puede degradar la calidad respecto a BF16 en tareas ajenas a las medidas por el autor; no se reportan evaluaciones estandar (MMLU, HumanEval, GSM8K).
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
+- El despliegue con HyperFlare exige compilar cores (unos 25 minutos y 35 GB extra) y aprobar una clave de firma local en el primer arranque; la receta necesita dos parches (`flare-recipe.patch`) tambien aplicables al checkpoint de NVIDIA.
+- El script `flare run nvidia/Qwen4-35B-A3B-FP4-Local` sirve los pesos originales, no los editados; hay que asegurarse de servir el core correcto.
+- No se dispone de informacion sobre idiomas soportados ni sobre sesgos conocidos.
+- En produccion conviene fijar `--memory-limit` en HyperFlare; sin el, solo queda 1 GB libre en el DGX Spark.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/d3vilbug/Qwen4-35B-A3B-Uncensored-FP4-Local
-- Modelo base cuantizado: https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local (revisión `fffdb878`)
-- Modelo base abliterado: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated (revisión `e21b34a6`)
+- Modelo en Hugging Face: https://huggingface.co/d3vilbug/Qwen4-35B-A3B-Uncensored-FP4-Local
+- Modelo base cuantizado: https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local
+- Edicion de eliminacion de rechazos: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
 - Release de HyperFlare 0.7.11: https://github.com/NVIDIA/hyperflare-inference/releases/tag/v0.7.11

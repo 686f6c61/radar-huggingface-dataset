@@ -2,104 +2,99 @@
 
 ## Resumen
 
-SuperBolt EXL3-SC es una cuantizacion del modelo multimodal `google/gemma-4-31B-it` publicada por SuperBolt Labs el 24 de diciembre de 2026. Reduce el peso original en BF16 (57,18 GiB de VRAM) hasta un rango de 9,52 a 14,64 GiB segun la variante de bits por peso (2,50 a 4,00 bpw), manteniendo el pipeline image-text-to-text de Gemma 4 31B Instruct.
+Gemma 4 31B IT EXL3 es una cuantizacion de 4 bits del modelo multimodal `google/gemma-4-31B-it`, publicada por SuperBolt Labs el 24 de diciembre de 2026. No es un modelo entrenado desde cero, sino una distribucion optimizada de pesos en formato EXL3 (ExLlamaV3) que reduce la huella de VRAM de los 57,18 GiB en BF16 a 14,64 GiB en la rama principal, manteniendo una fidelidad de distribucion de salida elevada (KLD medio de 0,00652 nats y 98,24 % de coincidencia Top-1 frente a la referencia BF16).
 
-La cuantizacion emplea el formato EXL3 de ExLlamaV3 combinado con una asignacion convexa-optima por tensor guiada por sensibilidad KL (LDLQ-shaped per-tensor KL sensitivity, con las etapas `sc_trace`, `sc_measure --shaped` y `sc_optimize --alpha 2.0`), ademas de embeddings, `lm_head` y torre de vision en 6 bits. El resultado se distribuye en cuatro ramas (4,00 / 3,50 / 3,00 / 2,50 bpw) con verificacion KLD frente al BF16 de referencia (PPL 1,1817, ruido de suelo KLD 0,00019 y Top-1 99,70 %).
+El modelo resuelve el cuello de botella de memoria para servir un modelo de 31B con torre de vision en GPUs de consumo y profesionales de 16-32 GiB, sin pasar por GGUF: usa el runtime nativo de ExLlamaV3/TabbyAPI y dispone de plugins para vLLM y SGLang. La cuantizacion emplea asignacion de bits por tensor guiada por sensibilidad KL (flujo `sc_trace` → `sc_measure --shaped` → `sc_optimize --alpha 2.0`) y mantiene embeddings, `lm_head` y torre de vision en 6 bits.
 
-Su relevancia practica es inmediata: permite servir un Gemma 4 31B multimodal en GPUs de 16 y 24-32 GiB, con rendimiento medido en una RTX 5090 de 62,7 a 85,2 tok/s en decodificacion, mediante ExLlamaV3/TabbyAPI, o con extensiones de terceros para vLLM y SGLang. El repositorio figura con 0 descargas y 0 me gusta, tamano 0,0 GB y no publica idiomas explicitos.
+Es relevante ahora porque el repo ofrece cuatro ramas de precision escalonadas (4,00, 3,50, 3,00 y 2,50 bits por peso) con metricas de calidad y throughput medidos en RTX 5090, lo que permite elegir el punto de la frontera calidad/memoria segun el hardware disponible. La arquitectura base combina 10 capas de atencion global completa con 50 capas de atencion deslizante con ventana de 1024 tokens, y una longitud de contexto nativa de 256K tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | heredada de google/gemma-4-31B-it (familia Gemma 4, transformer multimodal; arquitectura interna no detallada en la model card) |
-| Parametros totales | 31B (segun el identificador del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base y los benchmarks de velocidad se miden a 4K y 32K tokens) |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3) con calibracion KL por tensor; ramas 4,00 bpw_sc (main), 3,50 bpw, 3,00 bpw y 2,50 bpw; embeddings, `lm_head` y torre de vision a 6 bits |
-| Idiomas soportados | no disponible en la model card (heredados de google/gemma-4-31B-it) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | EXL3 (formato propietario de ExLlamaV3; no es safetensors ni GGUF) |
+| Arquitectura | Transformer hibrida: 10 capas de atencion global completa + 50 capas de atencion deslizante (ventana w=1024); torre de vision incluida |
+| Parametros totales | Etiqueta del modelo: 31B; parametros de pesos completos reportados por metadatos del Hub: 8.626.521.580 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 256K tokens nativos (tope por peticion individual); capacidad agregada de KV en pool mayor con streams concurrentes |
+| Tipos de cuantizacion | EXL3 en cuatro ramas: 4.00bpw_sc (`main`), 3.50bpw, 3.00bpw, 2.50bpw; embeddings, `lm_head` y torre de vision en 6 bits; KV cache Q8_0 (42,50 KiB/tok), BF16 (80,00 KiB/tok) o Q4_0 (22,50 KiB/tok) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma Terms of Use (licencia `gemma`) |
+| Formato de pesos | Safetensors cuantizados EXL3, libreria `exllamav3`; tamano del repo 58,1 GB |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena un modelo desde cero: cuantiza `google/gemma-4-31B-it`. El modelo base es un Gemma 4 de 31B de parametros en version Instruct con capacidad multimodal image-text-to-text. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, por lo que esos datos se consideran no disponibles.
+El modelo base es `google/gemma-4-31B-it`, un modelo instruido multimodal de tipo image-text-to-text. La capa de atencion esta dividida en 60 capas: 10 con atencion global completa y 50 con atencion deslizante limitada a 1024 tokens, lo que reduce el coste de KV cache a 42,50 KiB/token con KV en Q8_0. La torre de vision se conserva intacta en precision de 6 bits en la cuantizacion, de modo que el pipeline de imagen a texto no depende de pesos bf16 sin cuantizar.
 
-La innovacion del release reside en el procedimiento de cuantizacion. SuperBolt Labs aplica asignacion convexa-optima de bits por tensor guiada por sensibilidad KL en tres pasos (`sc_trace`, `sc_measure --shaped` y `sc_optimize --alpha 2.0`), con traza LDLQ-shaped, y mantiene embeddings, `lm_head` y la torre de vision en 6 bits para preservar la calidad multimodal. El resultado se evalua contra la referencia BF16 (PPL 1,1817; suelo de ruido KLD 0,00019 y Top-1 99,70 %) y se publica como cuatro ramas de distinta tasa binaria entre 4,00 y 2,50 bpw, lo que permite intercambiar calidad por huella de memoria de forma granular.
+El trabajo de SuperBolt Labs no incluye reentrenamiento: es una cuantizacion calibrada por sensibilidad KL. El flujo usa `sc_trace`, `sc_measure --shaped` (sensibilidad KL por tensor con forma LDLQ) y `sc_optimize --alpha 2.0`, con verificacion mediante `qbench` del repositorio ExLlamaV3. La verificacion reporta, frente a la referencia BF16 (PPL 1,1817), un KLD medio de 0,00652 nats y 98,24 % de coincidencia Top-1 en la rama de 4,00 bpw. Datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto e inferencia instruccional sobre Gemma 4 31B Instruct (pipeline `image-text-to-text`).
-- Entrada multimodal de imagen y texto: la torre de vision se incluye cuantizada a 6 bits, de modo que la capacidad de imagen se mantiene en el cuantizado.
-- Razonamiento y generacion en varios turnos: hereda las capacidades del modelo base, aunque el repositorio no documenta cifras propias.
-- Etiquetas think: la model card no las menciona explicitamente para esta cuantizacion; el comportamiento de razonamiento prolongado corresponde al base Gemma 4 31B IT.
-- Soporte de tool calling y function calling: no documentado en el repositorio; depende del modelo base y del motor de servicio.
-- Uso en agentes y razonamiento multi-paso: no documentado de forma especifica en esta cuantizacion.
-- Capacidades multilingues: no disponibles explicitamente; heredadas del modelo base.
-- Compatibilidad de servicio: ExLlamaV3 y TabbyAPI de forma nativa; vLLM mediante `yeasah/vllm-exl3-plugin` (NVIDIA sm_80 o superior); SGLang mediante `sybil-solutions/trellis-serve` con `--quantization exl3`.
-- Soporte de cache KV en FP8 en los lanzadores de vLLM y SGLang (`--kv-cache-dtype fp8` y `fp8_e4m3`), orientado a reducir memoria en contextos largos.
+- Generacion de texto conversacional e instrucciones en modo IT.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`): descripcion de imagenes, respuesta visual a preguntas y conversacion sobre contenido grafico.
+- Razonamiento de contexto largo: 256K tokens nativos por peticion, ampliables en capacidad agregada con KV en pool.
+- Codigo y matematicas: capacidades heredadas del modelo base Gemma 4 31B IT; no se publican cifras especificas en la informacion disponible.
+- Multilingue: no disponible en la informacion proporcionada.
+- Tool calling y uso en agentes: no documentado en la informacion disponible.
+- Servido con decodificacion de alta velocidad mediante EXL3 en ExLlamaV3/TabbyAPI, vLLM y SGLang.
 
 ## Casos de uso
 
-- Asistente multimodal en GPU consumer de 16 GiB: la rama 3,50 bpw ocupa 12,93 GiB de pesos; con la cache KV en FP8 y una ventana moderada puede servir un VLM de 31B en RTX 4080/4090 o RTX 5080, resolviendo preguntas sobre capturas, fotos de producto o documentos escaneados.
-- Despliegue en servidor de 24 o 32 GiB por instancia: la rama `main` (4,00 bpw_sc, 14,64 GiB) es la opcion de mayor fidelidad (KLD 0,00652, Top-1 98,24 %) y encaja en una RTX 4090, L4 o A10G con margen para cache KV a 32K.
-- Analisis documental con imagenes y contexto largo: combinando la capacidad image-text-to-text con el rendimiento medido a 32K tokens (62,7 a 74,6 tok/s segun rama en RTX 5090) permite procesar PDFs escaneados, facturas o informes multi-pagina en una sola peticion.
-- Inferencia local en estaciones de trabajo sin HBM de datacenter: ExLlamaV3 y TabbyAPI ofrecen un servidor compatible con OpenAI; los lanzadores de SuperBolt Labs (`superbolt-labs/recipes`) simplifican arrancar la rama adecuada a la memoria disponible.
-- Sustitucion de BF16 en entornos con VRAM restringida: el BF16 original exige 57,18 GiB, mientras que la rama 2,50 bpw baja a 9,52 GiB (minimo 12 GiB de GPU), lo que posibilita probar el 31B en tarjetas de gama media a cambio de KLD 0,06827 y Top-1 94,45 %.
-- Servicio de alto throughput con SGLang o vLLM: los lanzadores con plugin EXL3 permiten batching continuo y cache KV FP8 en sm_80+, util para cargas tipo descripcion automatica de imagenes o moderacion visual con latencias controladas.
-- Evaluacion comparativa de politicas de cuantizacion: la matriz publicada (PPL, KLD medio en nats, Top-1 % y tok/s en RTX 5090 a 4K y 32K) sirve como punto de partida reproducible para decidir entre 4,00 y 2,50 bpw segun el presupuesto de memoria y calidad.
+- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de producto junto al texto de la consulta y mantener conversaciones multi-turno con hasta 256K tokens de contexto nativo, lo que permite arrastrar historial e imagenes previas sin truncar.
+- Analisis de documentos con imagenes: extraccion y resumen de informacion de facturas, formularios o graficos escaneados combinando la torre de vision en 6 bits con generacion de texto en la misma sesion.
+- Asistente de codigo sobre repositorios: con contexto nativo de 256K tokens, el modelo puede cargar varios ficheros y responder sobre ellos; la rama 4.00bpw mantiene un KLD de 0,00652 nats frente a BF16, lo que reduce el riesgo de degradar el codigo generado por la cuantizacion.
+- Despliegue en servidor con vLLM o SGLang: usando `vllm serve` con KV cache en fp8 o `sglang.launch_server --quantization exl3`, el modelo entra en un plano de 16-32 GiB y se integra en una API compatible con OpenAI para backends de aplicacion.
+- Inferencia local en estacion de trabajo con GPU de consumo: la rama 3.50bpw (12,93 GiB) o 3.00bpw (11,23 GiB) cabe en GPUs de 16 GiB, con hasta 215K/256K tokens de capacidad KV en Q8_0, adecuada para prototipos y evaluaciones de investigacion.
+- Evaluacion comparativa de cuantizaciones: las cuatro ramas con KLD, PPL y coincidencia Top-1 permiten medir el impacto de la cuantizacion sobre una tarea concreta antes de fijar la rama de produccion.
+- Procesamiento batch de imagenes en RTX 5090: con 69,4 tok/s a 4K y 62,7 tok/s a 32K en la rama 4.00bpw, el modelo sirve tareas de captioning o clasificacion visual de forma continua en una unica GPU.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, todos frente a la referencia BF16 (57,18 GiB de VRAM, PPL 1,1817, suelo de ruido KLD 0,00019 y Top-1 99,70 %):
+Metricas de fidelidad y velocidad publicadas por SuperBolt Labs. Referencia BF16: 57,18 GiB de VRAM, PPL 1,1817, suelo de ruido KLD 0,00019 / Top-1 99,70 %.
 
-| Rama | VRAM de pesos | PPL | KLD medio (nats) | Top-1 % de coincidencia | Decodificacion en RTX 5090 (4K / 32K) | GPU minima |
-|---|---:|---:|---:|---:|---:|---|
-| `main` (4,00bpw_sc) | 14,64 GiB | 1,1890 | 0,00652 | 98,24 % | 69,4 / 62,7 tok/s | 24-32 GiB |
-| `3.50bpw` | 12,93 GiB | 1,1959 | 0,01224 | 97,74 % | 72,9 / 64,9 tok/s | 16 GiB |
-| `3.00bpw` | 11,23 GiB | 1,2143 | 0,02592 | 96,65 % | 78,0 / 69,0 tok/s | 16 GiB |
-| `2.50bpw` | 9,52 GiB | 1,2657 | 0,06827 | 94,45 % | 85,2 / 74,6 tok/s | 12 GiB |
+| Rama | VRAM de pesos | PPL | KLD medio (nats) | Coincidencia Top-1 | Decode RTX 5090 (4K / 32K) | KV disponible (3090 / 5090, Q8) | GPU minima |
+|---|---:|---:|---:|---:|---|---|---|
+| `main` (4.00bpw_sc) | 14,64 GiB | 1,1890 | 0,00652 | 98,24 % | 69,4 / 62,7 tok/s | 7,9G (174K) / 15,9G (367K) | 24-32 GiB |
+| `3.50bpw` | 12,93 GiB | 1,1959 | 0,01224 | 97,74 % | 72,9 / 64,9 tok/s | 9,6G (215K) / 17,6G (408K) | 16 GiB |
+| `3.00bpw` | 11,23 GiB | 1,2143 | 0,02592 | 96,65 % | 78,0 / 69,0 tok/s | 11,3G (256K) / 19,3G (449K) | 16 GiB |
+| `2.50bpw` | 9,52 GiB | 1,2657 | 0,06827 | 94,45 % | 85,2 / 74,6 tok/s | 13,0G (297K) / 21,0G (490K) | 12 GiB |
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible; las unicas metricas son las de fidelidad de cuantizacion (PPL, KLD, Top-1) y throughput de decodificacion en RTX 5090.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 9,52 GiB (2,50 bpw), 11,23 GiB (3,00 bpw), 12,93 GiB (3,50 bpw) y 14,64 GiB (main, 4,00 bpw_sc). La referencia BF16 del modelo base requiere 57,18 GiB.
-- GPU minima indicada por el autor: 12 GiB para 2,50 bpw, 16 GiB para 3,00 y 3,50 bpw, y 24-32 GiB para la rama `main`.
-- En consumer: cabe en RTX 3090/4090 (24 GiB) con la rama `main` y espacio para cache KV, y en GPU de 16 GiB con las ramas 3,50 y 3,00 bpw; la rama 2,50 bpw apunta a equipos de 12 GiB.
-- En datacenter: funciona en cualquier NVIDIA sm_80 o superior cuando se sirve con el plugin de vLLM para EXL3; el motor nativo es ExLlamaV3.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI (nativo), vLLM con `yeasah/vllm-exl3-plugin`, SGLang con `sybil-solutions/trellis-serve` (`--quantization exl3`) y descarga con `hf download` indicando `--revision main`, `3.50bpw`, `3.00bpw` o `2.50bpw`.
-- Rendimiento medido en RTX 5090: entre 62,7 tok/s (rama `main` a 32K) y 85,2 tok/s (rama 2,50 bpw a 4K). La longitud de contexto de 32K degrada entre un 9 % y un 13 % respecto a 4K segun la rama.
-- Cache KV en FP8 disponible en los lanzadores de vLLM y SGLang, lo que reduce la memoria adicional asociada a contextos largos.
+- VRAM de pesos: 9,52 GiB (2.50bpw), 11,23 GiB (3.00bpw), 12,93 GiB (3.50bpw) y 14,64 GiB (4.00bpw). A esa cifra hay que sumar la KV cache: 42,50 KiB/token con KV Q8_0, 80,00 KiB/token en BF16 y 22,50 KiB/token en Q4_0.
+- GPU recomendadas para la rama `main` (4.00bpw): 24-32 GiB de VRAM, es decir, RTX 3090, RTX 4090, RTX 5090, RTX A6000, A100 40/80 GB o H100.
+- Cabe en GPU de consumo: las ramas 2.50bpw, 3.00bpw y 3.50bpw estan marcadas para tarjetas de 12 o 16 GiB; la rama 4.00bpw requiere 24-32 GiB. La model card reporta ademas capacidad KV Q8 disponible en RTX 3090 y RTX 5090.
+- Opciones de despliegue: ExLlamaV3 y TabbyAPI (nativo); vLLM mediante `yeasah/vllm-exl3-plugin` (NVIDIA sm_80+); SGLang mediante `sybil-solutions/trellis-serve` (paquete `sglang-exl3`). No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Throughput medido en RTX 5090: de 62,7 a 74,6 tok/s a 32K y de 69,4 a 85,2 tok/s a 4K, segun la rama (la rama de menor bitrate es la mas rapida).
+- Ajuste de KV cache: los ejemplos oficiales recomiendan `--kv-cache-dtype fp8` en vLLM y `fp8_e4m3` en SGLang.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Peso/VRAM de pesos | Contexto | Calidad publicada | Licencia |
-|---|---|---|---:|---|---|---|
-| superbolt-labs/gemma-4-31B-it-EXL3 (este) | Cuantizacion EXL3 de Gemma 4 31B IT | 31B | 9,52-14,64 GiB | no disponible (medido a 4K y 32K) | KLD 0,00652-0,06827; Top-1 94,45-98,24 % sobre BF16 | Gemma Terms of Use |
-| google/gemma-4-31B-it (base) | Modelo original BF16 | 31B | 57,18 GiB | no disponible | Referencia: PPL 1,1817, ruido KLD 0,00019, Top-1 99,70 % | Gemma Terms of Use |
-| Otras cuantizaciones de Gemma 4 31B en EXL3 (GGUF, AWQ, GPTQ) | Cuantizaciones alternativas | 31B | no disponible | no disponible | no disponible | segun el publicador (Gemma Terms of Use si derivan del base) |
-| Modelos multimodales de 30B en formato similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| superbolt-labs/gemma-4-31B-it-EXL3 | 31B (etiqueta); 8.626.521.580 en metadatos de pesos | 256K nativos | EXL3 4.00/3.50/3.00/2.50 bpw + 6-bit en embeddings, `lm_head` y vision | Gemma Terms of Use | Hugging Face, 42 descargas, 0 likes (28-12-2026) |
+| google/gemma-4-31B-it | 31B | No disponible | BF16 (referencia de 57,18 GiB) | Gemma Terms of Use | Hugging Face (modelo base) |
 
-La comparativa directa es frente al modelo base BF16: la rama `main` conserva un 98,24 % de coincidencia Top-1 y un KLD de 0,00652 a cambio de reducir el peso de 57,18 GiB a 14,64 GiB, es decir, aproximadamente un 74 % menos de memoria. No hay datos publicados de cuantizaciones GGUF u otras alternativas para una comparativa numerica fiable.
+No se dispone de modelos comparables adicionales (mismo tamano o misma tarea) descritos en la informacion proporcionada; los datos de KLD, PPL y rendimiento de la tabla anterior corresponden exclusivamente a la referencia BF16 del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Fidelidad de cuantizacion: incluso la rama `main` (4,00 bpw_sc) introduce un KLD medio de 0,00652 nats y un 1,76 % de perdida de coincidencia Top-1 respecto a BF16; la rama 2,50 bpw sube a KLD 0,06827 y Top-1 94,45 %, por lo que no es recomendable para tareas de alta precision.
-- Formato no estandar: los pesos estan en EXL3, exclusivo de ExLlamaV3. No hay conversion documentada a GGUF, safetensors ni compatibilidad con llama.cpp u Ollama.
-- Requisitos de software: los caminos de vLLM y SGLang dependen de plugins de terceros (`yeasah/vllm-exl3-plugin` y `sybil-solutions/trellis-serve`) no oficiales, con soporte limitado a NVIDIA sm_80 o superior; no hay soporte documentado para AMD, Apple Silicon ni CPU.
-- Licencia: sujeta a los Gemma Terms of Use, que imponen obligaciones de uso y notificacion al distribuir derivados; revisar antes de un despliegue comercial.
-- Idiomas y contexto: la model card no declara lista de idiomas ni longitud de contexto maxima para esta cuantizacion; hay que verificar la ficha del base `google/gemma-4-31B-it` antes de usarla para requisitos de ventana.
-- Sesgos y alucinacion: no se documentan evaluaciones de sesgo, toxicidad ni tasas de alucinacion en la model card; al proceder de un modelo de lenguaje de 31B, siguen presentes los riesgos habituales y se acentuan al bajar a 2,50 bpw.
-- Repositorio con tamano declarado de 0,0 GB y 0 descargas en la fecha de la ficha: comprobar la integridad de los archivos de las cuatro ramas antes de integrarlo en pipelines.
-- No hay benchmarks de tarea (MMLU, HumanEval, GSM8K) especificos para este modelo ni resultados de evaluacion multimodal: solo se documenta la fidelidad frente al BF16.
-- Rendimiento dependiente del hardware: las cifras de decodificacion son de una RTX 5090 con cache KV FP8; con GPU anteriores, precision de cache distinta o contextos mayores, el throughput puede caer de forma apreciable.
+- La cuantizacion introduce degradacion medible: el KLD pasa de 0,00652 nats (4.00bpw) a 0,06827 nats (2.50bpw) y la coincidencia Top-1 baja de 98,24 % a 94,45 %. En tareas sensibles (codigo, matematicas, extraccion precisa) la rama de 2,50bpw puede acumular errores.
+- La etiqueta de parametros del modelo (31B) no coincide con el recuento de parametros de pesos reportado por el Hub (8.626.521.580); verifique el conteo real antes de dimensionar hardware o costes.
+- Licencia Gemma Terms of Use: se aplican restricciones de uso comercial y una licencia de uso prohibido, no es una licencia Apache o MIT. La model card indica expresamente que Gemma se rige por esos terminos.
+- Riesgo de alucinacion: no se publican evaluaciones de hallucination; las metricas disponibles son de fidelidad de distribucion (KLD/Top-1), no de veracidad.
+- Cobertura de idiomas no disponible: la model card no lista idiomas, por lo que el rendimiento en castellano no esta verificado de forma independiente.
+- Contexto nativo limitado a 256K tokens por peticion; el resto de la capacidad de KV indicada en la tabla corresponde a un pool agregado entre streams concurrentes, no a una ventana mayor.
+- Dependencia de runtimes especificos: EXL3 solo es compatible con ExLlamaV3/TabbyAPI y con plugins de terceros para vLLM (sm_80+) y SGLang. No hay soporte documentado para llama.cpp, Ollama o TGI.
+- Repositorio con muy poca adopcion (42 descargas, 0 likes) y publicado hace pocos dias; no hay verificacion de terceros de los datos de calidad y velocidad.
+- La cuantizacion preserva la torre de vision en 6 bits, pero no se documenta la calidad de la salida multimodal tras la cuantizacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/superbolt-labs/gemma-4-31B-it-EXL3
+- Modelo en Hugging Face: https://huggingface.co/superbolt-labs/gemma-4-31B-it-EXL3
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Coleccion SuperBolt Labs Gemma 4 31B IT: https://huggingface.co/collections/superbolt-labs/gemma-4-31b-it-6b2d564f8a4670da58a72683
-- Recetas y lanzadores de despliegue: https://github.com/superbolt-labs/recipes/tree/main/models/google/gemma-4-31b-it
-- ExLlamaV3 (formato EXL3 y utilidades de optimizacion): https://github.com/turboderp-org/exllamav3
-- Perfil de SuperBolt Labs: https://huggingface.co/superbolt-labs
+- Coleccion SuperBolt Labs gemma-4-31B-it: https://huggingface.co/collections/superbolt-labs/gemma-4-31b-it-6b2d564f8a4670da58a72683
+- Recetas y lanzadores: https://github.com/superbolt-labs/recipes/tree/main/models/google/gemma-4-31b-it
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Imagen de panorama de la version (README, assets): https://huggingface.co/superbolt-labs/gemma-4-31B-it-EXL3/resolve/main/assets/overview_light.png

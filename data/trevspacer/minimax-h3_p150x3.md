@@ -1,111 +1,83 @@
 # TrevSpacer/minimax-h3_p150x3
 
 ## Resumen
+`TrevSpacer/minimax-h3_p150x3` es un repositorio de Hugging Face que distribuye una implementación especializada de MiniMax H3 para su ejecución sobre tarjetas Tenstorrent Blackhole P150. El modelo base es MiniMax H3, un DiT de 20,11 B de parámetros con capacidades conjuntas de vídeo y audio, y este proyecto lo adapta a topologías de 2 o 4 aceleradores P150 mediante tensor parallelism. Su relevancia actual reside en que permite ejecutar un modelo audio-vídeo de gran tamaño sin depender de GPUs NVIDIA, sobre `ttnn==0.81.1` y `tt-metal v0.81.1` sin reconstruir wheels ni modificar `tt_dit`.
 
-TrevSpacer/minimax-h3_p150x3 es un bundle de runtime para hardware Tenstorrent Blackhole P150 que ejecuta de forma multi-tarjeta la familia MiniMax H3, un modelo de difusion audio-video e imagen de 20.11B de parametros. El autor (TrevSpacer) lo publica como adaptacion de los pesos oficiales de MiniMaxAI/MiniMax-H3 y Comfy-Org/MiniMax-H3, sin redistribuir los pesos originales. El repositorio proporciona configuracion, scripts y un servidor compatible con ComfyUI para generar video (text-to-video, image-to-video) e imagenes (text-to-image) sobre aceleradores Tenstorrent.
+La model card documenta un motor unificado de 11 modelos con soporte para `t2va`, `fl2va` y `ref2va` multi-referencia, genera vídeo sincronizado a 24 fps con audio estéreo a 32 kHz y expone integraciones con ComfyUI mediante nodos propios y una API HTTP local. Según el autor, la versión `v3.21.0` añade kernels fusionados en L1, un VAE de imagen de 24 capas con 54,02 dB, planificación multi-tenant y una cola persistente en SQLite.
 
-El paquete es relevante porque demuestra la ejecucion de un modelo de difusion grande fuera del ecosistema CUDA, con soporte para 2, 3 y 4 tarjetas Blackhole P150 en configuraciones tensor-parallel (TP=2 y TP=4). Incluye optimizaciones como atencion dispersa (sparse-attention) y decodificacion especulativa (con el stack EAGLE-2 MTP de 9B), ademas de modos de residencia en memoria para minimizar el intercambio host-dispositivo.
+El repositorio de Hugging Face figura con 0,0 GB de tamaño, 0 descargas y 0 likes en la fecha de consulta, por lo que se trata de un artefacto de catálogo o puntero al proyecto de GitHub más que de un paquete de pesos autónomo.
 
-La licencia declarada es Apache 2.0 y el pipeline principal es text-to-image segun los metadatos de Hugging Face.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion audio-video e imagen (familia MiniMax H3, 20.11B) |
-| Parametros totales | 20.11B (en el modelo base MiniMax H3) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfp8 (perfil `bfp8_sparse`); BF16 de referencia en los checks |
+| Arquitectura | DiT (Diffusion Transformer) audio-vídeo; motor unificado de 11 modelos con tensor parallelism TP=2 o TP=4 |
+| Parámetros totales | 20,11 B (según el título de la model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (se menciona retención de prefijo KV de Qwen3-VL de hasta 16.384 tokens) |
+| Tipos de cuantización | BF16, FP32; variantes `pristine`, `pristine_hifi4`, `pristine_bf16`, `pristine_bf16_hifi4` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoints referenciados, no redistribuidos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (el repo de Hugging Face figura vacío, 0,0 GB) |
 
 ## Arquitectura y entrenamiento
+MiniMax H3 se estructura como un Diffusion Transformer (DiT) para generación conjunta de audio y vídeo, con 20,11 B de parámetros según el título del proyecto. La implementación de TrevSpacer lo despliega sobre Tenstorrent Blackhole P150 en configuraciones `MeshShape(1, 4)` con `TP=4` o `MeshShape(1, 2)` con `TP=2`, con la opción de una tercera tarjeta residente para Qwen3-VL-32B, que actúa como codificador de prompts y referencias visuales. El stack se apoya en `ttnn==0.81.1` y `tt-metal v0.81.1` sin parches aguas arriba en `tt_dit`.
 
-El modelo base MiniMax H3 es un modelo de difusion dedicado a generacion conjunta de audio y video, junto con su variante MiniMax-H3-Image orientada a generacion de imagen con hasta 16 referencias y resoluciones de 4 a 16 MP. El bundle de TrevSpacer no entrena ni reentrena el modelo: actua como runtime que lo ejecuta sobre Tenstorrent Blackhole P150 usando ttnn 0.81.1 y tt-metal 0.81.1, con topologias mesh de TP=2 y TP=4. Las innovaciones tecnicas descritas incluyen atencion dispersa, bloques de denoising con `fl2va` (frame + image-to-video/audio) y `ref2va` (multi-referencia), decodificacion especulativa con el stack EAGLE-2 MTP de 9B, y un VAE de video separado (`minimax_h3_video_vae_fp16.safetensors`) frente al checkpoint DiT (`minimax_h3_fl2va_pruned_bf16.safetensors`). El autor reporta estudios de memoria con modo A (todo residente) y modo B (`--dit-ram-swap`) para liberar memoria por tarjeta a costa de recarga DMA.
+Las optimizaciones técnicas documentadas incluyen kernels fusionados con fijado de tiles en L1 (`FUSED_PIN_DB_TILES_BF16_DEST_REUSE = 152`, con un límite de 1.541.248 B), blockings de matmul TP=4 verificados en silicio con `max_diff=0.000000` (`QKV=(8,8,8,4,1)`, `OUT=(8,6,8,2,2)`, `FC1/FC2=(8,8,8,1,4)`, con una reducción de 47,3 ms por evaluación), y un VAE de imagen de 24 capas que alcanza 54,02 dB con 0 B de DRAM额外. También se describe la retención del prefijo KV de Qwen3-VL hasta 16.384 tokens, que reduce el tiempo de prompt en edición de imagen con 16 referencias a 4 MP de 3,84–4,47 s a 0,134–0,137 s (28,6–32,5×). No se detallan en la información disponible los datos de entrenamiento del modelo base ni si se aplicaron fases de RLHF o DPO en MiniMax H3.
 
 ## Capacidades
-
-- Generacion de video texto-a-video (text-to-video) y audio-video.
-- Generacion de video a partir de imagen (image-to-video).
-- Generacion de video guiada por referencias multiples (`ref2va`) con hasta 16 referencias, incluidos playblasts de Blender 3D.
-- Generacion de imagen texto-a-imagen (`MiniMax-H3-Image`) en resoluciones de 4 a 16 MP.
-- Co-residencia con el stack FLUX 3 y un modelo 9B EAGLE-2 MTP PUP para decodificacion especulativa.
-- Soporte de atencion dispersa y configuracion tensor-parallel (TP=2, TP=4).
-- Integracion con ComfyUI mediante el nodo `TTMiniMaxH3ImageGenerate` y plantillas de flujo `01..08`.
-- Generacion con VAE de video separado y re-mux audio-video (`stream-remux-av`).
+- Generación de vídeo a 24 fps con audio estéreo sincronizado a 32 kHz.
+- Generación de imagen, con presets como `2048×1120`, y salida en PNG, WebP (9,88× más pequeño) o JPEG (7,80× más pequeño).
+- Texto a vídeo con audio (`t2va`), frame/imagen a vídeo con audio (`fl2va`) y generación multi-referencia (`ref2va`).
+- Edición de imagen con hasta 16 referencias a 4 MP y 4K (16 MP).
+- Integración con ComfyUI mediante nodos propios (`TTMiniMaxH3CinemaSampler`, `TTMiniMaxH3ImageGenerate`, `TTMiniMaxH3ExtractFrame`, `TTMiniMaxH3StackSwitch`).
+- Condicionamiento mediante Qwen3-VL-32B para interpretación de prompts y referencias visuales.
+- Planificación multi-tenant con alternancia justa, intercalado Rush 3:1 y archivo persistente WAL en SQLite.
+- Cambio de stack entre `h3image` y `flux3` con control de inactividad, bloqueo del operador y cooldown antirrebote.
 
 ## Casos de uso
-
-- Prototipado de video corto con text-to-video sobre hardware Tenstorrent: usar el modo `fl2va 141f` (42.93 s en caliente en 4 tarjetas P150) para generar clips de ~141 fotogramas en entornos donde no hay GPU CUDA disponibles.
-- Generacion de video con imagen de referencia: emplear `image-to-video` para animar fotos o keyframes con movimiento de camara controlado y audio sincronizado.
-- Produccion de assets a partir de referencias multiples: usar `ref2va` con 4 referencias y 39 fotogramas de Blender (133.2 s frio / 119.9 s cacheado en 2-3 P150) para escenas con personajes o productos consistentes.
-- Generacion de imagen a alta resolucion: usar `MiniMax-H3-Image` con 1 referencia a 4K (~9.4 s) o 16 referencias a 4K (~28.2 s) para material grafico de alta fidelidad desde prompts descriptivos.
-- Flujos de ComfyUI en estudio de generacion: aprovechar las plantillas `05..08` para conectar el runtime con la interfaz de nodos y automatizar pipelines de video/imagen.
-- Creacion de playblasts de animacion 3D: pasar escenas de Blender por `ref2va` para obtener renders estilizados de cobertura con coherencia temporal.
-- Experimentacion con FLUX 3 y decodificacion especulativa: desplegar el stack opcional con `scripts/h3-stack.sh` para comparar latencias (FLUX 3 2K `ultra` en ~2.1 s; 9B PUP a ~4 ms/token) en la misma infraestructura.
+- Generación de clips publicitarios con audio sincronizado: el modelo produce vídeo a 24 fps junto con audio estéreo de 32 kHz en una sola pasada, lo que evita la alineación posterior de pistas y reduce el pipeline a una única inferencia.
+- Edición de imagen con múltiples referencias: con soporte `ref2va` y hasta 16 referencias a 4 MP, encaja en flujos de sustitución de producto o composición de escenas donde se necesita coherencia entre varias imágenes de entrada.
+- Prototipado de vídeo en Blender: la model card menciona `3D Blender playblasts`, de modo que se pueden generar previsualizaciones con audio antes del render final.
+- Producción en ComfyUI: los nodos nativos permiten encadenar sampler, extracción de fotogramas y generación de imagen dentro de un grafo existente, sin salir de la interfaz.
+- Servicio multi-usuario en infraestructura Tenstorrent: el `h3_queue_scheduler.py` y la cola SQLite con WAL permiten atender varias peticiones concurrentes con alternancia justa y registro persistente.
+- Despliegue en entornos sin NVIDIA: al ejecutarse sobre Blackhole P150 con `ttnn` y `tt-metal`, ofrece una alternativa en hardware Tenstorrent para equipos que no pueden depender de CUDA.
+- Evaluación de calidad automatizada: el script `h3_golden_compare.py --h3-family-gate` y las comprobaciones de `hw_safety` (velocidad de enlace PCIe, AER, ventiladores) permiten validar despliegues antes de pasar a producción.
 
 ## Benchmarks y rendimiento
-
-| Escenario | Configuracion | Tiempo | Notas |
-|---|---|---|---|
-| MiniMax-H3-Video `fl2va 141f` | 4x P150, TP=4 | 42.93 s (caliente) / 43.41 s E2E | 10.27x vs BF16 gold (440.9 s) |
-| MiniMax-H3-Video `fl2va 243f` | 4x P150, TP=4 | 161.37 s | - |
-| `ref2va` B1 | 4x P150, TP=4 | 60.26 s caliente / 106.60 s frio | -20.64 s vs v3.5.0 |
-| `ref2va` B2 (9p+3v+3a) | 4x P150, TP=4 | 95.65 s caliente / 136.92 s frio | -20.72 s caliente vs v3.5.0 |
-| MiniMax-H3-Image 2.3 MP | 4x P150, TP=4 | 1.191 s | - |
-| MiniMax-H3-Image 4 MP | 4x P150, TP=4 | 1.815 s | - |
-| MiniMax-H3-Image 16 MP (4096x4096) | 4x P150, TP=4 | 7.656 s | - |
-| MiniMax-H3-Image 1-Ref 4K | 4x P150, TP=4 | 9.363 s | - |
-| MiniMax-H3-Image 16-Ref 2K caliente | 4x P150, TP=4 | 19.944 s | - |
-| MiniMax-H3-Image 16-Ref 4K caliente | 4x P150, TP=4 | 28.185 s | - |
-| FLUX 3 2K `ultra` | 4x P150, TP=4 | 2.123 s caliente | VAE FastGN 0.146 s |
-| 9B EAGLE-2 MTP PUP | 4x P150, TP=4 | 4.06 ms/tok / 0.807 s T2I | - |
-| Video `1280x704 x 141f` | 2-3x P150, TP=2 | 89.0-91.7 s | 4.95x vs BF16 gold |
-| Video `243f` sparse puro | 2-3x P150, TP=2 | 166.1 s | - |
-| `ref2va` 4 refs + 39f Blender | 2-3x P150, TP=2 | 133.2 s frio / 119.9 s cacheado | - |
-| Decodificacion AV + remux | 4x P150 | 4.31 s + 0.37 s solapado | - |
-
-No hay datos de benchmarks academicos (MMLU, HumanEval, GSM8K, VBench) en la informacion disponible; las cifras anteriores son mediciones de latencia del autor sobre hardware Tenstorrent.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son métricas internas del proyecto: 54,02 dB en el VAE de imagen de 24 capas, 0,250 px de error medio, 2,46–2,56 s para imagen a 4 MP, 11,34 s para 16 MP 4K, 62,79 s para 73 fotogramas con 10 pasos, 112,66 s con 16 pasos, 14,98 s de arranque en frío y 8/8 y 9/9 de aprobación en las puertas `--h3-family-gate`.
 
 ## Requisitos de hardware
-
-- 2-4 tarjetas Tenstorrent Blackhole P150. El bundle esta pensado explicitamente para `MeshShape(1, 2)` con TP=2 y `MeshShape(1, 4)` con TP=4 (K4 ring).
-- Consumo de referencia: 150 W TDP por tarjeta en configuracion 4x P150 (segun el autor).
-- Memoria en modo A (todo residente): 10,119.5 MiB/tarjeta en reposo libre; 5,610-6,238 MiB/tarjeta bajo carga simultanea de `16-Ref 4K + 243f + ref2va B2`.
-- Modo B (`--dit-ram-swap`): libera 4,880.9 MiB/tarjeta adicionales, con recarga DMA de 0.499 s.
-- Software: ttnn==0.81.1 y tt-metal v0.81.1 sin recompilar ruedas.
-- Despliegue: servidor `tt-minimax-h3-server` incluido en el repositorio, integrado con ComfyUI mediante el nodo `TTMiniMaxH3ImageGenerate`.
-- No hay requisitos publicados para GPU CUDA/NVIDIA ni para vLLM, llama.cpp, Ollama o TGI; el soporte es exclusivamente Tenstorrent.
-- Temperatura maxima reportada: <= 72.3 grados Celsius en carga sostenida.
+- GPU: 4× Tenstorrent Blackhole P150 en anillo K4 (`MeshShape(1, 4)`, `TP=4`) o 2× P150 (`MeshShape(1, 2)`, `TP=2`); tercera P150 opcional para Qwen3-VL-32B residente.
+- Memoria: se menciona un suelo de DRAM de 5.500 MiB por tarjeta para la retención de prefijo KV y 9,68 GiB en FP32 para los 548 tensores del VAE de vídeo, skippeables con `H3_VAE_WEIGHTS=skip`.
+- No hay soporte documentado para GPUs de consumo (RTX 4090 u otras); el stack depende de Tenstorrent y no de CUDA.
+- Memoria de host: el RSS de ComfyUI se reduce de 13,61 GiB a 4,56 GiB con el skip de pesos del VAE.
+- Despliegue: servicio HTTP propio en `:8197` y `:8199`, integración con ComfyUI en `:8188`, script `scripts/h3-stack.sh` para estado, bloqueo y cambio de stack.
+- Latencia y throughput: 0,134–0,137 s de codificación de prompt con 16 referencias a 4 MP; 47,3 ms menos por evaluación en matmul TP=4; 2,46–2,56 s por imagen a 4 MP; 11,34 s a 16 MP; 62,79–112,66 s por clip de vídeo según pasos.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento comparativos del modelo base MiniMax H3 frente a alternativas de la misma categoría, por lo que la comparativa se limita a los aspectos estructurales conocidos.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| TrevSpacer/minimax-h3_p150x3 | 20.11B (base MiniMax H3) | no disponible | 42.93 s en 141f, 10.27x vs BF16 gold | Apache 2.0 | Hugging Face |
-| MiniMaxAI/MiniMax-H3 | 20.11B | no disponible | referencia BF16 (440.9 s en 141f segun el autor) | Apache 2.0 | Hugging Face |
-| Comfy-Org/MiniMax-H3 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-
-No se dispone de datos comparativos con modelos de video-difusion de terceros (por ejemplo de otras familias) en la informacion proporcionada.
+| MiniMax H3 (vía `TrevSpacer/minimax-h3_p150x3`) | 20,11 B | no disponible | Apache-2.0 | 2–4× Tenstorrent Blackhole P150 | Repo HF de 0,0 GB; código en GitHub |
+| MiniMaxAI/MiniMax-H3 | no disponible | no disponible | no disponible | no disponible | Referenciado como modelo base |
+| Comfy-Org/MiniMax-H3 | no disponible | no disponible | no disponible | no disponible | Referenciado como modelo base |
 
 ## Limitaciones y advertencias
-
-- La adaptacion esta ligada exclusivamente al hardware Tenstorrent Blackhole P150 y a ttnn/tt-metal v0.81.1; no es trasladable a GPU CUDA sin trabajo adicional.
-- Los pesos originales no se redistribuyen: los checkpoints hay que descargarlos de MiniMaxAI/MiniMax-H3 y Comfy-Org/MiniMax-H3 y referenciarlos via `tt-model.yaml`.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face y fue actualizado el 25 de diciembre de 2026; se trata de un proyecto muy reciente con validacion externa limitada.
-- No se proporcionan datos de evaluacion cualitativa independiente (FVD, FID, VBench, MOS) en la informacion disponible; la calidad del contenido generado no esta cuantificada mas alla de las comprobaciones del autor (por ejemplo, 0% de artefactos "clay" reportado en `ref2va`).
-- El modo todo residente consume mas de 10 GB por tarjeta en reposo; el modo `--dit-ram-swap` introduce latencias de recarga de ~0.5 s por intercambio.
-- No se especifican idiomas soportados ni evaluaciones multilingues.
-- Ausencia de benchmarks academicos publicados y de validaciones de seguridad o sesgos.
-- Licencia Apache 2.0 declarada, pero las condiciones de los modelos base referenciados deben revisarse en sus respectivas fichas.
+- El repositorio de Hugging Face figura con 0,0 GB y 0 descargas: no contiene pesos, solo documentación y enlaces al código.
+- La implementación depende de versiones muy concretas del stack: `ttnn==0.81.1` y `tt-metal v0.81.1`.
+- Requiere hardware Tenstorrent Blackhole P150; no hay ruta documentada para GPU NVIDIA ni para equipos de consumo.
+- La model card no documenta idiomas soportados ni datos del entrenamiento del modelo base, por lo que no se pueden evaluar sesgos ni cobertura lingüística.
+- Riesgo de alucinación no evaluado: no se han publicado benchmarks de calidad ni tasas de error en la información disponible.
+- Licencia Apache-2.0 en el repositorio de adaptación; las condiciones del modelo base MiniMax H3 no se detallan en la información disponible y conviene verificarlas antes de uso comercial.
+- La model card incluye advertencias operativas sobre fallos de asignador (`allocator.cpp:142`), OOM con secuencias largas (`s_in >= 50.000`) y comportamiento fail-closed en varias rutas de la API, lo que indica que el despliegue en producción exige monitorización activa.
+- Los datos de latencia y calidad corresponden a mediciones del autor en su configuración; no hay verificación independiente publicada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/TrevSpacer/minimax-h3_p150x3
-- Repositorio: https://github.com/TrevSpacer/tt-minimax-h3-3p150
-- Release v3.6.0: https://github.com/TrevSpacer/tt-minimax-h3-3p150/releases/tag/v3.6.0
-- Modelo base MiniMaxAI/MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Modelo base Comfy-Org/MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Perfil del autor: https://github.com/TrevSpacer
+- Repositorio en Hugging Face: https://huggingface.co/TrevSpacer/minimax-h3_p150x3
+- GitHub del proyecto (tag `v3.21.0`): https://github.com/TrevSpacer/tt-minimax-h3-3p150/tree/v3.21.0
+- Perfil del autor en GitHub: https://github.com/TrevSpacer
+- Proyecto hermano FLUX 3 para 1× P150: https://github.com/TrevSpacer/tt-flux3-1p150
+- Modelo base referenciado: MiniMaxAI/MiniMax-H3
+- Modelo base referenciado: Comfy-Org/MiniMax-H3

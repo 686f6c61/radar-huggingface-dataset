@@ -5,7 +5,7 @@
   "author": "sepsy070716",
   "url": "https://huggingface.co/sepsy070716/Qwen4-35B-A3B-AMQ4-Fast-VLM",
   "created_at": "2026-12-27T06:29:40.000Z",
-  "updated_at": "2026-12-27T06:36:24.000Z",
+  "updated_at": "2026-12-28T01:27:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 35484178288,
   "parameters_human": "35.48B",

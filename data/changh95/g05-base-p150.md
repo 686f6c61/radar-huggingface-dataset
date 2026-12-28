@@ -2,68 +2,60 @@
 
 ## Resumen
 
-`changh95/g05-base-p150` es un paquete de megakernel persistente y modular para el modelo de robotica y vision-lenguaje-accion (VLA) OpenGalaxea G0.5, publicado por el usuario changh95 sobre la arquitectura Tenstorrent Blackhole (chips `p150` y QuietBox 2 `p300c`). El repositorio no contiene pesos: actua como port y compilador de trazas de Metal/ttnn que ejecuta el modelo base `lerobot/g05_base` directamente sobre hardware de Tenstorrent, descargando los pesos desde el Hub en tiempo de ejecucion.
+`changh95/g05-base-p150` es un paquete de megakernel persistente para Tenstorrent Blackhole que ejecuta el modelo de robotica OpenGalaxea G0.5 (un modelo vision-language-action, VLA) sobre una malla escalable de nucleos Tensix de 11×10. Lo publica el usuario changh95 como port del checkpoint base `lerobot/g05_base`, y su proposito es llevar la inferencia completa de un VLA de tres etapas (vision, prefijo multimodal y experto de accion) a un unico chip Blackhole sin salir del dispositivo.
 
-El modelo subyacente es un VLA multimodal que combina un tower de vision Qwen3.5 de 24 capas, un backbone hibrido Qwen3.5 con 24 capas (18 de atencion lineal GatedDeltaNet y 6 de atencion completa) y un "expert" de acciones basado en flow matching con `chunk_size=32`. El paquete descompone la inferencia en tres etapas persistentes (`G05_VISION`, `G05_PREFIX` y `G05_EXPERT`) con buffers L1 residentes, lo que reduce el coste de captura de trazas y permite latencias de 14-28 ms en un unico chip Blackhole.
+El modelo subyacente combina un tower de vision Qwen3.5 de 24 capas, un VLM hibrido Qwen3.5 con 18 capas de atencion lineal GatedDeltaNet y 6 capas de atencion completa, y un experto de accion de flujo (flow matching) de 24 capas con AdaRMS en FP32. El paquete organiza la ejecucion en tres etapas persistentes de `ttnn.generic_op` reproducidas desde trazas de Metal selladas, con caches KV persistentes y un bucle de Euler configurable en tiempo de ejecucion entre 1 y 16 pasos.
 
-Su relevancia es doble: por un lado demuestra la viabilidad de ejecutar modelos VLA de tamano medio en aceleradores Tenstorrent con latencias compatibles con control en tiempo real (mediana de 26,71 ms de politica en una evaluacion cerrada en `libero_spatial` con 95,0 % de exito); por otro, sirve como referencia tecnica de como portar un VLM transformer hibrido a `ttnn.generic_op` con megakernels persistentes.
+Su relevancia actual es que demuestra inferencia VLA de bimanipulacion en bucle cerrado a latencias de decenas de milisegundos sobre hardware de inferencia dedicado (Blackhole p150 y QuietBox 2 p300c), con resultados publicados en RoboTwin 2.0 (75,0 %) y LIBERO-Spatial (95,0 %). El repositorio de Hugging Face ocupa 0,0 GB porque solo contiene el empaquetado del kernel: los pesos se referencian desde `lerobot/g05_base`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA multimodal: tower de vision Qwen3.5 24L + backbone VLM hibrido Qwen3.5 24L (18 capas GatedDeltaNet de atencion lineal + 6 capas de atencion completa) + expert de acciones con flow matching 24L |
+| Arquitectura | VLA de tres etapas: tower de vision Qwen3.5 de 24 capas + VLM hibrido Qwen3.5 (18 capas GatedDeltaNet de atencion lineal + 6 capas de atencion completa) + experto de accion de flujo de 24 capas con AdaRMS en FP32 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (presupuesto de prompt compilado en buckets de 64/96/128 tokens no-imagen, con P de 192/224/256 tokens totales) |
-| Tipos de cuantizacion | bfp8 (arenas bloqueadas) y FP32 para estado recurrente y AdaRMS; HiFi2/HiFi3 como niveles de fidelidad configurable en `mm_fidelity` y `att_fidelity` |
-| Idiomas soportados | no disponible (prompts en lenguaje natural; no se declara cobertura multilingue) |
+| Longitud de contexto | no disponible (buckets de prompt compilados de 64, 96 y 128) |
+| Tipos de cuantizacion | no disponible (el paquete usa trazas de Metal selladas y precision FP32 en el experto de accion) |
+| Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | no disponible en este repo (los pesos se cargan en runtime desde `lerobot/g05_base` / `lerobot/g05_libero`); trazas compiladas de Metal/ttnn |
-
-Detalles de configuracion del tower de vision: entrada 256x256, 256 parches por camara, `H=1024`, 16 cabezas, RoPE axial 2D, FlashAttn en una pasada con `N=8`, repack espacial 2x2 a 64 tokens por camara y merger MLP 4096->4096->2048. Backbone VLM: `H=2048`, `MLP=6144`, GatedDeltaNet con `H=16`, `HD=128`, convolucion causal depthwise, chunk-32 y estado recurrente FP32 `[128,128]` en L1; las capas de atencion completa en `{3,7,11,15,19,23}` con `H_Q=8`, `H_KV=2`, `HD=256`, Q-gate, QK-norm y M-RoPE parcial 64/256. Expert de acciones: `H=1024`, `MLP=4096`, `H_Q=8`, `H_KV=2`, `HD=256`, 18 capas self-attention y 6 capas cross+self, AdaRMS en FP32, SwiGLU y `num_steps` configurable entre 1 y 16.
+| Formato de pesos | no disponible (los pesos se referencian desde `lerobot/g05_base`; el repo del paquete ocupa 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es OpenGalaxea G0.5 (paper arXiv:2509.00576), un VLA con backbone hibrido Qwen3.5 que mezcla atencion lineal GatedDeltaNet (delta rule con compuertas, convolucion causal depthwise y normalizacion L2) con capas de atencion completa intercaladas, lo que reduce el coste cuadratico en contexto largo manteniendo capacidad de recuperacion fina. El tower de vision es un Qwen3.5 Vision Tower de 24 capas con RoPE axial 2D y FlashAttn; tras el tower se aplica un repack espacial 2x2 y un merger MLP. La cabeza de accion es un expert con flow matching de 24 capas, con parametros AdaRMS exactos en FP32 y enmascarado `action_dim_is_pad`, que genera chunks de 32 acciones mediante un integrador Euler con `num_steps` pasos configurables y `dt` ajustable.
+El modelo es un VLA (vision-language-action) con arquitectura modular de tres etapas persistentes. La etapa `G05_VISION` ejecuta un tower de vision Qwen3.5 de 24 capas con fusion espacial 2×2 y un MLP merger (4,49 ms). La etapa `G05_PREFIX` ejecuta en dispositivo un MLP de propiocepcion y un VLM hibrido Qwen3.5 de 24 capas que mezcla 18 capas de atencion lineal GatedDeltaNet (implementadas con `triangle_solve_tile<Float32>` sobre la SFPU de Blackhole) con 6 capas de atencion completa, generando 6 caches KV persistentes. La etapa `G05_EXPERT` ejecuta un experto de accion de flujo de 24 capas con AdaRMS exacto en FP32 y un numero de pasos de Euler configurable en tiempo de ejecucion entre 1 y 16, con un ancho de banda sostenido de 362,3 GB/s.
 
-El paquete `g05-base-p150` no entrena el modelo: compila programas persistentes `ttnn.generic_op` reproducidos desde trazas de Metal, divididos en tres stages. El stage de vision ejecuta el tower Qwen3.5 Vision de forma batcheada (256 parches por camara), repackea y aplica el merger MLP (4,49 ms). El stage de prefijo ejecuta en dispositivo el MLP de propiocepcion (20->2048->2048), el gather de embeddings multimodales (texto, vision, propiocepcion) y las 24 capas del VLM hibrido, generando 6 caches KV persistentes. El stage de expert ejecuta el modelo de flow matching con buffers L1 residentes y multicast de Hub entre workers. No se documenta el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF/DPO en la informacion disponible.
+Las tres etapas se reproducen desde trazas de Metal selladas mediante `ttnn.generic_op`, lo que elimina la recaptura del grafo al cambiar el numero de pasos de Euler. El paquete es un port del checkpoint base `lerobot/g05_base` mediante el proyecto `changh95/tt-lerobot`, y la investigacion asociada se documenta en arXiv:2509.00576. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones roboticas continuas mediante flow matching, con `chunk_size=32` y enmascarado de dimensiones de accion.
-- Percepcion visual multimodal: hasta 3 camaras RGB por frame (configuracion por defecto 2) con repack espacial y merger MLP.
-- Comprension de instrucciones en lenguaje natural como prompt de condicionamiento.
-- Fusion de propiocepcion (vector de estado de 7 u 8 dimensiones) con texto e imagenes en el mismo espacio de embeddings.
-- Razonamiento multimodal de trayectoria larga dentro del presupuesto de 192-256 tokens (no-imagen + imagen).
-- Control reactivo en bucle cerrado con latencias de 14-28 ms por paso de politica en un unico chip Blackhole.
-- Integracion como servidor HTTP (`/health`, `/info`, `/predict`) mediante FastAPI.
-- Soporte de trazas persistentes con seleccion de bucket por peticion sin recompilacion.
+- Inferencia VLA en bucle cerrado para manipulacion robotica bimanual, con dos o tres camaras de entrada (`num_cameras` compilado entre 1 y 3).
+- Percepcion visual mediante tower de vision Qwen3.5 de 24 capas con fusion espacial 2×2.
+- Fusion multimodal de instrucciones en lenguaje natural con observaciones visuales y propiocepcion en dispositivo.
+- Generacion de acciones mediante flow matching con experto de 24 capas y bucle de Euler de 1 a 16 pasos configurable en tiempo de ejecucion.
+- Atencion lineal eficiente mediante GatedDeltaNet (18 capas) combinada con atencion completa (6 capas).
+- Ejecucion persistente en un unico chip Tenstorrent Blackhole con malla Tensix escalable de 11×10 (o 12×10 con `eth`).
+- Servido mediante API HTTP FastAPI con endpoints `/health`, `/info` y `/predict`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generacion de texto general: el modelo esta especializado en robotica.
 
 ## Casos de uso
 
-- Evaluacion en bucle cerrado en simulacion MuJoCo/LIBERO: el paquete ya incluye un demo cerrado en `libero_spatial` con 95,0 % de exito y latencia de politica de 26,71 ms mediana, reutilizable como banco de pruebas de politicas VLA sobre Blackhole.
-- Control de brazos roboticos en tiempo real: con latencias de 14 ms (n=1) a 28 ms (n=10) por chunk de 32 acciones, es viable el control a 30-50 Hz en un solo chip, sin servidor GPU intermedio.
-- Posicionamiento de camaras y vision estereo en robot: el tower de vision admite 1-3 camaras; combinado con el repack 2x2 es adecuado para tareas de manipulacion con vista fija y de muneca.
-- Integracion en lineas de montaje con Tenstorrent: dado que usa `ttnn` y `tt-metal` y no requiere GPU NVIDIA, encaja en despliegues edge con QuietBox 2 (`p300c`) o granjas Blackhole.
-- Servicio HTTP de inferencia para orquestacion multi-robot: el servidor FastAPI con contrato `/predict` permite fan-out de peticiones desde un planificador central.
-- Prototipado de investigacion en VLA sobre atencion lineal: el codigo fuente `tt-lerobot` y las trazas permiten modificar presets (fidelidades, `num_steps`, `dt`, buckets) para estudiar latencia frente a calidad.
-- Educacion y formacion tecnica: como port de referencia muestra como bajar un backbone hibrido Qwen con GatedDeltaNet a `ttnn.generic_op` con megakernels persistentes y arenas bfp8.
+- Manipulacion bimanual en simulacion RoboTwin 2.0: el modelo ejecuta 8 tareas dual-arm con AgileX en bucle cerrado sobre SAPIEN 3, alcanzando 12/16 (75,0 %) con 29,61 ms de latencia de dispositivo y 33,24 ms extremo a extremo, lo que lo hace adecuado para evaluacion de politicas VLA a velocidad cercana a tiempo real.
+- Benchmarking de politicas en LIBERO-Spatial: con 19/20 (95,0 %) en 10 tareas y 2 episodios, sirve como referencia reproducible para comparar politicas de manipulacion sobre MuJoCo EGL.
+- Control de robot en tiempo real: con latencias medianas de 14,02 ms a 28,03 ms segun preset (camaras, longitud de prompt y pasos de Euler), permite bucles de control a frecuencias de decenas de hercios sobre un unico chip Blackhole.
+- Despliegue en hardware de borde dedicado: el empaquetado como megakernel persistente con trazas selladas elimina la recaptura de grafo al variar `num_steps`, lo que simplifica el despliegue en QuietBox 2 (p300c) y en p150.
+- Integracion en pipelines de robotica con LeRobot: al ser un port de `lerobot/g05_base` y usar la libreria `lerobot`, se integra en flujos existentes de entrenamiento y evaluacion de politicas.
+- Servicio de inferencia remoto: el servidor FastAPI con contrato HTTP `/predict` permite exponer el VLA como microservicio para orquestadores de robotica o bancos de pruebas distribuidos.
+- Aceleracion de evaluacion comparativa frente a CPU: la mejora declarada de 128,9× respecto a CPU en RoboTwin 2.0 permite reducir el tiempo de barrido de configuraciones de politica.
 
 ## Benchmarks y rendimiento
 
-Evaluacion cerrada en `libero_spatial` (1 chip Blackhole, rejilla de 11x10 workers):
+| Benchmark | Simulador | Checkpoint | Tasa de exito | Latencia dispositivo / E2E | Paridad PCC (vs FP32) |
+|---|---|---|---|---|---|
+| RoboTwin 2.0 (8 tareas dual-arm) | SAPIEN 3 | `lerobot/g05_robotwin20` | 12/16 (75,0 %) | 29,61 ms / 33,24 ms (128,9× vs CPU) | 0,999982 |
+| LIBERO-Spatial (10 tareas × 2 episodios) | MuJoCo EGL | `lerobot/g05_libero` | 19/20 (95,0 %), IC Wilson 95 % [76,4 %, 99,1 %] | 26,71 ms / 28,45 ms | 0,9999+ |
 
-| Metrica | Valor |
-|---|---|
-| Tasa de exito | 19/20 (95,0 %) |
-| Intervalo de confianza Wilson 95 % | [76,4 %, 99,1 %] |
-| Latencia mediana de politica | 26,71 ms |
-| Latencia p10 / p90 de politica | 26,66 ms / 26,77 ms |
-| Latencia E2E mediana | 28,45 ms |
-| Llamadas en bucle cerrado | 230 |
-
-Latencia por preset (Token Blackhole, rejilla 11x10):
+Rendimiento por preset (1 chip Blackhole, malla 11×10, 2 camaras, `tensix`):
 
 | Preset | Mediana | p10 | p90 |
 |---|---|---|---|
@@ -77,49 +69,47 @@ Latencia por preset (Token Blackhole, rejilla 11x10):
 | `c2_l96_s32_n10` | 27,40 ms | 27,35 ms | 27,46 ms |
 | `c2_l128_s32_n10` | 28,03 ms | 27,98 ms | 28,08 ms |
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
-
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent Blackhole en configuracion `p150` o QuietBox 2 `p300c`; el demo se ejecuta en 1 chip Blackhole.
-- Rejilla de workers compilada: `11x10` (scalable, por defecto) o `12x10` (ethernet).
-- VRAM estimada: no disponible; la memoria relevante es la SRAM L1 del chip (estado recurrente `[128,128]` FP32, buffers bfp8 y 6 caches KV persistentes en L1/DRAM del dispositivo).
-- GPU recomendadas: no aplica; este paquete esta especializado en Tenstorrent y no contiene kernels para CUDA/ROCm. Para GPU se usaria el modelo base `lerobot/g05_base` (no incluido aqui).
-- Opciones de despliegue: servidor FastAPI propio (`code/server/app.py --weights lerobot/g05_libero --port 20000`), con entorno `scripts/tt_env.sh 1chip 0`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencias de 14-28 ms por preset segun `num_steps` y `prompt_bucket`; throughput exacto no disponible. El stage de merger MLP consume 4,49 ms.
-- Numero de pasos del integrador: configurable entre 1 y 16 en runtime sin recaptura de trazas.
+- Hardware objetivo: 1 chip Tenstorrent Blackhole, en configuracion p150 o QuietBox 2 p300c, con malla Tensix escalable de 11×10 (o 12×10 en modo `eth`).
+- VRAM estimada: no disponible. El paquete no usa GPU convencional; ejecuta sobre Tensix mediante `ttnn` y `tt-metal`.
+- GPU recomendadas: no aplica; el modelo esta compilado especificamente para Tenstorrent Blackhole y no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible; el despliegue documentado es sobre Blackhole.
+- Opciones de despliegue: servidor FastAPI incluido (`code/server/app.py`) con endpoints `/health`, `/info` y `/predict`; entorno via `scripts/tt_env.sh 1chip 0`; pesos descargados desde Hugging Face Hub al cache local. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: medianas de 14,02 ms a 28,03 ms por preset; 29,61 ms en RoboTwin 2.0 (33,24 ms E2E) y 26,71 ms en LIBERO-Spatial (28,45 ms E2E); ancho de banda sostenido de 362,3 GB/s en la etapa de experto; etapa de vision en 4,49 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbone | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| `changh95/g05-base-p150` | Port VLA con megakernel | Qwen3.5 hibrido (18 GatedDeltaNet + 6 Full Attn) + expert flow matching | no disponible (P=192-256 tokens por bucket) | other | Tenstorrent Blackhole |
-| `lerobot/g05_base` | VLA base (pesos) | Qwen3.5 hibrido + expert flow matching | no disponible | no disponible | GPU/CPU estandar |
-| `lerobot/g05_libero` | Checkpoint LIBERO del G0.5 | idem | no disponible | no disponible | GPU/CPU estandar |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `changh95/g05-base-p150` | VLA (Qwen3.5 + flow matching) sobre Blackhole | no disponible | no disponible (buckets 64/96/128) | RoboTwin 2.0 75,0 %; LIBERO-Spatial 95,0 % | other | Hugging Face (repo 0,0 GB) + GitHub `tt-lerobot` |
+| `lerobot/g05_base` | VLA base (checkpoint de referencia) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face |
+| `lerobot/g05_robotwin20` | VLA ajustado a RoboTwin 2.0 | no disponible | no disponible | 12/16 (75,0 %) en RoboTwin 2.0 | no disponible | Hugging Face |
+| `lerobot/g05_libero` | VLA ajustado a LIBERO-Spatial | no disponible | no disponible | 19/20 (95,0 %) en LIBERO-Spatial | no disponible | Hugging Face |
 
-No se dispone de datos de comparacion con otros VLA open source (por ejemplo pi0, OpenVLA o GR00T) en la informacion proporcionada; no se pueden dar cifras comparables.
+No se dispone de datos de modelos comparables de otros autores (por ejemplo, otros VLA como OpenVLA o pi0) en la informacion proporcionada, por lo que la comparativa se limita a los checkpoints de la propia familia G0.5.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos; solo trazas y programas compilados. Cualquier uso requiere descargar `lerobot/g05_base` o `lerobot/g05_libero` desde el Hub en runtime.
-- Dependencia fuerte de hardware Tenstorrent Blackhole; no es ejecutable en GPU NVIDIA ni AMD tal cual.
-- La licencia es "other", sin texto de licencia incluido en la informacion disponible: hay que revisar los terminos antes de uso comercial.
-- Presupuesto de prompt muy acotado (bucket maximo de 128 tokens no-imagen, P<=256): no apto para instrucciones largas ni razonamiento textual extenso.
-- Numero de camaras y bucket de prompt fijados en compilacion (1-3 camaras, buckets {64, 96, 128}); cambiarlos exige recompilar.
-- El evaluador LIBERO-Spatial usa 20 episodios; el intervalo de confianza Wilson es [76,4 %, 99,1 %], por lo que la estimacion tiene varianza alta.
-- Riesgo de alucinacion en la generacion de estrategias de accion no cuantificado en la informacion disponible.
-- No se reporta composicion del dataset de entrenamiento, sesgos conocidos ni analisis de robustez fuera de distribucion.
-- Si se usa en produccion, hay que validar la estabilidad del integrador Euler con `num_steps` bajos (n=1 a n=5) frente a n=10, y el impacto de `dt` en la precision de trayectoria.
+- Licencia `other`: no se detallan los terminos concretos, por lo que el uso comercial requiere revisar la licencia del paquete y la del checkpoint base `lerobot/g05_base` antes de desplegar.
+- El repositorio ocupa 0,0 GB: no contiene pesos, solo el empaquetado del kernel; la inferencia depende de descargar `lerobot/g05_base` desde Hugging Face Hub.
+- Dependencia fuerte de hardware Tenstorrent Blackhole (p150 o p300c) y de las librerias `ttnn` y `tt-metal`; no se documenta portabilidad a GPU convencional.
+- El paquete esta compilado para una malla Tensix concreta (11×10 o 12×10), un rango de camaras (1 a 3) y buckets de prompt fijos (64, 96, 128); cambiar estos parametros exige recompilacion.
+- Solo se documentan tareas de robotica (bimanipulacion en RoboTwin 2.0 y LIBERO-Spatial); no hay evidencia de capacidades de generacion de texto general, codigo, matematicas ni multilingues.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni datos de entrenamiento.
+- Los resultados de exito se obtienen en simuladores (SAPIEN 3 y MuJoCo EGL); no se documenta validacion en robot fisico.
+- El numero de descargas y likes es 0 en el momento de la consulta, lo que indica un paquete reciente y sin validacion independiente de la comunidad.
+- La paridad PCC frente a FP32 es alta (0,9999+), pero no se documenta el impacto de reducir `num_steps` de Euler por debajo de 10 en la tasa de exito.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/changh95/g05-base-p150
-- Modelo base: https://huggingface.co/lerobot/g05_base
-- Pesos de demo LIBERO: https://huggingface.co/lerobot/g05_libero
-- Port `tt-lerobot`: https://github.com/changh95/tt-lerobot
+- Hugging Face: https://huggingface.co/changh95/g05-base-p150
+- Checkpoint base: https://huggingface.co/lerobot/g05_base
+- Checkpoint RoboTwin 2.0: https://huggingface.co/lerobot/g05_robotwin20
+- Checkpoint LIBERO: https://huggingface.co/lerobot/g05_libero
 - Paper: https://arxiv.org/abs/2509.00576
-- Demo en video: https://huggingface.co/changh95/g05-base-p150/resolve/main/demo/g05_libero_spatial.mp4
-- Poster del demo: https://huggingface.co/changh95/g05-base-p150/resolve/main/demo/g05_libero_spatial_poster.png
-- Metadatos del demo: https://huggingface.co/changh95/g05-base-p150/blob/main/demo/manifest.json
-- Documentacion de serving: https://huggingface.co/changh95/g05-base-p150/blob/main/SERVING.md
-- Presets de rendimiento: https://huggingface.co/changh95/g05-base-p150/blob/main/PERF_PRESETS.md
+- Repositorio del port: https://github.com/changh95/tt-lerobot
+- Demo RoboTwin 2.0: https://huggingface.co/changh95/g05-base-p150/resolve/main/demo/robotwin2/g05_robotwin2_showcase.mp4
+- Demo LIBERO-Spatial: https://huggingface.co/changh95/g05-base-p150/resolve/main/demo/g05_libero_spatial.mp4
+- Documentacion de serving: SERVING.md (en el repositorio `tt-lerobot`)
+- Presets de rendimiento: PERF_PRESETS.md (en el repositorio `tt-lerobot`)

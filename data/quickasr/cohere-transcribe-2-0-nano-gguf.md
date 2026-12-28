@@ -2,109 +2,105 @@
 
 ## Resumen
 
-`quickasr/cohere-transcribe-2.0-nano-GGUF` es una cuantización en formato GGUF (Q8_0) del modelo de reconocimiento automático de voz CohereLabs/cohere-transcribe-2.0-nano, publicada por el proyecto quickasr. El modelo original lo desarrolla Cohere Labs y esta versión cuantizada la mantiene el equipo de quickasr, un runtime de speech-to-text para hardware de consumo que también alimenta livesub, un sistema de subtítulos bilingües en tiempo real. La cuantización reduce el peso del modelo de 1,3 GB a 0,9 GB en memoria de CPU (de 1,0 GB a 0,7 GB en GPU) sin degradar apreciablemente la tasa de error, según las mediciones del autor.
+Cohere Transcribe 2.0 Nano GGUF es la version cuantizada a formato GGUF Q8_0 del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario quickasr el 25 de diciembre de 2026. Se trata de un paquete de dos ficheros (decoder y encoder de audio con cabeza CTC) pensado para transcripcion offline y en streaming sobre hardware de consumo, tanto en CPU como en GPU.
 
-El modelo tiene 83.901.440 parámetros y soporta 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino). Se distribuye en dos ficheros GGUF: un decodificador de 105 MB y un codificador de audio con cabecera CTC de 411 MB. Su relevancia ahora radica en que permite transcripción en streaming y en tiempo real (con latencias de aproximadamente 0,9–1,1 s en Apple M1 Pro) sobre hardware modesto, tanto en CPU como en GPU vía Metal o Vulkan.
+El modelo base es un sistema ASR conversacional de aproximadamente 83,9 millones de parametros con soporte para 14 idiomas (ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi y zh). La cuantizacion Q8_0 reduce el uso de memoria de 1,3 GB a 0,9 GB en CPU (1,0 GB a 0,7 GB en GPU) manteniendo tasas de error equivalentes a los pesos originales en BF16.
 
-La ficha se basa exclusivamente en la información disponible en el Hub y en la model card del autor; no se han publicado datos detallados sobre la arquitectura interna del modelo base ni sobre su proceso de entrenamiento.
+Su relevancia actual reside en que permite desplegar un ASR multilingue de calidad cercana a modelos en precision completa en un portatil, con decodificacion en streaming acelerada y tiempos por palabra calculados mediante la cabeza CTC, todo bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (encoder de audio + decoder de texto; el fichero mmproj incluye una cabecera CTC) |
-| Parametros totales | 83.901.440 (83,9 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo ASR con decoder y encoder de audio con cabeza CTC) |
+| Parametros totales | 83.901.440 (metadatos Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (matrices de peso a 8 bits con una escala por cada 32 pesos); embeddings de tokens y cabecera CTC en BF16 |
-| Idiomas soportados | 14: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
+| Tipos de cuantizacion | Q8_0 (8 bits, una escala por cada 32 pesos) |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (layout compatible con llama.cpp y con el runtime quickasr) |
-
-Datos adicionales: el repositorio ocupa 0,5 GB. Ficheros incluidos: `cohere-transcribe-2.0-nano-Q8_0.gguf` (105 MB, decodificador) y `mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf` (411 MB, codificador de audio y cabecera CTC). Ambos son necesarios para la inferencia.
+| Formato de pesos | GGUF (layout llama.cpp), dos ficheros: decoder 105 MB y mmproj 411 MB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo se compone de un codificador de audio (empaquetado en el fichero `mmproj`, con salida CTC) y un decodificador de texto, siguiendo el patrón habitual de los modelos de transcripción multimodal. No se detalla el tipo exacto de arquitectura (transformer, híbrida, etc.), el número de capas, la dimensión de los estados ocultos ni la longitud de contexto. Tampoco se documentan los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
+La ficha disponible no detalla la arquitectura interna del modelo base. Se conoce que el paquete GGUF separa el modelo en dos componentes: un decoder de 105 MB cuantizado en Q8_0 y un fichero mmproj de 411 MB que contiene el encoder de audio junto con la cabeza CTC, tambien en Q8_0. La cabeza CTC la conserva el conversor de quickasr (llama.cpp la omite en su conversion), lo que permite obtener marcas temporales por palabra durante el streaming; llama.cpp ignora esa cabeza y por tanto no devuelve tiempos por palabra.
 
-La aportación relevante de esta versión es la cuantización a Q8_0: las matrices de peso del decodificador y del codificador de audio se almacenan como enteros de 8 bits con una escala por cada 32 pesos, mientras que los embeddings de tokens permanecen en BF16. Además, el fichero `mmproj` conserva la cabecera CTC (BF16) y el tokenizador, que el conversor de llama.cpp omite; quickasr emplea la cabecera CTC para obtener marcas temporales por palabra y reducir la ventana de streaming. llama.cpp puede cargar los ficheros e ignorar esos tensores extra (aunque pierde entonces las marcas temporales).
+No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO). La model card indica que los pesos fueron modificados mediante cuantizacion con revision `d99838e261282b5198596c33d7a106ca66230ff0` del modelo base y que, en sus pruebas, las transcripciones mantienen la precision del modelo original con menor huella de memoria.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en 14 idiomas con identificación opcional del idioma mediante el parámetro `--language`.
-- Transcripción offline de ficheros de audio en distintos formatos (por ejemplo, `audio.m4a`).
-- Transcripción en streaming: entrada de 16 kHz mono en s16le por stdin y salida en líneas JSON con texto confirmado y provisional.
-- Marcas temporales a nivel de palabra mediante la cabecera CTC (disponible en quickasr; no en llama.cpp).
-- Soporte de ejecución en CPU o GPU (Metal en macOS, Vulkan en otros sistemas) con `--device gpu`.
-- Compatibilidad con llama.cpp mediante `llama-mtmd-cli` con `--audio` y `--mmproj`.
-- Evaluación multilingüe documentada para japonés, chino, inglés, alemán, español, francés y coreano (ver benchmarks).
+- Reconocimiento automatico del habla (ASR) en 14 idiomas: arabigo, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Transcripcion offline de ficheros de audio (m4a, WAV, etc.) y en streaming por entrada estandar a 16 kHz mono s16le.
+- Decodificacion en streaming con salida JSON por lineas que distingue texto commitido y provisional.
+- Tiempos por palabra mediante la cabeza CTC al usar el runtime quickasr (no disponibles en llama.cpp).
+- Ejecucion en CPU y GPU (Metal en macOS, Vulkan en el resto de plataformas).
+- Integracion con llama.cpp mediante `llama-mtmd-cli` con `--mmproj` y `--audio`.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, vision ni audio generativo.
 
 ## Casos de uso
 
-- **Subtitulado en directo de streams y videollamadas**: el modelo está pensado para alimentar livesub, que genera subtítulos bilingües en tiempo real; con chunks de 2 s y latencias de 0,9–1,1 s es adecuado para retransmisiones en directo.
-- **Transcripción de grabaciones de reuniones**: procesar audio offline a velocidades de 63x (CPU) u 88x (GPU) sobre una docena de idiomas permite convertir horas de grabación en minutos.
-- **Pipelines de transcripción en servidor modesto**: con 0,9 GB de memoria de CPU se puede desplegar ASR multiidioma en máquinas sin GPU dedicada, por ejemplo para ingestión de podcasts o archivado documental.
-- **Transcripción en el dispositivo (edge)**: al cargar en 0,7–0,9 GB, puede ejecutarse en portátiles con Apple Silicon o en equipos con GPU de gama media vía Vulkan, sin depender de la nube.
-- **Generación de subtítulos con marcas temporales**: usando la cabecera CTC de quickasr se obtienen tiempos por palabra útiles para exportar archivos de subtítulos sincronizados.
-- **Integración en aplicaciones con llama.cpp**: mediante `llama-mtmd-cli` o APIs compatibles con endpoints, se puede añadir ASR a herramientas existentes sin un stack adicional.
-- **Análisis de audio en varios idiomas**: traducción o clasificación posterior de transcripciones en 14 idiomas, incluyendo idiomas no cubiertos por muchos modelos ASR pequeños (griego, polaco, vietnamita, neerlandés).
+- Subtitulado en directo de retransmisiones, videos y llamadas: el modelo alimenta livesub (proyecto de quickasr) para generar subtitulos bilingues en tiempo real con bloques de streaming de 2 s y latencia mediana inferior a 1,2 s.
+- Servicio de transcripcion multilingue en servidor modesto: con 0,9 GB de memoria en CPU y velocidades de 63x offline en un M1 Pro, se pueden procesar horas de audio por noche en una instancia sin GPU.
+- Transcripcion de reuniones y entrevistas con marcas temporales: el fichero mmproj con cabeza CTC permite asignar tiempo de inicio por palabra, util para alinear transcripciones con notas o resaltar intervenciones.
+- Dictado por voz en aplicaciones de escritorio: al ocupar 0,7 GB en GPU y ejecutar en Metal o Vulkan, es viable integrar un dictado multilingue en portatiles sin dedicar un proceso pesado.
+- Busqueda y archivado de audio: la transcripcion offline en 14 idiomas permite indexar bibliotecas de podcasts, clases grabadas o archivos de atencion al cliente para posteriorde busqueda textual.
+- Investigacion sobre ASR en hardware de consumo: permite medir errores y latencias de un modelo conversacional de 83,9 M de parametros en configuraciones limitadas sin necesidad de GPU dedicada.
+- Evaluacion comparativa de cuantizaciones: al publicarse tasas de error del original BF16 frente a Q8_0, sirve como caso de referencia sobre el impacto real de la cuantizacion en tareas de reconocimiento del habla.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Apple M1 Pro (16 GB) con quickasr sobre una grabación de 119 s. La velocidad se expresa como segundos de audio transcritos por segundo; la latencia es la mediana desde el final de una palabra hasta su primera aparición en modo live (chino / inglés); la memoria es el pico durante el streaming, modelo incluido.
+Rendimiento en Apple M1 Pro (16 GB) con quickasr, sobre una grabacion de 119 s (velocidad en segundos de audio por segundo; latencia desde el fin de la palabra hasta su primera aparicion en chino/ingles; memoria pico incluyendo el modelo):
 
-| Configuración | Offline | `--stream` (chunks de 2 s) | Latencia live | Memoria |
+| Configuracion | Offline | `--stream` | Latencia en vivo | Memoria |
 |---|---|---|---|---|
 | Q8_0, CPU | 63x | 9,0x | 0,95 / 1,13 s | 0,9 GB |
 | Q8_0, GPU | 88x | 16,7x | 0,89 / 1,06 s | 0,7 GB |
-| Original BF16 (referencia) | aprox. igual | no disponible | no disponible | 1,3 GB CPU / 1,0 GB GPU |
+| BF16 original, CPU | aproximadamente igual | no disponible | no disponible | 1,3 GB |
+| BF16 original, GPU | aproximadamente igual | no disponible | no disponible | 1,0 GB |
 
-Tasas de error en streaming sobre GPU con chunks de 2 s e idioma fijado:
+Tasas de error en streaming en GPU con bloques de 2 s y idioma fijado:
 
-| Prueba | Original | Q8_0 |
+| Prueba | Original BF16 | Q8_0 |
 |---|---|---|
-| Japonés, conversaciones, 93 min (CER) | 8,3 % | 8,1 % |
+| Conversaciones en japones, 93 min (CER) | 8,3 % | 8,1 % |
 | Chino, AISHELL-1 (CER) | 4,0 % | 4,0 % |
-| Inglés, LibriSpeech (WER) | 2,9 % | 2,9 % |
-| Alemán / español / francés, FLEURS (WER) | 5,0 / 4,6 / 6,5 % | 5,0 / 4,6 / 6,5 % |
-| Japonés / coreano / chino, FLEURS (CER) | 5,3 / 3,0 / 9,8 % | 5,2 / 3,0 / 9,8 % |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU o HumanEval) en la información disponible, ya que el modelo es de ASR y no de texto general.
+| Ingles, LibriSpeech (WER) | 2,9 % | 2,9 % |
+| Aleman / espanol / frances, FLEURS (WER) | 5,0 / 4,6 / 6,5 % | 5,0 / 4,6 / 6,5 % |
+| Japones / coreano / chino, FLEURS (CER) | 5,3 / 3,0 / 9,8 % | 5,2 / 3,0 / 9,8 % |
 
 ## Requisitos de hardware
 
-- **VRAM / memoria estimada**: 0,9 GB en CPU y 0,7 GB en GPU durante el streaming (con Q8_0). El modelo original BF16 requiere 1,3 GB en CPU y 1,0 GB en GPU.
-- **GPU recomendadas**: el autor menciona Apple M1 Pro (16 GB) con Metal; en el resto de sistemas se usa Vulkan. No se han publicado pruebas en A100, H100 ni RTX 4090.
-- **Consumer GPU**: cabe con holgura en cualquier GPU con más de 1 GB de memoria, incluidas integradas con soporte Vulkan.
-- **Opciones de despliegue**: quickasr 0.8.0 o superior (`npm install -g quickasr`, o compilación desde fuente), y llama.cpp (probado en el commit `868803e` con `llama-mtmd-cli`). No se documenta soporte de vLLM, TGI ni Ollama.
-- **Latencia y throughput**: 63x offline y 9,0x en streaming en CPU; 88x offline y 16,7x en streaming en GPU (M1 Pro). Latencia live mediana de 0,89–1,13 s según CPU/GPU e idioma.
+- Memoria pico en streaming: 0,9 GB en CPU y 0,7 GB en GPU con Q8_0, frente a 1,3 GB en CPU y 1,0 GB en GPU con los pesos BF16 originales.
+- Tamano en disco del repositorio: 0,5 GB (decoder 105 MB + mmproj 411 MB); ambos ficheros son necesarios.
+- Aceleracion: Metal en macOS y Vulkan en otras plataformas mediante `--device gpu`; el modo CPU no requiere GPU.
+- Probado en Apple M1 Pro de 16 GB; no se han publicado pruebas con A100, H100 ni RTX 4090, pero por tamano (menos de 0,5 GB de pesos y menos de 1 GB de memoria) deberia caber en practicamente cualquier GPU de consumo actual con soporte Vulkan o Metal.
+- Motores de despliegue: quickasr 0.8.0 o superior (`npm install -g quickasr`) y llama.cpp (probado en el commit `868803e` con `llama-mtmd-cli`).
+- Rendimiento medido en M1 Pro: 63x offline en CPU, 88x offline en GPU, 9,0x/16,7x en streaming con bloques de 2 s; latencia mediana 0,89-1,13 s.
+- No se dispone de datos de throughput en GPUs tipo A100 u H100 ni curvas de escalado con lotes concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Cuantización / formato | Rendimiento documentado |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| quickasr/cohere-transcribe-2.0-nano-GGUF (Q8_0) | 83,9 M | 14 | Apache-2.0 | GGUF Q8_0 | CER/WER de la tabla anterior; 0,9 GB CPU |
-| CohereLabs/cohere-transcribe-2.0-nano (original BF16) | 83,9 M | 14 | Apache-2.0 | safetensors (no confirmado en la info) | CER/WER equivalentes; 1,3 GB CPU |
-| Otras alternativas ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información disponible no incluye comparaciones con otros modelos ASR de terceros (por ejemplo, Whisper u otros), por lo que la única comparativa directa es contra los pesos originales del mismo modelo base.
+| quickasr/cohere-transcribe-2.0-nano-GGUF (Q8_0) | 83,9 M | 14 | GGUF | Apache-2.0 | Cuantizado, streaming con tiempos por palabra en quickasr |
+| CohereLabs/cohere-transcribe-2.0-nano (BF16) | 83,9 M | 14 | no disponible en la ficha | Apache-2.0 | Modelo base; 1,3 GB en CPU, mismas tasas de error |
+| Otros modelos ASR | no disponible | no disponible | no disponible | no disponible | No se ha proporcionado comparativa con Whisper, Parakeet u otros |
 
 ## Limitaciones y advertencias
 
-- Los ficheros están cuantizados (Q8_0): son pesos modificados, no idénticos al modelo original; el autor reporta errores equivalentes, pero conviene validar en el dominio de uso propio.
-- llama.cpp no utiliza la cabecera CTC, por lo que no se obtienen marcas temporales por palabra en ese runtime.
-- El autor indica que los resultados de velocidad y error se midieron con la misma build de quickasr; no se ha publicado una caracterización en otros sistemas (A100, H100, RTX 4090, ARM de servidor).
-- No se especifica la longitud de contexto ni el comportamiento del modelo en audios muy largos fuera del modo streaming.
-- Riesgo de alucinación habitual en ASR: en pasajes con ruido, música o silencios puede generar texto espurio; no se documentan métricas de falsos positivos en audio no verbal.
-- Sesgos por idioma y acento: las métricas se reportan sobre datasets estándar (AISHELL-1, LibriSpeech, FLEURS); no hay datos sobre variedades regionales como el español de España frente a otras variantes.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso de cambios del modelo base; advertencia: los pesos han sido modificados respecto al original.
-- El repositorio tenía 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación de la comunidad más allá de las pruebas del autor.
+- La cuantizacion Q8_0 no esta documentada en todas las metricas: solo se publican CER/WER en streaming en GPU con bloques de 2 s y idioma fijado; no hay datos de modo offline ni con cambio automatico de idioma.
+- llama.cpp no utiliza la cabeza CTC, por lo que en ese runtime se pierden las marcas temporales por palabra; para obtenerlas es necesario usar quickasr.
+- No hay informacion sobre el contexto maximo de audio, el comportamiento con audio ruidoso, solapamientos de hablantes ni cambio de idioma dentro de una misma grabacion.
+- El modelo basa su licencia Apache-2.0 en la del modelo base; la cuantizacion la conserva, pero un uso comercial deberia verificar tambien las condiciones del proyecto quickasr y de llama.cpp.
+- La ficha del autor no incluye evaluaciones sobre sesgos, alucinaciones transcritas o idiomas de baja representacion mas alla de las tasas CER/WER en FLEURS y AISHELL-1.
+- El rendimiento solo se ha medido en Apple M1 Pro; no hay datos de CPU x86, ARM no Apple ni GPUs de datacenter.
+- La revision reciente (25 de diciembre de 2026) y el bajo numero de descargas (727) implican poca validacion externa en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quickasr/cohere-transcribe-2.0-nano-GGUF
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio quickasr: https://github.com/nexustar/quickasr
-- Documentación de rendimiento: https://github.com/nexustar/quickasr/blob/main/docs/performance.md
-- Proyecto livesub: https://github.com/nexustar/livesub
-- Revisión del modelo base usada: `d99838e261282b5198596c33d7a106ca66230ff0`
+- Runtime quickasr: https://github.com/nexustar/quickasr
+- Documentacion de rendimiento de quickasr: https://github.com/nexustar/quickasr/blob/main/docs/performance.md
+- livesub (subtitulos bilingues en tiempo real): https://github.com/nexustar/livesub

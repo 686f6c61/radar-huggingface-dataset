@@ -2,88 +2,101 @@
 
 ## Resumen
 
-WizardLM-7B-Uncensored-GGUF es una coleccion de pesos cuantizados en formato GGUF del modelo QuixiAI/WizardLM-7B-Uncensored, publicada por el usuario ggufvault en Hugging Face. Se trata de una conversion estática mediante K-Quants de llama.cpp, pensada para ejecutar un modelo de lenguaje de 7.000 millones de parametros en hardware local con Ollama, llama.cpp, LM Studio, Jan o KoboldCpp. El modelo base es un ajuste fino "uncensored" derivado de la familia WizardLM, orientado a instrucciones abiertas sin las restricciones de rechazo tipicas de los modelos alineados.
+WizardLM-7B-Uncensored-GGUF es una redistribución en formato GGUF del modelo QuixiAI/WizardLM-7B-Uncensored, un ajuste fino de tipo "uncensored" sobre WizardLM-7B. La publica el repositorio ggufvault, que se dedica a convertir pesos originales en cuantizaciones estáticas K-Quant mediante llama.cpp para su uso en entornos locales. El modelo tiene 6.738.423.808 parámetros (unos 7B) y una arquitectura LlamaForCausalLM con una ventana de contexto máxima de 2.048 tokens.
 
-La relevancia de esta ficha radica en que permite desplegar un LLM de 7B en una GPU de consumo o incluso en CPU, con archivos que van de 4,18 GB (Q4_K_M) a 7,16 GB (Q8_0). Sin embargo, el contexto maximo es de solo 2.048 tokens, lo que lo limita a tareas de ventana corta, y la licencia es "other" sin condiciones detalladas en la informacion disponible. El repositorio tiene 1.652 descargas y 0 likes, y su ultima actualizacion fue el 24 de diciembre de 2026.
+La aportación de esta ficha no es un modelo nuevo, sino la disponibilidad de cuantizaciones Q8_0, Q6_K, Q5_K_M y Q4_K_M listas para ejecutar en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con tamaños que van de 7,16 GB a 4,18 GB. El modelo base fue ajustado con el dataset ehartford/WizardLM_alpaca_evol_instruct_70k_unfiltered, un conjunto de instrucciones sin filtro de contenido, lo que elimina las capas habituales de rechazo.
+
+Es relevante ahora por su carácter práctico: permite desplegar un asistente de instrucciones de 7B en hardware de consumo con un único archivo GGUF, sin depender de infraestructura en la nube. La licencia se declara como "other", sin más detalle publicado, y no se indican idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parametros totales | 6.738.423.808 (~6,74 B) |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros totales | 6.738.423.808 (~7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos de llama.cpp); variantes iMatrix iQuant disponibles en repo separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (static K-Quants); variantes iQuant IQ4_NL, IQ4_XS, IQ3_M en repositorio aparte |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (tambien etiquetado como pytorch/transformers en metadatos) |
+| Formato de pesos | GGUF (repo de 21,8 GB con las cuatro cuantizaciones); el modelo base en PyTorch/transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura LlamaForCausalLM: un transformer decoder-only con atencion causal estandar, propio de la familia LLaMA-1 de 7B. Los pesos fueron cuantizados desde QuixiAI/WizardLM-7B-Uncensored a traves de llama.cpp con el metodo de K-Quants estaticos, generando cuatro niveles de precision (Q8_0, Q6_K, Q5_K_M y Q4_K_M). El repo ocupa 21,8 GB en total.
+La arquitectura es la de Llama 1 (LlamaForCausalLM), un transformer decoder-only estándar de 7B parámetros con atención causal tradicional. No emplea mezcla de expertos, attention lineal ni mecanismos híbridos SSM. La ventana de contexto es de 2.048 tokens, un valor limitado frente a los modelos actuales.
 
-El autor indica que la calibracion se realizo con el corpus "bartowski_v6" (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con 40 chunks de 512 tokens (~20.480 tokens de calibracion). El modelo base se asocia al dataset ehartford/WizardLM_alpaca_evol_instruct_70k_unfiltered, lo que sugiere un ajuste fino de instrucciones sin filtrado. No se dispone de informacion sobre numero total de tokens de entrenamiento, uso de RLHF/DPO ni tecnicas de decodificacion especulativa.
+El modelo base QuixiAI/WizardLM-7B-Uncensored se entrenó, según los metadatos del autor, sobre el dataset ehartford/WizardLM_alpaca_evol_instruct_70k_unfiltered, una versión sin filtrado de instrucciones evolutivas de WizardLM. No hay información publicada sobre número total de tokens, composición exacta del dataset ni uso de RLHF o DPO.
+
+La innovación de esta publicación está en la cuantización: conversión estática K-Quant vía llama.cpp con una metodología de calibración propia ("bartowski_v6", GGUFVault v6 Hybrid), que mezcla el corpus de calibración de bartowski con OpenHermes-2.5, gsm8k y python_code_instructions_18k_alpaca, ejecutada con `--chunks 40 --chunk 512` (en torno a 20.480 tokens de calibración). El objetivo declarado es un mix estratificado de chat multi-turno, tool calling, razonamiento matemático y código.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles (idiomas no declarados).
-- Razonamiento y seguimiento de instrucciones multietapa heredado de WizardLM.
-- Generacion de codigo y resolucion de problemas matematicos basicos, reforzada por la mezcla de calibracion (GSM8K y Python code instructions).
-- Conversacion multi-turno dentro de una ventana de 2K tokens.
-- Comportamiento "uncensored": menor tasa de rechazos en prompts sensibles, sin garantias de seguridad.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito (etiquetas think).
-- Compatible con endpoints estilo OpenAI mediante llama-server y Ollama.
+- Generación de texto e instrucciones en un solo turno, con estilo de respuesta tipo WizardLM.
+- Razonamiento y matemáticas básicas, sin modo de razonamiento explícito ni "etiquetas think".
+- Generación de código, beneficiada por la calibración del mix que incluye Python.
+- Conversación multi-turno limitada por la ventana de 2.048 tokens.
+- Respuestas sin filtro de contenido por el ajuste "uncensored".
+- Soporte de tool calling o function calling: no disponible de forma declarada (el calibrado utilza datos de herramientas, pero el modelo no documenta formato específico).
+- Capacidades de agentes y multi-step reasoning: no disponibles de forma documentada.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Compatibilidad de endpoints OpenAI a través de `llama-server` y Ollama.
 
 ## Casos de uso
 
-- Asistente de escritura creativa sin filtros: el modelo puede generar narrativa, dialogos y escenas con tematicas adultas o controvertidas gracias a su ajuste "uncensored", adecuado para autores que necesitan borradores sin rechazos.
-- Prototipado de chatbots locales en una sola GPU de consumo: con Q4_K_M (4,18 GB) cabe en RTX 3060/4060 y permite iterar rapidamente en diseno de prompts.
-- Generacion de codigo en scripts de desarrollo: la calibracion incluye instrucciones de Python, y el modelo puede integrarse en editores via llama.cpp u Ollama para autocompletado y explicaciones.
-- Resolucion de problemas matematicos de nivel escolar: la inclusion de GSM8K en la calibracion favorece el razonamiento aritmetico de pocos pasos dentro de 2K tokens.
-- Experimentacion academica con modelos "uncensored": investigadores que estudian alineacion, sesgos o comportamiento de modelos sin filtro pueden ejecutarlo offline sin dependencias de API.
-- Despliegue en entornos sin internet o con requisitos de privacidad: al ser GGUF local, los datos no salen del equipo, util para prototipos internos o pruebas de concepto.
-- Generacion de datos sinteticos en lotes: el modelo puede producir textos de entrenamiento o evaluacion en pipelines automatizados con llama-server expuesto como API OpenAI-compatible.
+- Asistente de instrucciones local sin conexión: con Q4_K_M (4,18 GB) se puede ejecutar por completo en una GPU de 8 GB o en CPU con AVX2, usando `llama serve` o Ollama, adecuado para entornos con requisitos de privacidad.
+- Prototipado de prompts y generación creativa sin restricciones: el modelo no aplica filtros de rechazo, útil para pruebas de red teaming, redacción de ficción o corpus de evaluación.
+- Automatización de tareas de texto cortas: clasificación, reformulación, resúmenes de documentos breves, aprovechando la ventana de 2.048 tokens y el bajo coste de inferencia.
+- Generación de código asistida en editores locales (VS Code con Continue o LM Studio) para completar funciones o explicar fragmentos, viable en GPUs de 8-12 GB.
+- Integración con Open WebUI para chat interno de un equipo pequeño, exponiendo el endpoint con `llama-server -c 2048 --port 8080`.
+- Calibración y evaluación de pipelines de cuantización: los repositorios ggufvault con método `bartowski_v6` sirven como referencia reproducible para comparar calidad de K-Quants frente a BF16.
+- Fine-tuning posterior (QAT o LoRA) sobre el modelo base en PyTorch, usando esta cuantización como punto de partida para despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas numericas; solo referencia los corpus de calibracion y el tamaño de los archivos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo declara características cualitativas por cuantización: Q8_0 "casi indistinguible de BF16", Q6_K con "retención casi perfecta de razonamiento y código", Q5_K_M "calidad alta con huella equilibrada" y Q4_K_M "mejor relación velocidad/calidad" (unos 4,85 bpw). No hay puntuaciones numéricas de MMLU, HumanEval, GSM8K ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima por cuantizacion (segun el autor): Q8_0 ~8,8 GB, Q6_K ~6,8 GB, Q5_K_M ~6,0 GB, Q4_K_M ~5,1 GB.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para Q8_0 con holgura; RTX 3070/4060 Ti (8-16 GB) para Q5_K_M o Q6_K; RTX 3060/4060 (8-12 GB) para Q4_K_M.
-- Cabe en GPU de consumo: si, todas las cuantizaciones caben en GPUs de 8 GB o mas; Q4_K_M puede ejecutarse incluso en CPU con RAM suficiente (~5-6 GB).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server, llama serve), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor recomienda activar offload completo (-ngl 99) y Flash Attention cuando el hardware lo soporte.
+- VRAM/RAM mínima por cuantización según la model card: Q8_0 ~8,8 GB, Q6_K ~6,8 GB, Q5_K_M ~6,0 GB, Q4_K_M ~5,1 GB.
+- GPU recomendadas: RTX 4090, RTX 3090 o A10 para Q8_0 y Q6_K; RTX 4070/3070 (8-12 GB) para Q5_K_M y Q4_K_M; H100 o A100 no son necesarias salvo para servicio de alto throughput.
+- Cabe en GPU de consumo: sí, cualquier tarjeta con 8 GB o más (RTX 3060 12 GB, RTX 4060 8 GB, GTX 1070 8 GB); también en Apple Silicon unificado.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/ggufvault/WizardLM-7B-Uncensored-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI. vLLM y TGI no soportan GGUF de forma directa.
+- Latencia y throughput: no disponibles. Los comandos recomendados usan `-ngl 99 -fa auto` (descarga completa en GPU con Flash Attention).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WizardLM-7B-Uncensored-GGUF (este) | 6,74 B | 2.048 | sin benchmarks publicados | other | GGUF en HF (1.652 descargas) |
-| QuixiAI/WizardLM-7B-Uncensored (base) | 7 B | no disponible | no disponible | other | pesos completos en HF |
-| WizardLM-7B original (Microsoft) | 7 B | 2.048 | no disponible en esta ficha | no disponible | HF |
-| Otras cuantizaciones GGUF de 7B "uncensored" | ~7 B | variable | no disponible | variable | HF |
+| WizardLM-7B-Uncensored-GGUF (este) | ~7B | 2.048 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | other | Hugging Face, ~1.724 descargas |
+| QuixiAI/WizardLM-7B-Uncensored (base) | ~7B | 2.048 | PyTorch/transformers | other | Hugging Face |
+| ggufvault/WizardLM-7B-Uncensored-i1-GGUF | ~7B | 2.048 | GGUF iQuant (IQ4_NL, IQ4_XS, IQ3_M) | other | Hugging Face |
+| WizardLM-7B original (Microsoft) | ~7B | 2.048 | PyTorch/transformers | no disponible en las fuentes | Hugging Face |
 
-La comparativa se limita a los datos disponibles; no se dispone de metricas cuantitativas para confrontar el rendimiento del modelo frente a alternativas de la misma categoria.
+No se dispone de datos de rendimiento que permitan comparar calidad entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida (2.048 tokens): inadecuado para documentos largos, RAG extenso o conversaciones prolongadas sin truncado.
-- Al ser "uncensored", puede producir contenido ofensivo, ilegal o peligroso; no debe exponerse a usuarios sin moderacion adicional.
-- Riesgo de alucinacion propio de un modelo de 7B sin benchmarks verificables; el repo no aporta evaluaciones independientes.
-- Licencia "other" sin terminos visibles: es necesario revisar el repo del modelo base QuixiAI/WizardLM-7B-Uncensored antes de uso comercial.
-- Idiomas soportados no declarados; el dataset de instrucciones y la calibracion son predominantemente en ingles.
-- No se documenta soporte de tool calling ni modo de razonamiento dedicado; no asumir capacidades agenticas.
-- La cuantizacion de calibracion usa datos de chat, codigo y matematicas, pero no garantiza calidad uniforme en otros dominios.
+- Sesgos: al ser un ajuste "uncensored" sin filtrado, es probable que reproduzca contenido sesgado, ofensivo o inseguro sin aplicar rechazo; no se han auditado sesgos en la documentación disponible.
+- Riesgo de alucinación: alto, típico de modelos de 7B sin técnicas de mitigación; no hay modo de razonamiento ni citas verificadas.
+- Ventana de contexto muy corta (2.048 tokens): inviable para documentos largos, conversaciones extensas o agentes con mucha memoria.
+- Idiomas: no declarados; es probable que el entrenamiento esté dominado por inglés y el rendimiento en castellano no esté garantizado.
+- Licencia "other": no se han publicado los términos, por lo que el uso comercial exige contactar con el autor del modelo base antes de desplegarlo en producción.
+- El ajuste sobre datos sin filtrar puede generar contenido inapropiado, lo que impide usar el modelo en aplicaciones orientadas al público sin filtros adicionales.
+- Al ser una cuantización estática, puede perder capacidad de razonamiento matemático y de código en Q4_K_M y Q5_K_M; para tareas sensibles a precisión se recomienda Q8_0 o Q6_K.
+- Sin soporte documentado de tool calling, agentes ni capacidades multimodales: no es apto para pipelines que dependan de function calling estructurado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/QuixiAI/WizardLM-7B-Uncensored
-- Variantes iMatrix iQuant: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Variantes iQuant: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/ehartford/WizardLM_alpaca_evol_instruct_70k_unfiltered
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de instrucciones: https://huggingface.co/datasets/ehartford/WizardLM_alpaca_evol_instruct_70k_unfiltered
-- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF/resolve/main/WizardLM-7B-Uncensored-Q4_K_M.gguf
+- Archivo Q4_K_M: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF/resolve/main/WizardLM-7B-Uncensored-Q4_K_M.gguf
+- Archivo Q5_K_M: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF/resolve/main/WizardLM-7B-Uncensored-Q5_K_M.gguf
+- Archivo Q6_K: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF/resolve/main/WizardLM-7B-Uncensored-Q6_K.gguf
+- Archivo Q8_0: https://huggingface.co/ggufvault/WizardLM-7B-Uncensored-GGUF/resolve/main/WizardLM-7B-Uncensored-Q8_0.gguf

@@ -2,86 +2,110 @@
 
 ## Resumen
 
-ACE Music v1 Flash (phone build) es un paquete de pesos derivado del modelo ACE Music v1 Flash de TimeDomain, Inc., publicado en el Hub por el usuario viswamaicoe bajo la licencia ACE Music v1 Flash Community License. Se trata de una adaptación específica para la aplicación privada de pruebas en Android «ace-music-mobile»: un modelo de generación musical compuesto por un modelo de lenguaje (derivado de Qwen3.5-2B-Base), un bloque DiT y un decodificador de audio en LiteRT.
+ACE Music v1 Flash (phone build) es una adaptación empaquetada para dispositivos Android del modelo de generación musical ACE Music v1 Flash, desarrollado por TimeDomain, Inc. El repositorio, publicado por viswamaicoe, redistribuye los pesos convertidos a formatos ligeros y ejecutables en teléfono (TFLite y GGUF) junto con una APK de prueba llamada "ACE Songs (test)". El pipeline completo encadena un modelo de lenguaje que convierte estilo y letra en representaciones intermedias, un DiT (Diffusion Transformer) de 20 capas que las refina y un decodificador de audio que produce la onda final.
 
-El repositorio no contiene código, solo archivos de pesos: un `lm.gguf` de 8 bits con vocabulario recortado, un `dit-head.gguf` con los codificadores de texto y capas de entrada/salida del DiT, cuatro particiones `dit-part0.tflite`–`dit-part3.tflite` con las 20 capas retrenadas del DiT para GPU de teléfono, y `decoder-128.tflite` como decodificador de audio a 128 tramas por ejecución.
+El modelo resuelve la generación de canciones completas (de 30 segundos a 3 minutos) localmente en el teléfono, sin servidor, con soporte de letras en Telugu o Hindi (en escritura nativa o romanizada). Según el autor, se probó en un Pixel 10 Pro con Android 14 o superior y requiere unos 8 GB de espacio libre; una canción de 30 segundos tarda aproximadamente 4,5 minutos en ese dispositivo. Es relevante porque demuestra un caso extremo de compresión y despliegue en el borde (edge) de una cadena multimodal generativa, aunque con licencia comunitaria restrictiva y estatus de demo de investigación no monetizada.
 
-El total de parámetros declarado en los metadatos del Hub es de 1.351.650.240 (aproximadamente 1,35 mil millones) y el tamaño del repositorio es de 8,0 GB. Es relevante ahora porque muestra una estrategia de despliegue on-device de un sistema de música generativo (LLM + DiT + códec de audio) particionado en formatos ligeros (GGUF 8 bits y LiteRT), aunque se trata de una publicación de pruebas privadas con cero descargas y sin documentación de contexto, idiomas ni benchmarks.
+El paquete se construye a partir de los pesos de ACE Music v1 Flash más un modelo de lenguaje derivado de Qwen3.5-2B-Base (Apache 2.0); el repositorio no incluye código ni datos de entrenamiento. Los parámetros declarados en el Hub suman 1.351.650.240, lo que debe interpretarse como la suma de todos los artefactos del repositorio (LM, DiT, decodificador), no como un único transformer. La fecha de publicación en el Hub es el 25 de diciembre de 2026 y el repositorio ocupa 8,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema compuesto: modelo de lenguaje derivado de Qwen3.5-2B-Base (GGUF 8 bits) + DiT (20 capas retrenadas en LiteRT) + decodificador de audio LiteRT |
-| Parametros totales | 1.351.650.240 (metadatos del Hub) |
+| Arquitectura | Pipeline compuesto: LM (derivado de Qwen3.5-2B-Base) + DiT de 20 capas + decodificador de audio en LiteRT |
+| Parametros totales | 1.351.650.240 (metadatos del Hub, suma de artefactos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits en `lm.gguf`; LiteRT para DiT y decodificador |
-| Idiomas soportados | no disponible |
-| Licencia | ACE Music v1 Flash Community License (license_name: ace-music-v1-flash-community-license) |
-| Formato de pesos | GGUF (`lm.gguf`, `dit-head.gguf`) y LiteRT/TFLite (`dit-part0.tflite` a `dit-part3.tflite`, `decoder-128.tflite`) |
+| Tipos de cuantizacion | LM en GGUF de 8 bits con vocabulario recortado; DiT y decodificador en LiteRT (precision exacta no disponible) |
+| Idiomas soportados | no disponibles; la app admite letras en Telugu o Hindi (escritura nativa o romanizada) |
+| Licencia | ace-music-v1-flash-community-license (licencia community de TimeDomain; uso gratuito no monetizado, solo investigación) |
+| Formato de pesos | GGUF ([lm.gguf](https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/lm.gguf), [dit-head.gguf](https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-head.gguf)) y LiteRT/TFLite (dit-part0.tflite…[dit-part3.tflite](https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-part3.tflite), [decoder-128.tflite](https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/decoder-128.tflite)) |
+
+Desglose de archivos indicado en la model card:
+
+| Archivo | Papel |
+|---|---|
+| `lm.gguf` | Modelo de lenguaje, GGUF 8-bit, vocabulario recortado |
+| `dit-head.gguf` | DiT sin capas: codificadores de texto, capas de entrada y salida |
+| `dit-part0.tflite` … `dit-part3.tflite` | 20 capas de DiT reentrenadas, repartidas en cuatro piezas LiteRT para la GPU del teléfono |
+| `decoder-128.tflite` | Decodificador de audio en LiteRT, 128 tramas por ejecución |
+| `ace-songs-test.apk` | App de prueba Android (firma con clave de test, no es producto de TimeDomain) |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina dos componentes de aprendizaje profundo más un decodificador: un modelo de lenguaje en formato GGUF de 8 bits con vocabulario recortado, derivado de Qwen3.5-2B-Base (Apache 2.0), y un Diffusion Transformer (DiT) dividido en un «head» (codificadores de texto y capas de entrada/salida) y 20 capas retrenadas repartidas en cuatro archivos LiteRT para ejecución en GPU de teléfono. El decodificador de audio se distribuye también en LiteRT con 128 tramas por ejecución.
+El pipeline combina dos etapas principales y un decodificador. En primer lugar, un modelo de lenguaje derivado de Qwen3.5-2B-Base (licencia Apache 2.0) procesa la etiqueta de estilo y la letra y produce representaciones condicionantes; viene en GGUF de 8 bits con un vocabulario recortado para reducir tamaño en dispositivo. Esas representaciones alimentan una etapa de difusión basada en un Diffusion Transformer (DiT) de 20 capas, que ha sido reentrenado y separado en dos partes: una cabecera en GGUF (`dit-head.gguf`) con los codificadores de texto y las capas de entrada/salida, y el cuerpo en cuatro archivos LiteRT para ejecutar en la GPU del móvil. Finalmente, `decoder-128.tflite` convierte las tramas latentes en audio a razón de 128 tramas por ejecución.
 
-No se detallan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset), ni si hubo ajuste por RLHF/DPO. Las capas del DiT indicadas como «retrenadas» sugieren un proceso de adaptación respecto al modelo original ACE Music v1 Flash, pero no se especifica la metodología ni los hiperparámetros. El modelo base de lenguaje procede de la familia Qwen3.5-2B-Base, de licencia Apache 2.0.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF, DPO u otro refinamiento. Tampoco se especifica la longitud de contexto del LM ni si existe decodificación especulativa u otra optimización más allá de la cuantización a 8 bits, el recorte de vocabulario y la partición del DiT en cuatro bloques LiteRT para memoria de GPU móvil. El repositorio contiene únicamente los pesos y la APK; no incluye código de entrenamiento ni datos.
 
 ## Capacidades
 
-- Generación musical: el conjunto LLM + DiT + decodificador está orientado a la síntesis de audio musical, según la documentación de los archivos incluidos.
-- Procesamiento de texto para control musical: el componente de lenguaje derivado de Qwen3.5-2B-Base gestiona la entrada textual que condiciona la generación.
-- Generación condicionada por texto mediante codificadores de texto dentro del `dit-head.gguf`.
-- Decodificación de audio a 128 tramas por ejecución en el decodificador LiteRT.
-- Ejecución on-device: los formatos GGUF y LiteRT están pensados para Android (GPU del teléfono).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de canciones completas de 30 segundos a 3 minutos a partir de una etiqueta de estilo y letra.
+- Conversión de texto a representaciones musicales condicionantes mediante el LM derivado de Qwen3.5-2B-Base.
+- Refinado difusivo con un DiT de 20 capas orientado a la fidelidad musical.
+- Decodificación de audio local en el dispositivo (128 tramas por ejecución) a través de LiteRT.
+- Soporte de letras en Telugu y Hindi, tanto en escritura nativa como romanizadas.
+- Inferencia completamente local en Android 14+ arm64, sin servidor.
+- Las canciones generadas se guardan en `Music/ACE`.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de pensamiento, visión, audio adicional): no disponible.
+- Vision o audio input: no disponible (el texto de entrada es estilo y letra).
+- Modo de razonamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Generación musical en aplicaciones móviles Android: el paquete está pensado para la app privada de pruebas «ace-music-mobile», integrando el LLM en GGUF y las capas DiT y decodificador en LiteRT para ejecutar en la GPU del teléfono.
-- Prototipado de texto-a-música on-device: equipos que quieran probar generación musical local sin depender de servidores pueden usar el conjunto particionado en GGUF y LiteRT como referencia de despliegue.
-- Investigación sobre partición de modelos en dispositivos ligeros: los cuatro archivos `dit-part*.tflite` muestran cómo dividir las 20 capas del DiT para ajustarse a restricciones de memoria y cómputo móvil.
-- Estudio de cuantización 8 bits para modelos de lenguaje en móviles: `lm.gguf` permite analizar el impacto de la cuantización de 8 bits y el recorte de vocabulario en un LLM derivado de Qwen3.5-2B-Base.
-- Integración en pipelines de audio con decodificador LiteRT: el `decoder-128.tflite` a 128 tramas por ejecución puede emplearse como componente de decodificación de audio en aplicaciones con presupuesto de memoria reducido.
-- Base para comparativas de arquitecturas híbridas LLM+DiT en entornos de borde: sirve como referencia de cómo combinar un lenguaje en GGUF con un Transformer de difusión en LiteRT dentro de un mismo flujo de inferencia.
+- **Generación musical en el móvil sin conexión:** el pipeline corre localmente en Android 14+ arm64, por lo que cualquier persona con un Pixel 10 Pro o dispositivo similar puede crear canciones de 30 s a 3 min sin enviar datos a la nube; adecuado para escenarios privados o de campo sin red.
+- **Pruebas de concepto de audio en el borde (edge):** útil para prototipar aplicaciones musicales con inferencia local, medir latencia real (≈4,5 min por 30 s de canción en Pixel 10 Pro) y evaluar qué combinaciones GGUF+LiteRT funcionan en hardware móvil.
+- **Generación de canciones en Telugu e Hindi:** la app acepta letras en escritura nativa o romanizada, lo que permite crear canciones para idiomas poco representados en herramientas comerciales occidentales.
+- **Creación de fundidos y jingles** de 30 segundos para voces en Hindi/Telugu en proyectos de vídeo o podcast, aprovechando la generación local y la salida en `Music/ACE`.
+- **Investigación sobre pipelines de difusión en dispositivos limitados:** el reparto de un DiT de 20 capas en cuatro bloques LiteRT es un caso de estudio reutilizable para trabajos de compresión de modelos generativos de audio.
+- **Evaluación de licencias comunitarias y APIs de apps de prueba:** idóneo para revisar el cumplimiento de la ACE Music v1 Flash Community License y la Acceptable Use Policy antes de escalar a un despliegue comercial (que esta build no permite).
+- **Prototipado de demos educativas sobre música generativa:** profesores o estudiantes pueden usar la APK para mostrar el proceso texto-canção→audio sin backend, siempre dentro del alcance de investigación no monetizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado es cualitativo medido: en un Pixel 10 Pro, una canción de 30 segundos tarda aproximadamente 4,5 minutos en generarse; no hay comparativas con modelos de audio similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información. Como referencia, los metadatos indican 1.351.650.240 parámetros totales y el repositorio ocupa 8,0 GB; el reparto entre `lm.gguf` (8 bits), `dit-head.gguf`, las cuatro particiones LiteRT y el decodificador no permite estimar con exactitud el consumo de memoria sin más datos.
-- GPU recomendadas: no disponibles. El diseño está orientado a GPU de teléfono Android (los archivos LiteRT lo indican explícitamente).
-- Cabe en GPU de consumo: no confirmado; está empaquetado para dispositivos móviles, no para GPU de sobremesa.
-- Opciones de despliegue: inferencia GGUF mediante llama.cpp u Ollama para `lm.gguf`; LiteRT/TFLite para las capas DiT y el decodificador; no hay código incluido en el repositorio que documente el orquestado.
-- Latencia y throughput estimados: no disponible.
+- **Espacio en disco:** unos 8 GB libres en el teléfono (la descarga de pesos es de aproximadamente 7,2 GB y el repositorio completo pesa 8,1 GB).
+- **Sistema operativo:** Android 14 o superior, arquitectura arm64, en un teléfono reciente; probado en Pixel 10 Pro.
+- **GPU/VRAM:** se ejecuta en la GPU del teléfono mediante LiteRT; no se especifican requisitos de memoria gráfica disponibles.
+- **VRAM estimada para inferencia:** no disponible.
+- **GPU de escritorio recomendadas:** no disponible; el paquete está orientado exclusivamente a ejecución en el dispositivo (TFLite/LiteRT para GPU móvil + GGUF 8 bits).
+- **¿Cabe en consumer GPU?** No se indica soporte de despliegue en GPU de escritorio; los formatos LiteRT y la partición del DiT están pensados para móvil, no para vLLM o llama.cpp.
+- **Opciones de despliegue:** sólo la app Android `ace-songs-test.apk`; no se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** ≈4,5 minutos por 30 segundos de canción en Pixel 10 Pro; no hay datos de throughput por segundo de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ACE Music v1 Flash (phone build, este repo) | 1.351.650.240 totales | no disponible | ACE Music v1 Flash Community License | Hub de Hugging Face, 0 descargas |
-| ACE Music v1 Flash (versión original, TimeDomain, Inc.) | no disponible | no disponible | ACE Music v1 Flash Community License | acemusic.ai |
-| Qwen3.5-2B-Base (componente de lenguaje) | no disponible en la información | no disponible | Apache 2.0 | Hub de Hugging Face |
+No se dispone de modelos comparables con datos publicados en esta información.
 
-No se dispone de datos comparativos de parámetros, contexto o rendimiento para los modelos alternativos en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ACE Music v1 Flash (phone build) | 1.351.650.240 (suma de artefactos) | no disponible | ≈4,5 min por 30 s en Pixel 10 Pro | ace-music-v1-flash-community-license (gratis, no monetizado, investigación) | Repo Hugging Face + APK Android |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es una publicación etiquetada como «private test»: el repositorio solo contiene pesos, sin código ni documentación de uso, y registra 0 descargas y 0 likes.
-- Licencia ACE Music v1 Flash Community License: uso sujeto a su Acceptable Use Policy (Exhibit A); conviene revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial.
-- El componente de lenguaje deriva de Qwen3.5-2B-Base (Apache 2.0), pero el conjunto publicado se ampara en la licencia comunitaria de ACE Music, no solo en Apache 2.0.
-- Idiomas soportados no especificados.
-- Longitud de contexto no especificada.
-- Riesgo de alucinación y sesgos conocidos: no documentados en la información disponible.
-- La cuantización a 8 bits y el recorte de vocabulario del `lm.gguf` pueden degradar la calidad respecto al modelo original; no se aportan métricas que lo cuantifiquen.
-- El particionado en cuatro archivos LiteRT para las 20 capas del DiT implica requisitos específicos de orquestación que no están documentados en el repositorio.
+- **Licencia restrictiva y no comercial:** la licencia `ace-music-v1-flash-community-license` (con Exhibit A de la AUP) permite únicamente uso gratuito no monetizado y de investigación; el autor describe la build y la app como demo, sin venta, anuncios, compras internas ni suscripciones.
+- **Alcance del repositorio:** contiene sólo pesos convertidos y la APK; no hay código de entrenamiento ni datos, por lo que no es posible reproducir ni modificar el entrenamiento con lo disponible.
+- **Hardware muy específico:** sólo arm64 Android 14+, probado en Pixel 10 Pro; dispositivos con menos memoria o GPUs móviles distintas pueden fallar o ser inutilizables.
+- **Requisitos de almacenamiento y descarga:** ≈8 GB libres y descarga inicial de ≈7,2 GB por Wi-Fi; inviable en muchos móviles de gama media.
+- **Latencia alta:** ≈4,5 min por 30 s de audio en Pixel 10 Pro; no apto para edición interactiva o producción en tiempo real.
+- **Idiomas:** la card sólo menciona Telugu e Hindi (nativos o romanizados); no hay datos de idiomas soportados por el LM ni de cobertura más allá de letras.
+- **Instalación con riesgos:** la APK está firmada con clave de test y es no oficial de TimeDomain; Play Protect puede mostrar advertencias y la instalación requiere permisos de fuentes desconocidas.
+- **Falta de datos técnicos:** no se publican contexto, cuantizaciones del DiT ni la licencia exacta de cada artefacto por separado (el LM deriva de Apache 2.0, pero el DiT y decodificador se rigen por la licencia ACE).
+- **Riesgo de alucinación y sesgos:** no se documentan evaluaciones de alucinación, sesgo lingüístico o de contenido; los modelos de generación musical pueden producir artefactos audibles, letras incoherentes o estilos fuera de distribución.
+- **Aviso de contenido:** el uso está condicionado por la Acceptable Use Policy (Exhibit A); conviene revisarla antes de cualquier publicación de canciones generadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/viswamaicoe/ace-music-phone-models
-- ACE Music (TimeDomain, Inc.): https://acemusic.ai
+- Repositorio Hugging Face: https://huggingface.co/viswamaicoe/ace-music-phone-models
+- Licencia: https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/NOTICE
+- App de prueba (APK): https://huggingface.co/viswamaicoe/ace-music-phone-models/resolve/main/ace-songs-test.apk
+- Peso LM (GGUF): https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/lm.gguf
+- Cabecera DiT (GGUF): https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-head.gguf
+- Particiones DiT (LiteRT): https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-part0.tflite, https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-part1.tflite, https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-part2.tflite, https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/dit-part3.tflite
+- Decodificador de audio (LiteRT): https://huggingface.co/viswamaicoe/ace-music-phone-models/blob/main/decoder-128.tflite
+- Sitio del modelo original ACE Music: https://acemusic.ai

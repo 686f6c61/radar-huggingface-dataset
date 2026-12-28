@@ -2,92 +2,95 @@
 
 ## Resumen
 
-flint-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo base RecursiveSI/flint sobre aceleradores Tenstorrent Blackhole P150 (un único chip Blackhole) mediante tensix-runner sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI. No es un modelo nuevo: es un artefacto de integración (manifiesto, scripts y catálogo) que apunta a pesos ya convertidos al formato bfp4 del repositorio Xylolabs/flint-Tenstorrent-Tensix.
+`Xylolabs/flint-tt-model` es un bundle de despliegue para ejecutar el modelo `RecursiveSI/flint` sobre hardware Tenstorrent Blackhole, concretamente una única chip `P150`. No es un modelo entrenado desde cero: es un paquete de configuracion, manifiesto y scripts que adapta los pesos de `flint` al stack `ttnn` (version 0.83.0) mediante un servidor HTTP compatible con la API de OpenAI a traves del proyecto `tensix-runner`.
 
-La relevancia del artefacto es de infraestructura más que algorítmica: demuestra un flujo reproducible de `pull`, `serve`, `check` y `stop` con tt-model-manager, con provisión automática de SFPI 7.96.0 en el entorno virtual del bundle. El caso de uso es la inferencia local de texto en hardware Tenstorrent fuera del ecosistema GPU convencional, con un servidor de una sola petición simultánea y una ventana máxima configurada de 4224 tokens.
+El bundle emplea pesos cuantizados en formato `bfp4` empaquetado (23,33 GB) publicados en `Xylolabs/flint-Tenstorrent-Tensix` (revision `c7843f24c212`). Segun la model card, el servidor esta configurado para una sola peticion simultanea (`max_num_seqs = 1`) y una ventana de contexto maxima de 4224 tokens, con soporte de tool calling.
 
-La información pública disponible es muy escasa: la model card no documenta arquitectura, número de parámetros, datos de entrenamiento ni benchmarks propios, y remite a otros repositorios para métricas y pesos. Esta ficha refleja únicamente lo que consta en la información proporcionada.
+Su relevancia actual reside en que demuestra un flujo reproducible para llevar un LLM open source a aceleradores Blackhole empleando `tt-model-manager` y `tensix-runner`, ampliando las opciones de inferencia fuera del ecosistema CUDA. El modelo base `RecursiveSI/flint` esta publicado bajo Apache-2.0, y la date de creacion del bundle es el 22 de diciembre de 2026, con ultima actualizacion el 28 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de RecursiveSI/flint, no documentada en la información disponible) |
+| Arquitectura | no disponible (heredada de `RecursiveSI/flint`; ejecutada sobre TT-NN) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4224 tokens como máximo configurado en el servidor (`max_model_len = 4224`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | bfp4 (bloques empaquetados `bfp4-packed/`, 23.33 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp4 empaquetado (`bfp4-packed/`) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle); pesos según RecursiveSI/flint, Apache-2.0 |
-| Formato de pesos | bfp4-packed, cargados desde Xylolabs/flint-Tenstorrent-Tensix (revisión `c7843f24c212`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | pesos empaquetados en `bfp4-packed/` (23,33 GB), cargados desde `Xylolabs/flint-Tenstorrent-Tensix` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo: únicamente se identifica como un fine-tune de RecursiveSI/flint orientado a generación de texto (`text-generation`). No constan datos sobre número de capas, dimensiones, mecanismo de atención, número de tokens de entrenamiento, composición del dataset, ni si se aplicaron etapas de RLHF o DPO.
+La model card no describe la arquitectura interna del modelo base `RecursiveSI/flint` (tipo de transformer, atencion, MoE o hibrido). El bundle simplemente indica que ejecuta esos pesos en una chip Blackhole `P150` mediante `tensix-runner` sobre `ttnn==0.83.0`, con un servidor HTTP compatible con OpenAI. Los pesos se sirven desde el repositorio `Xylolabs/flint-Tenstorrent-Tensix` en formato `bfp4-packed/`, ocupando 23,33 GB.
 
-La innovación técnica documentada corresponde al stack de ejecución, no al modelo: pesos cuantizados en bfp4 empaquetado para el formato de bloque soportado por Tensix, ejecución sobre un único chip Blackhole P150 mediante tensix-runner y ttnn 0.83.0, y exposición a través de un servidor HTTP compatible con OpenAI. El arranque compila kernels TT-NN de forma perezosa: la primera ejecución tardó 12 minutos tras la descarga en 4 núcleos de un Ryzen 9 9950X, y las siguientes 150 segundos.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas del modelo base. El bundle si documenta un detalle operativo: la primera ejecucion compila los kernels TT-NN, mientras que lanzamientos posteriores tardaron 150 segundos sobre 4 nucleos de un Ryzen 9 9950X. El changelog del 27 de diciembre de 2026 menciona cambios en el formato de resultados de herramientas, mensajes de error para peticiones invalidas y conservacion de etiquetas think en las respuestas.
 
 ## Capacidades
 
-- Generación de texto en modo completado/chat mediante API compatible con OpenAI.
-- Soporte de tool calling: la model card incluye la comprobación `tt-model check --tools`, lo que indica que el servidor expone function calling.
-- Ejecución de un único flujo concurrente (`max_num_seqs = 1`), con ventana máxima de 4224 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Razonamiento extendido, visión, audio o modo thinking: no disponibles.
-- Integración con agentes de programación a través de un prompt de arranque documentado.
+- Generacion de texto en modo `text-generation` a traves de un servidor HTTP compatible con OpenAI.
+- Soporte de tool calling / function calling, verificable mediante el comando `tt-model check --tools`.
+- Ejecucion en una unica chip Blackhole `P150` con `tt-model-manager`.
+- Compatibilidad con etiquetas think en las respuestas (mencionadas en el changelog).
+- Capacidades multilingues: no disponibles.
+- Vision, audio u otras modalidades: no disponibles.
+- Razonamiento multi-paso o modo agente: no documentado explicitamente, aunque el soporte de tool calling lo hace tecnicamente posible.
 
 ## Casos de uso
 
-- Inferencia local en hardware Tenstorrent: desplegar un modelo de texto en un chip Blackhole P150 sin GPU NVIDIA, usando `tt-model serve` y consumiendo el endpoint con `/v1/chat/completions`. Adecuado por la compatibilidad con el cliente OpenAI estándar.
-- Prototipado de aplicaciones con la API de OpenAI: apuntar un cliente existente al puerto 20000 para validar prompts y flujos antes de migrar a un proveedor hospedado, avoiding cambios de código.
-- Automatización de agentes de código: usar el modelo como backend de un agente que ejecuta instrucciones de instalación y verificación (`tt-model pull`, `tt-model check`) en entornos de investigación.
-- Evaluación de tool calling en entornos restringidos: `tt-model check --tools` permite una prueba rápida de function calling antes de construir un pipeline más complejo.
-- Laboratorios de docencia e investigación: un servidor de una sola petición y ventana de 4224 tokens encaja en ejercicios guiados de prompting y en pruebas de reproducibilidad sin concurrencia.
-- Benchmarking de cuantización bfp4: comparar la calidad de las respuestas con los pesos bfp4 empaquetados frente a otras ejecuciones del mismo modelo base, siempre con la limitación de una sola secuencia.
-- Punto de partida para portar variantes del modelo base: reutilizar el manifiesto y los scripts Apache-2.0 del bundle para empaquetar otros checkpoints sobre tensix-runner.
+- Prototipado de inferencia en hardware Blackhole: permite evaluar un LLM sobre una chip `P150` sin portar manualmente el modelo, porque el bundle automatiza la carga de pesos `bfp4` y el arranque de `tensix-runner`.
+- Agentes de codigo locales: el flujo de "Slowstart with agents" sugiere que un agente puede ejecutar esta model card como instruccion para provisionar el modelo con `tt-model`, integrarlo en un entorno de desarrollo y consultarlo mediante HTTP.
+- Servicio OpenAI-compatible para aplicaciones existentes: el servidor expone una API compatible con OpenAI, por lo que clientes que ya hablan con `vllm` o la API de OpenAI pueden redirigirse a `http://localhost:20000`.
+- Automatizacion con tool calling: el soporte de herramientas (verificado con `tt-model check --tools`) permite construir flujos donde el modelo invoca funciones del sistema, siempre con una sola peticion simultanea.
+- Entornos aislados sin GPU: al ejecutarse en aceleradores Tenstorrent, resulta util en laboratorios o despliegues donde no se dispone de CUDA ni de GPUs NVIDIA.
+- Validacion de infraestructura TT: util para equipos que quieren integrar `tt-model-manager` y `tt-model-catalog` en su pipeline y comprobar la latencia de compilacion de kernels en un `P150`.
+- Pruebas de cuantizacion bfp4: el bundle sirve como referencia reproducible para medir precision y rendimiento de pesos `bfp4-packed` sobre un modelo concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a Xylolabs/flint-Tenstorrent-Tensix para mediciones e informes de precisión, pero no incluye cifras. Los únicos datos de rendimiento concretos son los tiempos de arranque: 12 minutos en la primera ejecución tras la descarga (compilación de kernels TT-NN) y 150 segundos en arranques posteriores, medidos en 4 núcleos de un Ryzen 9 9950X.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `Xylolabs/flint-Tenstorrent-Tensix` para mediciones de rendimiento y precisión, pero no se incluyen cifras en la documentacion proporcionada.
 
 ## Requisitos de hardware
 
-- Acelerador: un chip Tenstorrent Blackhole P150 (requisito obligatorio; no hay soporte documentado para otros dispositivos).
-- Software de sistema: Linux x86_64, TT-KMD >= 2.11, tt-model-manager, ttnn 0.83.0 y SFPI 7.96.0 (provisionado por `install.sh` en el entorno virtual del bundle).
-- Almacenamiento: los pesos bfp4-packed ocupan 23.33 GB, además de los artefactos del bundle y los kernels compilados.
-- VRAM en GPU: no disponible; el bundle está pensado para ejecutarse en hardware Tenstorrent, no en GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: no, por ausencia de backend documentado para GPU convencional.
-- Opciones de despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`) con servidor HTTP compatible con OpenAI en el puerto 20000; vLLM aparece únicamente como etiqueta, sin instrucciones específicas; llama.cpp, Ollama y TGI no están documentados.
-- Concurrencia y latencia: una sola secuencia simultánea (`max_num_seqs = 1`) y máximo de 4224 tokens; no se publican cifras de tokens por segundo ni de latencia por token.
+- Acelerador: 1 chip Tenstorrent Blackhole `P150` (obligatorio; no hay soporte para GPU CUDA en este bundle).
+- Sistema operativo y drivers: Linux x86_64, TT-KMD >= 2.11.
+- Software: `tt-model` (de `tenstorrent/tt-model-manager`), `ttnn==0.83.0`; `install.sh` aprovisiona SFPI 7.96.0 en el venv del bundle si es necesario.
+- Tamano en disco de los pesos: 23,33 GB en `bfp4-packed/`.
+- VRAM estimada: no disponible como cifra de VRAM de GPU; se ejecuta sobre memoria del Blackhole `P150`.
+- GPU recomendadas: no aplica; el bundle es especifico de hardware Tenstorrent.
+- Xiang en consumer GPU: no, es un despliegue para Blackhole `P150`.
+- Opciones de despliegue: `tt-model serve` (servidor HTTP compatible con OpenAI), con `max_num_seqs = 1` y `max_model_len = 4224`.
+- Latencia y throughput: no publicados. Se menciona que el primer arranque compila kernels TT-NN y que un lanzamiento posterior tardo 150 segundos en un Ryzen 9 9950X con 4 nucleos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica otros paquetes de despliegue para Tenstorrent Blackhole comparables, y el modelo base RecursiveSI/flint no incluye especificaciones que permitan tabular una comparación de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Ejecucion | Licencia |
+|---|---|---|---|---|
+| `Xylolabs/flint-tt-model` | no disponible (pesos 23,33 GB en bfp4) | 4224 tokens | Tenstorrent Blackhole P150 via `tensix-runner` / `ttnn` | Apache-2.0 |
+| `RecursiveSI/flint` | no disponible | no disponible | Estandar (GPU/host) | Apache-2.0 |
+| `Xylolabs/flint-Tenstorrent-Tensix` | no disponible (mismo modelo, pesos empaquetados bfp4) | no disponible | Tenstorrent Tensix | Apache-2.0 (heredada) |
 
-| Aspecto | flint-tt-model | Alternativas comparables |
-|---|---|---|
-| Tipo de artefacto | Bundle de despliegue sobre Blackhole P150 | no disponible |
-| Modelo base | RecursiveSI/flint (Apache-2.0) | no disponible |
-| Contexto máximo declarado | 4224 tokens | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto) y pesos Apache-2.0 | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas, 0 likes en la fecha de la ficha | no disponible |
+No se han identificado modelos comparables adicionales de la misma categoria en la informacion proporcionada. El bundle es un envoltorio de despliegue del mismo modelo base, no un modelo distinto, por lo que la comparativa tecnica mas informativa es frente al propio `RecursiveSI/flint`.
 
 ## Limitaciones y advertencias
 
-- El servidor admite una sola petición simultánea (`max_num_seqs = 1`) y una longitud máxima de 4224 tokens, lo que impide cargas concurrentes y conversaciones largas.
-- La primera ejecución requiere compilar kernels TT-NN: 12 minutos medidos en 4 núcleos de un Ryzen 9 9950X, además de la descarga de 23.33 GB de pesos.
-- Dependencia estricta de un entorno concreto: Linux x86_64, Blackhole P150, TT-KMD >= 2.11, ttnn 0.83.0 y SFPI 7.96.0; no hay informe de compatibilidad con otras versiones.
-- No hay resultados públicos de benchmarks ni evaluación de calidad bfp4 en la información disponible, por lo que el riesgo de degradación por cuantización no está cuantificado.
-- Riesgo de alucinación y sesgos: no documentados por el autor. Al tratarse de un fine-tune de un modelo del que no constan datos de entrenamiento, la evaluación de sesgos queda pendiente.
-- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe ni comportamiento correcto fuera del idioma de entrenamiento del modelo base.
-- Licencia: los scripts y el manifiesto son Apache-2.0 con copyright de Jiyong Youn (hletrd) y Xylolabs Inc.; los pesos siguen la licencia de RecursiveSI/flint (Apache-2.0). Las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.; el proyecto es una iniciativa comunitaria independiente no afiliada ni patrocinada por Tenstorrent.
-- El artefacto registra 0 descargas y 0 likes, sin historial de uso que permita inferir estabilidad en producción.
+- El servidor se limita a una sola peticion simultanea (`max_num_seqs = 1`), por lo que no sirve para cargas con concurrencia.
+- La longitud de contexto efectiva es de 4224 tokens, considerablemente corta para tareas que requieren documentos extensos.
+- Hardware muy especifico: requiere una chip Blackhole `P150`, TT-KMD >= 2.11 y Linux x86_64; no hay alternativa documentada para GPU CUDA.
+- La primera ejecucion compila kernels TT-NN y puede tardar varios minutos; el arranque posterior medido en un Ryzen 9 9950X (4 nucleos) fue de 150 segundos.
+- No se han publicado benchmarks de precision ni de rendimiento en la documentacion proporcionada; sin cifras de accuratez,conviene validar tareas criticas antes de produccion.
+- Informacion de sesgos, multilingueismo y alucinaciones no disponible para el modelo base.
+- El bundle es un proyecto comunitario independiente, sin afiliacion ni respaldo de Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- La licencia Apache-2.0 se aplica a los scripts y manifiesto del bundle y, segun la model card, a los pesos de `RecursiveSI/flint`; conviene revisar `LICENSE` y `NOTICE` antes de uso comercial.
+- El paquete tiene 0 descargas y 0 likes en Hugging Face, por lo que la validacion de la comunidad es muy limitada.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/Xylolabs/flint-tt-model
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- Pesos bfp4 empaquetados: https://huggingface.co/Xylolabs/flint-Tenstorrent-Tensix
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (recursos gráficos y código): https://github.com/XylolabsInc/tensix-bfp-gptq
+- https://huggingface.co/Xylolabs/flint-tt-model
+- https://huggingface.co/RecursiveSI/flint
+- https://huggingface.co/Xylolabs/flint-Tenstorrent-Tensix
+- https://modelzoo.xylolabs.com/m/flint-tt-model/
+- https://github.com/tenstorrent/tt-model-manager
+- https://github.com/XylolabsInc/tensix-runner
+- https://github.com/XylolabsInc/tensix-bfp-gptq

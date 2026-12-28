@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "gyorilab/coda-whisper-zul-mlx",
+  "slug": "gyorilab-coda-whisper-zul-mlx",
+  "author": "gyorilab",
+  "url": "https://huggingface.co/gyorilab/coda-whisper-zul-mlx",
+  "created_at": "2026-12-26T14:51:11.000Z",
+  "updated_at": "2026-12-26T22:10:05.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "zu"
+  ],
+  "tags": [
+    "mlx",
+    "whisper",
+    "zulu",
+    "automatic-speech-recognition",
+    "zu",
+    "dataset:dsfsi-anv/za-african-next-voices",
+    "arxiv:2512.02201",
+    "base_model:dsfsi-anv/whisper-large-v3-turbo-anv-zul",
+    "base_model:finetune:dsfsi-anv/whisper-large-v3-turbo-anv-zul",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1613977646,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "dsfsi-anv/whisper-large-v3-turbo-anv-zul",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "sahillatif0",
   "url": "https://huggingface.co/sahillatif0/faster-whisper-medium-sindhi-int8",
   "created_at": "2026-12-17T16:50:33.000Z",
-  "updated_at": "2026-12-17T18:45:20.000Z",
+  "updated_at": "2026-12-27T16:39:02.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

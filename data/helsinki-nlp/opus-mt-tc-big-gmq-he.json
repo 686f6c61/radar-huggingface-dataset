@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-gmq-he",
+  "slug": "helsinki-nlp-opus-mt-tc-big-gmq-he",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmq-he",
+  "created_at": "2022-08-12T13:44:04.000Z",
+  "updated_at": "2026-12-28T18:07:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "da",
+    "he",
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "da",
+    "he",
+    "sv",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": 237870701,
+  "parameters_human": "237.9M",
+  "storage_bytes": 2513733038,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation dan-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.9
+    },
+    {
+      "task": "Translation dan-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52815
+    },
+    {
+      "task": "Translation isl-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 14.2
+    },
+    {
+      "task": "Translation isl-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.42284
+    },
+    {
+      "task": "Translation nob-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 19.2
+    },
+    {
+      "task": "Translation nob-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.49492
+    },
+    {
+      "task": "Translation swe-heb",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23
+    },
+    {
+      "task": "Translation swe-heb",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52408
+    }
+  ],
+  "sources": []
+}

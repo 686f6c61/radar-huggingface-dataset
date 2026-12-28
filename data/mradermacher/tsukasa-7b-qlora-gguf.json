@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/tsukasa-7b-qlora-GGUF",
+  "slug": "mradermacher-tsukasa-7b-qlora-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/tsukasa-7b-qlora-GGUF",
+  "created_at": "2025-01-16T09:33:45.000Z",
+  "updated_at": "2026-12-28T16:53:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:PygmalionAI/PIPPA",
+    "dataset:lemonilia/LimaRP",
+    "base_model:ludis/tsukasa-7b-qlora",
+    "base_model:quantized:ludis/tsukasa-7b-qlora",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 244,
+  "trending_score": 0,
+  "parameters": 7241756672,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63930056384,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "ludis/tsukasa-7b-qlora",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

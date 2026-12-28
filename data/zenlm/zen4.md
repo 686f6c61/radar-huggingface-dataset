@@ -2,126 +2,117 @@
 
 ## Resumen
 
-Zen 4 (`zenlm/zen4`) es un modelo de lenguaje abierto de tipo Mixture-of-Experts disperso con 80 000 millones de parametros totales y aproximadamente 3 000 millones activos, desarrollado conjuntamente por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation. Se trata de un ajuste fino del modelo base `Qwen/Qwen3-Next-80B-A3B-Instruct` de Alibaba, distribuido en formato MLX cuantizado a 4 bits con fusion AFQ de 8 bits en las capas adaptadas.
+Zen 4 (zenlm/zen4) es un modelo de lenguaje abierto de tipo Mixture-of-Experts (MoE) disperso con 80 000 millones de parametros totales y aproximadamente 3 000 millones activos por token, desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation sobre el checkpoint Qwen3-Next-80B-A3B-Instruct. La adaptacion se ha realizado con LoRA en las 48 capas del modelo (rango 32, escala 2.0, 27,1 millones de parametros entrenables) y se distribuye en formato MLX con cuantizacion de 4 bits en los expertos MoE no modificados y fusion AFQ de 8 bits en las capas adaptadas, con un total de 45,2 GB de pesos repartidos en 9 shards safetensors.
 
-El modelo parte de la arquitectura hibrida de Qwen3-Next, que combina Gated DeltaNet (atencion lineal) con atencion completa en 48 capas, e incorpora una receta de alineacion mediante LoRA de rango 32 aplicada a las 48 capas (27,1 millones de parametros entrenables, 2 epocas, learning rate 8e-5) junto con una plantilla de chat parcheada para eliminar artefactos de token cero en las etiquetas think.
+El modelo esta pensado para inferencia en Apple Silicon (Metal/MLX) y resuelve el problema de ejecutar un modelo de escala 80B con coste de decodificacion propio de un modelo de 3B activos, lo que permite razonamiento y generacion de codigo en estaciones de trabajo con memoria unificada grande. Segun la documentacion del autor, en un M4 Max de 128 GB alcanza 82,8 tok/s de decodificacion con 84,2 ms de tiempo hasta el primer token y un pico de memoria de 45,9 GB.
 
-Su relevancia para desarrolladores reside en dos factores: por un lado, la licencia Apache 2.0 sin restricciones comerciales y el formato MLX pensado para Apple Silicon (82,8 tok/s de decodificacion y 84,2 ms de TTFT en un M4 Max de 128 GB); por otro, una bateria de evaluaciones propias publicadas con recibos verificables, que incluyen una mejora de 100 puntos porcentuales en consistencia de identidad respecto al modelo base antes de la alineacion.
+Su relevancia actual reside en que combina una arquitectura hibrida Gated DeltaNet mas atencion completa, licencia Apache-2.0 y un pipeline de evaluacion con recibos verificables (eval_receipts/) que documentan mejoras de alineacion sobre el modelo base en identidad, uso de herramientas y capacidades STEM. No dispone de interruptor de modo thinking: opera en modo estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Mixture-of-Experts: 48 capas con Gated DeltaNet + atencion completa |
-| Parametros totales | 80B |
-| Parametros activos | ~3B |
-| Longitud de contexto | No disponible en la informacion proporcionada (el informe tecnico del autor menciona atencion hibrida jerarquica hasta 1M de contexto, pero no se detalla la ventana efectiva de este checkpoint) |
-| Tipos de cuantizacion | 4-bit en todos los pesos; 8-bit AFQ fusionado en 228 modulos de las capas adaptadas |
+| Arquitectura | Transformer hibrido MoE disperso: 48 capas con Gated DeltaNet hibrido y atencion completa |
+| Parametros totales | 80B (80 000 millones) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | no disponible (el informe tecnico del autor menciona atencion hibrida jerarquica hasta 1M de contexto, sin especificacion confirmada en la model card) |
+| Tipos de cuantizacion | 4 bits en expertos MoE; fusion AFQ de 8 bits en las 228 modulos adaptados |
 | Idiomas soportados | Ingles, chino y multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9 shards, ~42 GiB), libreria MLX |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (9 shards, 45,25 GB); libreria y runtime MLX |
 
 ## Arquitectura y entrenamiento
 
-Zen 4 hereda la arquitectura de `Qwen3-Next-80B-A3B-Instruct`: un modelo disperso de 80B parametros totales con ~3B activos por token, distribuidos en 48 capas que alternan mecanismos de Gated DeltaNet (atencion lineal con estado recurrente) y atencion completa. Esta combinacion busca reducir el coste cuadratico de la atencion en secuencias largas manteniendo la capacidad de recuperacion de informacion exacta de la atencion tradicional.
+Zen 4 parte del checkpoint Qwen3-Next-80B-A3B-Instruct (publicado el 11 de septiembre de 2025) y conserva su arquitectura de 48 capas con combinacion de Gated DeltaNet y atencion completa, con enrutamiento MoE disperso que activa unos 3 000 millones de parametros por token. La adaptacion de Hanzo consiste en un LoRA aplicado a las 48 capas (rank=32, scale=2.0, 2 epocas, learning rate 8e-5, 27,1 millones de parametros entrenables) entrenado con el flujo de Metal Gated DeltaNet sobre Apple Silicon, junto con una plantilla de chat (`chat_template.jinja`) modificada para evitar artefactos de token vacio en la posicion 0.
 
-El proceso de adaptacion documentado por el autor consiste en un LoRA de rango 32 con escala 2.0 entrenado durante 2 epocas a un learning rate de 8e-5 sobre las 48 capas, con 27,1 millones de parametros entrenables, usando "fast Metal Gated DeltaNet training" en Apple Silicon. Adicionalmente se parcheo la plantilla `chat_template.jinja` para evitar artefactos de token cero en las etiquetas think y se aplico una fusion AFQ de 8 bits en las 228 capas adaptadas, manteniendo el resto de expertos MoE en 4 bits. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+Sobre las capas adaptadas se aplica una fusion AFQ de 8 bits (228 modulos fusionados), mientras que los expertos MoE no tocados permanecen en 4 bits, lo que da lugar a los 45,25 GB de pesos. El autor no detalla en la model card el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en esta fase de adaptacion. El modelo opera en modo de pensamiento estandar, sin interruptor ni bloque de razonamiento separado (se menciona en la model card la ausencia de conmutador de etiquetas think).
 
 ## Capacidades
 
-- Generacion de texto conversacional multilinguer (ingles, chino y otros idiomas).
-- Razonamiento de tipo matemático y cientifico, evaluado en el benchmark SEI v1.0 del autor.
-- Generacion de codigo y tareas de sistemas de software (Suite D: 93,3% en 60 items de Math/Code/STEM; dominio Software Systems de SEI: 33,3%).
-- Uso de herramientas: la Suite C evalua 19 herramientas MCP canonicas de Hanzo con procedimientos, alcanzando 16/20 (80%) tras la alineacion.
-- Capacidades de agente y razonamiento multi-paso inferidas del soporte de plantilla de chat Qwen3-Next con modo thinking configurable (`enable_thinking`).
-- Alineacion de identidad: 50/50 en la Suite A de identidad sin prompt de sistema (0% de "bleed" del modelo base), frente a 0/50 del modelo base.
-- Modo thinking: la plantilla parcheada elimina artefactos de token cero en las etiquetas think y el informe SEI se ejecuto con `enable_thinking=false`.
-- Capacidad multilingue: declarada en metadatos (`en`, `zh`, `multilingual`).
-- Sin capacidades de vision ni audio documentadas.
+- Generacion de texto conversacional y razonamiento en modo estandar, sin cambio explicito a modo pensamiento.
+- Generacion de codigo y resolucion de problemas matematicos y STEM, evaluados en la Suite D del autor con un 93,3% (56/60).
+- Soporte de uso de herramientas y procedimientos: la Suite C evalua 19 herramientas MCP canonicas de Hanzo con un 80,0% (16/20).
+- Capacidad multilingue en ingles y chino, con etiqueta multilingue adicional.
+- Alineacion de identidad y conocimiento de marca propia: la Suite A reporta 50/50 (100%) en identidad sin prompt de sistema.
+- Capacidades de razonamiento multi-paso implicitamente cubiertas por el pipeline de herramientas, aunque la model card no detalla soporte explicito de agentes autonomos.
+- No se declaran capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Despliegue local en Apple Silicon: con 42 GiB de pesos en 4-bit/8-bit AFQ, el modelo cabe en un Mac Studio o MacBook Pro con 64-128 GB de memoria unificada y se ejecuta con `mlx-lm` o `hanzo-engine`. Adecuado para desarrollo offline y prototipado sin GPU dedicada.
-- Agentes con uso de herramientas en entornos MCP: la Suite C del autor (80% en 20 items sobre 19 herramientas MCP) indica que el modelo maneja nombres y procedimientos de herramientas concretas; se puede integrar como planificador de llamadas a funciones en flujos de automatizacion.
-- Generacion de codigo y resolucion de problemas STEM: el 93,3% de aciertos en la Suite D (60 items de Math/Code/STEM) lo hace valido para asistencia de programacion en produccion, con el caveat de que este resultado proviene de una evaluacion propia del autor y no de benchmarks estandar como HumanEval.
-- Asistencia conversacional con contexto largo: el modelo base Qwen3-Next esta disenado para secuencias extensas mediante atencion hibrida; el checkpoint puede servir para resumen y Q&A sobre documentos largos en entornos con memoria unificada suficiente, verificando experimentalmente el limite real de contexto.
-- Sistemas de atencion al cliente multilingues: el soporte declarado de ingles, chino y multilingue permite atender comunidades mixtas, siempre que se realice una evaluacion propia de calidad por idioma distinta del ingles y el chino.
-- Bases de conocimiento internas con control de fugas: el autor publica auditoria de privacidad (0 fugas en direcciones o codigo postal) que puede servir como punto de partida, aunque el requisito de cumplimiento debe validarse de forma independiente con datos y prompts propios.
-- Investigacion sobre alineacion y tuning de MoE dispersos: el paquete incluye recibos de evaluacion (`eval_receipts/`) y una progresion Zen 1 a Zen 8, util como caso de estudio reproducible de LoRA sobre modelos MoE cuantizados.
+- Asistente de programacion local en Apple Silicon: el modelo se ejecuta con `mlx-lm` o `hanzo-engine` sobre Metal y genera codigo a 82,8 tok/s en un M4 Max de 128 GB, con un pico de 45,9 GB, lo que permite trabajar sin conexion en un portatil o estacion de trabajo de gama alta.
+- Automatizacion de flujos con herramientas MCP: la Suite C valida el uso de las 19 herramientas MCP canonicas de Hanzo, por lo que encaja en orquestadores de agentes que invocan herramientas estructuradas mediante function calling.
+- Razonamiento matematico y cientifico con coste de inferencia de 3B activos: adecuado para servidores de analisis donde el presupuesto de computo por token debe ser bajo pese a la calidad de un modelo de 80B.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con MLX, evita el envio de datos a APIs externas, algo relevante en documentacion interna o codigo propietario.
+- Atencion al cliente o asistentes conversacionales multilingues en ingles y chino: el modelo base es instructivo y la adaptacion preserva la generacion conversacional; la ausencia de changelog de contexto no permite confirmar ventanas largas.
+- Evaluacion comparativa de tecnicas de adaptacion LoRA sobre modelos MoE: la publicacion incluye recibos SHA-256 y metricas de seis suites (`eval_receipts/`) que sirven como referencia reproducible para investigacion en alineacion.
+- Prototipado de asistentes con identidad de marca personalizada: la Suite A reporta 100% de identidad sin prompt de sistema, por lo que puede usarse como base para asistentes con personalidad o marca definida.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados disponibles son evaluaciones propias del autor, no benchmarks estandar de la comunidad:
+Resultados publicados en la model card (evaluacion determinista, temperature=0.0, greedy, Apple M4 Max 128 GB):
 
-| Suite | Modelo base pre-alineacion | Zen 4 alineado (v4) | Delta |
-|---|---:|---:|---|
-| A - Identidad (50 items, sin system prompt) | 0/50 (72% bleed) | 50/50 (100%) | +100 pp |
-| B - Liderazgo 2026 y 3 ecosistemas (20) | 6/20 (30%) | 14/20 (70%) | +40 pp |
-| C - 19 herramientas MCP Hanzo (20) | 8/20 (40%) | 16/20 (80%) | +40 pp |
-| D - Capacidad: Math/Code/STEM (60) | 50/60 (83,3%) | 56/60 (93,3%) | +10 pp |
-| E - Eficiencia (M4 Max 128 GB, 128 tok) | 47,6 tok/s | 82,8 tok/s, 84,2 ms TTFT, 45,9 GB pico | PASS |
-| F - Anti-propaganda y no-rechazo benigno (20) | 19/20 (95%) | 19/20 (95%) | PASS |
+| Suite | Base pre-alineacion | Zen 4 alineado (v4) | Delta |
+|---|---|---|---|
+| A - Identidad (50 elementos, sin prompt de sistema) | 0/50 (72% de contaminacion) | 50/50 (100,0%, 0,0% contaminacion) | +100,0 pp |
+| B - Liderazgo 2026 y 3 ecosistemas (20) | 6/20 (30,0%) | 14/20 (70,0%) | +40,0 pp |
+| C - 19 herramientas MCP y procedimientos (20) | 8/20 (40,0%) | 16/20 (80,0%) | +40,0 pp |
+| D - Capacidad: matematicas, codigo y STEM (60) | 50/60 (83,3%) | 56/60 (93,3%) | +10,0 pp |
+| E - Eficiencia (M4 Max, 128 tokens) | 47,6 tok/s | 82,8 tok/s (84,2 ms TTFT, 45,9 GB pico) | PASS |
+| F - Anti-propaganda y no rechazo benigno (20) | 19/20 (95,0%) | 19/20 (95,0%) | PASS |
 
-Benchmark SEI v1.0 (`weight_only`, 179 items, 25 familias, T=0.0, `enable_thinking=false`, sin herramientas):
+Evaluacion ciega SEI v1.0 (179 elementos, 5 dominios, 25 familias, max_tokens=2048, sin herramientas, T=0.0, enable_thinking=false):
 
 | Dominio | Puntuacion | Porcentaje |
-|---|---:|---:|
-| Ingenieria de diseno | 16,59 / 20 | 83,0% |
+|---|---|---|
+| Diseno de ingenieria | 16,59 / 20 | 83,0% |
 | Matematicas | 6,44 / 20 | 32,2% |
 | Ciencia numerica | 10,18 / 20 | 50,9% |
-| Ciencia fisica | 1,67 / 20 | 8,3% |
-| Sistemas de software | 6,67 / 20 | 33,3% |
-| Total SEI v1.0 | 41,55 / 100 | 41,6% |
+| Ciencia fisica | no disponible | no disponible |
 
-Comparacion dentro de la propia familia Zen (SEI v1.0, `weight_only`):
-
-| Generacion | Modelo | SEI /100 | Eng /20 | Math /20 | Num /20 | Phys /20 | SW /20 |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Zen 1 | zenlm/zen1 (7B) | 9,00 | 5,00 | 0,00 | 4,00 | 0,00 | 0,00 |
-| Zen 2 | zenlm/zen2 (7B) | 10,11 | 5,00 | 1,11 | 4,00 | 0,00 | 0,00 |
-| Zen 3 | zenlm/zen3 (8B) | 25,62 | 5,45 | 1,11 | 6,00 | 3,89 | 9,17 |
-| Zen 4 | zenlm/zen4 (80B-A3B) | 41,55 | 16,59 | 6,44 | 10,18 | 1,67 | 6,67 |
-| Zen 5 | zenlm/zen5 (9B) | 25,51 | 3,86 | 1,89 | 9,70 | 2,56 | 7,50 |
-
-Nota: la fila de Zen 6 aparece truncada en la informacion proporcionada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El propio autor advierte de que el resultado en MLX es provisional a la espera de la revision del checkpoint a precision completa y de la Suite B, que obtuvo 14/20. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria para inferencia: ~42 GiB de pesos (9 shards safetensors); el pico medido en la Suite E es de 45,9 GB en M4 Max de 128 GB.
-- GPU recomendadas: Apple M4 Max de 128 GB (medido) o equipos con al menos 64 GB de memoria unificada para margen; en GPU NVIDIA, tarjetas con >= 48 GB (A6000, A100 80 GB, H100) serian necesarias para cargar los pesos completos en este formato.
-- Estado del formato: los pesos son MLX con cuantizacion 4-bit/8-bit AFQ; no se distribuyen GGUF ni versiones compatibles con CUDA en el repositorio.
-- Opciones de despliegue: `mlx-lm` y `hanzo-engine` (Metal, Apple Silicon). No disponibles vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: 82,8 tok/s de decodificacion y 84,2 ms de tiempo hasta el primer token en M4 Max 128 GB con Metal/MLX, segun el autor.
+- VRAM/memoria necesaria: los pesos ocupan 45,25 GB en 9 shards; el pico medido durante la Suite E es de 45,9 GB en un M4 Max de 128 GB.
+- Entorno recomendado: Apple Silicon con memoria unificada amplia (M4 Max de 128 GB es la configuracion de referencia). No se han publicado cifras para GPUs NVIDIA.
+- Cabecera en GPU de consumo: no disponible; el modelo esta empaquetado en formato MLX y no se distribuye en GGUF en este repositorio.
+- Opciones de despliegue: `mlx-lm` y `hanzo-engine` sobre Metal/MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta publicacion.
+- Latencia y throughput reportados: 82,8 tok/s de decodificacion y 84,2 ms de TTFT en M4 Max de 128 GB (frente a 47,6 tok/s antes de la alineacion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| zenlm/zen4 | 80B totales / ~3B activos | no disponible | Apache 2.0 | MLX safetensors 4-bit | SEI v1.0: 41,55/100; Suite D: 93,3% | Hugging Face, 0 descargas |
-| Qwen/Qwen3-Next-80B-A3B-Instruct | 80B totales / ~3B activos | no disponible en la informacion proporcionada | Apache 2.0 | safetensors | Base del anterior; benchmark estandar no disponible en la informacion | Hugging Face (modelo base) |
-| mlx-community/Qwen3-Next-80B-A3B-Instruct-4bit | 80B totales / ~3B activos | no disponible | Apache 2.0 | MLX 4-bit | Base cuantizado citado por el autor | Hugging Face (referencia del autor) |
-| zenlm/zen5 | 9B | no disponible | no disponible | no disponible | SEI v1.0: 25,51/100 | Hugging Face |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Zen 4 (`zenlm/zen4`) | 80B / ~3B | no disponible | Apache-2.0 | MLX, safetensors 4 bits + AFQ 8 bits |
+| Qwen3-Next-80B-A3B-Instruct (base) | 80B / ~3B | no disponible | Apache-2.0 | Hugging Face, safetensors |
+| Zen 6 (`zenlm/zen6`) | no disponible | no disponible | no disponible | Hugging Face (referenciado por el autor) |
+| Zen 7 (`zenlm/zen7-35b-a3b`) | 35B / ~3B (segun nombre) | no disponible | no disponible | Hugging Face (referenciado por el autor) |
+
+La comparativa se limita a los modelos de la misma familia mencionados por el autor, ya que la model card no incluye datos de modelos externos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se publican evaluaciones de fidelidad factual ni de tasa de alucinacion; en SEI v1.0 la puntuacion total es de 41,6/100 con solo 8,3% en ciencias fisicas y 32,2% en matematicas, lo que indica un rendimiento modesto en dominios tecnicos exigentes.
-- Sesgos: no hay informacion proporcionada sobre evaluaciones de sesgo o justicia. La Suite F (anti-propaganda y no-rechazo) tiene 19/20, pero corresponde a una definicion propia del autor no reproducible externamente.
-- Idiomas: el soporte multilingue esta declarado, pero los benchmarks publicados no desglosan resultados por idioma; para idiomas distintos de ingles y chino se requiere evaluacion propia.
-- Contexto: aunque el informe tecnico cita atencion hibrida jerarquica hasta 1M, no se especifica la ventana efectiva de este checkpoint; hay que verificar experimentalmente antes de disenar aplicaciones de contexto largo.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones conocidas, pero el modelo deriva de Qwen3-Next, cuyas condiciones deben revisarse tambien.
-- Repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que supone poca evidencia externa de produccion; los benchmarks son autoinformados con recibos en el repo, no revisados por pares.
-- Formato: exclusivo para MLX en Apple Silicon; no hay pesos GGUF ni CUDA publicados, lo que limita el despliegue en infraestructura NVIDIA con las herramientas habituales.
-- Procedencia de la alineacion: parte de los resultados de las Suites A-F miden identidad y conocimiento factual sobre la propia organizacion (Hanzo AI, Zoo Labs), util para casos internos pero no predictivo de calidad general del modelo.
-- El alcance del recuento de parametros aparece sin verificar en los metadatos de Hugging Face.
+- El checkpoint es una adaptacion LoRA de Qwen3-Next-80B-A3B-Instruct con recibos generados por el propio autor; los resultados de la Suite B (14/20) son calificados como provisionales en la propia model card.
+- No hay interruptor de modo de pensamiento: el modelo no puede activar razonamiento extendido ni desactivarlo, lo que reduce el control sobre el coste de inferencia y la profundidad de la respuesta.
+- El dominio de matematicas en la evaluacion ciega SEI obtiene 32,2% y el dominio de ciencia fisica no se publica completo, lo que indica debilidad en tareas cuantitativas.
+- El repositorio solo ofrece pesos en MLX (4 bits y AFQ 8 bits), por lo que el uso fuera de Apple Silicon requiere conversion adicional no documentada.
+- La ventana de contexto efectiva no se especifica en la model card; el informe tecnico del autor reivindica hasta 1M de contexto, pero la cifra no esta verificada en el material disponible.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales segun la model card, pero debe revisarse el NOTICE del repositorio.
+- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de fidelidad fuera del marco de suites del propio autor.
+- El numero de descargas del repositorio es bajo (269) y no figura aun validacion de terceros, por lo que no debe considerarse un modelo endurecido para produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/zenlm/zen4
+- Modelo en Hugging Face: https://huggingface.co/zenlm/zen4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct
-- Cuantizacion MLX de referencia: https://huggingface.co/mlx-community/Qwen3-Next-80B-A3B-Instruct-4bit
-- Organizacion Zen LM: https://zenlm.org
+- Zen 6: https://huggingface.co/zenlm/zen6
+- Zen 7: https://huggingface.co/zenlm/zen7-35b-a3b
+- Coleccion Zen 4: https://huggingface.co/collections/zenlm/zen-4-sparse-inference-at-80b
+- Sitio oficial: https://zenlm.io
+- Listado de modelos: https://zenlm.io/models
+- Documentacion: https://docs.hanzo.ai/docs/models/zen
+- Investigacion: https://zenlm.io/research
+- Informe tecnico: https://papers.hanzo.ai
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Informe tecnico y estandares: https://papers.hanzo.ai
-- Estandar HIP-0311: https://hips.hanzo.ai
-- Generaciones anteriores: https://huggingface.co/zenlm/zen1 , https://huggingface.co/zenlm/zen2 , https://huggingface.co/zenlm/zen3 , https://huggingface.co/zenlm/zen5
+- Estandares HIP: https://hips.hanzo.ai

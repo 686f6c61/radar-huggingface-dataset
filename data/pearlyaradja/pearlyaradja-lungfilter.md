@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Pearlyaradja-LungFilter es un conjunto de filtros de calidad para imágenes sintéticas de histopatología pulmonar generadas con Stable Diffusion ajustado mediante LoRA. Lo desarrolla Muhammad Hanif Pearlyaradja y se publica en Hugging Face bajo el identificador `Pearlyaradja/Pearlyaradja-LungFilter`. No es un modelo generativo, sino un sistema de clasificación y verificación que determina si un parche sintético es coherente con la clase solicitada, si resulta realista frente a tejido real y si supone una copia cercana de una imagen de entrenamiento.
+HistoPearl-Filter (publicado originalmente como Pearlyaradja-LungFilter) es un conjunto de clasificadores EfficientNet-B0 pensados para filtrar automaticamente parches sinteticos de histopatologia pulmonar generados por difusion. Lo desarrolla Muhammad Hanif Pearlyaradja junto a Rifki Wijaya y forma parte del estudio sobre filtrado de imagenes sinteticas de cancer de pulmon presentado en ICICyTA 2026, donde obtuvo el premio al mejor articulo.
 
-Técnicamente se apoya en EfficientNet-B0 de la librería `timm`, inicializado con pesos de ImageNet y ajustado de forma completa para distinguir adenocarcinoma (ADC) de carcinoma escamoso (SCC) sobre parches reales del conjunto LungHist700. El repositorio contiene cinco particiones (fold 0 a 4) y, en cada una, tres modelos entrenados con semillas distintas, un banco de características de los parches reales de entrenamiento y umbrales calibrados en validación.
+Resuelve un problema concreto de los pipelines de datos sinteticos en imagen medica: decidir si una imagen generada es coherente con la clase solicitada, si parece tejido real y si no es una copia casi exacta de una imagen de entrenamiento. Para ello, cada uno de los cinco folds incluye un ensamble de tres EfficientNet-B0 (semillas distintas), un banco de caracteristicas de los parches reales de entrenamiento y umbrales calibrados sobre validacion real.
 
-Su relevancia reside en el problema que aborda: filtrar datos sintéticos en un dominio médico sensible, donde la memorización o la falta de realismo pueden degradar los modelos posteriores. El trabajo asociado obtuvo el Best Paper Award en ICICyTA 2026, aunque los propios autores advierten de que la cohorte es pequeña (45 pacientes) y de que los resultados deben considerarse preliminares.
+Es relevante porque el modelo no solo actua como clasificador binario (ADC frente a SCC) sobre parches de 512x512, sino como pieza de control de calidad para datasets sinteticos, una practica cada vez mas habitual en imagen medica. Su tamano reducido (repositorio de 0,3 GB) lo hace desplegable en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B0 (CNN, vía `timm`) |
-| Parametros totales | Aproximadamente 5,3 millones por modelo (EfficientNet-B0 estándar); no se indica explícitamente en la ficha del repositorio |
+| Arquitectura | EfficientNet-B0 (timm), clasificacion binaria |
+| Parametros totales | No disponible de forma explicita; EfficientNet-B0 tiene alrededor de 5,3 millones de parametros por instancia, y el repo almacena 3 instancias por fold (15 en total) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen 512x512 RGB) |
+| Longitud de contexto | No aplica (modelo de vision; entrada de 512x512 RGB) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de imagen, sin capacidades lingüísticas) |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (`classifier_v3.safetensors`, `classifier_v3s1.safetensors`, `classifier_v3s2.safetensors` por fold) |
+| Formato de pesos | safetensors (clasificadores y banco de referencia), JSON (umbrales), TXT (nombres de parches) |
 
 ## Arquitectura y entrenamiento
 
-Cada fold contiene una pequeña ensemble de EfficientNet-B0 entrenada desde pesos de ImageNet y ajustada por completo para una clasificación binaria (ADC vs SCC) sobre parches reales de LungHist700 pertenecientes a los pacientes de entrenamiento de ese fold. Se aplica una aumentación fuerte, incluida variación de tinción H&E, para que el modelo aprenda estructura tisular en lugar de color. Por cada fold se entrenan tres semillas, que se promedian en inferencia junto con test-time augmentation de 8 vías (volteos y rotaciones).
+Cada fold contiene un ensamble de tres modelos EfficientNet-B0 inicializados con pesos de ImageNet y ajustados completamente en las particiones de entrenamiento reales de LungHist700 para distinguir ADC de SCC. El entrenamiento aplica aumentacion fuerte, incluido ruido de tincion H&E, para que el clasificador aprenda estructura tisular en lugar de color. Las tres semillas se promedian en inferencia y se aplica test-time augmentation con 8 transformaciones de volteo y rotacion.
 
-Junto a los clasificadores, el repositorio incluye un banco de referencias (`reference_bank.safetensors`) con las características de los parches reales de entrenamiento y un fichero `thresholds.json` con los umbrales de las tres comprobaciones, calibrados exclusivamente sobre parches reales de validación de cada fold. Los umbrales son: percentil 10 de probabilidad de la clase solicitada (consistencia), percentil 95 de distancia coseno media a los 5 vecinos reales más cercanos de la misma clase (realismo) y un corte de similitud coseno máxima frente a cualquier parche real de entrenamiento (memorización). Los splits son a nivel de paciente, sin solapamiento entre entrenamiento, validación y test dentro de un fold. La media sobre los cinco folds en validación real es de Macro-F1 0,834 y AUC 0,930.
+El particionado es a nivel de paciente: ningun paciente aparece simultaneamente en entrenamiento, validacion y test dentro de un fold. Ademas de los clasificadores, cada fold almacena un banco de caracteristicas de los parches reales de entrenamiento y umbrales calibrados exclusivamente sobre validacion real. Sobre validacion real, el promedio en los cinco folds es Macro-F1 0,834 y AUC 0,930.
 
 ## Capacidades
 
-- Clasificación de imágenes de histopatología pulmonar en dos clases: adenocarcinoma (ADC, clase 0) y carcinoma escamoso (SCC, clase 1).
-- Comprobación de consistencia de clase en parches sintéticos mediante probabilidad media de la ensemble.
-- Comprobación de realismo mediante distancia coseno a los vecinos reales más cercanos del banco de referencias.
-- Comprobación de memorización mediante similitud coseno máxima frente a parches reales de entrenamiento.
-- Inferencia con test-time augmentation de 8 vías (volteos y rotaciones).
-- Entrada de imagen de 512x512 píxeles en RGB con normalización ImageNet.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües al no ser un modelo de lenguaje.
-- No dispone de modo de razonamiento explícito ni de capacidades de visión general fuera del dominio histopatológico.
+- Clasificacion binaria de parches de histopatologia pulmonar en ADC (clase 0) y SCC (clase 1).
+- Comprobacion de consistencia de clase en imagenes sinteticas mediante la probabilidad del ensamble para la clase solicitada.
+- Comprobacion de realismo basada en distancia coseno media a los 5 parches reales de entrenamiento mas cercanos de la misma clase.
+- Comprobacion de memorizacion basada en la similitud coseno maxima frente a cualquier parche real de entrenamiento.
+- Umbrales por fold calibrados sobre validacion real, almacenados en `thresholds.json`.
+- Inferencia con timm, torch y safetensors; codigo completo de puntuacion en `core.py`.
+- No dispone de capacidades de texto, tool calling, agentes, vision general, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Filtrado previo de pipelines de aumento de datos sintéticos: antes de incorporar parches generados por Stable Diffusion+LoRA a un conjunto de entrenamiento, el sistema evalúa consistencia, realismo y memorización y descarta los que no superan los umbrales calibrados.
-- Control de memorización en modelos generativos médicos: la comprobación (c) detecta si una imagen sintética es una copia cercana de un parche real de entrenamiento, útil para auditar riesgos de fuga de datos del paciente.
-- Selección de subconjuntos para experimentos comparativos: los tres filtros permiten construir cohortes sintéticas filtradas por criterios distintos y medir su efecto en el clasificador final, tal como se hace en el estudio asociado.
-- Investigación en calidad de datos sintéticos: el modelo sirve como referencia reproducible para comparar estrategias de filtrado (por realismo, por consistencia o combinadas) frente a selección aleatoria.
-- Docencia en patología computacional: el Space público permite probar las comprobaciones sobre imágenes nuevas y mostrar cómo se calibran umbrales sobre validación real.
-- Evaluación de modelos de clasificación binaria ADC/SCC en histopatología pulmonar: la ensemble por fold ofrece una línea base con Macro-F1 0,834 y AUC 0,930 en validación real.
-- Validación de robustez frente a variaciones de tinción: el entrenamiento con jitter de H&E permite usar el modelo como detector de imágenes sintéticas con coloraciones anómalas.
+- Control de calidad en pipelines de datos sinteticos: integrar las tres comprobaciones como etapa de preprocesado para descartar imagenes generadas que no coinciden con la clase, que no son realistas o que duplican parches de entrenamiento.
+- Filtrado previo a entrenamiento de clasificadores: aplicar los umbrales antes de incorporar imagenes sinteticas al conjunto de entrenamiento para reducir ruido de etiquetas.
+- Analisis de memorizacion en modelos de difusion: usar la tercera comprobacion para detectar si una LoRA o modelo generativo reproduce de forma casi exacta parches del conjunto de entrenamiento.
+- Estudio comparativo de estrategias de filtrado: emplear el ensamble y su banco de referencia para reproducir el experimento del articulo, comparando seleccion filtrada frente a seleccion aleatoria.
+- Docencia e investigacion en imagen medica: usar el clasificador y los umbrales calibrados como ejemplo reproducible de validacion a nivel de paciente y calibracion de umbrales.
+- Investigacion en histopatologia pulmonar con datos publicos: servir como linea base binaria ADC frente a SCC sobre LungHist700 con particiones a nivel de paciente.
+- Despliegue ligero en entornos sin GPU: dado el tamano reducido de EfficientNet-B0 y el repo de 0,3 GB, la inferencia puede ejecutarse en CPU para lotes moderados, si bien no hay cifras de latencia publicadas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son agregados sobre los cinco folds en validación real:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Macro-F1 | 0,834 | Media de los 5 folds en validacion real |
+| AUC | 0,930 | Media de los 5 folds en validacion real |
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 (media en 5 folds, validación real) | 0,834 |
-| AUC (media en 5 folds, validación real) | 0,930 |
-
-No se han publicado en la información disponible resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo) ni comparativas numéricas con otros filtros.
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos de clasificacion en la misma tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB por modelo EfficientNet-B0 en precisión FP32 con entrada 512x512; el banco de referencias añade memoria adicional proporcional al número de parches reales del fold.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente, como GTX 1650, RTX 3050 o superiores; para ejecutar las tres semillas en paralelo con test-time augmentation se recomienda RTX 3060 o superior.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna; también es viable en CPU para inferencia puntual.
-- Opciones de despliegue: inferencia directa con `timm` y `safetensors` (código de ejemplo publicado), exportación a TorchScript u ONNX no documentada en la información disponible, y el Space público de Hugging Face.
-- Latencia y throughput estimados: no disponibles; al ser EfficientNet-B0 y entrada 512x512, la inferencia por imagen es del orden de decenas de milisegundos en GPU, pero no se publican cifras.
+- VRAM estimada: no disponible explicitamente; con alrededor de 5,3 millones de parametros por EfficientNet-B0 en precisiones habituales y una entrada de 512x512, el ensamble de tres modelos cabe previsiblemente en tarjetas de consumo con pocos GB, aunque el autor no publica medidas.
+- GPU recomendadas: no disponibles; por tamano, cualquier GPU con capacidades basicas de inferencia (por ejemplo, RTX 3060 o superiores) deberia ser suficiente.
+- Cabe en GPU de consumo: si, dado el tamano del modelo, pero sin datos verificados de memoria.
+- Opciones de despliegue: timm, torch y safetensors; el repositorio incluye `core.py` para el calculo de puntuaciones y una API de `huggingface_hub` en la model card para descargar un fold concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Pearlyaradja-LungFilter | EfficientNet-B0 (ensemble de 3 semillas por fold) | ~5,3 M por modelo | No aplica (imagen 512x512) | Macro-F1 0,834, AUC 0,930 | CC BY 4.0 | Hugging Face |
-| EfficientNet-B0 ImageNet | EfficientNet-B0 | ~5,3 M | No aplica | No comparable en ADC/SCC | Licencia original de timm | `timm` |
-| Otros clasificadores de LungHist700 | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han identificado modelos comparables en la informacion proporcionada. El caso mas cercano seria un clasificador EfficientNet-B0 generico de timm, pero no hay datos publicados para una comparativa fiable.
 
-En la información disponible no se identifican alternativas específicas de filtrado de imágenes sintéticas en histopatología pulmonar con las que comparar cifras.
+| Modelo | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HistoPearl-Filter | EfficientNet-B0 (ensamble de 3 por fold) | 512x512 RGB | CC BY 4.0 | Hugging Face |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso restringido a investigación y docencia: el propio autor indica explícitamente que no es una herramienta diagnóstica y que no debe usarse con pacientes.
-- Cohorte pequeña: 45 pacientes en total; los resultados deben tratarse como preliminares.
-- El filtro de realismo parece capturar en parte el color de las imágenes sintéticas: su ventaja desapareció tras normalizar los colores sintéticos.
-- La combinación de las tres comprobaciones no superó a la selección aleatoria en el estudio, por lo que el filtrado integral no está respaldado empíricamente como superior.
-- Los umbrales son específicos de cada fold y están calibrados en validación real; reutilizarlos fuera de su fold o con otra distribución de datos invalida su interpretación.
-- Solo cubre dos clases (ADC y SCC) y un dominio muy concreto de histopatología pulmonar; no generaliza a otras patologías ni a imagen médica general.
-- Sesgos conocidos: no disponibles explícitamente en la información proporcionada; al entrenarse con un conjunto pequeño y con jitter de tinción, puede verse afectado por variaciones de escáner, laboratorio o protocolo de tinción.
-- No dispone de datos sobre cuantización ni despliegue en entornos de baja precisión; las precisiones reducidas no han sido evaluadas.
-- Riesgo de alucinación no aplica como tal al ser un clasificador, pero sí existe riesgo de falsos positivos y falsos negativos en las comprobaciones de calidad; no se publican matrices de confusión por clase.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero la restricción clínica del autor prevalece como advertencia de uso responsable.
+- Uso restringido a investigacion y docencia segun el autor: es un filtro de imagenes sinteticas, no una herramienta de diagnostico, y no debe usarse con pacientes.
+- El cohorte del estudio es pequeno (45 pacientes); los resultados deben considerarse preliminares.
+- El estudio encontro que la comprobacion de realismo daba el mejor resultado inicial, pero su ventaja desaparecia al normalizar los colores sinteticos, lo que sugiere un sesgo parcial hacia el color.
+- Combinar las tres comprobaciones no supero a la seleccion aleatoria en el experimento del articulo.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si el clasificador se usa fuera del dominio LungHist700 su fiabilidad es desconocida.
+- La licencia CC BY 4.0 permite uso comercial, pero choca con la advertencia de uso exclusivamente investigador del autor; conviene aclararlo con el autor antes de cualquier aplicacion productiva.
+- No hay datos de cuantizacion ni de aceleracion de inferencia; el numero de instancias por repositorio (15 modelos) aumenta el coste de memoria respecto a un clasificador unico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Pearlyaradja/Pearlyaradja-LungFilter
-- Space de demostración: https://huggingface.co/spaces/Pearlyaradja/Pearlyaradja-Lung-Lab
-- Modelo relacionado (LoRA): https://huggingface.co/Pearlyaradja/Pearlyaradja-LungLoRA
-- Conjunto de datos LungHist700: https://huggingface.co/datasets/LungHist700 (no se proporciona URL completa en la información disponible)
-- Paper asociado (referencia BibTeX en la model card): *Comparing Filters for Synthetic Images from LoRA-Tuned Stable Diffusion in Lung Cancer Histopathology Classification*, Muhammad Hanif Pearlyaradja, ICICyTA 2026 (Best Paper Award); URL no disponible
-- Repositorio de `timm`: https://github.com/huggingface/pytorch-image-models (no incluido en la model card, referencia de la librería)
+- Modelo de difusion asociado: https://huggingface.co/Pearlyaradja/HistoPearl-Diffusion
+- Demo y laboratorio: https://pearlyaradja-lung-lab.pages.dev
+- LinkedIn del autor: https://www.linkedin.com/in/hanif-pearlyaradja/
+- Cita del articulo: *Comparing Filters for Synthetic Images from LoRA-Tuned Stable Diffusion in Lung Cancer Histopathology Classification*, ICICyTA 2026 (Best Paper Award)
+- Dataset de entrenamiento: LungHist700

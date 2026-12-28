@@ -2,113 +2,95 @@
 
 ## Resumen
 
-AlphaFold2 Multimer (modelo 3) es una implementación no oficial de AlphaFold-Multimer, el sistema de predicción de estructura de complejos proteicos desarrollado originalmente por Google DeepMind. Esta variante, publicada por el equipo OFoldX bajo el identificador `oteam/alphafold2-multimer-model-3`, corresponde al checkpoint `model_1_multimer_v3` y está orientada a la predicción de estructuras de complejos multiproteicos a partir de secuencias de aminoácidos, alineamientos múltiples (MSA) y plantillas estructurales opcionales.
+`oteam/alphafold2-multimer-model-3` es una implementación no oficial de AlphaFold 2 en su variante Multimer, publicada por el equipo OFoldX (OTeam-AI4S) en formato safetensors y con la librería de inferencia `ofoldx`. El modelo predice estructuras tridimensionales de complejos proteicos multi-cadena a partir de secuencias de aminoácidos, alineamientos múltiples (MSA) y plantillas estructurales opcionales, y corresponde al checkpoint `model_1_multimer_v3` del linaje AlphaFold-Multimer.
 
-El modelo emplea una arquitectura de predictor estructural condicionado por MSA y plantillas, con un tronco Evoformer de 48 bloques y un módulo estructural basado en atención de puntos invariantes. Cuenta con aproximadamente 93,3 millones de parámetros y un tamaño de repositorio de 0,4 GB, lo que lo hace ligero en comparación con modelos de lenguaje contemporáneos, aunque su coste computacional real depende del número de pases del tronco (hasta 21 en la variante multimer).
+La arquitectura reproduce el diseño original de DeepMind: un Evoformer de 48 bloques que actualiza de forma conjunta las representaciones de MSA y de pares de residuos, seguido de un módulo estructural de atención en puntos invariantes que predice marcos de backbone, ángulos de cadena lateral, coordenadas atómicas y confianza. La variante Multimer añade MSAs emparejados y características relativas entre cadenas para resolver complejos proteicos.
 
-Su relevancia radica en que permite reproducir y ejecutar localmente la predicción de complejos proteicos mediante la librería `ofoldx`, sin depender del repositorio oficial de DeepMind. La licencia AGPL-3.0 impone obligaciones copyleft relevantes para uso comercial.
+Es relevante porque ofrece una alternativa abierta y reempaquetada (pesos en safetensors, integración con la API de `ofoldx`) frente al repositorio oficial de DeepMind, con unas 93,31 millones de parámetros y un tamaño de repositorio de 0,4 GB. El modelo no es un modelo de lenguaje: su pipeline es `other` y su dominio es la biología estructural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictor de estructura proteica condicionado por MSA y plantillas: tronco Evoformer (48 bloques) + modulo estructural de atencion de puntos invariantes (8 bloques) |
-| Parametros totales | 93.310.091 (aproximadamente 93,31 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; el limite practico depende del tamano del MSA y de la secuencia) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biologico, no linguistico) |
+| Arquitectura | Evoformer (48 bloques) + 4 bloques extra-MSA + modulo estructural de 8 bloques con invariant point attention |
+| Parametros totales | 93.310.091 (~93,31 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de prediccion estructural; MSA de 256, representacion de pares de 128 y single de 384) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
-Datos adicionales de la especificacion del autor:
-
-| Parametro | Valor |
-|---|---|
-| Bloques Evoformer | 48 |
-| Bloques Extra-MSA | 4 |
-| Bloques de estructura | 8 |
-| Tamano MSA | 256 |
-| Tamano Pair | 128 |
-| Tamano Single | 384 |
-| Pases del tronco (Trunk Passes) | 21 (incluye el pase inicial; puede detenerse antes si la estructura converge) |
-| Libreria | ofoldx |
-| Pipeline tag | other |
-| Tamano del repositorio | 0,4 GB |
-
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de AlphaFold-Multimer: un tronco Evoformer que actualiza conjuntamente las representaciones de MSA y de pares de residuos, seguido de un módulo estructural de atención de puntos invariantes que predice marcos de cadena principal, ángulos de cadenas laterales, coordenadas atómicas y valores de confianza. La variante multimer extiende el modelo base con MSAs emparejados y características relativas entre cadenas para predecir complejos proteicos. El checkpoint corresponde a `model_1_multimer_v3`, con 48 bloques Evoformer, 4 bloques Extra-MSA y 8 bloques estructurales.
+El modelo sigue la arquitectura AlphaFold 2 descrita por Jumper et al. (2021). El tronco (trunk) procesa la MSA y la representacion de pares de residuos a traves de 48 bloques Evoformer, con 4 bloques adicionales para el modulo extra-MSA y 8 bloques en el modulo estructural con atención en puntos invariantes. La configuracion por defecto establece MSA de tamaño 256, pair de 128 y single de 384. En la variante Multimer el tronco admite hasta 21 pasadas (20 mas la inicial), con parada temprana cuando la estructura predicha converge; las variantes monomero usan 4 pasadas segun la tabla de especificaciones del autor. El checkpoint corresponde a `model_1_multimer_v3`.
 
-El entrenamiento utiliza objetivos estructurales y de MSA enmascarado para la predicción de estructura proteica. La model card no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo). Como innovación operativa, el modo multimer puede detenerse de forma temprana cuando la estructura predicha converge, reduciendo el número de pases del tronco respecto al máximo de 21. No se dispone de más detalles de entrenamiento en la información proporcionada.
+El entrenamiento emplea MSAs emparejados y características relativas entre cadenas para modelar interfases de complejos, y la librería `ofoldx` incluye una funcion de perdida especifica para preentrenamiento con MSA enmascarado (`AlphaFold2MaskedMsaLoss`). No se documenta en la informacion disponible el numero de tokens, la composicion del dataset, ni el uso de RLHF o DPO (no aplicables a este tipo de modelo). Tampoco se publican en la informacion proporcionada datos de FLOPs o MACs para la variante Multimer (solo se reportan 1,654 GFLOPs y 0,823 GMACs para la variante Monomer pTM).
 
 ## Capacidades
 
-- Predicción de estructura de complejos proteicos multiproteicos a partir de secuencias de aminoácidos.
-- Uso de alineamientos múltiples (MSA) como entrada para condicionar la predicción.
-- Soporte de plantillas estructurales opcionales (requiere un checkpoint con módulo de plantillas).
-- Predicción de marcos de cadena principal, ángulos de cadenas laterales y coordenadas atómicas.
-- Estimación de confianza mediante valores de pLDDT (y, en variantes relacionadas, PAE y pTM).
-- Generación de múltiples muestras en orden de muestreo, con sus valores de confianza asociados.
-- Capacidad de relajación con Amber (requiere OpenMM y PDBFixer) para estructuras monoméricas lineales estándar.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Prediccion de estructura 3D de complejos proteicos multi-cadena a partir de secuencias, MSA y plantillas opcionales.
+- Prediccion conjunta de marcos de backbone, angulos de cadena lateral y coordenadas atomicas.
+- Estimacion de confianza de la prediccion (pLDDT en el modulo estructural; pTM y PAE presentes en la variante `alphafold2-ptm`).
+- Incorporacion de MSAs emparejados y características relativas entre cadenas para modelar la interfase del complejo.
+- Parada temprana del tronco cuando la estructura converge, reduciendo el coste de las pasadas adicionales (hasta 21 pasadas en Multimer).
+- Soporte de evaluacion con estructura inicial aproximada (initial guess), utilizado en diseño de binders proteicos, mediante las clases `AlphaFold2InitialGuessModel`, `AlphaFold2InitialGuessProcessor` y `AlphaFold2InitialGuessPipeline`.
+- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, vision, audio, tool calling ni agentes: es un modelo especifico de biologia estructural.
 
 ## Casos de uso
 
-- Predicción de complejos proteicos en investigación estructural: el modelo permite obtener estructuras de complejos multiproteicos a partir de secuencias y MSAs, adecuado para estudios de interacción proteína-proteína donde no existe estructura experimental.
-- Análisis de interfaces de unión: al predecir coordenadas atómicas de cadenas múltiples, permite estudiar residuos de contacto y geometría de la interfaz entre subunidades.
-- Validación de modelos experimentales: comparar estructuras predichas con estructuras obtenidas por criomicroscopía o cristalografía para evaluar consistencia.
-- Diseño de proteínas y binders: el modelo puede emplearse en evaluación con estimación inicial (initial guess) de complejos objetivo-binder, usando coordenadas existentes en el primer pase de reciclado.
-- Ranking de predicciones en ensembles: con el ensemble CASP14 de cinco modelos se pueden clasificar predicciones por pLDDT medio y relajar la mejor estructura.
-- Integración en pipelines bioinformáticos: mediante la librería `ofoldx` y su pipeline `fold`, se puede automatizar la predicción dentro de flujos de análisis estructural en CPU o GPU.
-- Docencia y reproducción de resultados: al ser una implementación abierta y ligera (0,4 GB), sirve para reproducir experimentos de AlphaFold-Multimer en entornos académicos.
+- Prediccion de interfases y ensamblados proteicos: dado un conjunto de secuencias de cadenas que forman un complejo, el modelo genera una estructura candidate con estimaciones de confianza (pLDDT/pTM) para priorizar interacciones en estudios de biologia estructural.
+- Seleccion de candidatos en diseño de proteinas: combinado con el modo initial guess, permite evaluar binders diseñados de novo y filtrar los que forman complejos plausibles antes de pasar a validacion experimental.
+- Anotacion funcional de genomas para organismos poco estudiados: la dependencia de MSA permite incorporar homologia de bases de datos existentes para proponer estructuras de proteinas nuevas, acelerando la priorizacion experimental.
+- Analisis de variantes y mutaciones en complejos: ejecutando predicciones con y sin una mutacion concreta se comparan confianzas y se identifican cambios en la interfase que pueden correlacionarse con fenotipos.
+- Uso en pipelines bioinformaticos de investigacion: la API de `ofoldx` (configuracion, procesador, modelo y pipeline) se integra en flujos automatizados con entrada en tensores crudos (`AlphaFold2MultimerInput`) y salida estructurada (`AlphaFold2Output`), lo que facilita el procesado por lotes.
+- Docencia y replicacion cientifica: sirve para reproducir las predicciones del paper original sin depender del repositorio oficial, comparando resultados con la implementacion de referencia.
+- Evaluacion comparativa de arquitecturas: el checkpoint permite medir el impacto de distintas configuraciones (numero de reciclados, MSA enmascarado) en la calidad estructural antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como GDT-TS, lDDT, RMSD ni comparaciones cuantitativas con AlphaFold-Multimer oficial u otros modelos, y solo reporta estimaciones de FLOPs/MACs para la variante Monomer pTM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del checkpoint es de 0,4 GB, pero el consumo real depende del tamaño del MSA, la longitud de la secuencia y el número de pases del tronco.
-- GPU recomendadas: no disponible. El pipeline de `ofoldx` permite ejecución en CPU (`platform="CPU"` en el ejemplo de ensemble CASP14), aunque el rendimiento será inferior al de GPU.
-- Cabe en GPU de consumo: no disponible; no se especifican requisitos mínimos.
-- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`), con pipeline `ofoldx.pipeline("fold", ...)`. Para relajación con Amber se requiere OpenMM y PDBFixer.
-- Latencia y throughput estimados: no disponibles. El número de pases del tronco puede ser hasta 21 en multimer, con parada temprana por convergencia.
+- VRAM estimada: no disponible de forma oficial en la informacion proporcionada. Con ~93,31 millones de parametros, los pesos en fp32 ocupan aproximadamente 0,37 GB y en fp16 aproximadamente 0,19 GB; a esto hay que sumar los tensores intermedios del Evoformer, que dominan el consumo y crecen con la longitud de la secuencia y el tamaño de la MSA (256) y de la representacion de pares (128).
+- GPU recomendadas: no se especifican en la model card. Por el perfil de AlphaFold 2 y el tamaño del modelo, el despliegue tipico se realiza en GPUs de datacenter como A100 o H100, aunque el modelo puede ejecutarse en GPUs de consumo como RTX 4090 o RTX 3090 con secuencias y complejos de tamaño moderado.
+- Cabe en GPU de consumo: si, segun el tamano de la secuencia y de la MSA; el limite practico lo marca la memoria de activaciones y la longitud total del complejo, no el tamano de los pesos.
+- Opciones de despliegue: la libreria `ofoldx` (modelos `AlphaFold2MultimerModel`, `AlphaFold2MultimerProcessor` y `AlphaFold2MultimerPipeline`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que Multimer puede detener el tronco antes de completar las 21 pasadas cuando la estructura converge, lo que reduce el coste computacional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| oteam/alphafold2-multimer-model-3 | 93,31 M | Complejos multiproteicos; MSA 256, Pair 128, Single 384; hasta 21 pases del tronco | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/alphafold2 | 93,315 M | Monomero con pLDDT | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/alphafold2-ptm | 93,323 M | Monomero con PAE y pTM | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/alphafold2-multimer | No disponible en la información | Complejos multiproteicos (variante previa) | AGPL-3.0 | Hugging Face (oteam) |
-| AlphaFold 2 oficial (google-deepmind/alphafold) | No disponible en la información | Monomero y multimer según checkpoint | No disponible en la información | Repositorio GitHub oficial |
+| Modelo | Parametros | Contexto / escala de entrada | Capacidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oteam/alphafold2-multimer-model-3 | ~93,31 M | MSA 256, pair 128, single 384; hasta 21 pasadas | Complejos multi-cadena | AGPL-3.0 | Hugging Face (22 descargas, 0 likes) |
+| oteam/alphafold2-multimer | ~93,31 M | Misma arquitectura Multimer | Complejos multi-cadena | no disponible en la informacion | Hugging Face |
+| oteam/alphafold2-ptm | ~93,32 M | Misma arquitectura Monomer | Monomero con pTM y PAE | no disponible en la informacion | Hugging Face |
+| oteam/alphafold2 | ~93,32 M | Misma arquitectura Monomer | Monomero con pLDDT | no disponible en la informacion | Hugging Face |
+| AlphaFold 2 oficial (google-deepmind/alphafold) | ~93 M | Configuracion equivalente | Monomero y Multimer (v3) | no disponible en la informacion | GitHub (repositorio oficial) |
 
-La comparativa se limita a las variantes del mismo autor y al repositorio oficial, ya que no se proporcionan datos de otros modelos de predicción estructural (como RoseTTAFold o ESMFold) en la información disponible.
+No se dispone de datos cuantitativos de rendimiento para comparar con modelos de otras familias (por ejemplo AlphaFold 3 o predicciones basadas en protein language models), por lo que la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card indica explícitamente que el equipo de AlphaFold 2 no escribió esta ficha ni este modelo; se trata de una implementación de OFoldX.
-- Licencia AGPL-3.0: impone obligaciones copyleft. El uso comercial o la distribución de servicios derivados puede requerir liberar el código fuente; revisar compatibilidad antes de integrar en productos propietarios.
-- Riesgo de predicciones erróneas: como todo predictor estructural, puede producir estructuras con baja confianza (pLDDT bajo) en regiones desordenadas o complejos difíciles; no se deben interpretar como estructuras experimentales.
-- Dependencia de MSA y plantillas: la calidad de la predicción depende de la calidad y profundidad del alineamiento múltiple; las plantillas requieren un checkpoint con módulo de plantillas.
-- Limitaciones de contexto: no se especifica el límite máximo de longitud de secuencia o de tamaño de MSA soportado.
-- Restricciones de relajación: la relajación con Amber solo es aplicable a monómeros proteicos lineales estándar y requiere OpenMM y PDBFixer.
-- Sin datos de benchmarks: no hay métricas publicadas en la información disponible que permitan evaluar su precisión frente a otras implementaciones.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada, aunque los modelos entrenados con PDB heredan el sesgo del banco de estructuras.
+- No es una implementacion oficial: la model card advierte explicitamente de que el equipo de DeepMind no redacto esta ficha y de que el repositorio oficial es `google-deepmind/alphafold`. La equivalencia numerica con los pesos originales no esta documentada en la informacion disponible.
+- Licencia AGPL-3.0: impone obligaciones de copyleft e distribucion de codigo fuente a los derivados que se distribuyan o se ofrezcan como servicio en red; conviene revisar el uso comercial con atencion antes de productos derivados.
+- Dependencia de MSA y plantillas: la calidad de la prediccion depende de la profundidad del alineamiento multiple; sin MSA suficiente el rendimiento cae, aunque no se documentan en la ficha cuantificaciones concretas.
+- No se documentan sesgos especificos ni riesgos de alucinacion en el sentido de modelos de lenguaje; el riesgo aqui es una confianza pLDDT/pTM demasiado optimista en regiones desordenadas, que debe interpretarse con cautela.
+- Limitaciones de longitud: el uso de MSA de 256 y pair de 128 limita implicitamente el detalle en complejos muy grandes; no se especifica un limite maximo de residuos en la informacion disponible.
+- No es multilingue ni generativo: no debe emplearse fuera de su dominio de prediccion estructural, y su pipeline_tag es `other`.
+- Pocos datos de uso publico: 22 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia de validacion comunitaria.
+- La compatibilidad con `ofoldx` condiciona el despliegue: no hay variantes GGUF ni cuantizaciones publicadas, y la integracion con otros frameworks de inferencia no esta documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oteam/alphafold2-multimer-model-3
-- Variante monómero: https://huggingface.co/oteam/alphafold2
-- Variante monómero con pTM: https://huggingface.co/oteam/alphafold2-ptm
-- Variante multimer: https://huggingface.co/oteam/alphafold2-multimer
-- Código OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/alphafold2
-- Librería OFoldX: https://ofoldx.valtech.ai/
+- Repositorio de codigo de OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/alphafold2
+- Repositorio oficial de AlphaFold 2: https://github.com/google-deepmind/alphafold
 - Paper AlphaFold 2: https://doi.org/10.1038/s41586-021-03819-2
 - Paper AlphaFold-Multimer: https://doi.org/10.1101/2021.10.04.463034
-- Paper initial guess (diseño de binders): https://doi.org/10.1038/s41467-023-38328-5
-- Repositorio oficial AlphaFold 2: https://github.com/google-deepmind/alphafold
-- OpenMM: https://docs.openmm.org/latest/userguide/application/01_getting_started.html
-- PDBFixer: https://github.com/openmm/pdbfixer
+- Paper de initial guess (diseño de binders): https://doi.org/10.1038/s41467-023-38328-5
+- Variantes de la familia:
+  - https://huggingface.co/oteam/alphafold2
+  - https://huggingface.co/oteam/alphafold2-ptm
+  - https://huggingface.co/oteam/alphafold2-multimer

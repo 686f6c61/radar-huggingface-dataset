@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 612,
+  "downloads_30d": 696,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
@@ -44,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "quickasr/Qwen3-ASR-0.6B-GGUF - Hugging Face",
+      "url": "https://huggingface.co/quickasr/Qwen3-ASR-0.6B-GGUF",
+      "snippet": "Pull the model. # Download Lemonade from https://lemonade-server.ai/ lemonade pull quickasr/Qwen3-ASR-0.6B-GGUF:Q8_0 ; Run and chat with the model. lemonade run ..."
+    }
+  ]
 }

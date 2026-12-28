@@ -2,103 +2,108 @@
 
 ## Resumen
 
-hindi-conversational-ctc es un modelo de reconocimiento automático del habla (ASR) y alineamiento forzado de palabras para hindi conversacional, desarrollado por el usuario l0c4lh0s7 sobre el modelo base Harveenchadha/vakyansh-wav2vec2-hindi-him-4200. Se trata de un `Wav2Vec2ForCTC` de 94 millones de parámetros, afinado con unas 15 horas de hindi conversacional privado en el que las muletillas se transcriben como palabras en devanagari. Su propósito es servir como votante CTC a nivel de letra dentro de VerbaAlign-Hindi, un alineador forzado a nivel de palabra que asigna a cada palabra de una transcripción literal un tiempo de inicio y fin.
+hindi-conversational-ctc es un modelo de reconocimiento automático del habla (ASR) basado en wav2vec2 y con cabecera CTC, desarrollado por el usuario de Hugging Face l0c4lh0s7. Se trata de un ajuste fino del modelo Harveenchadha/vakyansh-wav2vec2-hindi-him-4200 sobre aproximadamente 15 horas de hindi conversacional en el que las muletillas se transcriben como palabras en escritura devanagari, lo que proporciona evidencias a nivel de letra para vacilaciones, repeticiones y falsos arranques.
 
-La relevancia del modelo reside en que los alineadores habituales fallan con habla conversacional real: repeticiones, tartamudeos, fragmentos y muletillas (अह, उम्म), además de palabras en inglés escritas en devanagari. Este modelo aporta evidencia acústica de letras para esos casos y, combinado con otros votantes (indicwav2vec, Whisper con marcas temporales y Silero VAD), consigue un error medio de frontera de 25,11 ms sobre 100 clips cronometrados manualmente, por debajo de la discrepancia entre dos anotadores humanos (27,0 ms).
+El modelo no está pensado para transcripción libre, sino como componente dentro de VerbaAlign-Hindi, un alineador forzado a nivel de palabra que asigna a cada palabra de una transcripción devanagari literal una marca de inicio y otra de fin. Dentro de ese sistema actúa como segundo votante CTC (peso 1.0) junto a indicwav2vec (peso 0.25), un modelo Whisper de marcas temporales y un detector de voz Silero VAD, combinando todas las evidencias en una decodificación conjunta de fronteras mediante programación dinámica.
 
-Un dato crítico: el repositorio solo publica código de entrenamiento y esta ficha, no los pesos. Cualquier fragmento de código que cargue el modelo requiere unos pesos que no son públicos.
+Su relevancia radica en la precisión de las fronteras: con 94 millones de parámetros y licencia MIT, alcanza un error medio de frontera de 25,11 ms en 100 clips cronometrados manualmente, frente a los 27,0 ms de desacuerdo entre dos anotadores humanos, y supera a siete alineadores comparados, incluido Scicom Whisper-Large-V3 (37,81 ms). Es importante señalar que el repositorio publica únicamente código y documentación: los pesos no están publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2ForCTC sobre wav2vec2-base (codificador convolucional de 7 capas, 12 capas transformer, tamaño oculto 768, 12 cabezas de atención) |
-| Parámetros totales | 94.423.235 |
-| Parámetros activos | No es MoE, no aplica |
-| Longitud de contexto | No disponible como ventana de contexto fija; la inferencia es sobre audio a 16 kHz y una trama de salida cada 20 ms. Los clips de más de 30 s, 67 palabras o 440 tokens de Scicom se trocean en el alineador |
-| Tipos de cuantización | No se han publicado variantes cuantizadas; los pesos publicados en la documentación están en float32 (378 MB) |
-| Idiomas soportados | Hindi (hi) |
+| Arquitectura | Wav2Vec2ForCTC sobre wav2vec2-base (codificador CNN de 7 capas, 12 capas transformer, tamaño oculto 768, 12 cabezas de atención) |
+| Parametros totales | 94.423.235 (94 M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; la entrada es audio de 16 kHz mono con un fotograma de salida cada 20 ms |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | hindi (hi) |
 | Licencia | MIT |
-| Formato de pesos | No disponible: los pesos no están publicados en el repositorio. Se indica formato transformers/Safetensors como biblioteca (`transformers`), pero no hay archivos de pesos |
+| Formato de pesos | float32 (378 MB); los pesos no están publicados en el repositorio |
 
-Otros datos de la model card: vocabulario de 67 símbolos (letras devanagari, separador de palabra `|` y el token blank `<s>` con id 0); audio de entrada de 16 kHz mono; las partes afinadas son las 4 capas superiores del transformer (8 a 11), la normalización final y la cabeza CTC, mientras el codificador convolucional y las capas 0 a 7 permanecen congelados.
+Otros datos de interés: vocabulario de 67 símbolos (letras devanagari, separador de palabra `|` y token en blanco `<s>` con id 0); modelo base Harveenchadha/vakyansh-wav2vec2-hindi-him-4200; partes ajustadas: las 4 capas superiores del transformer (8 a 11), la normalización de capa final y la cabecera CTC, quedando congelados el codificador de características y las capas 0 a 7.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `Wav2Vec2ForCTC` estándar: un codificador convolucional de 7 capas extrae representaciones del audio a 16 kHz, seguido de 12 capas transformer (768 de dimensión y 12 cabezas) y una cabeza de clasificación CTC sobre un vocabulario de 67 símbolos. La salida es una distribución de probabilidad por palabra CTC, con una trama cada 20 ms de audio, lo que permite derivar probabilidades de letra y fronteras de palabra.
+El modelo sigue la arquitectura clásica de Wav2Vec2 para CTC: un codificador convolucional de 7 capas extrae características del audio de entrada, que posteriormente procesa un bloque de 12 capas de transformer con tamaño oculto 768 y 12 cabezas de atención. La salida es una distribución CTC sobre un vocabulario de 67 símbolos con un fotograma cada 20 ms.
 
-El entrenamiento parte de Harveenchadha/vakyansh-wav2vec2-hindi-him-4200 y consiste en un ajuste fino sobre unas 15 horas de hindi conversacional privado, con las muletillas escritas como palabras en devanagari. Solo se desbloquean las capas transformer 8 a 11, la normalización final y la cabeza CTC; el resto queda congelado. No se indica en la información disponible si hubo RLHF o DPO, ni la composición detallada del dataset, ni el número de tokens procesados. Dentro del alineador VerbaAlign-Hindi, las probabilidades CTC de este modelo se combinan con las de ai4bharat/indicwav2vec-hindi (peso 0.25), un modelo Whisper-Large-V3 de marcas temporales de Scicom y un detector de voz Silero VAD.
+El ajuste fino se realizó sobre el modelo preentrenado vakyansh-wav2vec2-hindi-him-4200 durante unas 15 horas de hindi conversacional de carácter privado, con las muletillas transcritas como palabras en devanagari. Solo se actualizaron las cuatro capas superiores del transformer, la normalización final y la cabecera CTC; el resto del modelo permaneció congelado. No se dispone de información sobre número total de tokens de audio, composición detallada del conjunto de datos ni sobre si se emplearon técnicas de optimización como RLHF o DPO.
+
+Como innovación destacable, el modelo forma parte de un alineador que decodifica conjuntamente todas las fronteras del clip mediante un programa dinámico exacto de izquierda a derecha sobre la secuencia `[pausa] palabra [pausa] palabra ...`, lo que impide por construcción solapamientos, reordenaciones o cajas de longitud cero. Cada token de la transcripción se clasifica como palabra, muletilla, fragmento o repetición, con una prior de duración log-normal propia. Los clips largos (más de 30 s, 67 palabras o 440 tokens de Scicom) se cortan en silencios de al menos 200 ms y se alinean por piezas con 20 tokens de contexto solapado. Una segunda etapa de refinado desplaza cada frontera sobre 41 candidatos cada 5 ms en un rango de 100 ms mediante un modelo de logits condicional con 15 características y cinco tipos de frontera.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en hindi conversacional a nivel de letra mediante CTC.
-- Evidencia acústica específica para muletillas transcritas como palabras (16 grafías, con अह y उम्म como principales).
-- Manejo de palabras repetidas, fragmentos de tartamudeo (3 caracteres o menos, con límite de 500 ms) y palabras en inglés escritas en devanagari.
-- Alimentación de un alineador forzado a nivel de palabra que asigna a cada palabra una caja de inicio y fin.
-- Decodificación conjunta de fronteras dentro del alineador: se combina con otro modelo CTC, un modelo de marcas temporales Whisper y un detector de voz, y todas las fronteras de un clip se decodifican a la vez mediante programación dinámica exacta de izquierda a derecha.
-- Restriciones estructurales por construcción: una ruta exacta de izquierda a derecha por el clip, de modo que las cajas no pueden solaparse, reordenarse ni tener longitud cero.
-- No tiene capacidades de generación de texto, razonamiento, código, tool calling, agentes ni visión: es un modelo exclusivamente de ASR y alineamiento.
+- Reconocimiento automático del habla en hindi con salida CTC a nivel de letra (67 símbolos devanagari, separador de palabra y token en blanco).
+- Evidencia fonética para alineación forzada a nivel de palabra: asignación de inicio y fin a cada palabra de una transcripción literal en devanagari.
+- Manejo específico de habla conversacional: muletillas (16 grafías, con अह y उम्म en primer lugar), repeticiones de palabras y fragmentos de tartamudeo (3 caracteres o menos al inicio de la palabra siguiente, con tope de 500 ms).
+- Evidencia para palabras repetidas y arranques falsos gracias al ajuste fino con muletillas escritas como palabras.
+- Participación en decodificación conjunta de fronteras con otros modelos CTC, Whisper y un detector de voz, incluyendo procesamiento de clips largos por segmentación y costura.
+- Soporte para palabras en inglés escritas en devanagari dentro de transcripciones conversacionales.
+- No dispone de tool calling, capacidades de agente, visión ni modos de razonamiento; su alcance es exclusivamente ASR y alineación.
 
 ## Casos de uso
 
-- Subtitulado con marcas de tiempo a nivel de palabra en vídeo conversacional en hindi: el modelo aporta la evidencia de letras al alineador para colocar cada palabra dentro de 25 ms de media, lo que permite karaokes, búsqueda por frase y resaltado sincronizado.
-- Anotación de corpus para entrenamiento de ASR: dado un audio y su transcripción literal, se generan cajas por palabra que sirven de pseudoetiquetas para modelos de reconocimiento o de detección de habla.
-- Auditoría de grabaciones de atención al cliente: con transcripciones verbatim de llamadas en hindi, se localizan muletillas, repeticiones y fragmentos para análisis de calidad y de carga cognitiva del agente.
-- Investigación en disfluencias y tartamudeo: la model card describe pruebas con conjuntos sintéticos de muletillas, tartamudeo y ruido, y comprobaciones de escucha en Praat, lo que encaja con estudios fonéticos que requieren fronteras precisas en fragmentos de palabra.
-- Alineamiento de audiolibros o locuciones en hindi: sobre clips largos se trocea en silencios de al menos 200 ms, se alinea en piezas con 20 tokens de contexto solapado y se vuelve a unir, útil para generar audiolibros con sincronía a nivel de palabra.
-- Evaluación de modelos ASR sin referencias: el alineador se ha evaluado con métricas libres de referencia sobre 5.117 clips conversacionales (15 horas), por lo que puede usarse para comparar salidas de distintos ASR en hindi real.
-- Preparación de datos para conjuntos de habla multiturno o diálogo: al clasificar cada token en palabra, muletilla, fragmento o repetición, se pueden filtrar o etiquetar disfluencias antes de entrenar otros modelos.
+- Subtitulado y transcripción con marcas temporales a nivel de palabra: el modelo aporta log-probabilidades por letra para que el alineador asigne a cada palabra de una transcripción literal devanagari su inicio y fin con un error medio en torno a 25 ms.
+- Anonimización y edición quirúrgica de audio: con fronteras de palabra precisas se pueden silenciar, recortar o reemplazar palabras concretas (por ejemplo, nombres propios) sin cortar sílabas, algo crítico en grabaciones conversacionales.
+- Generación de conjuntos de datos para TTS y ASR: alineaciones a nivel de palabra sobre conversaciones reales permiten construir corpus con marcas temporales para entrenar modelos de síntesis o reconocimiento en hindi.
+- Control de calidad en corregir transcripciones humanas: las marcas de inicio y fin permiten que un revisor verifique cada palabra sobre la onda de audio y detecte omisiones o sustituciones en transcripciones literales.
+- Análisis de fluidez y habla espontánea: la clasificación de muletillas, repeticiones y fragmentos con sus duraciones permite medir tartamudeo, vacilaciones y falsos arranques en estudios de lingüística o de evaluación de locutores.
+- Búsqueda y navegación por contenido de audio: indexar conversaciones largas por palabra con marcas temporales permite saltar a la frase o término buscado en grabaciones de horas (el pipeline procesa clips de 15 y 12 horas).
+- Integración en un pipeline de generación de datos: el propio autor lo usa como componente del pipeline de datos de Syrinx-3B (`data_pipeline/models/`), de modo que sirve como ejemplo reproducible de alineación masiva.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (error medio de frontera, en milisegundos, sobre clips cronometrados manualmente):
+Los datos publicados se refieren al alineador completo (VerbaAlign-Hindi), del que este modelo es un componente, no a métricas aisladas de ASR.
 
-| Evaluación | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Error medio de frontera en 100 clips humanos (1.423 palabras) | 25,11 ms |
-| Discrepancia entre dos anotadores humanos | 27,0 ms |
-| Fronteras a menos de 50 ms | 88,1 % |
-| 50 clips gold reservados: distancia a un solo anotador | 27,0 a 27,6 ms (los anotadores entre sí: 28,6 ms) |
-| Sustitución del votante base vakyansh por este modelo | 24,91 a 24,40 ms (diferencia pareada de -1,03 ms, intervalo del 95 % de -1,81 a -0,37) |
-| Comparación con Scicom Whisper-Large-V3 (segundo mejor) | 37,81 ms frente a 25,11 ms |
-| 5.117 clips conversacionales (15 horas), métricas sin referencia | Nunca más de un 6 % por detrás del mejor modelo; el resto de modelos queda entre un 7,6 % y un 22,7 % por debajo en al menos una métrica |
+| Error medio de frontera en 100 clips cronometrados por humanos (1.423 palabras) | 25,11 ms |
+| Desacuerdo entre los dos anotadores humanos | 27,0 ms |
+| Fronteras dentro de 50 ms | 88,1 % |
+| Error en 50 clips gold reservados (frente a un anotador) | 27,0 a 27,6 ms |
+| Desacuerdo entre anotadores en los clips reservados | 28,6 ms |
+| Sustituir el votante base vakyansh por este modelo (error reservado) | 24,91 ms a 24,40 ms (diferencia emparejada de -1,03 ms, intervalo del 95 %: -1,81 a -0,37) |
+| Comparación con siete alineadores en datos cronometrados por humanos | Menor error; el siguiente mejor, Scicom Whisper-Large-V3, 37,81 ms |
+| Evaluacion sin referencias en 5.117 clips conversacionales (15 horas) | Nunca más de un 6 % por detrás del mejor modelo en ninguna metrica sin referencias; los demás modelos quedan entre un 7,6 % y un 22,7 % por detrás en al menos una |
 
-No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K, que no aplican a un modelo CTC de alineamiento.
+No se han publicado resultados de benchmarks de ASR aislado (WER, MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 94.423.235 parámetros en float32 (378 MB de pesos), el modelo cabe holgadamente en cualquier GPU de consumo; en fp16 ocuparía aproximadamente la mitad.
-- GPU recomendadas: no se especifican en la documentación. Por tamaño, cualquier GPU con 1 GB o más de VRAM debería servir; el modelo está pensado para ejecutarse en GPU dentro del pipeline del alineador (la etapa de evidencia está marcada como GPU).
-- Cabe en GPU de consumo: sí, por tamaño de parámetros; no hay pruebas publicadas de latencia en modelos concretos como RTX 4090, A100 o H100.
-- Opciones de despliegue: compatible con `transformers` (según la biblioteca declarada); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo CTC de ASR en su forma habitual.
-- Latencia y rendimiento: no disponible. El modelo produce una trama de salida cada 20 ms de audio, lo que fija la granularidad temporal, pero no hay cifras de throughput (audio por segundo) publicadas.
+- VRAM estimada para inferencia en precisión completa (float32): aproximadamente 0,4 GB para los pesos (378 MB), más memoria de activaciones en función de la duración del audio; para clips de decenas de segundos el consumo total permanece muy por debajo de 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre es suficiente para el modelo; el cuello de botella real del pipeline es el modelo Whisper-Large-V3 empleado como otro votante, que sí requiere GPU de gama alta (A100, H100 o GPU consumer de 24 GB como la RTX 4090).
+- Cabe holgadamente en GPU consumer de gama media y baja; incluso podría ejecutarse en CPU para clips cortos, aunque el coste de la programación dinámica sobre clips largos se beneficia de GPU.
+- Opciones de despliegue: transformers (indicado en las etiquetas del repositorio), y en general los formatos compatibles con Wav2Vec2 CTC (ONNX, CTranslate2) o cuantizaciones GGUF vía llama.cpp; no se publican recetas específicas de despliegue.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Uso principal | Rendimiento relevante | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en alineación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hindi-conversational-ctc | 94 M | Votante CTC para alineamiento en hindi conversacional | Error de frontera de 25,11 ms | MIT | No publicados en el repositorio |
-| Harveenchadha/vakyansh-wav2vec2-hindi-him-4200 | No disponible en la información | Base ASR en hindi | Base del ajuste fino; reemplazarlo mejora el error de 24,91 a 24,40 ms | No disponible en la información | Disponible según la model card |
-| ai4bharat/indicwav2vec-hindi | No disponible en la información | Votante CTC en el mismo alineador (peso 0.25) | Mejor modelo de la comparativa según la model card a partir de este modelo | No disponible en la información | Disponible según la model card |
-| Scicom-intl/Where-Words-Begin-and-End-Whisper-Large-V3 | No disponible en la información | Modelo de marcas temporales de inicio y fin de palabra | 37,81 ms de error de frontera, segundo mejor | No disponible en la información | Disponible según la model card |
+| l0c4lh0s7/hindi-conversational-ctc | 94 M | audio 16 kHz mono, fotograma cada 20 ms | 25,11 ms de error medio de frontera como parte del alineador (mejor de siete) | MIT | Código y model card publicados; pesos no publicados |
+| Scicom-intl/Where-Words-Begin-and-End-Whisper-Large-V3 | no disponible | 1.501 ranuras de 20 ms | 37,81 ms como alineador | no disponible | Pesos en Hugging Face |
+| Harveenchadha/vakyansh-wav2vec2-hindi-him-4200 (modelo base) | no disponible | audio 16 kHz mono | Votante base; error reservado de 24,91 ms frente a 24,40 ms al sustituirlo por este modelo | no disponible | Pesos en Hugging Face |
+| ai4bharat/indicwav2vec-hindi | no disponible | audio 16 kHz mono | Segundo votante CTC del alineador con peso 0,25 | no disponible | Pesos en Hugging Face |
+
+No se dispone de datos comparativos directos de WER ni de otros modelos ASR en hindi en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos no públicos: el repositorio solo contiene código y model card. No se puede ejecutar el modelo sin una versión externa no publicada; los fragmentos de la card que cargan `cryptic-mortal/hindi-conversational-ctc` fallan por ausencia de pesos.
-- Un solo idioma: hindi (hi). No hay soporte declarado para otras lenguas indias ni para inglés más allá de palabras inglesas escritas en devanagari dentro de transcripciones hindi.
-- Datos de entrenamiento privados: las aproximadamente 15 horas de hindi conversacional no son públicas, por lo que no se pueden reproducir el entrenamiento ni auditar sesgos del dataset.
-- No es un generador: no sirve para transcripción libre; necesita una transcripción previa para el alineamiento forzado y no produce texto por sí solo.
-- Contexto de clip limitado en la práctica: los clips de más de 30 s, 67 palabras o 440 tokens de Scicom se trocean en silencios de al menos 200 ms, y silencios más cortos pueden degradar la alineación en discurso muy denso.
-- Fragmentos de tartamudeo acotados a 500 ms y fragmentos de 3 caracteres o menos, lo que puede no cubrir repeticiones más largas.
-- Riesgo de alucinación: no aplica al no generar texto, pero sí hay riesgo de mal alineamiento en audio con ruido o acento fuera de distribución; la card solo reporta pruebas con ruido sintético.
-- Licencia MIT sin restricciones comerciales declaradas, pero sujeta a que los pesos existen en una versión no pública, lo que impide evaluar el cumplimiento de los términos de los modelos base (vakyansh, indicwav2vec, Whisper) en el pipeline.
-- El rendimiento está medido integrado en el alineador; el número de 25,11 ms no es el de este modelo aislado, sino del alineador completo.
+- Los pesos no están publicados en el repositorio: el código y la model card sí lo están, pero los fragmentos que cargan el modelo necesitan pesos que no son públicos. No es utilizable directamente tal como está.
+- Uso previsto: alineación forzada sobre transcripciones literales en devanagari, no transcripción libre ni reconocimiento de voz general. Fuera de ese contexto no hay garantías de calidad.
+- Depende de una transcripción previa correcta; errores en la transcripción de entrada no se corrigen.
+- Dominio restringido a unos 15 horas de hindi conversacional privado; el rendimiento en otros registros (hindi formal, acentos regionales u otros idiomas) no está documentado.
+- Solo soporta hindi (hi) y no otras lenguas indias pese a estar construido sobre un modelo indic.
+- Riesgo de sesgos asociado a los datos de entrenamiento privados, sin documentación en la información disponible.
+- Riesgo de alucinación en el sentido de asignación errónea de fronteras en audio ruidoso, solapamiento de hablantes o transcripciones muy desalineadas; el alineador mitiga solapamientos por construcción, pero no errores de contenido.
+- Licencia MIT, permisiva para uso comercial, pero su uso en producción requiere disponer de los pesos, que no son públicos en la información disponible.
+- El error del sistema completo depende también de los otros componentes del pipeline (Whisper-Large-V3, Silero VAD, indicwav2vec) y de los umbrales de segmentación de clips largos (30 s, 67 palabras, 440 tokens de Scicom, silencios de 200 ms).
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/l0c4lh0s7/hindi-conversational-ctc)
-- [Modelo base Harveenchadha/vakyansh-wav2vec2-hindi-him-4200](https://huggingface.co/Harveenchadha/vakyansh-wav2vec2-hindi-him-4200)
-- [Pipeline Syrinx-3B](https://huggingface.co/cryptic-mortal/syrinx-3B)
-- [Modelo de marcas temporales Scicom Whisper-Large-V3](https://huggingface.co/Scicom-intl/Where-Words-Begin-and-End-Whisper-Large-V3)
-- [ai4bharat/indicwav2vec-hindi](https://huggingface.co/ai4bharat/indicwav2vec-hindi)
-- [Silero VAD](https://github.com/snakers4/silero-vad)
+- Repositorio del modelo: https://huggingface.co/l0c4lh0s7/hindi-conversational-ctc
+- Modelo base: https://huggingface.co/Harveenchadha/vakyansh-wav2vec2-hindi-him-4200
+- Proyecto asociado Syrinx-3B: https://huggingface.co/l0c4lh0s7/syrinx-3B
+- Modelo Scicom Whisper-Large-V3 de fronteras: https://huggingface.co/Scicom-intl/Where-Words-Begin-and-End-Whisper-Large-V3
+- Modelo ai4bharat/indicwav2vec-hindi: https://huggingface.co/ai4bharat/indicwav2vec-hindi
+- Detector de voz Silero VAD: https://github.com/snakers4/silero-vad

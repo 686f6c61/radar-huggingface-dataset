@@ -47,5 +47,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Onrulin - Hugging Face",
+      "url": "https://huggingface.co/Onrulin",
+      "snippet": "I make small Czech models. Also I like Quantization, it cool. ... Česká série malých AI modelů Jezdec. Onrulin/Jezdec-Small-GGUF. Text ..."
+    },
+    {
+      "title": "Jezdec - a Onrulin Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/Onrulin/jezdec",
+      "snippet": "vor 3 Tagen ... Česká série malých AI modelů Jezdec ... Onrulin/Jezdec-Small-GGUF. Text Generation • 89.9M • Updated about 12 ..."
+    }
+  ]
 }

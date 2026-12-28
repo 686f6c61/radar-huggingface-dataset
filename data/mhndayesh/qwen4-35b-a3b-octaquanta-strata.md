@@ -2,100 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OctaQuanta-Strata es una cuantizacion experimental del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario mhndayesh. Emplea el esquema propietario OctaQuanta (ODCE8), una cuantizacion vectorial basada en la retícula E8 de Voronoi con codigos de 2 y 3 bits (ODCE8_2B y ODCE8_3B) y rotacion Kronecker RHT, empaquetada en el formato binario nativo `.strata v1.1`. El objetivo es reducir un MoE de 35B parametros totales (3B activos) a tamanos de 13-16 GB que quepan en una GPU consumer de 16 GB, manteniendo la calidad del modelo original.
+Qwen4-35B-A3B-OctaQuanta-Strata es una coleccion de cuantizaciones experimentales del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario mhndayesh el 25 de diciembre de 2026. Se distribuye en un formato propietario denominado `.strata v1.1` (con codecs propietarios ODCE8, E8P12, QTIP y S4_K) en lugar de los formatos habituales de safetensors o GGUF, y requiere el runtime fork `mhndayesh/octaquanta-Strata` para su carga e inferencia.
 
-El repositorio incluye cinco variantes OQ (una mixta 2/3 bits y cuatro de 3 bits completos), una cabeza de prediccion multi-token (MTP) para decodificacion especulativa y una tabla PLE/Engram compartida en GGUF Q4_0 que se mapea en RAM. Su relevancia es doble: por un lado, demuestra una via de compresion sub-3-bit para modelos MoE grandes; por otro, es un artefacto de investigacion con ecosistema propio y **no es compatible con llama.cpp, LM Studio ni Strata upstream**, lo que limita drasticamente su adopcion practica.
+El modelo base es un Mixture-of-Experts de 35.000 millones de parametros nominales con unos 3.000 millones de parametros activos por token (segun la nomenclatura A3B) y 20.480.458.752 parametros de pesos completos informados por los metadatos del Hub. La propuesta principal del autor es comprimir el modelo a rangos de 2,0 bpw (11,86 GB) hasta 4 bits (19,92 GB) con perdidas de perplejidad muy reducidas frente a la referencia oficial FP8 (`7.206` PPL), lo que permitiria ejecutar el modelo en GPU de consumo de 16 GB y en un abanico amplio de backends (ROCm/HIP, CUDA, SYCL, Metal y CPU).
+
+Su relevancia inmediata es tecnica y experimental: demuestra que cuantizaciones agresivas basadas en cuantizacion vectorial con reticulos trellis pueden igualar o superar la precision de FP8 en el masked MoE, con velocidad de decodificacion especulativa de hasta 191,9 t/s en una AMD RX 9070 XT. No obstante, todas las mediciones publicadas se han realizado exclusivamente sobre esa GPU RDNA4, por lo que el soporte real en otros aceleradores esta sin verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (hereda la de Qwen4-35B-A3B) con cuantizacion vectorial ODCE8 sobre reticula E8 |
-| Parametros totales | 35B nominales; 20.480.458.752 parametros segun metadatos del Hub |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | ODCE8_2B (2 bits), ODCE8_3B (3 bits), mixta 2/3 bits (OQ2_3_Compact), PLE/Engram en Q4_0 |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B, modelo base de Qwen) |
+| Parametros totales | 20.480.458.752 pesos completos informados en metadatos del Hub; 35B nominales por nombre del modelo base |
+| Parametros activos | ~3B segun la nomenclatura A3B del nombre del modelo base |
+| Longitud de contexto | No disponible de forma explicita; se han verificado pruebas con 16K (14.855 tokens) |
+| Tipos de cuantizacion | E8P12 (2,0 bpw), E8P12+S4_K, Mix E8P12+QTIP-3.0, QTIP-2.5, QTIP-3.0, QTIP-3.0+S4_K, S4_K (4 bits); tecnicas trellis-quantization y vector-quantization |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.strata v1.1` nativo, mas tabla PLE/Engram en GGUF (QRQ_0) |
+| Formato de pesos | `.strata v1.1` (formato propietario); GGUF disponible en repositorio separado `mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token. Sobre esa arquitectura, la cuantizacion OctaQuanta sustituye los pesos por vectores codificados en una reticula E8 de Voronoi (ODCE8), con dos niveles: ODCE8_2B (codigo `9`) y ODCE8_3B (codigo `10`), combinados con una rotacion Kronecker RHT para mejorar el conditioning de la cuantizacion. El artefacto mantiene una cabeza MTP (Multi-Token Prediction) nativa de Qwen4, que actua como draft head para decodificacion especulativa, y delega la tabla PLE/Engram a un archivo GGUF Q4_0 compartido que se mmap-ea en RAM.
+El modelo base `Qwen/Qwen4-35B-A3B` es un transformer de tipo Mixture-of-Experts de Qwen, con una arquitectura de expertos en la que se activan aproximadamente 3.000 millones de parametros por token. El repositorio en si no documenta los detalles de arquitectura interna, ni el numero de expertos, ni la composicion del dataset de entrenamiento, ni si hubo etapas de RLHF, DPO o aprendizaje por refuerzo. Tampoco publica innovaciones de arquitectura del propio Qwen4-35B-A3B, como atencion lineal o decodificacion especulativa nativa.
 
-El formateo de los ficheros es propio: los pesos activos residen en ficheros `.strata` de 13,36 GB (OQ2_3_Compact) o 15,89 GB (variantes OQ3_*), con una cabeza MTP de 0,53 GB y una tabla PLE de 11,52 GB. No se documenta el proceso de entrenamiento, el dataset, ni si hubo RLHF o DPO posterior al modelo base; toda la informacion disponible se refiere a la cuantizacion y al runtime.
+La innovacion principal de esta publicacion es el proceso de cuantizacion: el toolkit `mhndayesh/OctaQuanta` genera codecs propietarios en formato `.strata v1.1`. Se documentan siete variantes verificadas (`T-025`) con tamanos entre 11,86 GB (`e8p12`, 2,0 bpw) y 19,92 GB (`ultra`, 4 bits S4_K), usando esquemas como E8P12 (cuantizacion vectorial sobre el reticulo E8), QTIP-2.5 y QTIP-3.0 (cuantizacion trellis), y S4_K (4 bits). El MTP (`Multi-Token Prediction`) de Qwen4-35B-A3B se utiliza para decodificacion especulativa (`--spec`), y hay ficheros auxiliares `Qwen4-35B-A3B-PLE-Q4_0.gguf` y `Qwen4-35B-A3B-MTP.strata` que deben descargarse junto a la variante elegida. El runtime fork `octaquanta-Strata` implementa la rama `odce8-q4lite` y soporta ROCm/HIP (CDNA y RDNA1/2/3/3.5/4), CUDA, SYCL y Metal.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con soporte multilingue heredado del modelo base.
-- Razonamiento y resolucion de problemas logicos y matematicos (se menciona una suite de smoke tests con prompts de codigo, matematicas, logica y SQL).
-- Generacion de codigo y consultas SQL.
-- Decodificacion especulativa mediante la cabeza MTP (2 tokens de draft en las pruebas publicadas).
-- Cache opcional de expertos calientes en VRAM a 5 bits (`STRATA_ODCE8_HOT_BITS=5`), que acelera la decodificacion.
-- Soporte de tool calling y agentes: no documentado explicitamente en la informacion disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto en ingles y chino.
+- Razonamiento y conversacion multi-turno propios del modelo base Qwen4-35B-A3B.
+- Codigo: el autor reporta 7/7 scripts Python validos generados en pruebas de contexto largo (`T-025`).
+- Contexto largo verificado hasta 16K tokens (14.855 tokens en la prueba publicada).
+- Decodificacion especulativa mediante MTP (`--spec 2`, `--spec 3`) para acelerar la generacion.
+- Ejecucion en CPU, ROCm/HIP, CUDA, SYCL y Metal via runtime `octaquanta-Strata`.
+- Capacidades de agente y tool calling: no disponibles de forma documentada en la ficha; heredan lo que soporte el modelo base Qwen4-35B-A3B, no documentado en el repositorio.
+- Vision y audio: no soportados (pipeline text-generation).
+- Capacidades especiales: cuantizacion vectorial con reticulos trellis, KV-cache optimizada `k8v4` automatica con `--max-ctx >= 16384`, y gestion automatica de reserva VRAM en Windows WDDM.
 
 ## Casos de uso
 
-- **Investigacion de cuantizacion sub-3-bit**: el artefacto permite reproducir y comparar variantes ODCE8_2B y ODCE8_3B sobre un mismo MoE, midiendo perplexity en WikiText-2 y GSM8K contra el modelo base. Su publicacion oficial apunta a un fork propio, lo que lo convierte en un banco de pruebas controlado.
-- **Inferencia en una GPU consumer de 16 GB**: la variante OQ2_3_Compact (13,36 GB) cabe en una unica RX 9070 XT o equivalente, permitiendo ejecutar un MoE de 35B en hardware domestico.
-- **Decodificacion especulativa experimental**: la cabeza MTP incluida (0,53 GB) permite hasta 121-128 tok/s de decode en una GPU y hasta 105-109 tok/s en dos, frente a los 76-87 tok/s sin MTP.
-- **Generacion de codigo y SQL en entornos de bajos recursos**: el modelo mantiene la capacidad de codigo y SQL del base, con throughput de decodificacion de 60-120 tok/s en las pruebas publicadas.
-- **Despliegue en AMD ROCm de gama prosumer**: es el backend verificado en vivo (gfx1030, gfx1100, gfx1151, gfx1201), con soporte adicional CI-ready para CUDA, Intel SYCL y Apple Metal.
-- **Validacion de formatos `.strata v1.1`**: util para desarrolladores interesados en el estandar ODCE8 y en su toolchain de exportacion (OctaQuanta).
+- Inferencia de bajo coste en GPU de consumo: se puede ejecutar la variante `e8p12` (11,86 GB) o `fast_mix` (13,71 GB) en una GPU de 16 GB como la RX 9070 XT, alcanzando 106-191 t/s con MTP, lo que permite servir un MoE de 35B en hardware de escritorio.
+- Evaluación de tecnicas de cuantizacion vectorial: investigadores pueden comparar los codecs E8P12, QTIP-2.5, QTIP-3.0 y S4_K sobre el mismo modelo base usando la tabla de PPL y t/s publicada en el repositorio.
+- Experimentos de contexto largo en un solo equipo: con las variantes `ultra_lite` (17,47 GB) y `ultra` (19,92 GB) se pueden probar tareas de recuperacion de informacion en contextos de 8K-16K, verificadas por el autor con 5/5 needles enterrados.
+- Investigacion en decodificacion especulativa: el MTP de Qwen4-35B-A3B se puede usar como cabeza especulativa sobre las cuantizaciones `.strata` para medir el impacto en throughput y calidad.
+- Evaluacion en plataformas no NVIDIA: el runtime soporta ROCm/HIP, SYCL y Metal, lo que permite probar el modelo en Intel Arc, Apple Silicon o AMD CDNA una vez medidas las prestaciones reales (no publicadas aun).
+- Servir un asistente en ingles y chino: el modelo soporta explicitamente esos dos idiomas, por lo que puede usarse en chatbots o generadores de texto locales orientados a esos mercados.
+- Comparar PPL frente a FP8 oficial: `qwen4_v5_ultra` (19,92 GB) y `qwen4_v5_ultra_lite` (17,47 GB) alcanzan 7,166 y 7,199 PPL respectivamente frente a 7,206 de FP8 oficial, lo que permite estudiar el compromiso tamano/calidad de un MoE de Qwen4.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de velocidad (doble RX 9070 XT de 16 GB, ROCm en Windows) pero **no publica resultados de calidad** (perplexity, MMLU, HumanEval, GSM8K) en la informacion proporcionada; remite al repositorio hermano GGUF para esas comparativas. Los datos de throughput disponibles:
+| Variante | Tamano | WT2 PPL | vs FP8 oficial (7,206) | Velocidad reportada (RX 9070 XT) |
+|---|---:|---:|---:|---|
+| `qwen4_v5_e8p12.strata` | 11,86 GB | 7,477 | +3,76% | 191,9 t/s (spec=2), 2.970 t/s pp512 |
+| `qwen4_v5_fast_mix.strata` | 13,71 GB | 7,374 | +2,33% | 177,7 t/s MTP, 106,1 t/s plain, 3.021 t/s pp512 |
+| `qwen4_v5_mix_e8p12_qtip30.strata` | 13,71 GB | 7,330 | +1,72% | 137,8 t/s MTP |
+| `qwen4_v5_qtip25.strata` | 13,88 GB | 7,284 | +1,08% | 134,8 t/s MTP, 101,5 t/s plain |
+| `qwen4_v5_qtip30.strata` | 15,89 GB | 7,214 | +0,11% | 93,4 t/s MTP (2x GPU) |
+| `qwen4_v5_ultra_lite.strata` | 17,47 GB | 7,199 | -0,11% | 116,9 t/s (spec 3, 2x GPU) |
+| `qwen4_v5_ultra.strata` | 19,92 GB | 7,166 | -0,56% | 190,7 t/s (spec 3, 2x GPU) |
 
-| Variante | GPUs | Modo | Prefill (`pp512`, tok/s) | Decode (`tg128`, tok/s) |
-|---|---:|---|---:|---:|
-| OQ2_3_Compact | 1 | hot5 + MTP(2) Q4-MALL | 1.824 | 121,4 (pico 153,1) |
-| OQ2_3_Compact | 1 | hot5 plain | 1.833 | 87,4 |
-| OQ3_HQ | 2 (split=24) | hot5 + MTP(2) Q4-MALL | 1.760 | 105,3 (pico 116,4) |
-| OQ3_HQ | 2 (split=24) | hot5 plain | 1.783 | 76,5 |
-| OQ3_HQ | 1 | STRATA_Q4_TRUNK_COMPACT=gdn_s4 | 1.801 | 84,9 |
-| OQ3_Balanced / Light / UltraSmall | 2 (split=30) | plain | 1.760-1.768 | 73,7-74,3 |
-| OQ3_* (todas) | 1 (WDDM) | STRP host offload | 388-405 | 60-69 |
+Pruebas de calidad adicionales (`T-025` y `T-026`):
+- 28/28 prompts superados sin bucles.
+- 5/5 needles exactos recuperados a 3.230 tokens.
+- 7/7 scripts Python validos.
+- 5/5 needles enterrados a 3K, 8K (7.135 tokens) y 16K (14.855 tokens) sin ecos ni bucles en las 7 variantes.
 
-Nota de la model card: la ejecucion OQ3_HQ con 2 GPUs + hot5 + MTP(2) fue verificada como identica bit a bit (3.133/3.133 tokens) frente a decodificacion 2-GPU sin MTP. Todas las filas superaron 16/16 en la suite de smoke tests con 0 loops.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras pruebas estandar.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: OQ2_3_Compact ~13,4 GB (cabe en 16 GB); OQ3_* ~15,9 GB (justo en 16 GB, con host offload si falta margen); MTP 0,53 GB; tabla PLE 11,5 GB en RAM via mmap.
-- **GPUs recomendadas**: AMD RX 9070 XT (gfx1201) verificada en produccion; arquitecturas gfx1030, gfx1100 y gfx1151 soportadas via ROCm/HIP; NVIDIA sm_60 a sm_120 (CUDA 12.9/13.0) en estado CI-ready; Intel Arc BMG g31 via SYCL y Apple Silicon via Metal, ambos CI-ready.
-- **Cabe en consumer GPU**: si, en una unica GPU de 16 GB para OQ2_3_Compact; las OQ3_* requieren 16 GB con offload a host o dos GPUs de 16 GB con split=24-30.
-- **Opciones de despliegue**: unicamente el fork `octaquanta-Strata` (rama `odce8-q4lite`); para GGUF existe un fork `octaquanta-llama.cpp` con releases precompilados. **No es compatible con llama.cpp upstream, LM Studio ni Strata upstream**.
-- **Latencia y throughput**: segun la tabla anterior; entre 60 y 121 tok/s de decode y 1.760-1.833 tok/s de prefill en configuraciones de 1-2 GPUs, y 388-405 tok/s de prefill con host offload (WDDM).
+- VRAM estimada para inferencia: entre 11,86 GB (`e8p12`, 2,0 bpw) y 19,92 GB (`ultra`, S4_K 4 bits), segun la variante elegida y el KV-cache configurado.
+- GPU recomendadas: AMD RDNA4 (RX 9070 XT, 16 GB) es la unica plataforma con mediciones publicadas; se declara compatibilidad con AMD CDNA (gfx906, gfx90a, gfx942), RDNA1 (gfx1010), RDNA2 (gfx1030-gfx1036), RDNA3/RDNA3.5 (gfx1100-gfx1103, gfx1151), NVIDIA CUDA, Intel Arc SYCL, Apple Silicon Metal y CPU, aunque las cifras reales en estos aceleradores no se han medido.
+- Cabe en consumer GPU: si, en GPU de 16 GB para las variantes `e8p12`, `fast_mix`, `mix_e8p12_qtip30`, `qtip25` y parte de `qtip30` (15,89 GB). Las variantes `ultra_lite` (17,47 GB) y `ultra` (19,92 GB) requieren 20 GB o mas de VRAM.
+- Opciones de despliegue: runtime propietario `mhndayesh/octaquanta-Strata` (`odce8-q4lite`); para GGUF se dispone de un fork de `llama.cpp` en `mhndayesh/octaquanta-llama.cpp` y un repositorio separado `mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF`. No se declara soporte en vLLM, Ollama ni TGI.
+- Latencia y throughput: 191,9 t/s (e8p12, spec=2) y 190,7 t/s (ultra, spec=3) medidos en 1x RX 9070 XT y 2x GPU respectivamente; 106,1 t/s en modo plain para `fast_mix` y 3.021 t/s de prefill (`pp512`).
+- Ajustes automaticos: KV-cache `k8v4` se activa automaticamente con `--max-ctx >= 16384`; en Windows WDDM se reserva `min(1920 MiB, 12% VRAM)` por defecto, con override `--vram-reserve` o `STRATA_WIN_WDDM_RESERVE_MB=0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OctaQuanta-Strata | 35B totales / 3B activos, 20,48B en metadatos | no disponible | ODCE8 2/3 bits + PLE Q4_0 | Apache 2.0 | solo fork OctaQuanta-Strata |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | pesos originales | Apache 2.0 | vLLM, TGI, llama.cpp, etc. |
-| Qwen4-35B-A3B-OctaQuanta-GGUF (hermano) | 35B / 3B activos | no disponible | ODCE8 en GGUF | Apache 2.0 | fork octaquanta-llama.cpp |
-| Otras cuantizaciones 2/3-bit del mismo base (p. ej. estandares tipo GGUF Q2/Q3) | 35B / 3B activos | no disponible | 2/3 bits estandar | Apache 2.0 | llama.cpp, Ollama, LM Studio |
+| Qwen4-35B-A3B (base, FP8 oficial) | ~35B nominales, ~3B activos | No documentado | 7,206 PPL WT2 (referencia) | Apache 2.0 | Hugging Face (`Qwen/Qwen4-35B-A3B`) |
+| Qwen4-35B-A3B-OctaQuanta-Strata (esta ficha) | ~35B nominales, ~3B activos (20,48B pesos contados) | Hasta 16K verificados | 7,166-7,477 PPL segun variante; 93-192 t/s en RX 9070 XT | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-OctaQuanta-GGUF | ~35B nominales, ~3B activos | No documentado | No disponible en esta ficha | Apache 2.0 | Hugging Face (`mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF`) |
+| Otras cuantizaciones GGUF de Qwen4-35B-A3B (Q4_K_M, Q5_K_M, etc.) | ~35B nominales, ~3B activos | No documentado | No disponible | Apache 2.0 (heredada) | No disponibles en esta ficha |
+
+No se dispone de modelos comparables con mediciones publicadas para contrastar en la informacion proporcionada; la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- **Estado experimental**: la propia model card advierte que los layouts `.strata v1.1`, los flags de runtime y los benchmarks pueden cambiar sin aviso.
-- **Compatibilidad rota**: los ficheros solo funcionan con el fork `mhndayesh/octaquanta-Strata` (rama `odce8-q4lite`); no cargan en llama.cpp, LM Studio ni Strata upstream. Para esos entornos hay que usar el repo GGUF hermano.
-- **Trafico de descarga elevado**: el repo ocupa 25,4 GB segun metadatos del Hub, aunque la model card describe 88,97 GB / 82,86 GiB totales en el conjunto de ficheros; hay que descargar la variante elegida, el MTP y la tabla PLE por separado.
-- **Cuantizacion agresiva**: 2 y 3 bits implican perdida de calidad no cuantificada en esta ficha (sin perplexity ni benchmarks publicados aqui); el autor remite a la repo GGUF para esas cifras.
-- **Idiomas**: solo ingles y chino; no hay soporte declarado de espanol ni de otros idiomas.
-- **Alucinacion y sesgos**: no documentados en la informacion disponible; se heredan los del modelo base Qwen4-35B-A3B.
-- **Hardware**: el soporte CUDA, SYCL y Metal es CI-ready pero no verificado en vivo segun la model card (solo ROCm esta verificado).
-- **Uso comercial**: la licencia Apache 2.0 lo permite, pero el valor practico depende del fork de inferencia, cuya madurez no se garantiza en la documentacion.
+- Estado experimental: la model card etiqueta el modelo como `experimental`, y el autor indica que las variantes y el runtime estan en desarrollo activo (`v5`, `T-025`, `T-026`).
+- Formato propietario `.strata v1.1`: no es compatible con `llama.cpp`, vLLM, TGI, Ollama, Transformers ni otros runtimes estandar; requiere el fork `octaquanta-Strata`. Para GGUF hay que acudir a un repositorio distinto.
+- Mediciones limitadas a una sola GPU: todas las cifras publicadas se midieron en una AMD RX 9070 XT (`gfx1201`). No hay benchmarks reales en CDNA, RDNA1/2/3/3.5, NVIDIA CUDA, Intel SYCL, Apple Metal ni CPU, aunque se declare compatibilidad.
+- Los ficheros adicionales `Qwen4-35B-A3B-PLE-Q4_0.gguf` y `Qwen4-35B-A3B-MTP.strata` son obligatorios para usar las variantes `.strata`; no se puede cargar un unico fichero de forma aislada.
+- Idioma: solo se declaran ingles y chino; no se ha verificado calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de tasa de alucinacion, sesgos ni robustez frente a prompts adversarios para las variantes cuantizadas. La variante `e8p12` (2,0 bpw) presenta un empeoramiento de perplejidad de +3,76% frente a FP8, lo que previsiblemente degradara la calidad en tareas complejas.
+- Sesgos: no disponibles. No hay informacion sobre sesgos de genero, etnicos o culturales del modelo base ni de las variantes cuantizadas.
+- Restricciones de licencia: Apache 2.0, sin restricciones comerciales documentadas, pero el runtime `octaquanta-Strata` y el toolkit `OctaQuanta` tienen su propia licencia que debe revisarse antes de uso en produccion.
+- Contexto: la longitud maxima de contexto no se declara; solo se han verificado pruebas hasta 16K (14.855 tokens) y el modelo puede fallar por encima de ese rango o al activar `k8v4`.
+- Repositorio de 250,7 GB por la cantidad de variantes; conviene descargar solo la variante necesaria.
+- En Windows, sin la reserva WDDM correcta o con `STRATA_WIN_WDDM_RESERVE_MB=0` se puede producir un colapso de rendimiento a 2 t/s en algunas variantes, segun el aviso del autor.
+- El modelo hereda cualquier limitacion de tool calling, agentes o razonamiento del Qwen4-35B-A3B base, que no esta documentada en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-Strata
+- Hugging Face del modelo: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo GGUF hermano: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF
-- Fork de inferencia Strata: https://github.com/mhndayesh/octaquanta-Strata (rama `odce8-q4lite`)
+- Variante GGUF: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF
+- Coleccion OctaQuanta en Hugging Face: https://huggingface.co/collections/mhndayesh/octaquanta
+- Toolkit de cuantizacion: https://github.com/mhndayesh/OctaQuanta
+- Runtime Strata (rama odce8-q4lite): https://github.com/mhndayesh/octaquanta-Strata
 - Fork de llama.cpp: https://github.com/mhndayesh/octaquanta-llama.cpp
-- Toolkit de cuantizacion y exportacion: https://github.com/mhndayesh/OctaQuanta
-- Coleccion OctaQuanta: https://huggingface.co/collections/mhndayesh/octaquanta
-- Paper y repositorio de investigacion: https://github.com/mhndayesh/AtomODM-on-demand-construct
-- Especificacion ODCE8: https://github.com/mhndayesh/octaquanta-Strata/blob/odce8-q4lite/docs/ODCE8_STANDARD.md
+- Prompt de configuracion para agentes: https://github.com/mhndayesh/octaquanta-Strata/blob/odce8-q4lite/AGENT_SETUP.md
+- Logs de auditoria T-026: https://github.com/mhndayesh/OctaQuanta/blob/main/audits/t026_logs/README.md

@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Ameli-4B es un modelo multimodal de tipo edge con prioridad por el ruso, desarrollado por Kirill Smolnikov (CapyAgent) y distribuido bajo licencia Apache-2.0. El repositorio `smolnikov/Ameli-4B-GGUF` contiene los pesos cuantizados en formato GGUF de la version v1.0.1-soup, pensados para ejecucion local con llama.cpp en entornos de recursos limitados.
+Ameli-4B es un modelo multimodal orientado a agentes y pensado para su despliegue en el borde (edge), desarrollado por Kirill Smolnikov (Smolnikov Research / CapyAgent) sobre la base de Qwen/Qwen3.5-4B. Mantiene las capacidades nativas de vision y de prediccion multi-token (MTP) del modelo original, incorpora soporte de tool calling y da prioridad al idioma ruso junto con el ingles. Esta distribuido en formato GGUF bajo licencia Apache-2.0.
 
-El modelo resuelve la necesidad de un asistente agentico pequeno (4.326.350.848 parametros declarados en los metadatos del Hub) capaz de gestionar tool calling, razonamiento multiturno y comprension de imagen y texto, con soporte nativo de ruso e ingles. Su relevancia actual reside en la combinacion de tamano reducido, cuantizaciones de 2,69 GB a 4,61 GB y una puntuacion declarada de 79/80 (98,8 %) en la evaluacion interna Agent80, que lo posiciona como alternativa practica para despliegues en portatiles y dispositivos edge.
+La version v1.1, publicada como opcion por defecto en los tres cuantizados del repositorio, se ha afinado mediante RLVR verificable (SAPO+GDPO) sobre LoRA en BF16. Segun el autor, esta version alcanza 80/80 (100%) en el test propio Agent80 con el cuantizado Q4_K_M y una media de 68,73% en ocho suites publicas, con mejoras notables en MATH-500, IFEval y BFCL v3 Non-Live frente a versiones anteriores.
 
-La version por defecto del repositorio es un fusionado de pesos (soup) de las versiones v0.8 y v1.0, con un proyector de vision independiente (`mmproj`) en Q8_0 y BF16 y soporte de MTP (multi-token prediction) preservado.
+El repositorio contiene cuantizados Q4_K_M, Q8_0 e IQ4_XS junto con proyectores de vision (mmproj) en Q8_0 y BF16, lo que permite ejecutar el modelo con llama.cpp en equipos con poca VRAM. La relevancia actual radica en la combinacion de tamano reducido (4,3B parametros), capacidades agenticas, vision y un enfoque especifico para ruso e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; modelo multimodal image-text-to-text con MTP (multi-token prediction) y proyector de vision separado |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-4B) con vision y prediccion multi-token (MTP) nativas |
+| Parametros totales | 4.326.350.848 (aproximadamente 4,3B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, IQ4_XS, Q8_0 (pesos); Q8_0 y BF16 (proyector de vision `mmproj`) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_XS (GGUF); proyectores de vision en Q8_0 y BF16 |
 | Idiomas soportados | Ruso (ru), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp) |
+| Formato de pesos | GGUF (con archivos mmproj separados para vision) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del transformer ni el volumen o composicion del dataset de entrenamiento. Los datos disponibles indican que Ameli-4B incorpora MTP (multi-token prediction), un proyector de vision externo en GGUF (`mmproj-Ameli-4B-Q8_0.gguf`, 367 MB; `mmproj-Ameli-4B-BF16.gguf`, 676 MB) y un modo conversacional con soporte de herramientas.
+Ameli-4B parte de Qwen/Qwen3.5-4B, manteniendo su arquitectura multimodal con capacidades nativas de vision y de prediccion multi-token (MTP). El pipeline declarado en el Hub es image-text-to-text, para combinar texto e imagenes. La model card menciona que las capacidades de vision y MTP se conservan tras el ajuste.
 
-La version `v1.0.1-soup` es un fusionado exacto de pesos con la formula `v0.8 + 0.75 * (v1.0 - v0.8)`, con `lora_alpha` ajustado de 32.0 a 24.0 y MTP nativo preservado. Segun el autor, este fusionado supera a ambos progenitores en la mayoria de metricas. No se especifica si hubo RLHF, DPO u otras fases de alineamiento, ni el numero de tokens de entrenamiento.
+El ajuste de la version v1.1 se ha realizado con RLVR verificable (SAPO+GDPO) mediante LoRA en BF16 durante 48 pasos sobre la version v1.0.1-soup, manteniendo las 15 cabezas de MTP nativas y la vision. El autor indica que este proceso mejoro el rendimiento en agentes, matematicas y seguimiento de instrucciones, con especial impacto en el nivel de dificultad L5 de MATH-500 (+11,19 puntos porcentuales). Los cuantizados se generaron con imatrix y estan destinados a llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional multirronda en ruso e ingles.
-- Comprension de imagen y texto (pipeline `image-text-to-text`), con evaluacion interna de vision 5/5 en las tres cuantizaciones.
-- Tool calling y function calling, evaluado con BFCL v3 Non-Live (78,30 % macro / 80,08 % micro).
-- Uso agentico y razonamiento multi-paso: seleccion de herramientas, seguridad sin herramienta, recuperacion de errores y ejecucion en sandbox segun la evaluacion interna Agent80.
-- Razonamiento matematico en ingles y ruso (GSM8K, MATH-500, MGSM-ru).
-- Generacion de codigo (HumanEval, HumanEval+, MBPP, MBPP+).
-- Seguimiento de instrucciones con restricciones (IFEval, IFBench).
-- MTP (multi-token prediction) para acelerar la decodificacion.
-- Capacidad multilingue limitada a ruso e ingles.
+- Generacion de texto y razonamiento en ruso e ingles.
+- Razonamiento matematico y resolucion de problemas (GSM8K, MATH-500, MGSM en ruso).
+- Generacion de codigo (HumanEval+, MBPP+).
+- Vision: procesamiento de imagenes junto con texto (pipeline image-text-to-text), mediante proyectores mmproj.
+- Tool calling / function calling, evaluado con BFCL v3 Non-Live.
+- Uso en agentes: seleccion de herramientas, recuperacion de errores y ejecucion en sandbox, segun los tests propios del autor (Agent80).
+- Prediccion multi-token (MTP) nativa para acelerar la generacion.
+- Capacidades multilingues limitadas a ruso e ingles.
+- Modo conversacional.
 
 ## Casos de uso
 
-- Atencion al cliente en ruso: el modelo mantiene conversaciones multiturno y admite llamadas a funciones para consultar pedidos o abrir incidencias, con una huella de 2,69-4,61 GB que permite desplegarlo en servidores modestos.
-- Agente local en escritorio o portatil: con Agent80 declarado en 76-79 de 80, puede seleccionar herramientas y recuperarse de errores en flujos de automatizacion de escritorio ejecutados en llama.cpp.
-- Asistente de codigo en pipelines de CI/CD: su puntuacion de 78,60 % en MBPP y 78,70 % en HumanEval (pass@1 base) lo hace util para sugerencias y correccion de fragmentos en un entorno controlado.
-- Procesamiento de documentos con imagenes: la entrada `/русский/` y la evaluacion de vision 5/5 permiten extraer informacion de capturas o formularios en ruso en aplicaciones de back office.
-- Tutoria de matematicas en ruso: el 75,60 % en MGSM-ru y el 86,50 % en GSM8K permiten resolver problemas escolares paso a paso con explicacion en lengua rusa.
-- Automatizacion de tareas con restricciones de formato: el 73,01 % prompt strict y 79,38 % inst strict en IFEval lo habilitan para generar respuestas estructuradas (JSON, plantillas) en integraciones de bajo coste.
-- Clasificacion y enrutado de peticiones con function calling: las puntuaciones de BFCL (simple 90,0 %, multiple 92,0 %) permiten usarlo como enrutador de herramientas en sistemas de agentes pequenos.
+- Asistente de agentes en el borde: el modelo gestiona seleccion de herramientas y recuperacion de errores (80/80 en Agent80, 78,85% en BFCL v3 Non-Live) con solo 4,3B parametros, adecuado para dispositivos con recursos limitados.
+- Generacion de codigo en produccion: su rendimiento en HumanEval+ (68,90%) y MBPP+ (67,20%) permite integrarlo en asistentes de autocompletado o revision de codigo con llama.cpp y tool calling.
+- Atencion al cliente en ruso: soporte nativo de ruso con 75,60% en MGSM-ru y 80/80 en el test de identidad del autor permiten conversaciones en ese idioma sin traduccion previa.
+- Analisis de imagenes con preguntas en ruso o ingles: la modalidad image-text-to-text permite describir o extraer informacion de imagenes usando el proyector mmproj (5/5 en el test de vision del autor).
+- Agentes locales con ejecucion en sandbox: el autor reporta 20/20 en ejecucion en sandbox y seguridad sin herramienta (20/20), adecuado para automatizaciones de escritorio o despliegues sin nube.
+- Razonamiento matematico en ruso y ingles: MATH-500 58,00% y GSM8K 86,28% permiten usarlo en tutores o asistentes de estudio en ambas lenguas.
+- Despliegue en hardware de consumo: los cuantizados de 2,69-4,61 GB caben en GPU consumer y permiten ejecucion local con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para `Ameli-4B-v1.0.1-Q4_K_M` (no verificados de forma independiente):
+Datos declarados por el autor (v1.1, cuantizado Q4_K_M salvo indicacion, no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt strict (%) | 73,01 |
-| IFEval | Instr. strict (%) | 79,38 |
-| IFBench | Prompt strict (%) | 22,33 |
-| IFBench | Instr. strict (%) | 22,97 |
-| MATH-500 | Accuracy (%) | 54,8 |
-| GSM8K | Accuracy (%) | 86,5 |
-| MGSM (ru) | Accuracy (%) | 75,6 |
-| HumanEval+ | pass@1 base (%) | 78,7 |
-| HumanEval+ | pass@1 plus (%) | 72,0 |
-| MBPP+ | pass@1 base (%) | 78,6 |
-| MBPP+ | pass@1 plus (%) | 67,5 |
-| BFCL v3 Non-Live | Macro accuracy (%) | 78,3 |
-| BFCL v3 Non-Live | Micro accuracy (%) | 80,08 |
+| IFEval | Prompt Strict / Inst Strict (%) | 74,31 / 80,46 |
+| IFBench | Prompt Strict / Inst Strict (%) | 23,00 / 23,26 |
+| MATH-500 | Accuracy (%) | 58,00 |
+| GSM8K | Accuracy (%) | 86,28 |
+| MGSM (ru) | Russian Math Accuracy (%) | 75,60 |
+| HumanEval / HumanEval+ | pass@1 base / plus (%) | 75,00 / 68,90 |
+| MBPP / MBPP+ | pass@1 base / plus (%) | 78,80 / 67,20 |
+| BFCL v3 Non-Live | Macro / Micro (%) | 78,85 / 80,65 |
 
-Evaluacion interna Agent80 declarada por el autor:
+Tests propios del autor con cuantizados distintos de Q4_K_M:
 
-| Cuantizacion | Tamano | Agent80 | Identity | Vision |
-|---|---|---|---|---|
-| Q4_K_M | 2,88 GB | 79/80 (98,8 %) | 20/20 | 5/5 |
-| Q8_0 | 4,61 GB | 78/80 (97,5 %) | 20/20 | 5/5 |
-| IQ4_XS | 2,69 GB | 76/80 (95,0 %) | 20/20 | 5/5 |
-
-El autor indica una media de 68,48 % en los 8 benchmarks publicos para Q4_K_M. No se han publicado resultados de benchmarks de terceros en la informacion disponible.
+| Cuantizado | Agent80 | Identity | Vision |
+|---|---|---|---|
+| Q4_K_M (v1.1) | 100,0% (80/80) | 20/20 | 5/5 |
+| Q8_0 (v1.1) | 97,5% (78/80) | 20/20 | 5/5 |
+| IQ4_XS (v1.1) | 96,25% (77/80) | 20/20 | 5/5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB con IQ4_XS (2,69 GB de pesos) y Q4_K_M (2,88 GB), y alrededor de 5 GB con Q8_0 (4,61 GB). Debe sumarse el proyector de vision: 367 MB en Q8_0 o 676 MB en BF16, mas la cache KV segun contexto.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060) es suficiente para las cuantizaciones de 4 bits; modelos de datacenter como A100 o H100 no son necesarios.
-- Cabe en GPU consumer: si, en tarjetas de 6 GB o superiores con cuantizaciones IQ4_XS o Q4_K_M.
-- Opciones de despliegue: llama.cpp (formato nativo, con soporte MTP y `mmproj` para vision), y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM estimada: el cuantizado IQ4_XS ocupa 2,69 GB, Q4_K_M 2,88 GB y Q8_0 4,61 GB en disco; a ello se suma el proyector de vision mmproj (367 MB en Q8_0, 676 MB en BF16). Es necesario espacio adicional para el contexto KV.
+- GPU recomendadas: el autor no especifica GPU concretas; por tamano, el modelo cabe en GPU consumer de gamas media (8-16 GB) y tambien en GPU de centro de datos como A100 o H100.
+- Opciones de despliegue: llama.cpp (etiqueta llama-cpp del autor), con soporte de GGUF; es compatible con endpoints del Hub. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la misma categoria (multimodal de ~4B con prioridad por el ruso y licencia Apache-2.0) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Vision | Agentica / tool calling | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ameli-4B (base Qwen/Qwen3.5-4B) | 4,3B | No disponible | Apache-2.0 | Si (mmproj) | Si (BFCL v3 Non-Live 78,85 Macro) | Hugging Face GGUF |
+| Qwen/Qwen3.5-4B | 4B | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Ameli-2B | 2B | No disponible | Apache-2.0 | No disponible | No disponible | Coleccion Ameli en Hugging Face |
+| Ameli-9B | 9B | No disponible | Apache-2.0 | No disponible | No disponible | Coleccion Ameli en Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ameli-4B (v1.0.1-soup, Q4_K_M) | 4.326.350.848 | No disponible | Apache-2.0 | GGUF en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
-
-El autor menciona en la model card otros modelos de la familia Ameli (2B, 4B, E4B Omni, 9B, 27B, 35B-A3B MoE, Decision-0.6B, Trajectory-4B), todos con licencia Apache-2.0, aunque no se aportan metricas comparativas detaladas.
+El autor refere la linea completa Ameli (2B / 4B / E4B Omni / 9B / 27B / 35B-A3B MoE / Decision-0.6B) bajo Apache-2.0; los datos de los modelos comparables no se detallan en la informacion disponible. No se dispone de resultados de benchmarks de terceros para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al estar entrenado con prioridad por el ruso, el comportamiento en otros idiomas no esta evaluado.
-- Riesgo de alucinacion: inherente a modelos de 4B; las metricas de IFBench (22,33 % prompt strict) indican un seguimiento debil de instrucciones complejas o de formato poco comun.
-- Limitaciones de contexto e idioma: la longitud de contexto no se especifica; el soporte multilingue se limita a ruso e ingles. En BFCL, las categorias `parallel` (59,0 %) e `irrelevance` (75,0 %) muestran margen de mejora en llamadas paralelas y deteccion de irrelevancia.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; no se identifican restricciones adicionales.
-- Caveats para produccion: los benchmarks son declarados por el autor y no verificados; la evaluacion Agent80 es interna y propia, por lo que conviene validar el modelo con datos propios antes de desplegarlo. La version por defecto es un fusionado de pesos (soup) que puede comportarse de forma distinta a los modelos originales en casos limite. El modelo requiere llama.cpp con soporte de `mmproj` para las capacidades de vision.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; las evaluaciones reportadas incluyen pruebas de identidad (20/20) y de herramientas (Agent80), pero no una medicion de factualidad general.
+- Idiomas: limitado a ruso e ingles; no se declara soporte de otros idiomas.
+- Longitud de contexto: no disponible en la informacion proporcionada.
+- Licencia: Apache-2.0, permite uso comercial; la base es Qwen/Qwen3.5-4B, cuyos terminos no se detallan, por lo que conviene revisarlos antes de distribuir.
+- Benchmarks: los valores de model-index figuran como no verificados (verified: false) y proceden del autor. Las comparativas con versiones anteriores son afirmaciones del autor.
+- Cuantizados: solo Q4_K_M se evalua en las ocho suites publicas; Q8_0 e IQ4_XS solo reportan los tests propios del autor.
+- Vision: evaluada con 5/5 en el test propio del autor, muestra muy reducida; no hay resultados de benchmarks de vision de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/smolnikov/Ameli-4B-GGUF
+- Hugging Face: https://huggingface.co/smolnikov/Ameli-4B-GGUF
 - Coleccion Ameli: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
-- Hub del proyecto: https://huggingface.co/smolnikov/ameli
-- Repositorio GitHub: https://github.com/smolnikov-k/ameli
+- Modelo base de la linea: https://huggingface.co/smolnikov/ameli
+- GitHub: https://github.com/smolnikov-k/ameli
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-4B

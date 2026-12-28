@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Moji Detect - RF-DETR es un detector de regiones de texto para manga y comic, desarrollado por adambarbato como componente del traductor de manga Yatta. Se basa en RF-DETR Large, un detector de objetos de la familia DETR que emplea un backbone DINOv2, y clasifica cada region de texto en cinco categorias: `bubble`, `box`, `diegetic`, `free` y `sfx`. La prediccion se realiza en un unico paso hacia delante sobre la pagina completa, tanto en blanco y negro como a color.
+Moji Detect - RF-DETR es un detector de regiones de texto para manga y comic desarrollado por adambarbato, con este repositorio como variante Apache-2.0 de uso comercial amigable. Está entrenado sobre RF-DETR Large (familia DETR con backbone DINOv2) y clasifica cada region detectada en cinco categorias: burbujas de dialogo, cajas de narracion, texto diegetico, texto libre y efectos de sonido (SFX). Forma parte de la cadena de herramientas del proyecto Yatta, una utilidad de traduccion de manga en preparacion, y se distribuye como fichero ONNX autocontenido de 115,9 MB con entrada RGB de 704x704.
 
-El modelo se distribuye como un unico fichero ONNX (opset 17, 115,9 MB, entrada RGB de 704x704) acompanado de un `config.json` con metadatos de arquitectura, parametros de preprocesado, mapa de clases y presets de umbrales. El checkpoint PyTorch EMA sin optimizador tambien esta incluido en el repositorio. Su relevancia practica radica en que la deteccion de texto es el primer eslabon de cualquier pipeline de traduccion automatica de manga u OCR, y este modelo ofrece una variante Apache-2.0 apta para uso comercial, a diferencia de la variante mas precisa basada en Deformable DETR v2, distribuida bajo licencia no comercial.
+El modelo resuelve la localizacion de texto en paginas de manga monocromo y a color en una unica pasada directa, algo relevante porque los pipelines clasicos de deteccion de texto suelen fallar en SFX estilizados, texto libre y carteles diegeticos. El autor lo presenta como una alternativa a modelos en dominio como Magi o Koharu, con mayor cobertura de pagina completa y tiempos de 18,3 a 25,8 ms por pagina en una RTX 5090, segun sus mediciones zero-shot sobre PopManga, PSImera y mayocream/manga-layout.
 
-La model card advierte explicitamente que el entrenamiento priorizo la localizacion de regiones sobre la clasificacion fina, por lo que recomienda emparejar este detector con un clasificador mayor (por ejemplo, un LLM) cuando se necesite una categoria precisa. No se publican datos de idiomas soportados ni resultados de benchmarks.
+Su relevancia practica reside en la licencia Apache-2.0 combinada con un export ONNX ligero: permite integrar la etapa de deteccion de texto en herramientas comerciales de traduccion o indexacion de comics sin dependencias de frameworks pesados, aunque la clasificacion de categorias se plantea como secundaria respecto a la precision de localizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (detector tipo DETR) con backbone DINOv2; variante RF-DETR Large |
+| Arquitectura | RF-DETR Large (detector basado en DETR con backbone DINOv2, inferencia ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada RGB 704x704) |
-| Tipos de cuantizacion | no disponible (exportacion ONNX en FP32; el autor no documenta cuantizacion) |
-| Idiomas soportados | no disponible (detector de regiones de texto, independiente del idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 704x704 RGB) |
+| Tipos de cuantizacion | no disponible (se distribuye export ONNX en precision original y checkpoint PyTorch) |
+| Idiomas soportados | no disponibles (detecta regiones de texto, sin transcripcion ni reconocimiento de idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17) y PyTorch `.pth` (EMA, `weights_only=True` seguro) |
-
-| Parametro adicional | Valor |
-|---|---|
-| Clases detectadas | `bubble` (0), `box` (1), `diegetic` (2), `free` (3), `sfx` (4) |
-| Salida | 300 consultas con cajas normalizadas `cxcywh` y logits por clase (6 columnas) |
-| Tamano del repo | 0,3 GB |
-| Fichero ONNX | `model.onnx`, 115,9 MB |
-| Presets de postprocesado | `recommended` (umbral 0,25 por clase; NMS IoU 0,60) y `high_precision` (0,28/0,25/0,38/0,35/0,32; NMS IoU 0,70) |
-| Verificacion de integridad | `SHA256SUMS` incluido en el repositorio |
+| Formato de pesos | ONNX (opset 17, fichero unico de 115,9 MB), checkpoint PyTorch (`pytorch/checkpoint_best_ema.pth` con EMA y optimizador eliminado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura RF-DETR, un detector de objetos de la familia DETR (prediccion directa de conjuntos de cajas mediante consultas aprendidas, sin generacion de propuestas ni anclas) con un backbone DINOv2 preentrenado. La variante empleada es RF-DETR Large. La entrada se reduce a RGB de 704x704 con remuestreo bilineal y normalizacion con media y desviacion tipica definidas en `config.json`. El head emite hasta 300 detecciones con cajas en formato `cxcywh` normalizado y logits sigmoidales por clase, que se postprocesan con umbrales por clase y NMS segun el preset seleccionado.
+Se trata de un detector de objetos RF-DETR Large, una arquitectura de la familia DETR (transformer con prediccion de cajas en una sola pasada, sin necesidad de anchors ni de NMS obligatorio, aunque el pipeline aplica NMS configurable). El backbone es DINOv2, red de vision auto-supervisada de Meta. El modelo se exporta a ONNX en opset 17 con entrada de 704x704 píxeles en RGB y devuelve detecciones para cinco clases.
 
-No se documentan en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplico RLHF o ajuste por preferencias (no aplica a un detector de objetos). La unica informacion sobre datos de entrenamiento es que se uso para entrenar Yatta y que cubre paginas de manga monocromo y a color; las imagenes de ejemplo proceden de obras de pixiv. Tampoco se detalla si hubo data augmentation, tecnicas de destilacion o ajustes especificos de la funcion de perdida.
+No se han publicado en la informacion disponible detalles sobre volumen de datos de entrenamiento, composicion del dataset, proceso de anotacion ni uso de tecnicas de RLHF o DPO (no aplicables directamente a un detector). Si se indica que el modelo fue entrenado para Yatta y que se evalua de forma 100% zero-shot en conjuntos publicos sin solapamiento SHA-256 con los datos de entrenamiento. El repositorio incluye un `config.json` con metadatos de arquitectura, parametros de preprocesado (media, tamano de entrada), mapa de clases y presets de umbrales de postprocesado.
 
 ## Capacidades
 
-- Deteccion de regiones de texto en paginas de manga y comic en un unico paso hacia delante, tanto en blanco y negro como a color.
-- Clasificacion en cinco categorias: bocadillos de dialogo/pensamiento/narracion con cola (`bubble`), cajas rectangulares de narracion y rotulos (`box`), texto diegetico como carteles, pantallas etiquetas o portadas (`diegetic`), dialogo sin borde o texto flotante (`free`) y onomatopeyas o efectos sonoros estilizados (`sfx`).
-- Salida en coordenadas normalizadas y escalado a la resolucion original de la pagina, con umbrales por clase configurables y NMS.
-- Ejecucion mediante ONNX Runtime con proveedores CUDA y CPU.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de vision puro.
-- No dispone de soporte multilingue en el sentido de generacion de texto; la deteccion es independiente del idioma del texto detectado.
+- Deteccion de regiones de texto en paginas de manga monocromo y comic a color en una sola pasada.
+- Clasificacion en cinco categorias: `bubble` (burbujas de dialogo, pensamiento y narracion), `box` (cajas rectangulares de narracion y capitulos), `diegetic` (texto dentro del mundo ficcional: carteles, pantallas, etiquetas), `free` (dialogo sin borde, titulos, anotaciones marginales) y `sfx` (efectos de sonido y onomatopeyas estilizadas).
+- Exportacion ONNX con `onnxruntime` o `onnxruntime-gpu`, sin necesidad de instalar PyTorch en produccion.
+- Postprocesado configurable mediante presets (`recommended` e `high_precision`) con umbrales por clase y NMS IoU.
+- Integracion con `adambarbato/fukidashi-mask` (licencia MIT) para generar mascaras precisas de burbujas y colas a partir de las cajas `bubble`.
+- No realiza OCR ni traduccion: solo entrega cajas delimitadoras y etiquetas de clase.
 
 ## Casos de uso
 
-- Pipeline de traduccion automatica de manga: este detector localiza las regiones de texto como primer eslabon; a continuacion se recortan las cajas y se envian a OCR y traduccion. Su baja latencia al ser un unico paso y su licencia Apache-2.0 permiten integrarlo en un producto comercial como Yatta.
-- Preprocesado para OCR de comics: al separar bocadillos de onomatopeyas (`sfx`) y texto diegetico (`diegetic`), se puede evitar que el OCR intente transcribir onomatopeyas estilizadas que degradarian la calidad de la traduccion.
-- Remaquetado y limpieza de paginas: las cajas detectadas de `bubble` y `box` sirven para delimitar las zonas donde aplicar tecnicas de inpaint que eliminen el texto original antes de insertar la traduccion.
-- Emparejamiento con el modelo `adambarbato/fukidashi-mask`: a partir de las cajas `bubble`, se obtienen mascaras de precision de pixel de los bocadillos y sus colas, utiles para la composicion final de la pagina traducida.
-- Indexacion y analisis de corpus de manga: deteccion de regiones de texto para estadisticas de densidad textual, extraccion de texto diegetico (portadas, carteles) o localizacion de onomatopeyas en estudios de estilo.
-- Sistema de lectura asistida para personas con discapacidad visual: deteccion de regiones de texto que luego se recortan y se pasan por un TTS o un lector de pantalla, priorizando bocadillos y cajas de narracion.
-- Automatizacion editorial: revision rapida de paginas para localizar texto flotante (`free`) o cajas de narracion que hayan quedado fuera de la composicion, con alertas en un sistema de control de calidad.
+- Traduccion automatica de manga: el detector localiza las regiones de texto en cada pagina y las entrega ordenadas al modulo OCR y al traductor en un flujo tipo Yatta; los 704x704 píxeles de entrada permiten procesar paginas completas sin recortes que rompan el contexto de lectura.
+- Digitalizacion e indexacion de bibliotecas de comics: procesar lotes de paginas en un pipeline ONNX en CPU o GPU para generar un indice de donde aparece texto, útil en busqueda por contenido o en la reconstruccion de archivos de texto solo.
+- Sistemas de lectura accesible: detectar y clasificar las burbujas para reordenar el texto en un sentido de lectura y enviarlo a un lector de pantalla o a una capa de texto superpuesta en un visor.
+- Preprocesado para OCR especializado en manga: recortar automaticamente solo las cajas `bubble`, `box` y `free` antes de aplicar un modelo de reconocimiento, evitando falsos positivos por fondos con tramas o degradados.
+- Investigacion sobre layout de comics: utilizar las categorias `diegetic`, `free` y `sfx` para estudiar la estructura narrativa o la distribucion de recursos estilisticos en corpus, con la precision de localizacion reportada en PopManga y mayocream/manga-layout.
+- Creacion de datasets anotados: generar propuestas automaticas de cajas sobre imagenes nuevas para revision humana en herramientas de etiquetado, acelerando la construccion de corpus propios.
+- Filtrado de contenido en plataformas de publicacion de comic: detectar texto embebido en imagenes antes de moderar o clasificar una pagina, junto a un clasificador posterior de categoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados por el autor proceden de evaluacion 100% zero-shot sobre tres conjuntos publicos (`PopManga`, `PSImera` y `mayocream/manga-layout`) y se comparan con DEIMv2 (variante no comercial del mismo proyecto), `ogkalu`, Magi en dominio y Koharu en dominio.
+
+| Metrica y conjunto | RF-DETR (este modelo) | DEIMv2 (variante no comercial) | Magi (en dominio) | ogkalu | Otros |
+|---|---|---|---|---|---|
+| Cobertura de pagina completa `PopManga`, Cov@0.85 / Cov@0.70 | 90,3% / 95,2% | 90,7% / 96,2% | 81,7% / 89,5% | 83,3% / 84,9% | no disponible |
+| SFX, texto libre y carteles `PopManga` (5.050 cajas), Cov@0.85 / Cov@0.70 | 73,0% / 85,5% | 74,8% / 89,5% | 55,5% | 43,6% | Koharu 42,1%; comic-text-detector 7,2% |
+| Cajas `sfx` `mayocream/manga-layout` (186 cajas), Cov@0.85 / Cov@0.70 | 67,2% / 66,1% | no disponible | no disponible | no disponible | Koharu 43,6% |
+| F1 dedicado de clase `sfx` (zero-shot) | 67,5 | 64,2 | no disponible | no disponible | Koharu 58,5 F1 |
+| AP@50:95 `bubble + box` en `mayocream/manga-layout` | 57,6 | 64,2 | no disponible | 48,1 | no disponible |
+| AP@50:95 en `PSImera` (manga japones) | 74,2 | 75,1 | no disponible | no disponible | no disponible |
+| Latencia por pagina (RTX 5090) | 18,3–25,8 ms; 3,3x–4,7x mas rapido que las referencias | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de texto en la informacion disponible, ya que se trata de un modelo de deteccion visual.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el fichero ONNX ocupa 115,9 MB en FP32, por lo que la inferencia se puede ejecutar en CPU con ONNX Runtime (sin necesidad de GPU) y en cualquier GPU consumer con CUDA.
-- GPU recomendadas: no disponibles datos de recomendacion por parte del autor; por tamano del modelo y resolucion de entrada (704x704), cabe en cualquier GPU NVIDIA con soporte CUDA, incluidas RTX 3050 o superiores. En CPU, ONNX Runtime es viable aunque con mayor latencia.
-- Opciones de despliegue: ONNX Runtime (`onnxruntime-gpu` o `onnxruntime` para CPU), segun el quickstart de la model card. No se documentan integraciones con vLLM, llama.cpp u Ollama (no aplica a un modelo de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la documentacion; el ONNX ocupa 115,9 MB y la inferencia sobre una imagen de 704x704 cabria con holgura en cualquier GPU con 2-4 GB de VRAM, aunque no se han publicado mediciones de consumo.
+- GPU recomendadas: RTX 5090 para las latencias publicadas (18,3–25,8 ms por pagina). Por tamano, deberia funcionar en RTX 3060/4060/4090, A100 y H100 con `onnxruntime-gpu`.
+- Cabe en GPU de consumo: si, con `onnxruntime-gpu`; tambien hay soporte de CPU con `onnxruntime` (sin cifras de latencia publicadas).
+- Opciones de despliegue: `onnxruntime` / `onnxruntime-gpu` con el snippet de `hf_hub_download`, ONNX Runtime Server o cualquier runtime compatible con ONNX; tambien se incluye checkpoint PyTorch EMA para reexportar o reajustar. No hay informacion sobre despliegue en vLLM, llama.cpp, Ollama ni TGI (son runtimes de lenguaje, no aplicables a este detector).
+- Latencia y throughput: unicamente se reportan los 18,3–25,8 ms/pagina en RTX 5090 del apartado de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Licencia | Pros | Contras |
-|---|---|---|---|---|
-| moji-detect-rfdetr (este) | RF-DETR Large + DINOv2 | Apache-2.0 | Licencia comercial; un unico fichero ONNX; 5 clases de texto de manga | Clasificacion de categorias secundaria; sin benchmarks publicados |
-| adambarbato/moji-detect-deimv2 | Deformable DETR v2 (según la model card) | No comercial | Mayor precision segun el autor | Restricciones para uso comercial; no apropiado para producto |
-| adambarbato/fukidashi-mask | Modelo de segmentacion de bocadillos | MIT | Mascaras de pixel y colas; complementario al detector | No detecta regiones de texto genericas; requiere cajas de entrada |
+| Modelo | Arquitectura | Clases | Licencia | Contexto / entrada | Rendimiento zero-shot (PopManga Cov@0.85 / Cov@0.70) | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Moji Detect RF-DETR (este modelo) | RF-DETR Large + DINOv2 | 5 | Apache-2.0 | 704x704 RGB | 90,3% / 95,2% | ONNX + PyTorch, 0,3 GB |
+| Moji Detect DEIMv2 (`adambarbato/moji-detect-deimv2`) | DEIMv2 | 5 | no comercial segun la model card | no disponible | 90,7% / 96,2% | disponible en Hugging Face |
+| Magi | no disponible | no disponible | no disponible | no disponible | 81,7% / 89,5% (evaluado en dominio) | no disponible en la informacion |
+| ogkalu | no disponible | no disponible | no disponible | no disponible | 83,3% / 84,9% | no disponible en la informacion |
+| Koharu | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion |
+| comic-text-detector | no disponible | no disponible | no disponible | no disponible | no disponible (7,2% en SFX de PopManga) | no disponible en la informacion |
 
-No se dispone de datos comparativos de rendimiento numerico entre estas variantes en la informacion proporcionada. Como alternativas genericas de deteccion de texto en imagenes no se identifican modelos comparables en la informacion disponible.
+Las cifras de DEIMv2 son superiores en todas las metricas reportadas, pero esta modelo se presenta como la variante Apache-2.0 apta para uso comercial, frente a la licencia no comercial de la alternativa.
 
 ## Limitaciones y advertencias
 
-- La model card indica que el entrenamiento priorizo la localizacion sobre la clasificacion: las categorias (`bubble`, `box`, `diegetic`, `free`, `sfx`) pueden ser imprecisas y se recomienda validar con un clasificador mayor como un LLM si importa la categoria exacta.
-- No hay resultados de benchmarks publicados, por lo que no es posible comparar su precision objetivamente frente a alternativas.
-- No se documentan sesgos conocidos, pero al ser un detector entrenado con paginas de manga y comic (incluidas obras de pixiv) puede tener sesgos hacia estilos graficos concretos y menor rendimiento en otros formatos de texto en imagen, como documentos o fotografias.
-- Riesgo de alucinacion: como detector de objetos, puede producir falsos positivos en paginas con texturas o tramas densas; el preset `high_precision` reduce este riesgo a costa de menor exhaustividad.
-- La licencia Apache-2.0 es apta para uso comercial y permite modificacion y redistribucion, siempre con las obligaciones de atribucion y aviso de licencia.
-- No se indica el idioma de los textos detectados (el modelo detecta regiones, no reconoce el contenido), por lo que no se puede asumir soporte especifico de idiomas de escritura no latinos o verticales mas alla de lo que el autor haya entrenado.
-- El上线 del modelo en el repositorio es reciente (25 de diciembre de 2026) con 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad.
+- Clasificacion de categorias secundaria: la model card advierte explicitamente de que el modelo se entreno pensando en la localizacion y que conviene emparejarlo con un clasificador mayor (por ejemplo, un LLM) para etiquetar con precision las regiones detectadas.
+- Evaluacion zero-shot y sin cifras de sesgos: no se han publicado analisis de sesgo por estilo artistico, demografia ni tipo de publicacion; las cifras de rendimiento son del propio autor y proceden de tres conjuntos publicos.
+- Sin datos de entrenamiento: se desconocen el volumen de paginas, las fuentes y el equilibrio entre clases, lo que limita estimar riesgos de dominio (webtoon chino, manhwa vertical, comics europeos).
+- Riesgo de falsos positivos en texturas: no hay informacion sobre tasas de error por escena; los presets `high_precision` existen precisamente para reducir falsos positivos, a costa de cobertura.
+- Sin OCR ni multilingue: el modelo no transcribe ni identifica idioma, por lo que no sirve por si solo para traduccion; la fila de idiomas de la model card esta vacia.
+- Dependencia de Python y ONNX en el quickstart: el codigo de ejemplo se corta en la model card tras la parte de preprocesado, por lo que la implementacion completa de postprocesado (NMS, conversion de cajas) debe reconstruirse a partir de `config.json`.
+- Licencia: Apache-2.0 con implicaciones permisivas, pero el autor vincula la variante no comercial a otro repositorio (DEIMv2); conviene verificar la licencia de ese otro modelo si se plantea su uso.
+- Sin garantias de produccion: no hay tests publicados, ni versionado semantico del export ONNX, ni informacion sobre calibracion de umbrales para dominios distintos al manga/comic.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adambarbato/moji-detect-rfdetr
-- Variante no comercial (Deformable DETR v2): https://huggingface.co/adambarbato/moji-detect-deimv2
-- Segmentador de bocadillos complementario: https://huggingface.co/adambarbato/fukidashi-mask
+- Repositorio Hugging Face: https://huggingface.co/adambarbato/moji-detect-rfdetr
+- Variante no comercial (DEIMv2): https://huggingface.co/adambarbato/moji-detect-deimv2
+- Mascaras de burbujas (MIT): https://huggingface.co/adambarbato/fukidashi-mask
+- Informe completo de benchmarks (enlazado en la model card como `BENCHMARKS.md`): https://huggingface.co/adambarbato/moji-detect-rfdetr/blob/main/BENCHMARKS.md
+- Fuentes de las imagenes de ejemplo: https://www.pixiv.net/en/artworks/147414319, https://www.pixiv.net/en/artworks/145660964, https://www.pixiv.net/en/artworks/153022463, https://www.pixiv.net/en/artworks/141883291

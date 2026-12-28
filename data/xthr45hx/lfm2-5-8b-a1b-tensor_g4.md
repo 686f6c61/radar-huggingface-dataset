@@ -2,109 +2,103 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-Tensor_G4 es una cuantización y empaquetado específico del modelo LFM2.5-8B-A1B de LiquidAI, publicado por el usuario xThr45hx, orientado a ejecutar inferencia sobre la NPU del Google Tensor G4 (Pixel 9) mediante el backend `ggml-g4npu` de llama.cpp. El modelo base es un transformer de tipo MoE (mixture of experts) con 8.467.856.832 parámetros totales y aproximadamente 1.000 millones de parámetros activos, según la nomenclatura "8B-A1B".
+LFM2.5-8B-A1B-Tensor_G4 es una distribucion cuantizada y adaptada del modelo LiquidAI/LFM2.5-8B-A1B, un transformer de mezcla de expertos (MoE) de 8.467.856.832 parametros totales con aproximadamente 1.000 millones de parametros activos (A1B), empaquetada en formato GGUF por el autor xThr45hx para ejecutarse en la NPU Google Tensor G4 de los Pixel 9 mediante el backend ggml-g4npu y el runtime libnpu_g4.
 
-El paquete redistribuye los pesos en formato GGUF divididos en shards, con los expertos MoE cuantizados en Q4_0 con rotación por canal (estilo GPTQ), pesos densos en Q4_0 o BF16 según la variante, y la cabeza de salida y el embedding en Q6_K. El objetivo declarado es que todas las multiplicaciones de matrices se ejecuten en la NPU del Tensor G4 (operaciones int4 más transformada de Hadamard, expertos fusionados, cabeza de 128k de vocabulario en 16 slices y atención en fp16), dejando en CPU únicamente normas, convolución corta, router y glue.
+El problema que resuelve es ejecutar inferencia local completamente en el telefono: con el conjunto de kernels g4npu_kernels16, todas las operaciones de matmul se delegan a la NPU (/dev/edgetpu), mientras que la CPU solo ejecuta normas, convoluciones cortas, el router y logica de enlace en un unico hilo fijado. El repositorio incluye tres variantes de cuantizacion (g4npu-stock, g4npu-thinkswitch3 y g4npu-q8) con distintos compromisos de calidad y velocidad.
 
-Es relevante porque demuestra inferencia de un modelo MoE de 8B en un SoC móvil sin bibliotecas de proveedor, usando ioctls directos sobre `/dev/edgetpu`. El autor reporta 12,2–12,5 tok/s de decodificación en Pixel 9 Pro XL con la variante `g4npu-stock` y 11,2 tok/s sostenidos durante 4.000 tokens con temperatura del bloque BIG por debajo de 40 °C, frente a un rendimiento en CPU que se estrangula térmicamente a los ~11 minutos.
+Es relevante porque demuestra inferencia de un modelo MoE de 8.000 millones de parametros con ventana de contexto de hasta 128.000 tokens en hardware movil sin librerias de proveedor, con una velocidad sostenida medida de 11,2 tok/s durante 4.000 tokens y una temperatura del chip inferior a 40 grados centigrados, frente a los 91 grados y el throttling del camino de CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base LFM2.5-8B-A1B) |
-| Parametros totales | 8.467.856.832 |
-| Parametros activos | ~1B (según nomenclatura A1B; cifra exacta no disponible) |
-| Longitud de contexto | Hasta 128.000 tokens en la configuración de ejemplo (`-c 128000`) |
-| Tipos de cuantizacion | Q4_0 rotado por canal (GPTQ) en expertos; Q4_0 stock o BF16 en densos; Q8_0 en variante `g4npu-q8`; Q6_K en embedding/head; KV cache q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (`lfm1.0`, etiqueta `other`) |
-| Formato de pesos | GGUF (shards de 5–6 ficheros) |
-| Tamano del repo | 15,5 GB |
-| Variantes incluidas | `g4npu-thinkswitch3` (5,5 GB, 6 shards), `g4npu-stock` (4,8 GB, 5 shards, recomendada), `g4npu-q8` (5,1 GB, 6 shards, sin probar) |
-| Backend de ejecucion | llama.cpp con backend `ggml-g4npu` sobre `libnpu_g4` |
-| Hardware objetivo | Google Tensor G4 (Pixel 9 / Pixel 9 Pro XL), `/dev/edgetpu` |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de LiquidAI/LFM2.5-8B-A1B |
+| Parametros totales | 8.467.856.832 (segun metadatos del Hub) |
+| Parametros activos | ~1.000 millones (sufijo A1B del modelo base; cifra exacta no disponible) |
+| Longitud de contexto | Hasta 128.000 tokens (configurado con -c 128000 en el comando de ejecucion) |
+| Tipos de cuantizacion | Q4_0 en capas densas (variante stock), Q8_0 en capas densas y embeddings (variante q8), expertos rotados por canal Q4_0 con GPTQ, Q6_K en embedding/head, BF16 en capas densas empaquetadas a int4 + Hadamard en NPU (variante thinkswitch3); cache KV en q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | GGUF (shards de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, LiquidAI/LFM2.5-8B-A1B, es un transformer de tipo mixture of experts con 8,47B parámetros totales y aproximadamente 1B activos por token. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos no están disponibles en la model card proporcionada.
+El modelo base es un transformer MoE de LiquidAI con 8.467.856.832 parametros totales y aproximadamente 1.000 millones activos por token, con un vocabulario de 128.000 entradas. Esta distribucion no reentrena el modelo: lo cuantiza y modifica sus pesos para que sea ejecutable en la NPU Tensor G4. Las capas densas se empaquetan a int4 con transformada de Hadamard en tiempo de carga (variante stock y thinkswitch3), los expertos MoE se compilan cada uno como un programa fusionado distinto, el head de 128.000 entradas se divide en 16 porciones y la atencion se ejecuta con copia KV en fp16 y programas por bloques. La variante thinkswitch3 aplica ademas ediciones de pesos "no-think" del propio LFM2.5.
 
-La innovación técnica de este paquete no reside en el entrenamiento sino en el despliegue: el autor ha diseñado un conjunto de kernels (`g4npu_kernels16`) que ejecutan en la NPU del Tensor G4 todas las multiplicaciones de matrices. Los pesos densos se empaquetan a int4 con transformada de Hadamard en tiempo de carga, los expertos MoE se ejecutan como un programa fusionado cada uno, la cabeza de 128k de vocabulario se parte en 16 slices y la atención usa copia de KV en fp16 con programas por chunks. La CPU, en un único hilo fijado, solo ejecuta normas, convolución corta, el router y el glue. Además, la variante `g4npu-thinkswitch3` incorpora ediciones de pesos "no-think" sobre LFM2.5. El runtime requiere `--no-repack` y caché KV en q8_0 sin rotar.
+El runtime libnpu_g4 es un runtime en C sin librerias de proveedor que emite ioctls a /dev/edgetpu y comandos VII. Las capas densas usan int4 + Hadamard, los expertos rotados por canal con GPTQ, y la cache KV debe ser q8_0 sin rotar, obligando a usar --no-repack. Los datos de entrenamiento del modelo base (composicion del dataset, numero de tokens, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (pipeline `text-generation`, etiqueta `conversational`, plantilla Jinja con `--jinja`).
-- Razonamiento y respuesta multi-turno con ventana de contexto de hasta 128.000 tokens.
-- Ejecución completamente en dispositivo (on-device) sobre la NPU del Tensor G4, sin dependencias de bibliotecas de proveedor.
-- Modo "no-think" mediante edición de pesos en la variante `g4npu-thinkswitch3` (el autor advierte que esa variante tiene problemas de calidad y recomienda `g4npu-stock`).
-- Soporte de cuantización mixta por tipo de capa (expertos Q4_0 rotado, densos Q4_0/BF16/Q8_0, embedding y head Q6_K).
-- Compatibilidad con `llama-server` de llama.cpp para servir la API HTTP local.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento y respuestas de chat de varios turnos, validado con Prompts cortos en Pixel 9 Pro XL (3 de 3 correctos con g4npu-stock).
+- Contexto largo de hasta 128.000 tokens, soportado por el servidor llama.cpp.
+- Ejecucion local en dispositivo (on-device) en la NPU del Pixel 9, sin conexion a servicios en la nube.
+- Servidor compatible con endpoints (tag endpoints_compatible) mediante llama-server con plantilla Jinja (--jinja).
+- Variante thinkswitch3 con ediciones de pesos para desactivar el modo de razonamiento explicito ("no-think"), mencionado en la model card.
+- Capacidades de tool calling, agentes, vision, audio o multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Pixel 9: el modelo se sirve con `llama-server` sobre la NPU con contexto de 128k tokens, lo que permite mantener conversaciones largas sin salir del dispositivo y sin conexión a la nube, con 12,2–12,5 tok/s de decodificación.
-- Procesamiento de documentos largos en el móvil: la ventana de 128.000 tokens permite resumir, extraer entidades o responder preguntas sobre contratos, correos o informes almacenados localmente, manteniendo los datos en el terminal.
-- Inferencia sostenida sin estrangulamiento térmico: el autor mide 4.000 tokens continuos a 11,2 tok/s con el bloque BIG por debajo de 40 °C, frente al throttling de la ruta CPU a los ~11 minutos, lo que lo hace adecuado para tareas de generación prolongada en segundo plano.
-- Prototipado de aplicaciones de IA on-device: desarrolladores que quieran validar pipelines de agentes o chat local en Android con un MoE de 8B antes de portar a producción, usando el runtime abierto `pixel-tensor-npu`.
-- Investigación en ejecución de MoE sobre NPUs móviles: el paquete y sus kernels sirven como referencia reproducible para estudiar cuantización int4 con Hadamard, fusión de expertos y particionado de cabezas de vocabulario grande en aceleradores de bajo consumo.
-- Evaluación comparativa de rutas de ejecución (NPU frente a CPU): la model card incluye medidas de decode, prompt y sostenido para ambas rutas, útil para decidir la estrategia de despliegue en flotas de dispositivos Pixel 9.
-- Servidor local de API compatible con endpoints: la etiqueta `endpoints_compatible` y el uso de `llama-server` permiten exponer el modelo a aplicaciones Android o herramientas de escritorio en la misma red local.
+- Asistente conversacional en el propio telefono: el modelo corre por completo en la NPU del Pixel 9 con llama-server, permitiendo chat multi-turno sin salida a red y con un consumo termico medido de BIG inferior a 40 grados en flujos sostenidos.
+- Procesamiento de documentos largos en movil: con 128.000 tokens de contexto y cache KV en q8_0, se puede resumir o consultar correos, notas o actas extensas directamente en el dispositivo.
+- Automatizacion de tareas de texto sin conexion: usar la variante stock (4,8 GB en 5 shards) para dictado, reescritura o clasificacion en escenarios aeronauticos, zonas rurales o entornos con privacidad elevada.
+- Desarrollo y evaluacion de backends alternativos para NPU: el repositorio sirve como banco de pruebas para integrar ggml-g4npu en llama.cpp y comparar el camino NPU (12,9 tok/s de decode) con el camino CPU (22,7 tok/s en rafagas, throttling a los 11 minutos).
+- Investigacion sobre cuantizacion de MoE en dispositivos: comparar variantes g4npu-stock (Q4_0 denso), g4npu-q8 (Q8_0 denso y embedding) y g4npu-thinkswitch3 (expertos GPTQ rotados, densas BF16 empaquetadas a int4 + Hadamard) midiendo winrate de respuestas y similitud coseno frente a CPU (cos >= 0,998 en la verificacion del 2026-11-21).
+- Servidor de inferencia local con latencia predecible: el flujo sostenido de 4.000 tokens a 11,2 tok/s planos y 97,5 tok/s de prompt (con NPU) permite prototipar APIs locales con --jinja y contexto de 128.000 tokens.
+- Prototipado de agentes en movil: la compatibilidad con endpoints y el servidor de llama.cpp permiten conectar el modelo a clientes tipo ChatGPT-compatible en la misma red local del telefono.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son medidas de velocidad y temperatura del autor:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). Los unicos datos de rendimiento disponibles son mediciones del runtime en Pixel 9 Pro XL:
 
-| Metrica | NPU (`g4npu-thinkswitch3` + `g4npu_kernels16`) | CPU solo (Q4_0 stock, 4 hilos) |
+| Metrica | NPU (build + g4npu_kernels16) | CPU solo (stock Q4_0, 4 hilos) |
 |---|---|---|
-| Decode | 12,9 tok/s (77 ms/token) | 22,7 tok/s en ráfaga |
+| Decode | 12,9 tok/s (77 ms/token) | 22,7 tok/s en rafagas |
 | Prompt | 97,5 tok/s | 80 tok/s |
-| Stream sostenido de 4.000 tokens | 360 s, 11,2 tok/s constante, BIG ≤ 40 °C | 899 s, throttling a ~11 min, BIG 91 °C |
-| Similitud coseno frente a CPU | ≥ 0,998 | referencia |
+| Flujo sostenido de 4.000 tokens | 360 s a 11,2 tok/s planos, BIG <= 40 grados | 899 s, throttling a los ~11 min, BIG 91 grados |
+| Con root (sin especificar variante) | 14,0-15,5 tok/s | no disponible |
+| Sin root (experimental) | 6,3-8,4 tok/s | no disponible |
 
-Con la variante `g4npu-stock` (recomendada) el autor reporta 12,2–12,5 tok/s de decode y 3 de 3 prompts cortos de chat respondidos correctamente el 2026-12-21 en Pixel 9 Pro XL. Con `g4npu-thinkswitch3` solo 1 de 3 prompts cortos se respondió correctamente en la misma fecha. La variante `g4npu-q8` no tiene ejecuciones registradas en Pixel 9.
+La variante g4npu-stock obtuvo 3 de 3 respuestas correctas en Prompts de chat cortos (2026-12-21) con 12,2-12,5 tok/s de decode; g4npu-thinkswitch3 obtuvo 1 de 3 en la misma prueba (2026-12-21), con una ejecucion sostenida previa de 4.000 tokens a 11,2 tok/s y cos vs CPU >= 0,998. g4npu-q8 no tiene ejecuciones registradas en Pixel 9.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no es un modelo para GPU; está empaquetado para la NPU del Tensor G4. El tamaño en disco de los shards es de 4,8 GB (`g4npu-stock`), 5,1 GB (`g4npu-q8`) y 5,5 GB (`g4npu-thinkswitch3`).
-- Hardware objetivo: Google Tensor G4, presente en Pixel 9 y Pixel 9 Pro XL, con acceso root a `/dev/edgetpu`.
-- GPU de escritorio: no aplica; el paquete está construido para el backend `ggml-g4npu` con instrucciones armv8.6-a+dotprod+i8mm+fp16 y sin SME.
-- Cabe en GPU de consumo: no disponible para este paquete; el modelo base LFM2.5-8B-A1B podría ejecutarse en llama.cpp con cuantizaciones GGUF estándar, pero esos artefactos no forman parte de este repositorio.
-- Opciones de despliegue: llama.cpp con backend `ggml-g4npu` y kernels `g4npu_kernels16`; `llama-server` con `--no-repack`, `-ctk q8_0`, `-ctv q8_0`, `-t 1`, `-tb 4`, `--poll 0`, `--jinja`, y variables `G4NPU_EXPERTS=rot`, `G4_WL_TPU=6`, `G4_WL_MEM=6`.
-- Latencia y throughput: 77 ms/token en decode (12,9 tok/s) y 97,5 tok/s de prompt en Pixel 9 Pro XL con la ruta NPU; 11,2 tok/s sostenidos durante 4.000 tokens.
-- Nota de verificación: los ficheros se subieron desde un espacio de trabajo de Pixel 11 y no se ha comprobado la identidad byte a byte entre los shards publicados y las copias ejecutadas en el Pixel 9.
+- Hardware objetivo: NPU Google Tensor G4 (Pixel 9, Pixel 9 Pro XL) mediante /dev/edgetpu; compilacion armv8.6-a+dotprod+i8mm+fp16, sin SME.
+- Memoria: la variante sin root requiere aproximadamente 6,5 GB de memoria libre, porque el servicio de Google mantiene su propia copia de los pesos de expertos.
+- Tamano en disco de las variantes GGUF: g4npu-stock 4,8 GB (5 shards), g4npu-thinkswitch3 5,5 GB (6 shards), g4npu-q8 5,1 GB (6 shards); el repositorio completo ocupa 15,5 GB.
+- Kerns: conjunto g4npu_kernels16 del repositorio xThr45hx/Tensor_G4-NPU-kernels.
+- Despliegue: llama.cpp compilado con el backend ggml-g4npu, ejecutando llama-server con -c 128000 -fa on --no-repack -ctk q8_0 -ctv q8_0 -t 1 -tb 4 --poll 0 --jinja y las variables G4NPU_KERNELS, G4NPU_EXPERTS=rot, G4_WL_TPU=6 y G4_WL_MEM=6.
+- GPU de escritorio (A100, H100, RTX 4090) y VRAM para inferencia en GPU: no disponibles; este build esta pensado exclusivamente para la NPU Tensor G4 y no se documenta su ejecucion en GPU.
+- Latencia y throughput: 77 ms/token de decode en NPU, 97,5 tok/s de prompt, 11,2 tok/s sostenidos; el build para Tensor G6 (Pixel 11) esta en LFM2.5-8B-A1B-Tensor_G6 y no puede ejecutar programas G4.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-8B-A1B-Tensor_G4 (este) | 8,47B totales, ~1B activos | 128k | 12,2–12,9 tok/s decode en NPU Tensor G4; 11,2 tok/s sostenidos | LFM Open License v1.0 | GGUF para llama.cpp + `ggml-g4npu`, Pixel 9 |
-| LiquidAI/LFM2.5-8B-A1B (base) | 8,47B totales, ~1B activos | No disponible en la información proporcionada | No disponible | LFM Open License v1.0 | Pesos originales en Hugging Face; ejecutable en llama.cpp estándar |
-| LFM2.5-8B-A1B-Tensor_G6 | No disponible | No disponible | No disponible | LFM Open License v1.0 | GGUF para Tensor G6 (Pixel 11) |
-| Tensor_G4-NPU-kernels (`g4npu_kernels16`) | No aplica (kernels) | No aplica | Componente del runtime anterior | No disponible | Hugging Face, xThr45hx |
+| LFM2.5-8B-A1B-Tensor_G4 (esta ficha) | 8.467.856.832 totales, ~1.000 M activos | 128.000 tokens | 11,2 tok/s sostenidos en NPU Pixel 9 Pro XL | LFM Open License v1.0 | Hugging Face, GGUF |
+| LiquidAI/LFM2.5-8B-A1B (modelo base) | 8.467.856.832 | no disponible | no disponible | LFM Open License v1.0 | Hugging Face |
+| LFM2.5-8B-A1B-Tensor_G6 (Pixel 11) | derivado del mismo modelo base | no disponible | no disponible | LFM Open License v1.0 | Hugging Face |
+| Modelos MoE de tamano similar cuantizados en GGUF (p. ej. familia Qwen MoE) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de calidad para establecer comparaciones de rendimiento frente a otros modelos de la misma categoría.
+La comparativa con otras familias MoE de tamano equivalente no se puede completar con los datos disponibles: no se han proporcionado benchmarks del modelo base ni de sus alternativas.
 
 ## Limitaciones y advertencias
 
-- La variante `g4npu-thinkswitch3` tiene problemas de calidad reconocidos por el autor: solo 1 de 3 prompts cortos respondidos correctamente el 2026-12-21. Se recomienda usar `g4npu-stock`.
-- La variante `g4npu-q8` está sin probar: no hay ejecuciones registradas en Pixel 9.
-- No se ha verificado la identidad byte a byte entre los shards publicados y las copias ejecutadas en el dispositivo; los ficheros se subieron desde un espacio de trabajo de Pixel 11, que no puede ejecutar programas G4.
-- Requiere root en el dispositivo y acceso directo a `/dev/edgetpu` mediante ioctls y comandos VII; no usa bibliotecas de proveedor, lo que implica riesgo de incompatibilidad con actualizaciones de firmware.
-- Requiere `--no-repack` y caché KV en q8_0 sin rotar; otras configuraciones no están soportadas por la ruta de atención en NPU.
-- El modelo es un derivado modificado del base (expertos rotados y cuantizados, ediciones de pesos "no-think"), por lo que el comportamiento puede diferir del LFM2.5-8B-A1B original.
-- Licencia LFM Open License v1.0: es una licencia "other" con posibles restricciones de uso comercial; conviene revisar el fichero `LICENSE` antes de desplegar en producción.
-- Idiomas soportados no disponibles en la información proporcionada; no se puede garantizar cobertura multilingüe.
-- No hay datos de benchmarks de calidad ni de sesgos conocidos; el riesgo de alucinación no está cuantificado.
-- El rendimiento en CPU es superior en ráfaga (22,7 tok/s) pero se estrangula térmicamente a los ~11 minutos (BIG a 91 °C), por lo que la ruta NPU es la adecuada para uso sostenido.
-- El contexto de 128k requiere memoria suficiente en el dispositivo; el KV cache en q8_0 reduce el consumo pero no se detalla el uso de RAM exacto.
+- Calidad de la variante g4npu-thinkswitch3: la propia model card advierte de "problemas de calidad" y recomienda usar g4npu-stock; en la verificacion del 2026-12-21 solo acerto 1 de 3 Prompts de chat cortos.
+- Verificacion incompleta: los archivos se subieron desde el espacio de trabajo del Pixel 11, que no puede ejecutar programas G4; la identidad byte a byte entre los shards publicados y la copia ejecutada en el telefono no se ha comprobado.
+- Variante g4npu-q8 sin probar: no hay ninguna ejecucion registrada en Pixel 9.
+- Ejecucion sin root en estado experimental: 6,3-8,4 tok/s, con un requisito aproximado de 6,5 GB de memoria libre por la copia de pesos que mantiene el servicio de Google.
+- Dependencia de un backend no estandar: hay que compilar llama.cpp con ggml-g4npu y usar obligatoriamente --no-repack y cache KV q8_0 sin rotar.
+- Licencia LFM Open License v1.0: es una licencia "other" con condiciones especificas; conviene revisar el archivo LICENSE antes de uso comercial, ya que no se detallan aqui las restricciones.
+- Se trata de un derivado modificado (expertos rotados y cuantizados, ediciones de pesos no-think), por lo que los resultados del modelo base no son extrapolables.
+- Riesgo de alucinacion, sesgos conocidos y limitaciones por idioma: no se documentan en la informacion proporcionada, pero al ser un modelo generativo de 8B activado en 1B, la fiabilidad en tareas de razonamiento largo puede ser limitada.
+- Solo funciona en hardware Tensor G4: no es portable a GPU de escritorio ni a otras NPU sin recompilar kernels.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G4
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
-- Variante para Tensor G6 (Pixel 11): https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G6
-- Kernels NPU: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels
-- Runtime fuente: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Kernels NPU Tensor G4: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels
+- Build para Tensor G6 (Pixel 11): https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G6
+- Runtime pixel-tensor-npu: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Instrucciones sin root para Tensor G3/G4: https://github.com/xThr45hx-npu/pixel-tensor-npu/blob/main/g4/README.md#without-root-android-tensor-g3-and-g4

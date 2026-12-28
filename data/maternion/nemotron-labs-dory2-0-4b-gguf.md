@@ -2,61 +2,69 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B es un modelo de lenguaje de 4B parámetros desarrollado por NVIDIA Labs (Nemotron Labs) que emplea una arquitectura híbrida de Gated DeltaProduct (GDP) y mecanismo de atención, sobre la que se aplica recurrencia latente elástica. La innovación principal es que un mismo bloque de 24 capas se ejecuta entre k = 1 y k = 4 veces por token, de modo que el coste de cómputo puede ajustarse por petición sin cambiar de checkpoint ni sumar parámetros. Esa recurrencia latente traslada el aumento de cómputo al espacio latente en lugar de al prompt o a la salida, de forma que el modelo razona con menos tokens generados.
+NVIDIA-Nemotron-Labs-Dory2.0-4B es un modelo de lenguaje de 4.116.202.816 parametros desarrollado por NVIDIA, publicado el 22 de diciembre de 2026. Su particularidad es que se trata de un modelo "looped": una arquitectura hibrida de Gated Delta Product (GDP) y atencion en la que un bloque compartido de 24 capas se aplica repetidamente (de 1 a 4 veces, denominadas "vueltas" o loops), de modo que el coste computacional por token puede ajustarse en inferencia sin cambiar los pesos ni el numero de parametros.
 
-Esta ficha corresponde a la cuantización GGUF publicada por el usuario `maternion` a partir del checkpoint oficial en BF16 de NVIDIA, pensada para su ejecución en llama.cpp. El repositorio incluye una escalera de cuantizaciones dinámicas (Q4_K_M hasta Q8_K_XL, además de BF16) con métricas de divergencia de KL medidas frente al base BF16, y ocupa 56,8 GB en total. El modelo soporta hasta 256K tokens de contexto, está entrenado solo en inglés y se publica bajo licencia OpenMDW 1.1.
+La ficha que nos ocupa, maternion/Nemotron-Labs-Dory2.0-4B-GGUF, es la cuantizacion en formato GGUF para llama.cpp del checkpoint BF16 original (nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16), publicada por un tercero (maternion) el 22 de diciembre de 2026 y con 48.724 descargas y 25 "likes" en el momento de la consulta. Incluye cuantizaciones dinamicas desde Q4_K_M (2,76 GB) hasta BF16 (8,24 GB), con metricas de divergencia KL frente al modelo base medidas en wikitext-2.
 
-Su relevancia actual radica en la combinación de tres factores: un tamaño de 4B ejecutable en GPU de consumo, unos resultados de razonamiento que según NVIDIA compiten con modelos bastante más grandes en tareas como AIME25 o SWE-bench Verified, y dos mecanismos de eficiencia poco habituales en este rango de tamaño: caché KV de solo la última iteración y decodificación autoespeculativa usando el mismo checkpoint como borrador con un loop y como verificador con más loops.
+Es relevante porque demuestra que un modelo de solo 4B puede escalar en calidad (AIME25 pasa de 74,8 a 94,6 al subir de 1 a 4 vueltas) y competir con modelos mucho mayores en razonamiento y agentes, con un contexto de hasta 256K tokens y licencia OpenMDW 1.1 que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped hybrid gated delta product (GDP) + atención; bloque compartido de 24 capas ejecutado k veces (k = 1 a 4) con bloques de entrada y salida de 14 capas |
-| Parametros totales | 4.116.202.816 (4B) |
-| Parametros activos | No aplica (no es MoE; el reuso de capas no reduce parámetros activos, aumenta el cómputo por token) |
+| Arquitectura | Modelo de lenguaje hibrido con Gated Delta Product (GDP) y atencion, con recurrencia "looped" (bloque compartido de 24 capas ejecutado k veces, k de 1 a 4) |
+| Parametros totales | 4.116.202.816 (~4B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | Hasta 256K tokens |
-| Tipos de cuantizacion | BF16 (referencia), Q8_K_XL, Q6_K_XL, Q5_K_M, Q5_K_S, Q4_K_XL, Q4_K_M (cuantización dinámica por tensor) |
-| Idiomas soportados | Inglés |
-| Licencia | OpenMDW License Agreement, versión 1.1 |
-| Formato de pesos | GGUF (para llama.cpp); el modelo base también está disponible en BF16 y NVFP4 |
+| Tipos de cuantizacion | BF16, Q8_K_XL, Q6_K_XL, Q5_K_M, Q5_K_S, Q4_K_XL, Q4_K_M (cuantizaciones dinamicas); NVFP4 disponible en el modelo original |
+| Idiomas soportados | Ingles |
+| Licencia | OpenMDW License Agreement, version 1.1 |
+| Formato de pesos | GGUF (para llama.cpp); BF16 y NVFP4 en el modelo original |
 
 ## Arquitectura y entrenamiento
 
-Dory2.0-4B se organiza en cuatro bloques: embedding de tokens, bloque de entrada de 14 capas, bloque compartido recurrente de 24 capas que se ejecuta k veces (con k desde 1 hasta 4, elegido por petición) y bloque de salida de 14 capas seguido de la cabeza LM. En cada iteración del bloque compartido se suma de nuevo la salida del bloque de entrada (h^in) y se inyecta una condición de loop c_i que codifica la posición de la iteración y el presupuesto de loops. La arquitectura subyacente combina capas de atención con capas de gated delta product, un tipo de estado recurrente lineal. El entrenamiento usa recurrencia latente elástica, de forma que el modelo se entrena para funcionar correctamente con distintos números de loops y no solo con uno fijo.
+Dory2.0 esta construido sobre una arquitectura hibrida que combina capas de Gated Delta Product (GDP) —un mecanismo de estado lineal— con capas de atencion. La red se organiza en un bloque de entrada de 14 capas, un bloque compartido recurrente de 24 capas que se ejecuta k veces (con k de 1 a 4, elegido por peticion) y un bloque de salida de 14 capas, mas la cabeza de lenguaje. En cada vuelta se reinyecta la salida del bloque de entrada, h^in, y se recibe una condicion de bucle c_i que codifica la posicion y el presupuesto de vueltas.
 
-Los datasets declarados en el Hub son `nvidia/nemotron-pre-training-datasets` y `nvidia/nemotron-post-training-v3`, pero el número de tokens de preentrenamiento, la composición del dataset, el cutoff de datos y si hubo RLHF o DPO no están disponibles en la información proporcionada (la propia model card deja el cutoff como TODO). Tampoco se detalla la metodología de post-entrenamiento ni la composición del proceso que da lugar a los resultados en AIME25 y SWE-bench Verified. Las innovaciones técnicas documentadas son la recurrencia latente elástica, la caché KV solo en la última iteración (que mantiene la memoria de atención en el tamaño de un solo loop independientemente de k) y la decodificación autoespeculativa con un único checkpoint.
+El entrenamiento se realizo con la tecnica que NVIDIA denomina Elastic Latent Recurrence, que permite que un unico checkpoint sea valido para distintos presupuestos computacionales: el modelo aprende a "pensar" en espacio latente con mas vueltas en lugar de generar mas tokens. Los datasets citados en la model card son nvidia/nemotron-pre-training-datasets y nvidia/nemotron-post-training-v3; no se especifica el numero de tokens ni la composicion exacta del dataset, ni si se emplearon fases de RLHF o DPO especificas. La model card original contiene marcadores TODO para las fechas de corte de los datos, por lo que no estan disponibles.
+
+Como optimizaciones destacadas, el modelo soporta caching de KV solo de la ultima vuelta (last-loop KV caching), que mantiene el consumo de memoria de atencion en el equivalente a una vuelta sea cual sea el numero de vueltas, y decodificacion especulativa propia (self-speculative decoding): el mismo checkpoint genera borradores con una vuelta y los verifica con mas vueltas, sin necesidad de un modelo draft adicional.
 
 ## Capacidades
 
-- Generación de texto en inglés y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento complejo en modo latente: el número de loops k se ajusta por petición y, según NVIDIA, más loops mejoran la exactitud y reducen los tokens generados.
-- Razonamiento matemático y de competición: AIME25 y AIME26, IMO-AnswerBench.
-- Ingeniería de software: SWE-bench Verified.
-- Agentes de dominio bancario y uso de herramientas en entorno simulado: τ³-Banking.
-- Recuperación y razonamiento sobre contexto largo: AA-LCR, con ventana de hasta 256K tokens.
-- Ajuste de coste por tarea: el presupuesto de cómputo (k) puede fijarse por petición con un mismo checkpoint, sin recargar pesos.
-- Decodificación autoespeculativa: el mismo checkpoint actúa como modelo borrador con k = 1 y como verificador con k mayor.
-- Capacidades de visión, audio o generación de imagen: no disponibles.
+- Generacion de texto en ingles y razonamiento general con huella de memoria reducida.
+- Razonamiento matematico de competicion: AIME25 y AIME26, IMO-AnswerBench.
+- Resolucion de tareas de ingenieria de software (SWE-bench Verified) y uso de herramientas para agentes (tau^3-Banking).
+- Comprension de contexto largo (AA-LCR) gracias a una ventana de hasta 256K tokens.
+- Ajuste de computo en inferencia por peticion mediante el numero de vueltas (1-4), sin cambiar de checkpoint.
+- Razonamiento mas eficiente en tokens: las vueltas adicionales se invierten en computo latente en lugar de generar secuencias largas.
+- Decodificacion especulativa integrada con un solo modelo.
+- Conversacional y compatible con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades de vision, audio ni tool calling explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo para asistentes conversacionales: con cuantizaciones Q4_K_M (2,76 GB) o Q5_K_M (3,24 GB) el modelo cabe en GPU de gama media junto con la caché KV; la caché de última iteración mantiene el consumo de memoria de atención constante aunque se suba k de 1 a 4.
-- Razonamiento matemático con presupuesto variable: asignar k = 1 a consultas triviales y k = 4 a problemas de competición permite usar el mismo servidor para ambos tipos de carga sin cambiar de modelo.
-- Resolución de issues y parches en pipelines de software: los 47,1 a 65,5 puntos en SWE-bench Verified según el número de loops lo hacen apto para agentes de código; mayor k mejora la tasa de resolución aunque encarezca el token.
-- Agente conversacional de banca o servicios financieros: el modelo alcanza según NVIDIA la mejor puntuación comparada en τ³-Banking con 4 loops, lo que resulta relevante para diálogos multi-turno con llamadas a herramientas.
-- Análisis de documentos y contexto largo: con 256K tokens de ventana y 4,40 GB en Q8_K_XL, puede procesar expedientes, contratos o informes completos en una sola pasada para tareas de extracción y síntesis.
-- Serving de bajo coste por tarea resuelta: con k = 2, NVIDIA reporta menor coste por tarea resuelta que con k = 1 en la mayoría de benchmarks, gracias a las salidas más cortas; encaja en entornos donde se optimiza coste por resultado y no coste por token.
-- Evaluación y prototipado rápido en llama.cpp: la escalera dinámica de cuantizaciones con KLD medida (de 0,017186 en Q4_K_M a 0,001032 en Q8_K_XL) permite elegir el compromiso calidad/tamaño de forma informada.
+- Razonamiento matematico en produccion educativa: con cuatro vueltas el modelo alcanza 94,6 en AIME25 y puede resolver problemas paso a paso en dispositivos con poca VRAM, ajustando el numero de vueltas segun el presupuesto de latencia.
+- Agentes de banca y atencion al cliente: su buen resultado en tau^3-Banking y el contexto de 256K lo hacen apto para mantener historiales largos de interaccion multi-turno con herramientas.
+- Generacion y correccion de codigo en pipelines de CI: con SWE-bench Verified de 65,5 a cuatro vueltas puede revisar parches y proponer arreglos dentro de un runner con una unica GPU consumer.
+- Analisis de documentos extensos (contratos, informes techos): la ventana de 256K permite procesar documentos completos sin trocear, aunque el idioma soportado es solo ingles.
+- Asistentes locales en portatil o estacion de trabajo: la cuantizacion Q4_K_M (2,76 GB, KLD 0,017186) cabe en GPUs consumer de 8 GB y permite ejecutar el modelo con llama.cpp u Ollama sin conexion.
+- Servidores de alto rendimiento con cuantizacion mixta: las versiones Q6_K_XL (3,62 GB, KLD 0,003232) y Q8_K_XL (4,40 GB, KLD 0,001032) ofrecen casi la fidelidad del BF16 con menos de la mitad de memoria, utiles en despliegues vLLM o TGI con muchas replicas.
+- Evaluacion comparativa de arquitecturas looped: investigadores pueden reproducir el efecto del numero de vueltas sobre la precision y la longitud de salida usando los GGUF publicados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | k = 1 loop | k = 4 loops | Nota |
-|---|---|---|---|
-| AIME25 | 74,8 | 94,6 | Dato de NVIDIA en la model card |
-| SWE-bench Verified | 47,1 | 65,5 | Dato de NVIDIA en la model card |
+Datos de la model card del modelo base, con el modelo en 4 vueltas salvo indicacion:
 
-| Cuantizacion | Tamano | KLD frente a BF16 |
+| Benchmark | 1 vuelta | 4 vueltas |
+|---|---:|---:|
+| AIME25 | 74,8 | 94,6 |
+| SWE-bench Verified | 47,1 | 65,5 |
+
+La model card afirma que con cuatro vueltas Dory2.0-4B obtiene la mejor puntuacion entre los modelos comparados en tau^3-Banking, AIME25, AIME26, IMO-AnswerBench y AA-LCR, incluyendo modelos con muchos mas parametros, aunque no se detallan las puntuaciones de esos benchmarks ni los modelos de comparacion en la informacion disponible.
+
+Metricas de cuantizacion (KLD frente al BF16 base, 4 vueltas, wikitext-2, 100 fragmentos de 512 tokens):
+
+| Fichero | Tamano | KLD |
 |---|---:|---:|
 | Q4_K_M | 2,76 GB | 0,017186 |
 | Q4_K_XL | 2,92 GB | 0,011383 |
@@ -66,45 +74,43 @@ Los datasets declarados en el Hub son `nvidia/nemotron-pre-training-datasets` y 
 | Q8_K_XL | 4,40 GB | 0,001032 |
 | BF16 | 8,24 GB | 0 (referencia) |
 
-La KLD se midió contra el base BF16 con 4 loops sobre wikitext-2 (100 fragmentos de 512 tokens). Según NVIDIA, con 4 loops el modelo obtiene la mejor puntuación entre los modelos comparados en τ³-Banking, AIME25, AIME26, IMO-AnswerBench y AA-LCR, incluidos modelos con más parámetros, aunque la tabla comparativa completa no está disponible en la información proporcionada. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks publicados en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM de pesos: 2,76 GB (Q4_K_M), 3,24 GB (Q5_K_M), 4,40 GB (Q8_K_XL), 8,24 GB (BF16); con cuantizaciones Q4 y Q5 cabe en GPU de consumo de 6-8 GB.
-- El consumo de atención no escala con k: la caché de última iteración mantiene la memoria KV en el tamaño de un único loop, aunque el bloque compartido se ejecute cuatro veces.
-- GPU recomendadas por modelo: para Q4_K_M y Q5_K_M, GPU de consumo como RTX 3060, RTX 4060 o RTX 4090; para BF16, GPU con 12 GB o más, como RTX 4080, RTX 4090, L40S o A100. H100 y A100 permiten batchear y encadenar peticiones con distinto k.
-- Despliegue: llama.cpp y Ollama para GGUF (tags `gguf`, `llama.cpp`, `text-generation`, `endpoints_compatible`); NVFP4 para GPUs NVIDIA con soporte de ese formato; vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. El coste por token crece linealmente con k, y el uso de decodificación autoespeculativa con borrador a 1 loop compensa parcialmente ese coste según NVIDIA.
+- VRAM estimada para inferencia (solo pesos): 2,76 GB en Q4_K_M, 2,92 GB en Q4_K_XL, 3,24 GB en Q5_K_M, 3,62 GB en Q6_K_XL, 4,40 GB en Q8_K_XL y 8,24 GB en BF16. A ello hay que sumar la cache KV: la model card indica que con last-loop KV caching la memoria de atencion se mantiene en la huella de una vuelta, independientemente del numero de vueltas.
+- GPU recomendadas: para el BF16 completo, una GPU de 16-24 GB (por ejemplo RTX 4090, A100 de 40/80 GB o H100); para cuantizaciones Q4-Q8, cualquier GPU consumer de 8 GB en adelante.
+- Cabe en GPU consumer: si, en GPUs de 8 GB (RTX 3060 Ti, RTX 4060, RTX 4070) con cuantizaciones Q4 o Q5, y comodamente en 12-16 GB (RTX 4070 Ti, RTX 4080) con Q6/Q8.
+- Opciones de despliegue: llama.cpp (formato nativo de esta publicacion), Ollama, y el modelo original BF16/NVFP4 en vLLM o TGI si se dispone de las versiones compatibles; no se confirma soporte especifico en la informacion disponible.
+- Latencia y throughput: no se han publicado cifras concretas. Cualitativamente, mas vueltas implican mas computo por token pero menos tokens generados; la model card indica que con dos vueltas el coste por tarea resuelta baja en la mayoria de benchmarks respecto a una vuelta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dory2.0-4B (este modelo) | 4B | 256K | AIME25 74,8 (1 loop) / 94,6 (4 loops); SWE-bench Verified 47,1 / 65,5 | OpenMDW 1.1 | BF16, NVFP4, GGUF; inglés |
-| Modelos comparados por NVIDIA (sin identificar) | Mayores que 4B | No disponible | Inferiores según la model card en τ³-Banking, AIME25, AIME26, IMO-AnswerBench y AA-LCR con 4 loops | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| Nemotron-Labs-Dory2.0-4B | 4B | 256K | OpenMDW 1.1 (comercial) | Hugging Face, GGUF/BF16/NVFP4 | Arquitectura looped GDP + atencion, ingles |
+| Modelos de 4B conventionales (p. ej. clase Qwen/Llama 4B) | ~4B | no disponible en la informacion | no disponible | no disponible | Dory2.0 afirma superarlos en tau^3-Banking, AIME25/26, IMO-AnswerBench y AA-LCR a 4 vueltas, sin cifras publicadas |
+| Modelos MoE con activacion pequena (~4B activos) | activos ~4B | no disponible | no disponible | no disponible | No se especifica comparacion directa en la informacion disponible |
 
-No se dispone en la información proporcionada de datos de parámetros, contexto ni benchmarks de alternativas concretas del mismo rango, por lo que la comparativa no puede completarse más allá de la referencia cualitativa de NVIDIA a modelos de mayor tamaño.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada; la comparativa se limita a la afirmacion cualitativa de la model card.
 
 ## Limitaciones y advertencias
 
-- Solo entrenado en inglés; el rendimiento en castellano u otros idiomas no está avalado ni evaluado.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado; el cutoff de los datos de preentrenamiento y postentrenamiento figura como TODO en la model card.
-- El beneficio de calidad con más loops es empírico y aumenta el coste por token; en cargas sensibles a latencia, k = 1 puede ser la única opción viable.
-- La licencia no es estándar (OpenMDW 1.1 con `license: other` en los metadatos del Hub): las condiciones completas de la licencia no están detalladas en la información disponible y deben revisarse antes de uso comercial, aunque NVIDIA declara que el modelo está apto para uso comercial y no comercial.
-- El repositorio GGUF de 56,8 GB requiere elegir una sola cuantización en producción; descargar el conjunto completo no es necesario.
-- Las cifras de la escalera KLD están medidas sobre wikitext-2 con 4 loops y no garantizan el comportamiento en tareas de razonamiento o código.
-- El checkpoint GGUF es de terceros (`maternion`) a partir del BF16 oficial; conviene validar la calidad respecto al checkpoint de NVIDIA antes de desplegarlo.
+- Sesgos: no se documentan, pero al ser un modelo entrenado principalmente con datos en ingles, el comportamiento y los sesgos pueden no estar alineados con lenguas distintas del ingles.
+- Solo soporta ingles. No se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion presente como en cualquier modelo de lenguaje; no se ha publicado una evaluacion especifica.
+- Numero de vueltas como hiperparametro: el rendimiento depende fuertemente de k (1-4); usar k=1 reduce mucho la precision en tareas de razonamiento (AIME25 74,8 frente a 94,6).
+- Los datos de corte de los datasets de entrenamiento figuran como TODO en la model card; no se conoce la frescura de los datos.
+- La cuantizacion GGUF es una publicacion de un tercero (maternion) sobre el checkpoint oficial; la licencia aplicable es OpenMDW 1.1, que permite uso comercial, pero conviene revisar los terminos exactos en openmdw.ai/license/1-1/.
+- No se detalla la política de seguridad ni si el modelo ha sido alineado para uso en produccion.
+- Los resultados de benchmarks provienen de la model card del modelo base y no se han reproducido sobre los GGUF cuantizados; las cifras KLD indican degradacion creciente a menor precision.
 
 ## Enlaces
 
-- GGUF en Hugging Face: https://huggingface.co/maternion/Nemotron-Labs-Dory2.0-4B-GGUF
-- Modelo base BF16 oficial: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Paper: https://arxiv.org/abs/2610.12582
-- Blog de NVIDIA Labs: https://research.nvidia.com/labs/nemotron/dory2.0/
-- Pagina para desarrolladores de Nemotron: https://developer.nvidia.com/nemotron
-- Licencia OpenMDW 1.1: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Enlace de licencia citado en el repositorio: https://openmdw.ai/license/1-1/
+- Hugging Face (esta publicacion GGUF): https://huggingface.co/maternion/Nemotron-Labs-Dory2.0-4B-GGUF
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Paper: https://arxiv.org/abs/2610.12582 (One Model to Loop Them All: Elastic Latent Recurrence for Language Models)
+- Blog de NVIDIA Research: https://research.nvidia.com/labs/nemotron/dory2.0/
+- Pagina de desarrolladores Nemotron: https://developer.nvidia.com/nemotron
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/ y https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
 - Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
-- Dataset de preentrenamiento: https://huggingface.co/datasets/nvidia/nemotron-pre-training-datasets
-- Dataset de postentrenamiento: https://huggingface.co/datasets/nvidia/nemotron-post-training-v3
+- Dataset de pre-entrenamiento: nvidia/nemotron-pre-training-datasets (Hugging Face)
+- Dataset de post-entrenamiento: nvidia/nemotron-post-training-v3 (Hugging Face)

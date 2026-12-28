@@ -2,87 +2,94 @@
 
 ## Resumen
 
-zen3-tts-0.6B es un modelo de síntesis de voz (text-to-speech) multilingüe publicado por Zen LM, un proyecto co-desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation. El modelo se distribuye como checkpoint de pesos abiertos en Hugging Face bajo licencia Apache-2.0 y se enmarca en la suite de audio de Zen LM, cuyo catálogo también incluye modelos de texto y de razonamiento como zen7-35b-a3b y zen6-nano.
+Zen TTS 0.6B (slug de repositorio `zenlm/zen-tts-0.6b`, preservado por compatibilidad de enlaces) es un modelo compacto de síntesis de voz (text-to-speech) de pesos abiertos y caracter multilingüe, desarrollado dentro de la suite de especialistas independientes Zen LM por Hanzo AI, Inc. y Zoo Labs Foundation. Su problema objetivo es la generación de habla de baja latencia en entornos con recursos limitados, con soporte para inglés y chino.
 
-El modelo está orientado a escenarios de síntesis de voz de baja latencia (etiquetas "edge", "low-latency" y "12hz"), con soporte declarado para inglés y chino. La model card lo describe explícitamente como un checkpoint legacy o de utilidad dentro del catálogo de Zen LM, no certificado como modelo estrella de generación de texto, lo que conviene tener en cuenta a la hora de evaluarlo para producción.
+El modelo se distribuye con la librería `transformers` y una arquitectura declarada como `qwen3_tts` en los metadatos del Hub, con 914.643.008 parámetros de pesos completos (unos 0,91B, comercializado como "0.6B") y un repositorio de 2,5 GB en formato `safetensors`. La etiqueta `12hz` sugiere una tasa de tramas de audio de 12 Hz, coherente con el enfoque de baja latencia que promociona el autor, aunque la model card no detalla el códec ni el tokenizador de audio.
 
-Los metadatos del Hub indican 914.643.008 parámetros de pesos totales (aunque el nombre comercial del checkpoint es "0.6B"), un tamaño de repositorio de 2,5 GB y carga mediante la librería transformers. La información pública disponible sobre arquitectura, datos de entrenamiento y benchmarks es muy limitada.
+Es relevante ahora por su licencia Apache-2.0 sin restricciones conocidas para uso comercial, su tamaño reducido, que permite despliegue en GPU de consumo, y su integración en el ecosistema Zen LM junto a variantes mayores y de diseño de voz. Los datos disponibles sobre arquitectura interna, entrenamiento y evaluación son escasos; esta ficha marca explícitamente como "no disponible" todo lo que la información proporcionada no cubre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (tipo declarado en metadatos: qwen3_tts) |
-| Parámetros totales | 914.643.008 (según metadatos del Hub); el nombre del modelo indica 0.6B |
-| Parámetros activos | No aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería: transformers) |
-| Pipeline | text-to-speech |
-| Tamaño del repositorio | 2,5 GB |
-| Fecha de creación | 2026-05-30 |
-| Última actualización | 2026-12-25 |
-| Descargas / likes | 11 / 0 |
+| Arquitectura | `qwen3_tts` (según etiqueta del Hub); detalles internos no disponibles |
+| Parametros totales | 914.643.008 (según metadatos de pesos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo publica `safetensors`; no se listan cuantizaciones precalculadas) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`transformers`), tamaño de repositorio 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La información pública es escasa. Los metadatos del Hub identifican el tipo de modelo como qwen3_tts y el pipeline como text-to-speech, lo que apunta a un modelo de síntesis de voz basado en la familia Qwen3, pero la model card no detalla la arquitectura interna (tipo de encoder de texto, decoder acústico, vocoder ni mecanismo de generación de audio). Tampoco se especifica la longitud de contexto ni el número de tokens de audio por segundo, más allá de la etiqueta "12hz" incluida en los tags, que sugiere una tasa de generación de tokens acústicos de 12 Hz.
+La model card solo identifica la arquitectura mediante la etiqueta `qwen3_tts` y el pipeline `text-to-speech`, sin describir el diseño interno (codificador de texto, backbone, decodificador de audio o códec vocacional). La etiqueta `12hz` apunta a una representación de audio muestreada a 12 tramas por segundo, pero no se especifica el códec utilizado ni la tasa de muestreo final del audio generado. Tampoco se detalla si el modelo emplea decodificación especulativa, atención lineal ni otras optimizaciones.
 
-No se han publicado detalles sobre el corpus de entrenamiento (número de horas de audio, composición del dataset, voces, idiomas de grabación), ni sobre si se empleó RLHF, DPO u otras técnicas de ajuste. Tampoco se documentan innovaciones técnicas concretas más allá de las etiquetas de baja latencia y orientación a dispositivos edge. La model card está centrada principalmente en información organizativa y de licencia, con un snippet de descarga mediante `snapshot_download`.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre la procedencia de los datos de voz en inglés y chino. El modelo se presenta como parte de una suite de especialistas de Zen LM, junto a variantes como Zen TTS 1.7B, Zen Custom Voice y Zen Voice Design, pero no se documentan capacidades de clonación de voz ni de diseño de voz en esta variante concreta.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés y chino.
-- Generación de audio orientada a baja latencia y despliegue en dispositivos edge, según las etiquetas declaradas ("edge", "low-latency").
-- Generación de tokens acústicos a una tasa indicada en las etiquetas como 12 Hz.
-- Integración con la librería transformers y el ecosistema de Hugging Face (compatible con endpoints, según el tag "endpoints_compatible").
-- Capacidades de generación de texto genérica: el tag "text-generation" aparece en los metadatos, pero la model card describe el modelo exclusivamente como TTS.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio de entrada: no documentado.
+- Síntesis de voz (text-to-speech) a partir de texto, en inglés (`en`) y chino (`zh`).
+- Orientación a baja latencia y ejecución en el borde ("edge"), según las etiquetas del modelo.
+- Compatibilidad con el pipeline `text-to-speech` de `transformers` y con endpoints compatibles (`endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico.
+- No se documentan capacidades de visión, audio de entrada, diálogo multi-turno ni modo de razonamiento.
+- No se documenta control de estilo, emoción, hablante o prosodia.
 
 ## Casos de uso
 
-- Narración de contenidos en inglés y chino: el modelo puede generar voz sintética a partir de texto, adecuado para artículos, guiones o contenidos editoriales en ambos idiomas.
-- Asistentes de voz en dispositivos edge: la orientación declarada a baja latencia lo hace candidato para interfaces de voz en tiempo real en hardware con recursos limitados.
-- Lectura de texto en aplicaciones de accesibilidad: conversión de texto a voz para personas con discapacidad visual, en inglés o chino.
-- Generación de audio para prototipos de aplicaciones: los desarrolladores pueden integrar el modelo con transformers para experimentar con TTS sin depender de APIs externas.
-- Doblaje o locución de contenido corto: síntesis de anuncios, avisos o mensajes breves en los dos idiomas soportados.
-- Investigación sobre modelos TTS de pesos abiertos: el checkpoint permite estudiar y comparar enfoques de síntesis de voz bajo licencia Apache-2.0.
-- Integración en pipelines de Hugging Face Endpoints: la compatibilidad declarada con endpoints facilita el despliegue gestionado para pruebas y demos.
+- Narración de contenidos en inglés y chino: el modelo puede sintetizar texto largo en aplicaciones de lectura por voz, podcasts generados o audiolibros, aprovechando su tamaño compacto para ejecución local.
+- Asistentes de voz en el borde: su etiqueta `edge` y baja latencia lo hacen adecuado para respuestas habladas en dispositivos con GPU limitada.
+- Accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces de aplicaciones en inglés y chino.
+- Generación de locuciones para vídeo y demostraciones: producción de pistas de voz a partir de guiones en pipelines de creación de contenido.
+- Prototipado de interfaces conversacionales: integración vía `transformers` en entornos de desarrollo para validar experiencias de voz antes de pasar a un modelo mayor de la suite.
+- Sistemas de aviso y notificación hablada: mensajes cortos sintetizados en entornos empotrados o servidores de recursos moderados.
+- Evaluación y benchmarking interno de TTS en dos idiomas: base ligera para comparar latencia y calidad frente a alternativas de mayor tamaño de Zen LM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se documentan métricas de calidad de voz (MOS, WER) ni comparaciones con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card y los metadatos del Hub no incluyen métricas de MOS, WER/CER, latencia ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 914 millones de parámetros en pesos totales, la inferencia en fp16 requeriría aproximadamente 2 GB solo para pesos; con cuantización a 8 bits o 4 bits podría reducirse a cifras inferiores, aunque el modelo no documenta cuantizaciones oficiales.
-- GPU recomendadas: no disponible. No se enumeran GPU concretas (A100, H100, RTX 4090, etc.) en la documentación.
-- Cabe en GPU de consumo: es plausible dado el tamaño de parámetros (~0,9B), pero no hay confirmación oficial; depende de la librería y del pipeline de audio (vocoder, etc.).
-- Opciones de despliegue: transformers (soporte declarado) y Hugging Face Endpoints (tag "endpoints_compatible"). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI u otros.
-- Latencia y throughput: no disponible. Las etiquetas mencionan "low-latency" y "edge", pero no hay cifras medidas.
+- VRAM estimada para inferencia: con 914.643.008 parámetros en `safetensors` (tamaño de repositorio 2,5 GB), se estiman en torno a 2 GB en FP16/BF16 para los pesos; el consumo total dependerá del códec de audio, no documentado.
+- GPU recomendadas: no se indican; por tamaño, cabe en GPU de consumo como RTX 4090, RTX 4080 o incluso RTX 3090/4070, y también en aceleradores profesionales A100, H100 o L4.
+- Ejecución en CPU: no confirmada en la información disponible, aunque el tamaño reducido lo hace plausible.
+- Opciones de despliegue: `transformers` (librería declarada), descarga con `hf download zenlm/zen-tts-0.6b`, y endpoints compatibles según el tag `endpoints_compatible`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se promete baja latencia mediante etiquetas, sin cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos TTS ni referencias a alternativas de la misma categoría. Dentro del propio catálogo Zen LM, la model card menciona los modelos de texto zen7-35b-a3b y zen6-nano como referentes activos, pero no son comparables en tarea (texto frente a TTS).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen TTS 0.6B | 914.643.008 | no disponible | sin datos publicados | Apache-2.0 | Hugging Face (`zenlm/zen3-tts-0.6B`) |
+| Zen TTS 1.7B | no disponible (nombre indica 1.7B) | no disponible | no disponible | no disponible en esta ficha | Hugging Face (`zenlm/zen-tts-1.7b`) |
+| Zen Custom Voice | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face (`zenlm/zen-custom-voice`) |
+| Zen Voice Design | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face (`zenlm/zen-voice-design`) |
+
+No hay datos suficientes para comparar con modelos TTS de terceros de tamaño comparable; la información proporcionada se limita a las variantes de la suite Zen LM.
 
 ## Limitaciones y advertencias
 
-- Estado del checkpoint: la model card lo declara explícitamente como "legacy / archival or utility checkpoint", no certificado como flagship, lo que desaconseja su uso como referencia principal en producción.
-- Documentación insuficiente: no se detallan arquitectura interna, datos de entrenamiento, límites de contexto ni benchmarks; evaluar su calidad real requiere pruebas propias.
-- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano ni otras lenguas.
-- Riesgo de sesgos y errores en la síntesis de voz (pronunciación, prosodia) no evaluado ni documentado.
-- Alucinación en el contenido de audio: no hay garantías declaradas sobre fidelidad de la lectura al texto de entrada.
-- Licencia Apache-2.0: sin restricciones comerciales destacadas, pero conviene revisar los archivos LICENSE y NOTICE del repositorio por si contienen cláusulas adicionales.
-- Popularidad muy baja (11 descargas, 0 likes) y actualización reciente sin histórico de uso, lo que reduce la evidencia comunitaria disponible.
-- Compatibilidad declarada con `snapshot_download` y transformers, pero sin ejemplos de inferencia completos en la model card.
+- Cobertura lingüística limitada a inglés y chino; no se documenta soporte de castellano.
+- Ausencia total de métricas de calidad y latencia publicadas; no es posible validar las afirmaciones de "baja latencia" sin pruebas propias.
+- Riesgo de alucinación en textos largos o ambiguos no evaluado; en TTS esto se manifiesta como errores de pronunciación o prosodia, sin datos de WER/CER.
+- No se documenta el códec de audio ni la tasa de muestreo del audio de salida, lo que complica la integración en pipelines de producción.
+- La discrepancia entre el nombre comercial (0.6B) y los parámetros del Hub (0,91B) debe tenerse en cuenta al estimar memoria y rendimiento.
+- Licencia Apache-2.0 con `LICENSE` y `NOTICE` en el repositorio; conviene revisar el `NOTICE` para atribuciones adicionales antes de uso comercial.
+- No se documentan sesgos conocidos, pero la ausencia de información sobre el dataset de entrenamiento impide evaluar sesgos vocales o de pronunciación.
+- El slug del modelo en el Hub (`zenlm/zen3-tts-0.6B`) difiere del slug citado en la model card (`zenlm/zen-tts-0.6b`), lo que puede provocar confusión en scripts de descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen3-tts-0.6B
-- Zen LM: https://zenlm.org
+- Sitio de Zen LM: https://zenlm.io
+- Documentación: https://docs.zenlm.io
+- Blog: https://blog.zenlm.io
+- Papers: https://papers.zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Modelo relacionado (texto/agentes): https://huggingface.co/zenlm/zen7-35b-a3b
-- Modelo relacionado (texto): https://huggingface.co/zenlm/zen6-nano
+- Colección Zen TTS: https://huggingface.co/collections/zenlm/zen-3-tts-speech-and-voice-design
+- Zen TTS 1.7B: https://huggingface.co/zenlm/zen-tts-1.7b
+- Zen Custom Voice: https://huggingface.co/zenlm/zen-custom-voice
+- Zen Voice Design: https://huggingface.co/zenlm/zen-voice-design

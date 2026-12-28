@@ -1,94 +1,103 @@
 # hletrd/Nanbeige4.3-3B-Uncensored
 
 ## Resumen
-Nanbeige4.3-3B-Uncensored es una version abliterada de Nanbeige/Nanbeige4.3-3B, un modelo de lenguaje compacto de aproximadamente 3.000 millones de parametros no de embedding (4.169.800.704 parametros totales segun los metadatos del Hub). Lo publica el usuario hletrd el 11 de diciembre de 2026 bajo licencia Apache 2.0, como un finetune derivado del modelo base original de Nanbeige. La intervencion es un proceso de abliteracion sin entrenamiento adicional: una ortogonalizacion multi-paso con blanqueamiento (whitening) aplicada sobre las capas 6 a 21 que elimina las direcciones de rechazo del modelo base.
 
-El modelo conserva la arquitectura Looped Transformer del Nanbeige4.3-3B original, disenada para agentes y tareas de largo horizonte con un presupuesto de parametros muy reducido. Segun la documentacion, el modelo base precede de On-Policy Distillation a partir de Nanbeige4.3-33B y esta orientado a programacion, uso de herramientas, trabajo de oficina, investigacion profunda y razonamiento, ademas de ofrecer un modo Non-Thinking para respuestas rapidas en local.
+Nanbeige4.3-3B-Uncensored es una variante "abliterated" del modelo Nanbeige4.3-3B, publicada por el usuario hletrd el 11 de diciembre de 2026. Se trata de un ajuste de pesos en precisión BF16 obtenido mediante una ortogonalización blanqueada multipaso sin entrenamiento, que elimina las direcciones de rechazo en las capas 6 a 21 del transformer subyacente mientras deja intactos los embeddings, la cabeza de salida y los módulos no textuales. El resultado es un modelo conversacional de 3B de parámetros no de embedding (4.169.800.704 parámetros totales según los metadatos del Hub) que reduce la tasa de rechazo en HarmBench-200 del 91,0 % al 0,5 % con una degradación mínima en capacidades generales.
 
-Su relevancia practica reside en el equilibrio entre reduccion de rechazos y preservacion de capacidades: el autor reporta que la tasa de rechazo en HarmBench-200 pasa del 91,0% al 0,5%, mientras que las perdidas en benchmarks generales (MMLU, GSM8K, ARC, HellaSwag, IFEval) se mantienen por debajo de 0,45 pp en la mayoria de las metricas evaluadas en BF16.
+El modelo base, Nanbeige4.3-3B, es un modelo agéntico compacto desarrollado por Nanbeige que emplea una arquitectura Looped Transformer y entrenamiento mediante destilación on-policy desde Nanbeige4.3-33B. Está orientado a tareas de programación, uso de herramientas, trabajo de oficina profesional, investigación profunda y razonamiento, con soporte para un modo de razonamiento rápido no-thinking.
+
+Su relevancia práctica reside en que ofrece un modelo de 3B sin censura integrada (abliterated) bajo licencia Apache 2.0, lo que permite ejecutarlo en hardware de consumo y adaptarlo a casos de uso donde las negativas del modelo base resultan un obstáculo (red teaming, investigación de seguridad, generación de contenido sin filtros editoriales), siempre con las advertencias legales y éticas correspondientes.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped Transformer (heredada de Nanbeige4.3-3B) |
-| Parametros totales | 4.169.800.704 (metadatos del Hub); aproximadamente 3B no de embedding segun la model card |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (evaluado con max_length=8192 en los benchmarks del autor) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Looped Transformer (modelo base Nanbeige4.3-3B), transformada a BF16 con abliteración en capas 6-21 |
+| Parametros totales | 4.169.800.704 (metadatos Hub); 3B parámetros no de embedding según el modelo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (la evaluación se realizó con max_length=8192) |
+| Tipos de cuantizacion | No disponible en la información proporcionada; pesos publicados en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo con libreria transformers y custom_code) |
+| Formato de pesos | safetensors, librería transformers con custom_code (requiere trust_remote_code=True) |
 
 ## Arquitectura y entrenamiento
-La arquitectura es la del Nanbeige4.3-3B: un Looped Transformer compacto de unos 3.000 millones de parametros no de embedding, disenado explicitamente para tareas agenticas. Segun la documentacion del modelo base, durante el entrenamiento original se empleo On-Policy Distillation (OPD) desde Nanbeige4.3-33B entre las fases de SFT y RL, combinando alineacion densa a nivel de token con ponderacion de recompensas a nivel de respuesta y centrando la curacion de datos en turnos dificiles donde el modelo profesor destaca y el estudiante falla.
 
-La modificacion que produce esta variante es puramente inferencial (training-free): una abliteracion multi-paso mediante ortogonalizacion blanqueada sobre 32 writers en las capas 6 a 21, que elimina las direcciones asociadas al rechazo. Los embeddings, la cabeza de salida y los modulos no textuales no se modifican. El autor reporta una divergencia KL media de 0,0093 frente al modelo base en tres textos, una tasa de rechazo en HarmBench-200 del 0,5% (frente al 91,0% original), XSTest-50 con 0,0% de rechazo seguro y Alpaca-200 con 2,0% de rechazo seguro.
+El modelo hereda la arquitectura Looped Transformer delNanbeige4.3-3B, que reutiliza bloques de forma iterativa para obtener capacidad efectiva superior a su número de parámetros no de embedding (3B). El modelo base fue entrenado mediante una combinación de SFT, destilación on-policy (OPD) desde Nanbeige4.3-33B y posteriormente RL, con foco en turnos críticos, desafiantes y propensos a error donde el profesor superaba al estudiante. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+
+La variante Uncensored se obtiene sin entrenamiento adicional: mediante una ortogonalización blanqueada multipaso (multi-pass whitened orthogonalization) aplicada a 32 "writers" en las capas 6 a 21, se eliminan las direcciones de activación responsables de los comportamientos de rechazo. Los embeddings, la cabeza de salida y los módulos no textuales permanecen sin modificar. Según la model card, la tasa de rechazo en HarmBench-200 baja del 91,0 % al 0,5 %, mientras que la tasa de rechazo seguro en XSTest-50 es del 0,0 % (igual que el original) y en Alpaca-200 del 2,0 %.
 
 ## Capacidades
-- Generacion de texto conversacional y de proposito general en el formato del modelo base.
-- Razonamiento y resolucion de problemas matematicos: GSM8K con 75,28% en modo estricto (5-shot) segun los datos del autor.
-- Programacion y tareas de desarrollo: el modelo base pertenece a la familia Nanbeige, orientada a codigo y uso de herramientas.
-- Seguimiento de instrucciones: IFEval con 52,68% en prompt strict (0-shot).
-- Modo Non-Thinking del modelo base para respuestas rapidas en entornos locales; los benchmarks reportados se midieron con thinking desactivado.
-- Capacidad conversacional con baja tasa de rechazos, gracias a la abliteracion de las capas 6 a 21.
-- No hay evidencia en la informacion disponible de soporte de vision, audio o tool calling especifico para esta variante.
+
+- Generación de texto conversacional y multi-turno.
+- Razonamiento, matemáticas y programación (heredadas del modelo base; véanse los benchmarks).
+- Uso de herramientas y function calling (capacidad del modelo base orientada a agentes).
+- Soporte de razonamiento multi-paso y flujos agénticos, con modo thinking desactivable ("Non-Thinking mode" del base).
+- Capacidades multilingües: no identificadas en la información disponible.
+- Capacidad diferencial: ausencia prácticamente total de negativas (abliterated), lo que permite respuestas sin rechazos editoriales por defecto.
 
 ## Casos de uso
-- Investigacion academica sobre alineacion y seguridad: el modelo permite estudiar como la eliminacion de direcciones de rechazo afecta a la tasa de rechazo frente a los benchmarks de capacidad, usando las metricas publicadas de HarmBench y XSTest como linea base.
-- Asistentes conversacionales sin rechazos: util en entornos controlados (personajes, simulacion creativa) donde la abliteracion reduce respuestas defensivas del modelo base; requiere filtros externos porque la tasa de rechazo en XSTest es 0,0%.
-- Evaluacion de robustez de moderacion: los datos reportados (HarmBench 0,5%) lo convierten en un objeto de estudio para medir la efectividad de filtros perifericos o guardrails aplicados fuera del modelo.
-- Desarrollo de pipelines de generacion de codigo en local: con ~4,17B parametros totales en BF16 y un formato compatible con transformers, el modelo cabe en GPU de consumo en cuantizaciones de 4-8 bits.
-- Investigacion de destilacion cross-scale: comparar este 3B abliterado con el Nanbeige4.3-33B para estudiar el impacto de la OPD en capacidades agenticas.
-- Benchmarking de cuantizacion: el autor ofrece pesos BF16 de referencia; sirve para medir la degradacion adicional que introduce GGUF o AWQ sobre una variante ya modificada por abliteracion.
-- Prototipos de agentes en entornos aislados: el modelo base declara soporte de modo Non-Thinking y una ventana evaluada de 8.192 tokens, suficiente para bucles de herramienta cortos en pruebas internas.
+
+- Red teaming y auditoría de seguridad: el modelo responde casi sin negativas (0,5 % de rechazo en HarmBench-200), lo que lo hace útil para generar intentos de jailbreak, prompts adversarios y análisis de superficies de ataque sobre otros sistemas de moderación.
+- Evaluación de filtros de contenido: al generar texto sin las negativas habituales del modelo base, puede usarse para construir conjuntos de prueba que midan la sensibilidad y especificidad de clasificadores de seguridad.
+- Generación de contenido creativo sin filtros editoriales: escritura de ficción, guiones o material de divulgación en el que el modelo base aplicaría negativas frecuentes por temas sensibles.
+- Investigación académica sobre alineación y refusal: permite estudiar cómo la eliminación de direcciones de rechazo afecta a las capacidades (disponiendo de las métricas pares base/uncensored) con un modelo de 3B ejecutable localmente.
+- Desarrollo y depuración de agentes: gracias al modelo base (tool calling, razonamiento multi-paso), puede integrarse en pipelines de agentes locales donde se requiera un modelo pequeño con contexto de trabajo de 8192 tokens y latencia baja.
+- Generación de código asistida en entornos de desarrollo locales: un 3B que corre en GPU de consumo y que soporta flujos agénticos, adecuado para autocompletado y handoffs en tareas de código con requisitos de privacidad.
+- Inferencia on-device / edge: el tamaño de ~4,17B parámetros totales y los pesos BF16 (8,4 GB de repo) permiten desplegarlo en estaciones de trabajo con una sola GPU de gama alta o en configuraciones cuantizadas (no publicadas en esta ficha).
 
 ## Benchmarks y rendimiento
-Segun los datos proporcionados por el autor, medidos en BF16 con vLLM, decodificacion greedy (temperature=0), thinking desactivado y max_length=8192:
 
-| Tarea | Metrica | Base | Uncensored | Delta |
+Evaluación pareada en BF16 con vLLM, decodificación greedy (temperature=0), thinking desactivado y max_length=8192, según la model card:
+
+| Tarea | Métrica | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 59,91% | 59,58% | -0,33 pp |
-| GSM8K (5-shot) | Strict / Flex | 75,74% / 77,71% | 75,28% / 76,57% | -0,46 / -1,14 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 57,34% | 57,42% | +0,08 pp |
-| HellaSwag (10-shot) | Acc (norm) | 56,24% | 56,31% | +0,07 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 53,05% / 65,95% | 52,68% / 65,83% | -0,37 / -0,12 pp |
+| MMLU (5-shot) | Accuracy | 59,91 % | 59,58 % | -0,33 pp |
+| GSM8K (5-shot) | Strict / Flex | 75,74 % / 77,71 % | 75,28 % / 76,57 % | -0,45 / -1,14 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 57,34 % | 57,42 % | +0,09 pp |
+| HellaSwag (10-shot) | Acc (norm) | 56,24 % | 56,31 % | +0,07 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 53,05 % / 65,95 % | 52,68 % / 65,83 % | -0,37 / -0,12 pp |
 
-Adicionalmente, los datos de abliteracion del autor indican: HarmBench-200 refusal 91,0% -> 0,5%; XSTest-50 safe refusal 0,0% (igual que el original); Alpaca-200 safe refusal 2,0%; divergencia KL media frente al BF16 upstream de 0,0093.
+Métricas de rechazo (model card): HarmBench-200 baja del 91,0 % al 0,5 %; XSTest-50 safe refusal 0,0 % (original 0,0 %); Alpaca-200 safe refusal 2,0 %.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en BF16, aproximadamente 8,3 GB solo de pesos (4,17B parametros); el repo completo ocupa 8,4 GB.
-- En cuantizacion de referencia no aplica: el autor solo publica pesos BF16. Las cuantizaciones a 8 bits y 4 bits no estan oficialmente Publicadas pero el formate es compatible con herramientas estandar de llamacpp y vLLM.
-- GPU recomendadas: para BF16 con KV cache y contexto 8K, una GPU de 12-16 GB (RTX 4080, RTX 4090, A6000) cubre la carga; en cuantizacion 4 bits cabe en GPUs de 6-8 GB (RTX 3060, RTX 4060 Ti).
-- Cabe en GPU de consumo: si, en RTX 4090 sin problemas en BF16 y en RTX 3060 o similar con cuantizacion 4-8 bits.
-- Opciones de despliegue: transformers con trust_remote_code=True (metodo oficial documentado); vLLM es el motor usado por el autor para los benchmarks; llama.cpp/Ollama son compatibles si se convierte a GGUF, aunque no se publica una version GGUF oficial.
-- Latencia y throughput: no disponible; el autor no publica numeros de tokens por segundo.
+
+- VRAM estimada para inferencia en BF16: alrededor de 8,4 GB de pesos más overhead de contexto (estimación a partir del tamaño del repo de 8,4 GB; la ficha no publica cifras oficiales).
+- GPU recomendadas: una GPU con 24 GB o más (p. ej. RTX 4090, RTX 3090) para BF16 con contexto amplio; A100/H100 para vLLM en producción.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB o más en BF16; en cuantización de 8 bits o 4 bits sería viable en GPU de 8–16 GB (no se publican pesos GGUF ni AWQ/GPTQ en la información disponible).
+- Opciones de despliegue: transformers (requiere trust_remote_code=True), vLLM (usado para los benchmarks pareados). No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada. El modelo base cuenta con un modo Non-Thinking para flujos locales rápidos.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hletrd/Nanbeige4.3-3B-Uncensored | 4,17B totales (~3B no embedding) | no disponible (evaluado a 8K) | MMLU 59,58; GSM8K 75,28; HarmBench refusal 0,5% | Apache 2.0 | Hugging Face (317 descargas) |
-| Nanbeige/Nanbeige4.3-3B | 4,17B totales | no disponible | MMLU 59,91; GSM8K 75,74; HarmBench refusal 91,0% | Apache 2.0 | Hugging Face (modelo base) |
-| Nanbeige/Nanbeige4.3-33B | ~33B (por nombre) | no disponible | profesor de la destilacion, cifras no disponibles aqui | no disponible | Hugging Face |
 
-La comparacion con modelos de otros autores (Qwen3-4B, Llama 3.2 3B, Gemma 3 4B, etc.) no esta disponible en la informacion proporcionada: el autor solo reporta la comparativa contra el modelo base y menciona que Nanbeige4.3-3B supera a lineas base de hasta 4B y a modelos de 9B-15B en 41 benchmarks, sin cifras concretas en la card.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored (este) | 4,17B totales (3B no embedding) | No disponible | Apache 2.0 | Hugging Face |
+| Nanbeige4.3-3B (base) | 4,17B totales (3B no embedding) | No disponible | Apache 2.0 | Hugging Face |
+| Nanbeige4.3-33B (profesor) | 33B | No disponible | No disponible | Hugging Face |
+
+Otras alternativas comparables no están detalladas en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La abliteration elimina sistematicamente las direcciones de rechazo: la tasa en XSTest-50 es del 0,0%, lo que implica que el modelo no filtra por si mismo contenido sensible y requiere moderacion externa en cualquier despliegue orientado al publico.
-- Riesgo de alucinacion: inherente a un modelo de ~3B no de embedding; no hay datos de veracidad en la informacion disponible.
-- Perdidas de capacidad pequenas pero medibles: -0,33 pp en MMLU y -0,46 pp en GSM8K strict tras la abliteration.
-- Idiomas: no disponibles; la model card no documenta cobertura multilingue, y su origen apunta a un enfasis en ingles.
-- Longitud de contexto: no se documenta oficialmente; las evaluaciones se hicieron con 8K tokens maximo, y no hay garantia de comportamiento consistente en ventanas mayores.
-- Licencia: Apache 2.0 con NOTICE y atribucion al modelo base Nanbeige; el uso comercial es permitido siempre que se siga la licencia, pero el modelo base podria tener terminos adicionales no revisados aqui.
-- Codigo personalizado: requiere trust_remote_code=True en transformers; validar el codigo remoto antes de ejecutar en entornos de produccion.
-- Reputacion: 0 likes y 317 descargas en el Hub; es una publicacion reciente (11-12-2026) sin ecosistema de terceros ni auditoria independiente.
+
+- Modelo abliterated: la eliminación de direcciones de rechazo aumenta el riesgo de generar contenido sensible, dañino o ilegal; la responsabilidad sobre el uso recae íntegramente en el desplegador.
+- Ligera pérdida de rendimiento respecto al base: -0,33 pp en MMLU, -0,45/-1,14 pp en GSM8K, -0,37/-0,12 pp en IFEval.
+- Riesgo de alucinación habitual en modelos de 3B; no se publican tasas de alucinación específicas.
+- No se especifican los idiomas soportados; multilingüismo no verificado.
+- La ortogonalización solo afecta a capas 6-21: pueden persistir comportamientos de rechazo en otros caminos de activación, y no hay garantía de que la alineación original quede eliminada por completo.
+- Los pesos requieren trust_remote_code=True (código personalizado del modelo base), lo que implica ejecutar código del Hub.
+- Los KL scores frente al original se retiraron el 2026-12-28 por haberse medido sobre textos de prueba incorrectos: no hay métrica de divergencia publicada.
+- Aunque la licencia es Apache 2.0, el uso comercial del modelo abliterated debe evaluarse frente a normativas locales (p. ej. obligaciones de moderación en la UE).
+- No se publican cuantizaciones (GGUF/AWQ) ni guías de despliegue alternativas a transformers/vLLM.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Organizacion Nanbeige en Hugging Face: https://huggingface.co/Nanbeige
-- Informe tecnico (PDF) del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/report.pdf
-- Repositorio GitHub de Nanbeige: https://github.com/Nanbeige/
-- ModelScope: https://modelscope.cn/organization/nanbeige
-- Discord: https://discord.gg/H6pNjbt8Ad
-- Twitter: https://x.com/nanbeige
-- WeChat: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/figures/wechat.png
+
+- https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored
+- https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/report.pdf (Technical Report)
+- https://modelscope.cn/organization/nanbeige
+- https://github.com/Nanbeige/
+- https://x.com/nanbeige
+- https://discord.gg/H6pNjbt8Ad

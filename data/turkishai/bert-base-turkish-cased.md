@@ -2,94 +2,93 @@
 
 ## Resumen
 
-`turkishai/bert-base-turkish-cased` es una réplica comunitaria del modelo BERTurk en su variante *cased* para turco, publicado en el Hub por la cuenta `turkishai`. No se trata de un modelo nuevo: la model card indica explícitamente que se copian los pesos de `dbmdz/bert-base-turkish-cased` sin modificar e que solo se añaden la atribución y la documentación de licencia. El modelo original lo desarrolla el equipo MDZ Digital Library (dbmdz) de la Biblioteca Estatal de Baviera.
+BERTurk en su variante cased es un modelo BERT base para turco desarrollado originalmente por el equipo MDZ Digital Library (dbmdz) de la Biblioteca Estatal de Baviera. Esta ficha corresponde a una copia redistribuida por turkishai (publicada el 24 de diciembre de 2026) que conserva los pesos originales de `dbmdz/bert-base-turkish-cased` bajo licencia MIT, acompanada de material divulgativo en turco sobre la importacion de mayusculas y minusculas en la tokenizacion.
 
-El modelo resuelve la necesidad de disponer de un encoder BERT entrenado específicamente en turco, un idioma con morfología aglutinante y un volumen de datos de pretraining menor que el de lenguas como el inglés. Se utiliza como base para tareas de comprensión del lenguaje natural: clasificación de secuencias, etiquetado de tokens (NER, PoS), extracción de características y *fine-tuning* supervisado. No es un modelo generativo.
+El modelo resuelve el problema de disponer de un encoder de proposito general para turco, un idioma de morfologia aglutinante y rico en sufijos donde los modelos multilingues genericos rinden peor. Con 111 millones de parametros, arquitectura transformer tipo encoder y una ventana de 512 tokens, es la base estandar para tareas de comprension: clasificacion de texto, etiquetado de secuencias (NER, PoS), respuesta a preguntas extractiva y similitud semantica, ya sea por fine-tuning o como extractor de embeddings.
 
-Con 111.243.010 parámetros de pesos completos según los metadatos del Hub, formato BERT base, y entrenado sobre un corpus de 35 GB y 4.404.976.662 tokens, es una opción ligera y madura para NLP en turco. El repositorio ocupa 3,2 GB porque empaqueta pesos en PyTorch, TensorFlow, JAX y safetensors.
+Su relevancia actual es practica: sigue siendo la referencia de partida para PNL turca en produccion, con pesos en safetensors/PyTorch, TensorFlow y JAX y un vocabulario de 32.000 tokens construido sobre un corpus de 35 GB y mas de 44.000 millones de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base) |
+| Arquitectura | BERT (transformer encoder, 12 capas) |
 | Parametros totales | 111.243.010 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (BERT base estándar, típicamente 512 tokens) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 512 tokens (estandar BERT; no se especifica en la informacion disponible) |
+| Tipos de cuantizacion | no disponible (pesos publicados en precision completa; admite cuantizacion posterior con herramientas estandar) |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
 | Formato de pesos | safetensors, PyTorch, TensorFlow, JAX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de BERT base estándar: un transformer encoder bidireccional de 12 capas, con entrenamiento de *masked language modeling* y *next sentence prediction* propio de BERT. La model card no desglosa hiperparámetros adicionales, pero los metadatos del Hub confirman 111.243.010 parámetros.
+Arquitectura BERT base: encoder transformer de 12 capas con atencion bidireccional, objetivo de preentrenamiento de masked language modeling y next sentence prediction, en version cased (distingue mayusculas y minusculas, por ejemplo "Gul" como nombre frente a "gul" como flor). El vocabulario turco se construye con WordPiece y contiene alrededor de 32.000 tokens.
 
-El pretraining se realizó sobre un corpus de 35 GB y 4.404.976.662 tokens, compuesto por el corpus turco OSCAR filtrado y segmentado por frases, un volcado reciente de Wikipedia, varios corpus OPUS y un corpus adicional proporcionado por Kemal Oflazer. El entrenamiento se ejecutó en una TPU v3-8 durante 2 millones de pasos, con acceso proporcionado por el TensorFlow Research Cloud de Google. La model card no menciona uso de RLHF, DPO ni innovaciones técnicas adicionales. La variante es *cased*, es decir, distingue mayúsculas y minúsculas en el vocabulario.
+El corpus de entrenamiento procede de una version filtrada y segmentada por frases del corpus OSCAR en turco, un volcado reciente de Wikipedia, varios corpus OPUS y un corpus adicional cedido por Kemal Oflazer. En total, 35 GB y 44,04,976,662 tokens. El entrenamiento se ejecuto durante 2 millones de pasos sobre un TPU v3-8 facilitado por el TensorFlow Research Cloud de Google. No se documenta uso de RLHF ni DPO, algo esperable en un encoder preentrenado solo con objetivos auto-supervisados. Esta copia de turkishai no modifica los pesos: solo anade tarjetas explicativas y demos sobre tokenizacion.
 
 ## Capacidades
 
-- Codificación contextual de texto en turco con sensibilidad a mayúsculas y minúsculas.
-- Clasificación de secuencias: análisis de sentimiento, detección de spam, categorización de noticias y similares tras *fine-tuning*.
-- Etiquetado de tokens secuencial: NER y PoS tagging, con resultados reportados en el repositorio `stefan-it/turkish-bert`.
-- Extracción de embeddings para búsqueda semántica, similitud y *clustering*.
-- Relleno de máscaras (*masked language modeling*) y puntuación de frases.
-- No soporta generación de texto libre, tool calling, function calling ni razonamiento multi-paso.
-- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
-- Multilingüismo: limitado al turco; no hay evidencia de rendimiento en otras lenguas.
+- Codificacion de texto turco bidireccional para tareas de comprension, no generacion libre.
+- Clasificacion de texto y analisis de sentimiento mediante cabecera de clasificacion sobre el token [CLS].
+- Etiquetado de secuencias: NER, PoS tagging y chunking con cabeceras token-level.
+- Respuesta a preguntas extractiva (SQuAD-style) con cabeceras de inicio y fin de span.
+- Similitud semantica y recuperacion de informacion usando embeddings de frase o token.
+- Distincion de mayusculas y minusculas en la tokenizacion, util para entidades nombradas y nombres propios.
+- No dispone de tool calling, capacidades de agente, modo de razonamiento, vision ni audio.
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas de productos en turco: *fine-tuning* de la capa de clasificación sobre un dataset etiquetado, con inferencia rápida al ser un encoder de 111 millones de parámetros.
-- Reconocimiento de entidades nombradas en noticias turcas: etiquetado de personas, organizaciones y lugares aprovechando la variante *cased* para preservar pistas de mayúsculas.
-- Análisis de partes de la oración (PoS) en pipelines lingüísticos: base para herramientas de procesamiento morfológico en turco.
-- Búsqueda semántica y recuperación documental: generación de embeddings de frases para indexar documentos turcos y hacer búsqueda por similitud vectorial.
-- Moderación de contenidos en plataformas de habla turca: clasificador de toxicidad o spam entrenado sobre el modelo base.
-- Anonimización de datos: detección de entidades personales en textos turcos antes de almacenarlos en un sistema conforme a protección de datos.
-- Clasificación de tickets de soporte: enrutado automático de peticiones por categoría y prioridad con un coste de inferencia bajo.
+- Clasificacion de quejas y peticiones en atencion al cliente turca: fine-tuning sobre el token [CLS] con un conjunto etiquetado de tickets; la ventana de 512 tokens cubre la mayoria de mensajes de soporte.
+- Extraccion de entidades nombradas en documentos legales o noticias turcas: entrenamiento de una cabecera token-level para identificar personas, organizaciones y lugares, aprovechando el modo cased para nombres propios.
+- Analisis de sentimiento en resenas de comercio electronico: clasificacion binaria o multiclase con pocos miles de ejemplos etiquetados, dado que el modelo ya parte de representaciones especificas del turco.
+- Busqueda semantica en corpus turcos: generacion de embeddings por frase con mean pooling sobre las salidas del encoder e indexado en un motor vectorial.
+- Moderacion de contenido en plataformas turcoparlantes: clasificador de toxicidad o spam entrenado sobre las representaciones del modelo, con inferencia por lotes en CPU o GPU pequena.
+- Etiquetado morfologico y POS para pipelines linguisticos: base para tareas de analisis gramatical en turco, idioma aglutinante donde los modelos multilingues genericos tienen peor cobertura.
+- Respuesta a preguntas sobre bases documentales cerradas: extraccion de spans en fragmentos de hasta 512 tokens, combinada con un recuperador previo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio `stefan-it/turkish-bert` para resultados de PoS tagging y NER, pero no incluye cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio `stefan-it/turkish-bert` para resultados de PoS tagging y NER, pero no incluye cifras en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo de pesos, en torno a 1 GB contando activaciones para secuencias de hasta 512 tokens.
-- VRAM estimada en fp16: aproximadamente 0,25 GB de pesos, alrededor de 0,6 GB con overhead.
-- Cabe con holgura en cualquier GPU de consumo: GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090 y similares; también funciona en CPU para cargas de baja concurrencia.
-- GPU de centro de datos (A100, H100, L4, T4) para despliegues de alto *throughput* con *batching*.
-- Opciones de despliegue: Hugging Face Transformers, vLLM en modo encoder, Text Embeddings Inference (TEI), ONNX Runtime y TensorFlow Serving (hay checkpoints en TF). No se proporciona GGUF en la información disponible, por lo que llama.cpp requeriría conversión previa.
-- Latencia y *throughput* estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: en torno a 0,45 GB de pesos mas activaciones; en fp16 aproximadamente 0,22 GB de pesos. Cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para inferencia por lotes pequenos y en cualquier RTX o GTX para mayor throughput. Para entrenamiento fino se recomienda una GPU con 8-16 GB (RTX 3060, RTX 4090) o A100/H100 en configuraciones de mayor lote.
+- Despliegue: compatible con Transformers, vLLM (solo encoder no aplica), TGI, ONNX Runtime y servidores de embeddings tipo TEI. No hay pesos GGUF oficiales en la informacion disponible; llama.cpp no es la via natural para un encoder.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| `turkishai/bert-base-turkish-cased` | 111.243.010 | no disponible | MIT | Hub (copia) | Réplica sin cambios de pesos de dbmdz |
-| `dbmdz/bert-base-turkish-cased` | 111.243.010 | no disponible | MIT | Hub (original) | Fuente original, misma arquitectura |
-| `dbmdz/bert-base-turkish-uncased` | misma familia | no disponible | MIT | Hub | Variante sin distinción de mayúsculas |
-| `xlm-roberta-base` | 278.000.000 aprox. | 512 | MIT | Hub | Multilingüe; alternativa si se necesita cobertura de varios idiomas |
-
-No se dispone de cifras de rendimiento comparativo en la información proporcionada para cuantificar diferencias de precisión entre estos modelos.
+| `turkishai/bert-base-turkish-cased` | 111 M | 512 | turco | MIT | Copia de BERTurk cased con material divulgativo |
+| `dbmdz/bert-base-turkish-cased` | 111 M | 512 | turco | MIT | Version original, mismos pesos |
+| `dbmdz/bert-base-turkish-uncased` | 111 M | 512 | turco | MIT | Variante sin distincion de mayusculas |
+| `bert-base-multilingual-cased` | 179 M | 512 | 104 idiomas | Apache 2.0 | Multilingue generico, menor especializacion en turco |
 
 ## Limitaciones y advertencias
 
-- Réplica: este repositorio no ha modificado los pesos; cualquier incidencia o mejora debe reportarse a los autores originales (`dbmdz`), no a `turkishai`.
-- No es un modelo generativo: no produce texto libre ni responde instrucciones; su uso requiere *fine-tuning* o extracción de características.
-- Sesgos: entrenado sobre OSCAR, Wikipedia y OPUS, por lo que puede heredar los sesgos de esas fuentes; la model card no documenta análisis de sesgo.
-- La longitud máxima de contexto no se indica en la información disponible; en BERT base estándar está limitada a 512 tokens, lo que impide procesar documentos extensos sin troceado.
-- Idioma: solo turco; el rendimiento fuera del turco no está validado.
-- Licencia MIT: permisiva, permite uso comercial y modificación con atribución; es necesario conservar el aviso de copyright original y citar a los autores.
-- Repositorio de 3,2 GB: descargar todas las variantes de framework puede ser costoso en ancho de banda; conviene seleccionar únicamente los ficheros safetensors o PyTorch.
-- Descargas y *likes* en cero en el momento de la consulta: la copia no ha recibido tracción, por lo que conviene preferir el repositorio original para actualizaciones.
+- Es un encoder, no un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- Ventana de 512 tokens: documentos mas largos requieren troceado y agregacion.
+- Entrenado unicamente en turco; su uso en otros idiomas no esta soportado.
+- Riesgo de sesgos heredados de OSCAR, Wikipedia y OPUS, con posibles sesgos de genero, origen o religion presentes en el corpus web.
+- En tareas fuera del dominio de entrenamiento puede asignar probabilidades poco calibradas; no es un modelo de conocimiento factual.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; conviene citar el trabajo original de dbmdz.
+- Esta copia la mantiene un tercero (turkishai) con muy pocas descargas y sin validacion adicional publicada; para produccion es preferible referenciar el repositorio original o verificar la integridad de los pesos.
+- El repo ocupa 3,2 GB porque incluye pesos en varios formatos (PyTorch, TF, JAX, safetensors); descargar solo el formato necesario.
 
 ## Enlaces
 
-- Hugging Face (copia): https://huggingface.co/turkishai/bert-base-turkish-cased
+- Modelo en Hugging Face: https://huggingface.co/turkishai/bert-base-turkish-cased
 - Modelo original: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Licencia MIT: https://opensource.org/license/mit
+- Revision concreta de los pesos originales: https://huggingface.co/dbmdz/bert-base-turkish-cased/tree/b6e1de16c983e0f2c70664591ea3f22810072608
 - Repositorio de resultados (NER, PoS): https://github.com/stefan-it/turkish-bert
-- Repositorio de issues de BERTs de dbmdz: https://github.com/dbmdz/berts/issues/new
-- Hub de dbmdz: https://huggingface.co/dbmdz
+- Issues de los BERT de dbmdz: https://github.com/dbmdz/berts/issues/new
 - Corpus OSCAR: https://traces1.inria.fr/oscar/
 - Corpus OPUS: http://opus.nlpl.eu/
+- Tarjeta divulgativa de turkishai: https://turkishai-blog.static.hf.space/kartlar/bert-base-turkish-cased.html
+- Articulo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-yapay-zeka-aralik-2026.html
+- Indice de modelos de turkishai: https://turkishai-blog.static.hf.space/modeller.html
+- Dataset de tokenizacion: https://huggingface.co/datasets/toksuite/toksuite_turkish
+- Licencia MIT: https://opensource.org/license/mit

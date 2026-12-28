@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "mohammed/fastconformer-quran-onnx",
+  "slug": "mohammed-fastconformer-quran-onnx",
+  "author": "mohammed",
+  "url": "https://huggingface.co/mohammed/fastconformer-quran-onnx",
+  "created_at": "2026-12-28T12:37:59.000Z",
+  "updated_at": "2026-12-28T12:38:58.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "automatic-speech-recognition",
+    "arabic",
+    "quran",
+    "int4",
+    "on-device",
+    "fastconformer",
+    "ar",
+    "dataset:tarteel-ai/everyayah",
+    "base_model:mohammed/fastconformer-quran-ar",
+    "base_model:quantized:mohammed/fastconformer-quran-ar",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 79273954,
+  "storage_human": "79 MB",
+  "context_length": null,
+  "base_model": "mohammed/fastconformer-quran-ar",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mahomet — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Mahomet",
+      "snippet": "Les formes du nom, Mohamed ou Mohammed ou Muhammad ont commencé à se répandre en français à partir du XIXe siècle mais …"
+    },
+    {
+      "title": "Mohammed — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Mohammed",
+      "snippet": "Mohammed V, Mohammed ben Youssef, sultan puis roi alaouite du Maroc, père de l'indépendance (1909 – 1961) ; Mohammed VI né …"
+    },
+    {
+      "title": "La Vie de Mohamed ﷺ, le Prophète de l'Islam",
+      "url": "https://quiestmohamed.org/histoire-de-mohamed-prophete-de-lislam/",
+      "snippet": "Nous utilisons l’orthographe la plus appropriée à son nom : Mohamed ﷺ au lieu de Muhamet, Mohammed, Muhammad, …"
+    }
+  ]
+}

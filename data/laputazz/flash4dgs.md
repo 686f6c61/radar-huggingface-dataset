@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Flash4DGS es un método de representación de escenas dinámicas mediante 4D Gaussian Splatting, publicado por el autor laputazz en el repositorio de Hugging Face `laputazz/Flash4DGS`. El repositorio contiene los checkpoints preentrenados oficiales de las 16 escenas dinámicas de los conjuntos Neural 3D Video, MeetRoom, Technicolor Light-Field y VRU Basketball, tanto del modelo propuesto (Flash4DGS, con almacenamiento de prefijo compacto) como de las líneas base coincidentes Uniform 4DSH.
+Flash4DGS es un método de representación de escenas dinámicas basado en 4D Gaussian Splatting, desarrollado por el autor laputazz (repositorio de código en BinCVER/Flash4DGS) y aceptado en ICLR 2027 (arXiv 2612.30011). Resuelve el problema de renderizar escenas 4D (dinámicas en el tiempo) de forma rápida y con almacenamiento compacto, mediante una representación explícita de gaussianas 4D con coeficientes de armónicos esféricos espacio-temporales (4DSH) que se activan solo cuando aportan capacidad de apariencia verificada.
 
-La propuesta técnica consiste en aprender capacidad de apariencia angular-temporal por gaussiana: cada adición de banda 4D spherical harmonics (4DSH) en `[A1, A2, A3, T1, T2] = (3, 5, 7, 16, 16)` debe superar una verificación conjunta de renderizado sobre observaciones disjuntas antes de activarse. Combinado con Compact Prefix Storage (CPS) y un rasterizador CUDA fusionado (`flash4dgs_rasterizer`), el método omite el 93,6 % de filas 4DSH no-DC en Neural 3D Video y alcanza 32,34 dB PSNR a 1.841 FPS con un fichero de 71 MB tras 6,4 minutos de entrenamiento en una única RTX 4090.
+El repositorio de Hugging Face publica checkpoints preentrenados para 16 escenas dinámicas de cuatro benchmarks (Neural 3D Video, MeetRoom, Technicolor Light-Field y VRU Basketball), tanto de Flash4DGS como del baseline Uniform 4DSH. Según la model card, en Neural 3D Video alcanza 32,34 dB de PSNR a 1.841 FPS con 71 MB de almacenamiento tras 6,4 minutos de entrenamiento en una única RTX 4090, omitiendo el 93,6 % de las filas 4DSH no-DC.
 
-Es relevante ahora porque muestra que la compresión de coeficientes de apariencia angular-temporal permite pasar de cientos de FPS a kilovoltios FPS (kilohercios de renderizado) con reducción de tamaño de aproximadamente 5x frente a la línea base uniforme, sin degradar e incluso mejorando la calidad de síntesis de vistas noveles. El trabajo ha sido aceptado en ICLR 2027 (arXiv:2612.30011).
+Es relevante ahora porque demuestra que la decodificación de escenas 4D a velocidad de kilohercios puede lograrse en hardware de consumo, con una reducción de tamaño de un orden de magnitud frente al baseline uniforme, lo que facilita el despliegue en visores web y aplicaciones de captura volumétrica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | 4D Gaussian Splatting explícito con 4D spherical harmonics (4DSH) y prefijo compacto (CPS) |
-| Parámetros totales | no disponible (no es un modelo neuronal con parámetros en el sentido habitual; el checkpoint son primitivas gaussianas 4D + coeficientes 4DSH) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (almacenamiento en punto flotante en PLY y NPZ) |
-| Idiomas soportados | no aplica (modelo de visión/renderizado, no lingüístico) |
-| Licencia | gaussian-splatting-license (license: other) |
-| Formato de pesos | PLY (`point_cloud.ply`) + NPZ (`cps_export.npz`) + NPY (`prefix_levels.npy`, `csa_levels.npy`); librería PyTorch |
+| Arquitectura | 4D Gaussian Splatting explícito con coeficientes de armónicos esféricos espacio-temporales (4DSH) y Compact Prefix Storage (CPS) |
+| Parametros totales | no disponible (representación basada en primitivas gaussianas, no en parámetros de red neuronal) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | gaussian-splatting-license (licencia "other", ver LICENSE.md) |
+| Formato de pesos | PLY (`point_cloud.ply`), CPS en NPZ (`cps_export.npz`), niveles de prefijo en NPY (`prefix_levels.npy`, `csa_levels.npy`) |
 
 ## Arquitectura y entrenamiento
 
-Flash4DGS parte de 3D Gaussian Splatting y lo extiende a escenas dinámicas mediante coeficientes 4D spherical harmonics (4DSH) que modelan la apariencia dependiente de ángulo y tiempo. La innovación principal es la verificación por bandas: cada banda candidata del vector `[A1, A2, A3, T1, T2] = (3, 5, 7, 16, 16)` se activa únicamente si supera una verificación conjunta de renderizado sobre observaciones disjuntas, de modo que cada gaussiana termina con un nivel de prefijo activo `ℓ_i ∈ {0, …, 5}`. Esto permite que solo una fracción pequeña de las filas 4DSH no-DC quede activa (entre el 3,8 % y el 24,2 % según el conjunto de datos).
+Flash4DGS extiende Gaussian Splatting a escenas dinámicas mediante un esquema de amplitud angular-temporal por gaussiana. Cada gaussiana propone bandas 4DSH adicionales con presupuestos `[A1, A2, A3, T1, T2] = (3, 5, 7, 16, 16)`, y cada banda se activa únicamente si supera una verificación conjunta de renderizado sobre observaciones disjuntas. Esta "verificación-gating" de prefijos evita almacenar filas 4DSH inactivas: según la model card, en Neural 3D Video se omiten el 93,6 % de las filas no-DC.
 
-Sobre esa base se añaden dos componentes de sistema: Compact Prefix Storage (CPS), un formato de checkpoint lossless que almacena únicamente las filas del prefijo activo (bit-idéntico al PLY denso) y que puede transmitirse directamente al visor WebGL2; y `flash4dgs_rasterizer`, un rasterizador CUDA fusionado para inferencia 4D. El entrenamiento es de 7.000 iteraciones en Neural 3D Video, MeetRoom y VRU Basketball, y de 20.000 en Technicolor Light-Field (15.000 y 10.000 respectivamente para las líneas base uniformes); en N3DV se indica un tiempo de 6,4 minutos en una RTX 4090. No se ha publicado información sobre composición del dataset de entrenamiento ni sobre uso de RLHF/DPO (no aplica a este tipo de modelo).
+El almacenamiento compacto se realiza mediante Compact Prefix Storage (CPS), un checkpoint sin pérdida que guarda solo las filas de prefijo activas (nivel por gaussiana `ℓ_i ∈ {0,…,5}`), con la salida bit-idéntica al PLY denso. El renderizado se acelera con un rasterizador CUDA fusionado de inferencia 4D (`flash4dgs_rasterizer`). El entrenamiento se realiza durante 7.000 iteraciones (Neural 3D Video, MeetRoom, VRU) o 20.000 iteraciones (Technicolor Light-Field); no se detallan en la información disponible el número de tokens (no aplica), la composición del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Síntesis de vistas noveles en escenas dinámicas (novel view synthesis 4D).
-- Renderizado de radiance fields dinámicos a partir de primitivas gaussianas 4D explícitas.
-- Compresión selectiva de coeficientes 4DSH por gaussiana mediante niveles de prefijo (0 a 5).
-- Checkpoints preentrenados para 16 escenas dinámicas en cuatro benchmarks: Neural 3D Video (6 escenas), MeetRoom (3), Technicolor Light-Field (5) y VRU Basketball (2).
-- Exportación sin pérdidas a formato CPS (streaming directo a visor WebGL2).
-- Inferencia rasterizada con kernel CUDA fusionado para alcanzar velocidad de kilovoltios FPS.
-- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión semántica ni tool calling: es un modelo específico de renderizado.
+- Renderizado y síntesis de vistas novedosas de escenas dinámicas 4D (novel-view synthesis).
+- Representación explícita de apariencia angular y temporal mediante 4DSH.
+- Almacenamiento compacto con CPS, bit-idéntico al PLY denso.
+- Inferencia de alta velocidad con rasterizador CUDA fusionado; según la model card, hasta 2.377 FPS en MeetRoom y 1.841 FPS en Neural 3D Video.
+- Exportación directa a un visor WebGL2 interactivo (Flash4DGS Studio) sin extracción de archivos.
+- Decodificación de cronologías de escenas introducidas en el conjunto de datos; no es un modelo generativo de texto, código, matemáticas ni visión general.
+- No soporta tool calling, agentes ni capacidades multilingües (no aplica al tipo de modelo).
 
 ## Casos de uso
 
-- Reproducción de vídeos volumétricos a kilovoltios FPS: usar los checkpoints de `n3dv/` (1.841 FPS a 1352×1014) para servir escenas dinámicas en tiempo real con latencia mínima en aplicaciones de streaming volumétrico.
-- Integración en visores WebGL2: cargar `cps_export.npz` directamente en el estudio interactivo de Flash4DGS para inspección de escenas y demostraciones sin necesidad de descomprimir archivos.
-- Comparación reproducida de métodos: los checkpoints `uniform/` permiten ejecutar comparativas controladas frente a la línea base Uniform 4DSH en las mismas 16 escenas y condiciones.
-- Telepresencia y capturas de reuniones: usar `meetroom/` (3 escenas, 32,32 dB, 2.377 FPS, 46 MB) para reconstruir participantes en escenas de sala con presupuesto de ancho de banda reducido.
-- Investigación en compresión de radiance fields: emplear los niveles de prefijo `prefix_levels.npy` y `csa_levels.npy` como datos para estudiar estrategias de poda de coeficientes 4DSH.
-- Evaluación de rasterizadores CUDA: usar `scripts/benchmark_fps.py` del repositorio de código para medir throughput de inferencia 4D sobre hardware NVIDIA.
-- Generación de vídeos de demostración con luz de campo: `technicolor/` (5 escenas a 2048×1088, 33,79 dB) para contenidos de captura de campo de luz de alta resolución.
+- Captura volumétrica de eventos deportivos: representar secuencias de baloncesto (VRU Basketball) con 875 FPS y 88 MB, permitiendo retransmisiones con cámara libre y vistas novedosas desde ángulos no capturados.
+- Telepresencia y reuniones inmersivas: usar los checkpoints de MeetRoom (2.377 FPS, 46 MB) para reconstruir participantes 3D en tiempo real y renderizar puntos de vista arbitrarios en aplicaciones de videoconferencia volumétrica.
+- Producción de contenido de video de campo de luz: emplear los checkpoints de Technicolor Light-Field (33,79 dB PSNR, 1.135 FPS) para generar vistas novedosas de alta fidelidad en pipelines de postproducción.
+- Entrenamiento y evaluación en investigación: cargar los pares Flash4DGS y Uniform 4DSH para comparar ablaciones de compresión, velocidad y calidad (PSNR/LPIPS) con scripts de benchmark FPS.
+- Visores web interactivos: transmitir checkpoints CPS (71 MB en N3DV) al Flash4DGS Studio WebGL2 para visualización interactiva en navegador sin recompresión.
+- Prototipado de renderizado 4D en tiempo real en hardware de consumo: entrenar en una única RTX 4090 en 6,4 minutos (Neural 3D Video) para iterar rápidamente sobre escenas o datos nuevos.
+- Benchmarking y reproducción de resultados: evaluar PSNR, LPIPS, velocidad FPS y tamaño de almacenamiento en las 16 escenas publicadas con `scripts/benchmark_fps.py` y `render.py`.
 
 ## Benchmarks y rendimiento
 
-Resultados de Flash4DGS (RTX 4090 única):
+Resultados publicados en la model card (RTX 4090, inferencia CPS):
 
-| Conjunto | Escenas | Resolución | Iters | PSNR ↑ | LPIPS ↓ | Velocidad ↑ | Tamaño CPS | Filas no-DC activas |
+| Benchmark | Escenas | Resolucion | Iteraciones | PSNR | LPIPS | FPS | Tamaño CPS | Filas no-DC activas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Neural 3D Video | 6 | 1352×1014 | 7.000 | 32,34 dB | 0,046 | 1.841 FPS | 71 MB | 6,4 % |
-| MeetRoom | 3 | 1280×720 | 7.000 | 32,32 dB | 0,042 | 2.377 FPS | 46 MB | 3,8 % |
-| Technicolor Light-Field | 5 | 2048×1088 | 20.000 | 33,79 dB | 0,072 | 1.135 FPS | 211 MB | 24,2 % |
-| VRU Basketball | 2 | 1920×1080 | 7.000 | 29,18 dB | 0,080 | 875 FPS | 88 MB | 7,6 % |
+| Neural 3D Video | 6 | 1352×1014 | 7.000 | 32,34 dB | 0,046 | 1.841 | 71 MB | 6,4 % |
+| MeetRoom | 3 | 1280×720 | 7.000 | 32,32 dB | 0,042 | 2.377 | 46 MB | 3,8 % |
+| Technicolor Light-Field | 5 | 2048×1088 | 20.000 | 33,79 dB | 0,072 | 1.135 | 211 MB | 24,2 % |
+| VRU Basketball | 2 | 1920×1080 | 7.000 | 29,18 dB | 0,080 | 875 | 88 MB | 7,6 % |
 
-Línea base Uniform 4DSH (48 filas por gaussiana):
+Baseline Uniform 4DSH (48 filas por gaussiana):
 
-| Conjunto | Escenas | Resolución | Iters | PSNR ↑ | LPIPS ↓ | Velocidad ↑ | Tamaño | Filas no-DC activas |
+| Benchmark | Escenas | Resolucion | Iteraciones | PSNR | LPIPS | FPS | Tamaño | Filas no-DC activas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Neural 3D Video | 6 | 1352×1014 | 7.000 | 31,48 dB | 0,049 | 395 FPS | 342 MB | 100 % |
-| MeetRoom | 3 | 1280×720 | 7.000 | 31,55 dB | 0,044 | 557 FPS | 252 MB | 100 % |
-| Technicolor Light-Field | 5 | 2048×1088 | 15.000 | 32,71 dB | 0,086 | 296 FPS | 399 MB | 100 % |
-| VRU Basketball | 2 | 1920×1080 | 10.000 | 28,96 dB | 0,062 | 186 FPS | 552 MB | 100 % |
+| Neural 3D Video | 6 | 1352×1014 | 7.000 | 31,48 dB | 0,049 | 395 | 342 MB | 100 % |
+| MeetRoom | 3 | 1280×720 | 7.000 | 31,55 dB | 0,044 | 557 | 252 MB | 100 % |
+| Technicolor Light-Field | 5 | 2048×1088 | 15.000 | 32,71 dB | 0,086 | 296 | 399 MB | 100 % |
+| VRU Basketball | 2 | 1920×1080 | 10.000 | 28,96 dB | 0,062 | 186 | 552 MB | 100 % |
 
 ## Requisitos de hardware
 
-- GPU: se requieren GPUs NVIDIA con CUDA por el rasterizador fusionado; los benchmarks están medidos en una única RTX 4090.
-- Memoria: no se publica la VRAM necesaria para inferencia; el tamaño en disco de los checkpoints CPS oscila entre 46 MB (MeetRoom) y 211 MB (Technicolor).
-- Tamaño del repositorio completo: 21,0 GB, por lo que conviene descargar por escena con `allow_patterns` de `huggingface_hub`.
-- Opciones de despliegue: renderizado mediante `render.py` del repositorio BinCVER/Flash4DGS con el rasterizador CUDA; streaming interactivo mediante el visor WebGL2; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica).
-- Latencia y throughput: 875 a 2.377 FPS según escena (Flash4DGS) frente a 186 a 557 FPS (Uniform 4DSH), en RTX 4090.
-- No se indica si cabe en GPUs de consumo distintas de la RTX 4090; la RTX 4090 se usó tanto para entrenamiento como para benchmarks.
+- Uso típico en una única NVIDIA RTX 4090 para entrenamiento e inferencia; los resultados publicados se obtuvieron en ese hardware.
+- Inferencia en tiempo real con las cifras de la model card (875-2.377 FPS) sobre RTX 4090; el tamaño de los checkpoints (46-552 MB) permite cargarlos en GPUs de consumo con VRAM suficiente.
+- Se requiere un rasterizador CUDA personalizado (`flash4dgs_rasterizer`), por lo que la inferencia depende de GPU NVIDIA.
+- El visor WebGL2 permite renderizado en navegador, sin datos concretos de rendimiento del visor en la information disponible.
+- Opciones de despliegue: scripts de Python `render.py` y `scripts/benchmark_fps.py`, `snapshot_download` de `huggingface_hub` y el Flash4DGS Studio WebGL2. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: los FPS publicados por la model card (ver tabla de benchmarks) son la única referencia disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PSNR (N3DV) | Velocidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Flash4DGS | no aplica (primitivas 4D + 4DSH) | no disponible | 32,34 dB | 1.841 FPS | gaussian-splatting-license | HF `laputazz/Flash4DGS` |
-| Uniform 4DSH | no aplica | no disponible | 31,48 dB | 395 FPS | gaussian-splatting-license (misma) | HF `laputazz/Flash4DGS` (carpeta `uniform/`) |
-| Otros métodos de 4D Gaussian Splatting | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flash4DGS (CPS + verificación de prefijos) | no disponible (representación gaussiana) | no aplica | N3DV: 32,34 dB, 1.841 FPS, 71 MB | gaussian-splatting-license | HF + GitHub + visor web |
+| Uniform 4DSH (baseline del propio repo) | no disponible | no aplica | N3DV: 31,48 dB, 395 FPS, 342 MB | gaussian-splatting-license | HF (carpeta `uniform/`) |
+| Otros 4D Gaussian Splatting (p. ej. variantes con MLP temporal) | no disponible | no aplica | no disponible en la informacion | no disponible | no disponible |
+
+La comparativa principal disponible es frente a Uniform 4DSH: Flash4DGS mejora PSNR entre 0,16 y 1,08 dB, reduce el almacenamiento entre 4,8× y 6,3× y multiplica por 4,7 los FPS en N3DV.
 
 ## Limitaciones y advertencias
 
-- Licencia específica `gaussian-splatting-license`: no es open source permisiva; es necesario revisar el fichero `LICENSE.md` antes de cualquier uso comercial.
-- El modelo es específico de renderizado de escenas dinámicas y no sirve para tareas de NLP, visión semántica ni generación de texto.
-- Los checkpoints están entrenados por escena: no hay generalización a nuevas escenas sin reentrenar.
-- Los datos de rendimiento están medidos exclusivamente en RTX 4090; el rendimiento en otros GPUs no está documentado.
-- En VRU Basketball, la línea base uniforme obtiene mejor LPIPS (0,062 frente a 0,080), por lo que Flash4DGS no domina en todas las métricas.
-- No se documenta el número de escenas de entrenamiento, composición del dataset ni balanceo de cámaras.
-- El repositorio ocupa 21,0 GB: descargar por escena individual para evitar transferencias innecesarias.
-- Repositorio con 0 descargas y 0 likes: no existe validación comunitaria hasta la fecha de la consulta.
+- Licencia "gaussian-splatting-license" (categoría "other"): revisar `LICENSE.md` antes de cualquier uso comercial; no es una licencia estándar de código abierto.
+- No es un modelo de lenguaje ni multimodal: no tiene contexto, idiomas ni generación de texto; no debe evaluarse con expectativas de ese tipo.
+- La inferencia rápida depende de un rasterizador CUDA propio y de GPU NVIDIA; no se documenta soporte en CPU ni en aceleradores alternativos.
+- En VRU Basketball el LPIPS de Flash4DGS (0,080) es peor que el del baseline uniforme (0,062), y la velocidad cae a 875 FPS; advertencia de que el compromiso calidad/velocidad puede depender de la escena.
+- Los checkpoints están limitados a las 16 escenas publicadas; no hay evidencia de generalización a escenas nuevas sin reentrenar.
+- Riesgo de artefactos de renderizado en vistas no observadas lejos de las cámaras de entrenamiento (comportamiento esperado en Gaussian Splatting); el autor no proporciona análisis de sesgos.
+- No se detallan requisitos de VRAM, ni tiempos de descarga, ni procedencia/licencia de los datasets de entrenamiento en la información disponible.
+- Dependencias de entorno (CUDA, versión de PyTorch, etc.) no documentadas completamente en la información disponible.
 
 ## Enlaces
 
@@ -102,6 +104,5 @@ Línea base Uniform 4DSH (48 filas por gaussiana):
 - Hugging Face Paper: https://huggingface.co/papers/2612.30011
 - Project Page: https://bincver.github.io/Flash4DGS/
 - 4D WebGL2 Studio: https://bincver.github.io/Flash4DGS/viewer/
-- GitHub Code: https://github.com/BinCVER/Flash4DGS
-- Vídeo teaser: https://huggingface.co/laputazz/Flash4DGS/resolve/main/assets/flash4dgs_daily_cover.mp4
-- Imagen teaser: https://huggingface.co/laputazz/Flash4DGS/resolve/main/assets/teaser.png
+- GitHub: https://github.com/BinCVER/Flash4DGS
+- Licencia: LICENSE.md en el repositorio de Hugging Face

@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/ufakzeka-2-GGUF",
   "created_at": "2026-12-24T12:38:42.000Z",
-  "updated_at": "2026-12-24T12:38:44.000Z",
+  "updated_at": "2026-12-27T23:13:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 285,
+  "downloads_30d": 449,
   "trending_score": 0,
   "parameters": 1507483456,
   "parameters_human": "1.51B",

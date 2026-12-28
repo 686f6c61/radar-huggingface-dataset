@@ -1,94 +1,111 @@
 # Xylolabs/Qwen3.6-35B-A3B-MLX-8bit
 
 ## Resumen
-Xylolabs/Qwen3.6-35B-A3B-MLX-8bit es una cuantización de 8 bits en formato MLX de Qwen/Qwen3.6-35B-A3B, el modelo de mezcla de expertos (MoE) de Alibaba Qwen con 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura del propio identificador. La conversión ha sido realizada por Xylolabs y está pensada específicamente para la librería `mlx-lm` y para el servidor `oMLX` en Apple Silicon, lo que permite ejecutar un MoE de este tamaño en memoria unificada de Macs sin recurrir a GPUs CUDA.
 
-El problema que resuelve es la falta de pesos MLX de alta fidelidad para el modelo base: ofrece pesos safetensors cuantizados a 8 bits con métricas de divergencia KL frente a BF16 documentadas (0,004650 en WikiText-2 y 97,48 % de acuerdo top-1), además de un drafter MTP de 905 MB para decodificación especulativa. Es relevante ahora porque, a fecha de diciembre de 2026, el ecosistema MLX permite servir MoEs grandes localmente con una pérdida de precisión muy contenida.
+Xylolabs/Qwen3.6-35B-A3B-MLX-8bit es una cuantizacion de 8 bits en formato MLX (Apple Silicon) de los pesos del modelo Qwen/Qwen3.6-35B-A3B, un modelo MoE de 35.000 millones de parametros totales con 3.000 millones de parametros activos por token. Lo publica Xylolabs, que se encarga de la conversion a MLX y de la cuantizacion; el modelo base es de Qwen.
 
-Aunque la etiqueta de pipeline del repositorio es `image-text-to-text`, la propia model card lo describe como pesos "text-only" del modelo base, por lo que las capacidades multimodales del Qwen3.6 original no están garantizadas en esta conversión. La licencia Apache 2.0 facilita el uso comercial.
+La ficha incluye el drafter de decodificacion especulativa MTP (multi-token prediction) en 8 bits (`model-mtp.safetensors`, 905 MB), compatible con `mlx-lm` (desde la version 0.32.2) y con `oMLX` (a partir de 0.8.6rc1). El modelo piensa por defecto y permite desactivar ese modo con la plantilla de chat.
+
+Es relevante porque el repo tiene 37,8 GB, la cuantizacion mas fiel de la familia publicada por Xylolabs, con una divergencia KL media frente a BF16 de 0,004650 en WikiText-2 y una concordancia top-1 del 97,48 %. Su licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, familia `qwen3_5_moe`, con cabecera MTP para decodificación especulativa |
-| Parametros totales | 35.000 millones (según el identificador Qwen3.6-35B-A3B; no verificado por el recuento de parámetros del repo) |
-| Parametros activos | 3.000 millones (según el identificador; no verificado) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | 8 bits (MLX); Xylolabs publica también variantes de 3, 4 y 6 bits del mismo modelo base |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (inoluye `model-mtp.safetensors`, 905 MB) |
+| Arquitectura | Qwen3.6 MoE (tag `qwen3_5_moe`), transformer con mezcla de expertos |
+| Parametros totales | ~35.000 millones (segun nombre del modelo; no verificado en el repo) |
+| Parametros activos | ~3.000 millones (segun nombre del modelo; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits (pesos MLX cuantizados); el repo contiene 8-bit y un drafter MTP 8-bit de 905 MB |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), mas `model-mtp.safetensors` |
+| Libreria | mlx (mlx-lm >= 0.32.2, oMLX >= 0.8.6rc1) |
+| Tamano del repo | 37,8 GB |
+| Tamano de la cuantizacion 8-bit | 37,73 GB |
+| Modelo base | Qwen/Qwen3.6-35B-A3B |
+| Alcance | solo texto |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer MoE de 35.000 millones de parámetros totales con 3.000 millones activos por token, según el identificador de Qwen. Xylolabs no ha reentrenado el modelo: ha convertido los pesos originales a formato MLX y los ha cuantizado a 8 bits. El repositorio incluye además 44 tensores `language_model.mtp.*` extraídos de la revisión `345d467b11` del modelo base, que forman un drafter MTP de 905 MB para decodificación especulativa en `oMLX >= 0.8.6rc1`.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF o DPO. La innovación técnica destacable en esta ficha es la propia cuantización: según la comparativa publicada por Xylolabs, la versión de 8 bits (37,73 GB) alcanza una KL media de 0,004650 frente a BF16 en WikiText-2 con un 97,48 % de acuerdo top-1, frente a 0,005390 y 97,17 % de la versión de 6 bits (29,70 GB) y 0,018223 y 94,534 % de la de 4 bits (21,63 GB).
+El modelo base Qwen3.6-35B-A3B es un transformer con mezcla de expertos (MoE) de ~35B parametros totales y ~3B activos, segun el nombre del repo. Xylolabs no entrena el modelo: convierte los pesos del original a formato MLX y los cuantiza a 8 bits, segun el `NOTICE` del repo. No hay informacion en la ficha sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, por lo que se indica "no disponible".
+
+Innovaciones destacables documentadas: la publicacion incluye un drafter de 8 bits para decodificacion especulativa con MTP (`model-mtp.safetensors`, 905 MB, 44 tensores `language_model.mtp.*` extraidos del commit `345d467b11`), activable con `mtp_enabled = true` en oMLX. El modelo también soporta modo de razonamiento ("thinking") activado por defecto, desactivable con `{"enable_thinking": false}` en la plantilla de chat.
 
 ## Capacidades
-- Generación de texto conversacional y razonamiento, con modo de pensamiento activado por defecto (las etiquetas think se pueden desactivar con `enable_thinking: false`).
-- Razonamiento en varios pasos y decodificación especulativa mediante el drafter MTP incluido.
-- Capacidades de código y matemáticas inherentes al modelo base Qwen3.6 (no cuantificadas en la model card).
-- Etiqueta de pipeline `image-text-to-text`: el modelo base admite entrada de imagen y texto, pero la card describe estos pesos como "text-only", por lo que la multimodalidad no está garantizada en la conversión.
-- Compatibilidad con plantillas de chat de `mlx-lm` 0.32.2 y servicio mediante `oMLX`.
-- No se mencionan tool calling, function calling ni capacidades de agente en la información proporcionada.
+
+- Generacion de texto en modo conversacional y de chat.
+- Modo de razonamiento ("thinking") activado por defecto; permite responder directamente desactivandolo.
+- Decodificacion especulativa opcional mediante drafter MTP en 8 bits (solo en oMLX >= 0.8.6rc1).
+- Compatibilidad con `mlx_lm.generate` y `mlx_lm.chat` de mlx-lm.
+- Capacidades multilingues: no detalladas en la ficha (idiomas "no disponibles").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas en la ficha; solo se describe su uso con agentes de codigo en el "Quickstart".
+- Vision y audio: no; la ficha indica "text-only".
 
 ## Casos de uso
-- Asistente local en macOS: con `mlx_lm.chat` o `oMLX` se puede servir un MoE de 35B en memoria unificada de Apple Silicon para conversaciones multi-turno con el modo de pensamiento activado cuando se requiera razonamiento profundo.
-- Generación de código asistida en el portátil: la cuantización de 8 bits conserva un 97,48 % de acuerdo top-1 con BF16 en WikiText-2, lo que la hace adecuada para autocompletado y revisión de código sin depender de la nube.
-- Decodificación especulativa en producción: al habilitar `mtp_enabled = true` en `oMLX >= 0.8.6rc1` se aprovecha el drafter MTP de 905 MB para aumentar el throughput en servidores MLX.
-- Prototipado de agentes de razonamiento: el modo de pensamiento por defecto permite encadenar pasos intermedios en tareas de análisis; desactivarlo acelera las respuestas directas para consultas simples.
-- Evaluación comparativa de cuantizaciones: el repositorio publica métricas KL y top-1 frente a BF16 en WikiText-2, chat y texto reservado, útiles para decidir entre las variantes de 3, 4, 6 y 8 bits según el presupuesto de memoria.
-- Despliegue privado en entornos sin GPU: `hf download` seguido de `omlx serve --model-dir ./models` permite servir el modelo en infraestructura Mac sin exponer datos a terceros.
-- Investigación sobre cuantización de MoE: la comparativa entre variantes de 3 a 8 bits sirve como referencia para estudiar la degradación de precisión en modelos de mezcla de expertos.
+
+- Inferencia local en Apple Silicon: el formato MLX esta pensado para ejecutarse nativamente en GPU de Apple (serie M), lo que permite al desarrollador correr un MoE de 35B sin cloud.
+- Asistentes de codigo en el escritorio: la ficha incluye un prompt de "Quickstart with agents" para que un agente de codigo instale y ejecute el modelo en mlx-lm, pensando en flujos de programacion asistida local.
+- Generacion de respuestas con y sin razonamiento: sirve para probar el modo thinking en tareas complejas y desactivarlo cuando se necesita baja latencia en respuestas directas.
+- Chat conversacional: con `mlx_lm.chat` y el modelo como chatbot local para desarrollo de prototipos de aplicaciones.
+- Aceleracion mediante MTP: en oMLX >= 0.8.6rc1, se habilita el drafter MTP para reducir el coste de decodificacion en tareas de generacion larga.
+- Comparativa de cuantizaciones: con las variantes 3, 4, 6 y 8 bits de la misma familia, permite elegir el punto de equilibrio entre tamano (de 17,4 GB a 37,7 GB) y fidelidad frente a BF16.
+- Investigacion sobre cuantizacion MLX: la tabla de KL y concordancia top-1 publicada permite reproducir y comparar estudios de cuantizacion de MoE en Apple Silicon.
 
 ## Benchmarks y rendimiento
-La model card publica métricas de fidelidad de la cuantización frente a BF16 (divergencia KL media, menor es mejor; acuerdo top-1), no benchmarks de tareas estándar:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Verificacion 7 preguntas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 37,73 GB | 0,004650 | 97,48 % | 0,005061 | 98,30 % | 0,006632 | 97,31 % | 6/7 (BF16: 7/7) |
-| Xylolabs MLX 6-bit | 29,70 GB | 0,005390 | 97,17 % | 0,005816 | 98,02 % | 0,008581 | 96,85 % | 6/7 |
-| Xylolabs MLX 4-bit | 21,63 GB | 0,018223 | 94,53 % | 0,019602 | 96,07 % | 0,033360 | 94,16 % | 6/7 |
-| Xylolabs MLX 3-bit | 17,44 GB | 0,049861 | 90,91 % | 0,049752 | 93,47 % | 0,094646 | 90,19 % | 7/7 |
+No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K ni el resto de benchmarks tipicos en la informacion disponible. La ficha solo publica metricas de fidelidad de la cuantizacion respecto a BF16:
 
-No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit | 37,73 GB | 0,004650 | 97,48% | 0,005061 | 98,30% | 0,006632 | 97,31% |
+| Xylolabs MLX 6-bit | 29,70 GB | 0,005390 | 97,17% | 0,005816 | 98,02% | 0,008581 | 96,85% |
+| Xylolabs MLX 4-bit | 21,63 GB | 0,018223 | 94,534% | 0,019602 | 96,069% | 0,033360 | 94,157% |
+| Xylolabs MLX 3-bit (<4,5 bits por peso) | 17,44 GB | 0,049861 | 90,91% | 0,049752 | 93,47% | 0,094646 | 90,19% |
+
+Los datos completos estan en `BENCHMARKS.md` del repo.
 
 ## Requisitos de hardware
-- El repositorio ocupa 37,8 GB; la tabla publicada indica 37,73 GB para los pesos de 8 bits y 905 MB adicionales para el drafter MTP.
-- Entorno objetivo: Apple Silicon con memoria unificada; no se proporcionan cifras de VRAM para GPU dedicadas.
-- Con 8 bits, el modelo exige del orden de los 38 GB de memoria unificada más overhead, por lo que encaja en configuraciones de Mac con 64 GB o más; en equipos de 48 GB conviene valorar la variante de 6 bits (29,70 GB) o inferior.
-- No se ha indicado compatibilidad con GPU NVIDIA ni con formatos GGUF; el despliegue está orientado a `mlx-lm` 0.32.2 y `oMLX >= 0.8.6rc1`.
-- No se han publicado cifras de latencia o throughput.
-- Opciones de despliegue: `mlx_lm.generate`, `mlx_lm.chat`, `hf download` + `omlx serve --model-dir ./models` con `mtp_enabled = true`.
+
+- VRAM/memoria unificada estimada para inferencia: no disponible de forma verificada. El repo pesa 37,8 GB (la cuantizacion 8-bit ocupa 37,73 GB mas 0,9 GB de drafter MTP), por lo que el modelo en memoria unificada requiere al menos esa franja como referencia de tamaño de pesos.
+- GPU recomendadas: no disponible en la ficha; el formato es MLX, orientado a Apple Silicon. No se detallan modelos concretos.
+- Cabe en GPU de consumidor: el formato MLX no esta pensado para GPU NVIDIA de gama consumidora; no hay datos para afirmarlo. No se indica compatibilidad con GPUs consumer NVIDIA/AMD.
+- Opciones de despliegue: `mlx-lm` (>= 0.32.2) mediante `mlx_lm.generate` y `mlx_lm.chat`; `oMLX` (>= 0.8.6rc1) con `omlx serve` y soporte opcional de MTP.
+- Latencia y throughput: no disponibles. El uso de MTP speculative decoding se presenta como mejora de decodificacion, pero no se publican numeros de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs MLX 8-bit (este) | 35B totales / 3B activos | No disponible | KL 0,004650 en WikiText-2, 97,48 % top-1 | Apache 2.0 | MLX (mlx-lm, oMLX) |
-| Xylolabs MLX 6-bit | 35B / 3B | No disponible | KL 0,005390, 97,17 % top-1 | Apache 2.0 | MLX, 29,70 GB |
-| Xylolabs MLX 4-bit | 35B / 3B | No disponible | KL 0,018223, 94,53 % top-1 | Apache 2.0 | MLX, 21,63 GB |
-| Qwen/Qwen3.6-35B-A3B (base BF16) | 35B / 3B | No disponible | Referencia BF16 (7/7 en la verificacion de 7 preguntas) | Apache 2.0 | Hugging Face |
+| Modelo | Tamano | Contexto | Bres/rendimiento | Licencia | Formato |
+|---|---:|---|---|---|---|
+| Xylolabs Qwen3.6-35B-A3B-MLX-8bit | 37,73 GB | no disponible | KL 0,004650 WikiText-2, top-1 97,48% | apache-2.0 | MLX safetensors |
+| Xylolabs Qwen3.6-35B-A3B-MLX-6bit | 29,70 GB | no disponible | KL 0,005390, top-1 97,17% | apache-2.0 | MLX safetensors |
+| Xylolabs Qwen3.6-35B-A3B-MLX-4bit | 21,63 GB | no disponible | KL 0,018223, top-1 94,534% | apache-2.0 | MLX safetensors |
+| Qwen/Qwen3.6-35B-A3B (base BF16) | ~35B parametros (~70 GB en BF16) | no disponible | no disponible | no disponible | safetensors |
 
-No se dispone de datos de otros modelos de la misma categoría (mismo tamaño y tarea) en la información proporcionada.
+No se comparan otros modelos de la misma categoria (por ejemplo, otros MoE de ~35B activos ~3B) porque la informacion proporcionada no los incluye.
 
 ## Limitaciones y advertencias
-- El identificador y las etiquetas apuntan a 35B totales y 3B activos, pero el recuento de parámetros no está verificado; no debe inferirse la VRAM ni el tamaño exacto de pesos a partir de él.
-- La etiqueta `pipeline_tag` es `image-text-to-text`, pero la card describe los pesos como "text-only": la entrada de imagen no está garantizada en esta conversión.
-- La verificación de 7 preguntas da 6/7 aciertos frente a 7/7 de BF16, lo que indica una pequeña pérdida de calidad frente al modelo original.
-- Riesgo de alucinación no documentado en la información disponible.
-- No se detallan sesgos conocidos, idiomas soportados ni longitud de contexto.
-- Dependencia de librerías concretas: `mlx-lm==0.32.2` y `oMLX >= 0.8.6rc1` para el drafter MTP; no se ofrece formato GGUF para otros runtimes.
-- Licencia Apache 2.0: permite uso comercial, pero debe respetarse la licencia y el NOTICE del repositorio al redistribuir los pesos cuantizados.
+
+- Sesgos conocidos: no disponibles en la ficha. El modelo base Qwen puede arrastrar sesgos no documentados, pero no se aporta informacion.
+- Riesgo de alucinacion: no se documenta permisividad ni mitigaciones; el modo thinking activado por defecto puede incrementar el consumo de tokens antes de responder.
+- Solo texto: la ficha indica explicitamente "text-only", sin vision ni audio.
+- Limitacion de contexto: la longitud de contexto no esta especificada en la informacion disponible, por lo que no puede asumirse un valor concreto.
+- Idiomas: no disponibles; no se garantiza cobertura mas alla de lo que indique el modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y mantenimiento del aviso; revisar `NOTICE` y `LICENSE` en el repo.
+- El formato MLX exige Apple Silicon y librerias compatibles (mlx-lm >= 0.32.2, oMLX >= 0.8.6rc1 para MTP); no es intercambiable con vLLM, llama.cpp, Ollama o TGI sin conversion adicional.
+- La cuantizacion 8-bit introduce divergencia frente a BF16 (medida en las tablas KL), aunque pequeña; para tareas sensibles a precision conviene contrastar con BF16.
+- El recuento de parametros del nombre (35B totales, 3B activos) no esta verificado en el repo, segun la propia advertencia de Hugging Face sobre el alcance del recuento.
+- El drafter MTP solo se ha probado con oMLX >= 0.8.6rc1; su uso con mlx-lm u otros runtimes puede no estar soportado.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-8bit
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Variante 6 bits: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-6bit
-- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-4bit
-- Variante 3 bits: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-3bit
-- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3.6-35b-a3b-mlx-8bit/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-8bit/blob/main/BENCHMARKS.md
+- Variante 4-bit: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-4bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-6bit
+- Variante 3-bit: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-MLX-3bit
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3.6-35b-a3b-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: `/BENCHMARKS.md` en el repo del modelo

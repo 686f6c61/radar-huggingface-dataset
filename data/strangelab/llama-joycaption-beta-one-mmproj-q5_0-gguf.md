@@ -2,105 +2,117 @@
 
 ## Resumen
 
-Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF es una cuantizacion en formato GGUF del proyecto JoyCaption Beta One, un modelo de generacion de descripciones de imagenes (image captioning) desarrollado por el usuario strangelab a partir del modelo base fancyfeast/llama-joycaption-beta-one-hf-llava. El paquete incluye el proyector multimodal (mmproj) cuantizado a Q5_0, necesario para que motores como llama.cpp o koboldcpp puedan procesar imagenes junto al modelo de lenguaje.
+Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF es una cuantizacion en formato GGUF del proyector multimodal (mmproj) y de los pesos del modelo JoyCaption Beta One, un modelo de generacion de descripciones de imagenes (image captioning) publicado por el usuario strangelab. El modelo original, `fancyfeast/llama-joycaption-beta-one-hf-llava`, es un VLM de tipo LLaVA construido sobre una base Llama 3.1 y un codificador visual SigLIP, disenado para producir descripciones detalladas y con vocabulario rico en lugar de etiquetas cortas.
 
-El modelo resuelve la tarea de image-to-text: dada una imagen, genera una descripcion textual en ingles. La relevancia de esta publicacion radica en que permite ejecutar JoyCaption en hardware de consumo mediante cuantizacion GGUF, algo que el modelo original en precision completa no facilita. El repositorio ocupa aproximadamente 0,5 GB y esta orientado a despliegues locales con llama.cpp y koboldcpp.
+La relevancia de esta publicacion radica en que ofrece una variante lista para ejecutar en `llama.cpp` y `koboldcpp` mediante el formato GGUF, con el proyector visual cuantizado a Q5_0 y un combinado de pesos de aproximadamente 5,4 GB. El autor incluye metricas propias de comparacion frente a variantes Q8_0 y F16 sobre un subconjunto de COCO val2017, lo que permite evaluar el coste de la cuantizacion en terminos de calidad y latencia.
 
-La arquitectura subyacente es la del modelo base LLaVA de fancyfeast, con un proyector multimodal SigLIP. La informacion disponible no detalla el numero de parametros totales ni la longitud de contexto del modelo base.
+Segun la model card, el modelo esta orientado exclusivamente al ingles, se distribuye bajo licencia `llama3.1` y su pipeline es `image-text-to-text`. El repositorio ocupa 0,5 GB y registra 967 descargas y 0 likes en el momento de la ultima actualizacion (27 de diciembre de 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA (proyector SigLIP + modelo de lenguaje Llama), segun el modelo base |
+| Arquitectura | VLM tipo LLaVA (codificador visual SigLIP + LLM base Llama 3.1) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_0 (proyector mmproj); el repositorio referencia comparativas con Q4_K, Q8_0 y F16 |
+| Tipos de cuantizacion | Q5_0 (proyector mmproj y pesos); la model card compara Q5_0, Q8_0 y F16 |
 | Idiomas soportados | ingles (en) |
 | Licencia | llama3.1 |
-| Formato de pesos | GGUF (compatible con llama.cpp y koboldcpp) |
+| Formato de pesos | GGUF (llama.cpp / koboldcpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del base fancyfeast/llama-joycaption-beta-one-hf-llava, que emplea una arquitectura LLaVA: un codificador visual SigLIP conectado mediante un proyector multimodal a un modelo de lenguaje basado en Llama. El paquete GGUF incluye el proyector mmproj cuantizado a Q5_0, con un tamano de 477.781.568 bytes segun los datos declarados por el autor, y un par combinado de 5.398.517.504 bytes.
+El modelo base `fancyfeast/llama-joycaption-beta-one-hf-llava` sigue la arquitectura LLaVA: un codificador visual SigLIP que proyecta embeddings de imagen a traves de un proyector multimodal hacia un LLM basado en Llama 3.1, que genera las descripciones. Esta publicacion cuantiza tanto el proyector (mmproj) como los pesos del modelo en formato GGUF, con el objetivo de reducir los requisitos de memoria para poder ejecutarlo en hardware de consumo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card no documenta innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor incluye metricas comparativas entre distintas cuantizaciones (Q5_0 mix, Q8_0 y F16) sobre subconjuntos de COCO val2017, lo que sugiere un proceso de validacion de la cuantizacion frente a la precision completa.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. La model card incluye un modelo-index con metricas de evaluacion propias generadas sobre un subconjunto de COCO val2017, que se recogen en la seccion de benchmarks.
 
 ## Capacidades
 
-- Generacion de descripciones de imagenes (image captioning) en ingles.
-- Procesamiento image-to-text: recibe una imagen y produce texto descriptivo.
-- Compatible con llama.cpp y koboldcpp mediante el formato GGUF y el proyector mmproj.
-- Soporte de inferencia local en hardware de consumo gracias a la cuantizacion Q5_0.
-- Capacidades de tool calling, agentes, razonamiento multi-paso, vision avanzada o audio: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- Generacion de descripciones de imagenes (image captioning) en ingles con vocabulario descriptivo.
+- Conversacion de imagen a texto (image-text-to-text) compatible con el pipeline de Hugging Face.
+- Ejecucion local mediante llama.cpp y koboldcpp en formato GGUF.
+- Soporte de proyector multimodal separado (mmproj) para cuantizacion independiente.
+- Capacidades multilingues: no disponibles; unicamente ingles.
+- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
+- Modos especiales (thinking, vision adicional, audio): no disponible.
 
 ## Casos de uso
 
-- Etiquetado automatico de imagenes en catalogos: el modelo puede generar descripciones textuales de productos o fotos para poblar bases de datos y facilitar busquedas por texto, ejecutandose en local con llama.cpp.
-- Accesibilidad: generacion de texto alternativo (alt text) para imagenes en sitios web o aplicaciones, permitiendo procesar lotes de imagenes sin depender de servicios en la nube.
-- Organizacion de archivos fotograficos: descripcion automatica de imagenes para indexar y clasificar bibliotecas personales o corporativas por contenido.
-- Moderacion de contenido visual: generacion de descripciones que alimenten sistemas de revision para detectar contenido inapropiado en flujos de subida de imagenes.
-- Generacion de datasets de entrenamiento: produccion de pares imagen-texto para entrenar o ajustar otros modelos multimodales, aprovechando la ejecucion local y el bajo coste por inferencia.
-- Integracion en pipelines de documentacion tecnica: descripcion automatica de capturas de pantalla o diagramas en repositorios y wikis, con el modelo corriendo en el mismo entorno que el pipeline CI/CD.
-- Prototipado de aplicaciones de vision por computador: uso como componente de captioning en demos y pruebas de concepto que requieran inferencia offline sin GPU de gama alta.
+- **Generacion automatica de alt-text para accesibilidad:** el modelo puede describir imagenes de forma detallada para alimentar atributos `alt` en sitios web, ejecutandose localmente en GGUF sin depender de APIs externas.
+- **Etiquetado y enriquecimiento de datasets de imagenes:** util como paso previo en pipelines de vision por computador para generar descripciones de un corpus antes de filtrar o indexar, con la ventaja de una licencia abierta y ejecucion local.
+- **Indexado semantico de bibliotecas de imagenes:** combinado con un buscador de texto, las descripciones generadas permiten recuperar imagenes por consulta textual en archivos fotograficos o catalogos de producto.
+- **Asistencia en revision de contenido visual:** descripciones generadas para moderadores o personas con discapacidad visual que necesitan un resumen textual de la imagen, dado su enfoque en descripciones ricas.
+- **Prototipado rapido de aplicaciones de image-to-text:** gracias al formato GGUF y a la compatibilidad con koboldcpp, permite validar ideas sin infraestructura de GPU de datacenter.
+- **Evaluacion de cuantizacion en entornos educativos:** las metricas incluidas en la model card (comparativa Q5_0 frente a Q8_0 y F16) permiten estudiar el impacto de la cuantizacion en calidad y latencia sobre un caso real.
 
 ## Benchmarks y rendimiento
 
-Los datos declarados por el autor comparan tres variantes de cuantizacion (Q5_0 mix, Q8_0 y F16) sobre dos subconjuntos de COCO val2017: 30 fotos (split val2017_fresh) y 48 fotos (split val2017_confirm). Las metricas no estan verificadas.
+Los siguientes datos proceden del `model-index` declarado por el autor. No tienen verificacion por parte de la plataforma (`verified: false`) y corresponden a una comparativa entre variantes de cuantizacion del propio modelo (no frente a otros modelos externos).
 
-| Metrica | Q5_0 mix | Q8_0 | F16 |
+### Subconjunto COCO val2017 (30 imagenes, split `val2017_fresh`)
+
+| Metrica | Q5_0 (este modelo) | Q8_0 (Filvyb) | F16 (Concedo) |
 |---|---|---|---|
 | Bytes del proyector | 477.781.568 | 592.822.880 | 877.771.808 |
-| Bytes del par combinado | 5.398.517.504 | 5.513.558.816 | 5.798.507.744 |
-| Fotos con termino principal (30 fotos) | 30 | 30 | 28 |
-| Fotos con termino no anotado (30 fotos) | 0 | 0 | 0 |
-| Respuestas en limite de tokens (30 fotos) | 0 | 0 | 0 |
-| Subtitulos identicos a F16 (30 fotos) | 0 | 0 | 30 |
-| Terminos mayoritarios acertados de 31 (30 fotos) | 31 | 31 | 29 |
-| Mediana de segundos por peticion (30 fotos) | 6,446 | 6,377 | 6,363 |
-| ROUGE-L (30 fotos) | 0,2631338 | 0,2688161 | 0,2723314 |
-| CIDEr (30 fotos) | 0,0000486 | 0,0001221 | 0,000086 |
-| Fotos con termino principal (48 fotos) | 45 | 45 | 43 |
-| Fotos con termino no anotado (48 fotos) | 1 | 0 | 1 |
-| Respuestas en limite de tokens (48 fotos) | 0 | 0 | 0 |
-| Subtitulos identicos a F16 (48 fotos) | 0 | 0 | 48 |
-| Terminos mayoritarios acertados de 47 (48 fotos) | 47 | 46 | 44 |
-| Mediana de segundos por peticion (48 fotos) | 6,427 | 6,446 | 6,363 |
-| ROUGE-L (48 fotos) | 0,2891208 | 0,2911531 | no disponible |
-| CIDEr (48 fotos) | 0,0010714 | 0,0010562 | no disponible |
+| Bytes combinados | 5.398.517.504 | 5.513.558.816 | 5.798.507.744 |
+| Fotos que coinciden con el termino principal | 30 | 30 | 28 |
+| Fotos con termino no anotado | 0 | 0 | 0 |
+| Respuestas al limite de tokens | 0 | 0 | 0 |
+| Captions identicos a F16 | 0 | 0 | 30 |
+| Coincidencias mayoritarias (de 31) | 31 | 31 | 29 |
+| Mediana segundos por peticion | 6,446 | 6,377 | 6,363 |
+| ROUGE-L | 0,2631338 | 0,2688161 | 0,2723314 |
+| CIDEr | 0,0000486 | 0,0001221 | 0,000086 |
+
+### Subconjunto COCO val2017 (48 imagenes, split `val2017_confirm`)
+
+| Metrica | Q5_0 (este modelo) | Q8_0 (Filvyb) | F16 (Concedo) |
+|---|---|---|---|
+| Bytes del proyector | 477.781.568 | 592.822.880 | 877.771.808 |
+| Bytes combinados | 5.398.517.504 | 5.513.558.816 | 5.798.507.744 |
+| Fotos que coinciden con el termino principal | 45 | 45 | 43 |
+| Fotos con termino no anotado | 1 | 0 | 1 |
+| Respuestas al limite de tokens | 0 | 0 | 0 |
+| Captions identicos a F16 | 0 | 0 | 48 |
+| Coincidencias mayoritarias (de 47) | 47 | 46 | 44 |
+| Mediana segundos por peticion | 6,427 | 6,446 | 6,363 |
+| ROUGE-L | 0,2891208 | 0,2911531 | 0,2723314 (fila parcial en la fuente) |
+| CIDEr | 0,0010714 | 0,0010562 | no disponible para esta fila |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el par combinado Q5_0 ocupa 5.398.517.504 bytes (aproximadamente 5,4 GB), por lo que se requiere algo mas de 5,4 GB de memoria para cargar los pesos, mas el overhead del runtime.
-- El proyector mmproj Q5_0 ocupa 477.781.568 bytes (aproximadamente 478 MB).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del par combinado, cabe en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070), aunque el autor no especifica modelos concretos.
-- Opciones de despliegue: llama.cpp y koboldcpp segun los tags del repositorio. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: la mediana declarada es de 6,446 segundos por peticion en el conjunto de 30 fotos y 6,427 segundos en el de 48 fotos para la variante Q5_0 mix. No se especifica el hardware empleado en esas mediciones.
+- **Tamanos declarados:** proyector Q5_0 de 477.781.568 bytes (~0,48 GB) y combinado Q5_0 de 5.398.517.504 bytes (~5,4 GB). Para Q8_0 el combinado es ~5,5 GB y para F16 ~5,8 GB.
+- **VRAM estimada para inferencia:** no disponible de forma explicita; segun el tamano combinado (~5,4 GB) cabria en GPUs con 8 GB o mas de VRAM, aunque la model card no lo confirma.
+- **GPU recomendadas:** no disponible en la informacion proporcionada.
+- **Compatibilidad con GPU de consumo:** el tamano del repo (0,5 GB) corresponde solo al proyector; el combinado declarado (~5,4 GB) es compatible con GPUs de consumo de 8 GB o superiores, pero el dato no esta confirmado por el autor.
+- **Opciones de despliegue:** llama.cpp y koboldcpp (segun los tags de la model card).
+- **Latencia y throughput:** mediana de 6,446 s por peticion en Q5_0 frente a 6,377 s en Q8_0 y 6,363 s en F16 sobre el conjunto de 30 imagenes. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Variante | Bytes combinados | Licencia | Idiomas | Contexto |
 |---|---|---|---|---|---|
-| Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF | no disponible | no disponible | ROUGE-L 0,263-0,289; CIDEr 0,0000486-0,0010714 (datos del autor, no verificados) | llama3.1 | GGUF en Hugging Face |
-| fancyfeast/llama-joycaption-beta-one-hf-llava (modelo base) | no disponible | no disponible | no disponible en la informacion proporcionada | llama3.1 | Hugging Face |
-| Variante Q8_0 del mismo autor (Filvyb) | no disponible | no disponible | ROUGE-L 0,269-0,291; CIDEr 0,0001221-0,0010562 | llama3.1 | GGUF en el mismo repositorio |
-| Variante F16 del mismo autor (Concedo) | no disponible | no disponible | ROUGE-L 0,272; CIDEr 0,000086 | llama3.1 | GGUF en el mismo repositorio |
+| Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF (este) | Q5_0 | 5.398.517.504 | llama3.1 | en | no disponible |
+| Llama-JoyCaption-Beta-One mmproj Q8_0 (Filvyb) | Q8_0 | 5.513.558.816 | llama3.1 (base) | en | no disponible |
+| Llama-JoyCaption-Beta-One F16 (Concedo) | F16 | 5.798.507.744 | llama3.1 (base) | en | no disponible |
 
-No se dispone de datos de otros modelos de captioning comparables en la informacion proporcionada.
+Las tres variantes comparadas derivan del mismo modelo base `fancyfeast/llama-joycaption-beta-one-hf-llava`, por lo que la comparativa se centra en el compromiso tamano/calidad/latencia segun la cuantizacion. No se dispone de comparativas frente a otros modelos de captioning externos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la model card; los benchmarks declarados muestran 0 subtitulos identicos a F16 en las variantes cuantizadas, lo que indica divergencia textual respecto a la precision completa.
-- Limitaciones de contexto o idioma: el modelo solo soporta ingles; la longitud de contexto no esta documentada.
-- Restricciones de licencia: licencia llama3.1, que impone condiciones de uso comercial y redistribucion; es necesario revisar los terminos de la Llama 3.1 Community License antes de usarlo en produccion.
-- Caveats para produccion: las metricas declaradas por el autor no estan verificadas (verified: false en todos los resultados); el rendimiento se ha medido sobre subconjuntos muy pequenos (30 y 48 fotos), por lo que la generalizacion a otros dominios no esta garantizada.
-- El modelo es una cuantizacion Q5_0, con la perdida de precision asociada frente a F16; los datos del autor muestran un CIDEr inferior al de F16 en el conjunto de 30 fotos.
-- El repositorio tiene 741 descargas y 0 likes, lo que indica una adopcion limitada y poca validacion por parte de la comunidad.
+- **Idioma:** el modelo solo admite ingles; las descripciones en otros idiomas no estan soportadas segun la model card.
+- **Metricas no verificadas:** todas las metricas del `model-index` tienen `verified: false` y proceden de un subconjunto reducido de COCO (30 y 48 imagenes), por lo que la generalizacion es limitada.
+- **Divergencia frente a F16:** las respuestas de Q5_0 no coinciden exactamente con F16 en ningun caso (0 captions identicos), por lo que no es una sustitucion bit a bit del modelo original.
+- **Riesgo de alucinacion:** no hay datos proporcionados sobre tasas de alucinacion; se recomienda validacion en produccion, especialmente en tareas sensibles.
+- **Licencia:** se distribuye bajo `llama3.1`, por lo que las condiciones de uso comercial vienen determinadas por la licencia de Llama 3.1, no por una licencia permisiva generica.
+- **Hardware:** los requisitos de VRAM no estan documentados de forma oficial en la ficha; la estimacion basada en el tamano combinado debe validarse en el entorno objetivo.
+- **Contexto:** la longitud de contexto no esta disponible en la informacion proporcionada, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/strangelab/Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF
 - Modelo base: https://huggingface.co/fancyfeast/llama-joycaption-beta-one-hf-llava
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

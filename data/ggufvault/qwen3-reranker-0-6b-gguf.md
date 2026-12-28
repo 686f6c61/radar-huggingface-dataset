@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Qwen3-Reranker-0.6B-GGUF es la version cuantizada en formato GGUF del modelo Qwen3-Reranker-0.6B, un reranker de 596 millones de parametros desarrollado por el equipo Qwen (Alibaba) y distribuido en quantizaciones estaticas K-quant por ggufvault. Su proposito principal es puntuar y reordenar pares consulta-documento, una pieza critica en pipelines RAG (Retrieval-Augmented Generation): tras recuperar candidatos con un buscador vectorial o BM25, el reranker recalcula su relevancia real para mejorar la precision del contexto que se inyecta al LLM.
+Qwen3-Reranker-0.6B-GGUF es la version cuantizada en formato GGUF del modelo Qwen3-Reranker-0.6B de Alibaba Qwen, publicada por el usuario ggufvault. El modelo original es un reranker disenado para reordenar pasajes o documentos en pipelines de recuperacion (RAG), y esta variante adapta sus pesos a la infraestructura de llama.cpp para permitir su ejecucion local en CPU o GPU con distintos niveles de precision (F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M).
 
-El modelo base emplea la arquitectura Qwen3ForCausalLM con una ventana de contexto de 40.960 tokens, lo que permite evaluar pares de longitud considerable. Al estar en GGUF, puede ejecutarse localmente en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, ademas de ser compatible con transformers. La licencia Apache 2.0 facilita su integracion en productos comerciales sin restricciones adicionales.
+Con 596 millones de parametros y una ventana de contexto de 40.960 tokens, el modelo se presenta como una alternativa ligera para tareas de ranking de texto y calculo de similitud por embeddings, apta para despliegue en entornos con recursos limitados. Su licencia Apache 2.0 facilita el uso comercial y la integracion en aplicaciones de produccion.
 
-Su relevancia ahora es alta: la reordenacion de documentos se ha convertido en un componente estandar en arquitecturas RAG de produccion, y disponer de un reranker de 596M en cuantizaciones de 4 a 16 bits permite desplegarlo en GPUs de consumo, CPUs modernas o incluso entornos sin GPU dedicada, con un coste muy bajo frente a rerankers basados en API.
+La relevancia de esta publicacion radica en que, al estar en formato GGUF, el modelo puede utilizarse con herramientas como llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que reduce la barrera de entrada para equipos que necesitan mejorar la precision de sus sistemas de busqueda o generacion aumentada por recuperacion sin depender de API externas.
 
 ## Especificaciones tecnicas
 
@@ -14,81 +14,74 @@ Su relevancia ahora es alta: la reordenacion de documentos se ha convertido en u
 |---|---|
 | Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
 | Parametros totales | 595.778.560 (~596M) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 40.960 tokens |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | no disponible (los metadatos del repo no especifican idiomas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien disponible el modelo base en formato transformers safetensors) |
+| Formato de pesos | GGUF (con cuantizacion estatica K-quants) |
 
 ## Arquitectura y entrenamiento
 
-El modelo esta construido sobre Qwen3ForCausalLM, un transformer decoder-only derivado de Qwen/Qwen3-0.6B-Base, y adaptado para la tarea de ranking (reranking) de pares consulta-documento. La familia Qwen3 emplea attention con rotary embeddings (RoPE) y normalizacion RMSNorm, y en este tamaño de 596M no recurre a mixture-of-experts. La ventana de contexto oficial es de 40.960 tokens.
+El modelo base Qwen/Qwen3-Reranker-0.6B deriva de Qwen/Qwen3-0.6B-Base y emplea la arquitectura Qwen3ForCausalLM, un transformer decoder-only con 596 millones de parametros. Esta version GGUF no modifica la arquitectura, sino que aplica cuantizacion directa a distintos niveles de precision (F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M) mediante llama.cpp, calibrada para tareas de similitud coseno en RAG. El tokenizador y la plantilla de chat (ChatML con soporte para etiquetas think) se conservan del modelo original.
 
-La model card del repositorio GGUF no detalla los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO). La cuantizacion ha sido realizada por ggufvault con llama.cpp mediante cuantizaciones estaticas K-quant (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M), "ajustadas para similitud coseno en RAG" segun la tarjeta. El chat template ChatML se ha copiado del modelo original con soporte para thinking y tool calling.
+No se dispone de informacion detallada sobre el proceso de entrenamiento del modelo base en la informacion proporcionada: no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. Los parametros de generacion por defecto del modelo original son temperature=0.6, top_p=0.95 y top_k=20.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento para pipelines RAG, con puntuacion de relevancia.
-- Extraccion de caracteristicas/embeddings (pipeline tag: feature-extraction).
-- Generacion de texto con arquitectura causal (text-generation), aunque su uso recomendado es como reranker.
-- Soporte de tool calling / function calling segun el chat template ChatML incluido.
-- Soporte de plantilla con etiquetas think (modo razonamiento heredado de Qwen3).
-- Compatibilidad con sentence-transformers y transformers (library_name: transformers).
-- Multilingue: no confirmado en los metadatos; la tarjeta no lista idiomas.
-- Compatible con endpoints HTTP mediante la etiqueta endpoints_compatible.
+- Reranking de documentos y pasajes para pipelines de recuperacion y RAG.
+- Generacion de embeddings y calculo de similitud coseno entre consultas y textos.
+- Extraccion de caracteristicas (pipeline feature-extraction).
+- Generacion de texto y ranking de texto.
+- Soporte de tool calling / function calling mediante plantilla ChatML con etiquetas tools y tool_call.
+- Soporte de conversaciones multi-turno y modo de razonamiento (etiquetas think en la plantilla de chat).
+- Compatibilidad con sentence-transformers y con el ecosistema llama.cpp (Ollama, LM Studio, Jan, Open WebUI).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reordenacion en pipelines RAG de produccion: tras recuperar N candidatos de un indice vectorial, el modelo reordena con un coste de 596M por par, mejorando la precision de los documentos que llegan al LLM generador.
-- Motores de busqueda interna con baja latencia: al ejecutarse en GGUF Q4_K_M, puede desplegarse en CPU o en GPU de consumo para reordenar resultados en tiempo casi real sin llamadas a API externas.
-- Chatbots de atencion al cliente con base de conocimiento: reranking de fragmentos recuperados de manuales y FAQs antes de la respuesta, con ventana de 40K para pares largos.
-- Sistemas de recomendacion de contenidos: puntuar y ordenar articulos, papers o productos frente a una consulta de usuario en aplicaciones editoriales o academicas.
-- Evaluacion automatica de relevancia en datasets: uso en conduccion de experimentos donde se necesita puntuar cientos o miles de pares consulta-documento de forma local y reproducible.
-- Asistentes de codigo y documentacion tecnica: reordenar fragmentos de repositorios o manuales antes de responder a una pregunta tecnica, integrarlo en plugins de IDE que ejecuten llama.cpp embebido.
-- Despliegue en entornos air-gapped: al no requerir conexion a servicios externos, permite construir pipelines de busqueda semantica en redes corporativas o entornos regulados.
+- Reranking en sistemas RAG: el modelo reordena los pasajes recuperados por un retriever inicial para mejorar la precision de la respuesta final, aprovechando su ventana de 40.960 tokens para evaluar consultas y documentos largos.
+- Busqueda semantica en bases documentales: integrar el modelo como etapa de reordenacion tras una busqueda vectorial, empleando sus embeddings y similitud coseno para priorizar los resultados mas relevantes.
+- Atencion al cliente automatizada: usar el modelo para seleccionar los fragmentos de documentacion mas pertinentes antes de generar una respuesta, reduciendo alucinaciones en entornos de soporte.
+- Clasificacion y priorizacion de contenido: aplicar el reranker para ordenar tickets, articulos o correos segun su relevancia respecto a una consulta, con despliegue local en CPU o GPU de gama media.
+- Asistentes de codigo con recuperacion de contexto: reordenar fragmentos de codigo o documentacion tecnica recuperados para alimentar un modelo generador en un pipeline de autocompletado o revision.
+- Despliegue en entornos con recursos limitados: ejecutar el modelo cuantizado (Q4_K_M o Q5_K_M) en portatiles o servidores sin GPU dedicada mediante llama.cpp u Ollama para tareas de ranking en tiempo real.
+- Evaluacion de calidad de respuestas: puntuar la relevancia de respuestas candidatas frente a una consulta en sistemas de evaluacion automatica o A/B testing.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del repositorio no aporta metricas de MMLU, MTEB, BEIR ni otras evaluaciones del reranker, y no se dispone de comparativas cuantitativas con otras variantes de cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead): ~1,2 GB en F16, ~0,6 GB en Q8_0, ~0,5 GB en Q6_K, ~0,4 GB en Q5_K_M, ~0,35 GB en Q4_K_M. La VRAM real necesitara margen adicional para el contexto (hasta 40K tokens) y las estructuras de llama.cpp.
-- GPU recomendadas: cualquier GPU con >=2 GB de VRAM para cuantizaciones bajas; RTX 3060/4060 o superiores van sobradas; A100/H100 innecesarias salvo para lotes masivos.
-- Cabe en GPUs de consumo: si, en practicamente cualquier modelo moderno (GTX 1650 4GB, RTX 3050, RTX 4090, etc.), e incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y transformers con el modelo base en formato safetensors.
-- Latencia y throughput: no disponibles en la informacion; con 596M en Q4_K_M sobre una RTX 4090 es razonable esperar decenas de pares por segundo, pero no hay numeros oficiales.
-- Contexto largo: con 40.960 tokens, conviene vigilar el consumo de memoria KV cache en secuencias muy largas; en Q4_K_M cabe en GPUs de 8 GB sin problemas.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en F16 (596M parametros x 2 bytes); entre 0,6 GB y 0,9 GB en cuantizaciones Q8_0 a Q4_K_M, segun el nivel de compresion.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen amplio. En entornos profesionales, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 2 GB o mas de VRAM, y tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y mediante transformers con los pesos originales.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-Reranker-0.6B (base, safetensors) | 596M | 40.960 | Reranking | Apache 2.0 | safetensors |
-| ggufvault/Qwen3-Reranker-0.6B-GGUF (este) | 596M | 40.960 | Reranking | Apache 2.0 | GGUF (F16 a Q4_K_M) |
-| Qwen3-0.6B-Base | 596M | 32.768 (aprox.) | Generacion base | Apache 2.0 | safetensors |
-| no disponible (no se han aportado otros rerankers comparables en la informacion) | - | - | - | - | - |
+| Qwen3-Reranker-0.6B-GGUF (este) | ~596M | 40.960 | Apache 2.0 | GGUF | Cuantizado por ggufvault, para llama.cpp |
+| Qwen/Qwen3-Reranker-0.6B | ~596M | 40.960 | Apache 2.0 | safetensors | Modelo base original, para transformers |
+| Qwen3-0.6B-Base | ~596M | no disponible | Apache 2.0 | safetensors | Modelo base generativo del que deriva el reranker |
 
-La diferencia clave respecto al modelo base safetensors es el formato: este repo ofrece pesos GGUF listos para llama.cpp/Ollama, lo que permite ejecucion local sin entorno de Python. El rendimiento numerico frente al base no se ha publicado en la tarjeta.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al heredar el entrenamiento de Qwen3-0.6B-Base es previsible que reproduzca sesgos del dataset base, pero no hay evidencia cuantificada.
-- Riesgo de alucinacion: el modelo puntua pares consulta-documento, no genera respuestas; no obstante, como modelo causal puede producir texto si se usa fuera de su tarea para la que fue ajustado, con riesgo de alucinacion.
-- Limitaciones de contexto e idioma: contexto de 40.960 tokens; los idiomas soportados no aparecen en los metadatos, por lo que no hay garantia documentada de calidad multilingue distinta del ingles/chino que suele cubrir Qwen.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se han documentado restricciones adicionales.
-- Caveat importante: la cuantizacion degrada ligeramente la precision de la puntuacion coseno; en pipelines de reranking sensibles puede ser necesario comparar Q8_0 frente a Q4_K_M.
-- Etiquetas think: el chat template incluye etiquetas think y modo de razonamiento; hay que configurar correctamente el parser si se usa dentro de llama.cpp u Ollama.
-- El repositorio no incluye evaluaciones; no se puede asumir calidad sin pruebas propias.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3-0.6B-Base, puede heredar sesgos del corpus de entrenamiento original.
+- Riesgo de alucinacion: como modelo de ranking y generacion de texto, puede producir puntuaciones o textos incorrectos si la consulta o los pasajes exceden su dominio de entrenamiento.
+- Limitaciones de contexto o idioma: la ventana maxima es de 40.960 tokens; no se especifican los idiomas soportados en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar la licencia y condiciones del modelo base Qwen/Qwen3-Reranker-0.6B.
+- Caveats para produccion: las cuantizaciones de menor precision (Q4_K_M, Q5_K_M) pueden degradar la calidad del ranking respecto a F16; se recomienda validar en el dominio de aplicacion antes de desplegar. El autor de la cuantizacion es un usuario externo (ggufvault), no el equipo oficial de Qwen.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-Reranker-0.6B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3-Reranker-0.6B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
-- Modelo base antecedente: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp (runtime): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
-- Open WebUI: https://openwebui.com
+- Linea de ascendencia: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

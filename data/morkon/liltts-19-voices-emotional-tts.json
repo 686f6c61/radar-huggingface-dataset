@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Morkon/liltts-19-voices-emotional-tts",
+  "slug": "morkon-liltts-19-voices-emotional-tts",
+  "author": "Morkon",
+  "url": "https://huggingface.co/Morkon/liltts-19-voices-emotional-tts",
+  "created_at": "2026-12-28T16:41:16.000Z",
+  "updated_at": "2026-12-28T16:41:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "onnx",
+    "tts",
+    "text-to-speech",
+    "ukrainian",
+    "liltts",
+    "emotional-tts",
+    "neural-tts",
+    "smallflow",
+    "vocos",
+    "uk",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 160632573,
+  "storage_human": "161 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

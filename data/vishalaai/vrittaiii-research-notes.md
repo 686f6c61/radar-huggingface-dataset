@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Vritta Research Notes es un repositorio de notas de investigación publicado por el usuario vishalaai en Hugging Face, no un modelo de pesos entrenado. Documenta el programa "model-ladder" de Vritta, una iniciativa centrada en cómo combinar componentes pequeños, fusionados y no paramétricos con modelos de mayor tamaño para construir asistentes rápidos y baratos.
+`vishalaai/vrittaiii-research-notes` no es un modelo de lenguaje entrenado, sino un repositorio de notas de investigación publicadas por el autor `vishalaai` bajo la marca Vritta (escrito a veces como Vrittaiii en el identificador). El contenido describe el programa "model-ladder" de Vritta: una jerarquía de componentes (reglas, mini-modelos en dispositivo, APIs pequeñas, modelos frontera) que busca enrutar la mayoría de peticiones a los niveles más pequeños para reducir coste y latencia.
 
-La tesis central del repositorio es que la mayoría de las peticiones no deberían llegar a un modelo grande, sino resolverse en capas inferiores: reglas deterministas, mini-modelos en dispositivo, APIs de modelos pequeños y, solo como último recurso, modelos frontera. Las notas describen esa escalera de niveles (k0–k3), un mapa de fusión de componentes y un catálogo de modelos mínimos viables por tarea.
+El repositorio incluye cuatro documentos Markdown principales (`LOCAL-MODEL-LADDER.md`, `MODEL-FUSION-MAP.md`, `SMALLEST-FIRST-MODEL-LIBRARY.md` y `nonparametric-tiny-models.md`) que documentan el diseño de niveles k0-k3, mapas de fusión de componentes no paramétricos con modelos, catálogos de modelos mínimos viables por tarea y enfoques de recuperación, reglas y memoria. Tiene 0 descargas y 0 likes, se creó el 20 de diciembre de 2026 y la última actualización fue el 25 de diciembre de 2026.
 
-El repositorio se creó el 20 de diciembre de 2026 y se actualizó el 25 de diciembre de 2026. No contiene artefactos de inferencia (pesos, tokenizador ni configuración de pipeline), por lo que no es desplegable como modelo. Su interés es documental: sirve como referencia de diseño para quienes investigan enrutamiento de peticiones, destilación hacia modelos pequeños y arquitecturas híbridas de asistente.
+Su relevancia es limitada como artefacto técnico: no contiene pesos, no especifica arquitectura ni benchmarks propios, y la documentación de formatos se remite a los documentos internos del repositorio. Debe considerarse una instantánea de archivo de notas en fase de vista previa de investigación ("research preview").
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible (repositorio de notas, no de pesos) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene ficheros Markdown) |
+| Formato de pesos | no disponible (el repositorio contiene documentos Markdown) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de un conjunto de documentos Markdown. La model card enumera cuatro ficheros: `LOCAL-MODEL-LADDER.md` (diseño de niveles k0–k3: reglas, mini-modelos en dispositivo, APIs pequeñas y modelos frontera), `MODEL-FUSION-MAP.md` (fusión de componentes pequeños y no-modelo en comportamiento de asistente), `SMALLEST-FIRST-MODEL-LIBRARY.md` (catálogo de modelos mínimos viables por tarea) y `nonparametric-tiny-models.md` (enfoques no paramétricos: recuperación, reglas y memoria).
+No se describe ninguna arquitectura de red neuronal ni proceso de entrenamiento. El contenido es documentación de diseño: propone una escalera de niveles (k0 a k3) que va de reglas deterministas a mini-modelos en dispositivo, después a APIs pequeñas y finalmente a modelos frontera, junto con mecanismos de fusión entre componentes pequeños y no paramétricos (recuperación, reglas, memoria) para construir comportamiento de asistente.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, RLHF, DPO ni innovaciones de arquitectura, porque el repositorio no describe un modelo concreto con esas características. La contribución es metodológica: propone una taxonomía de niveles de cómputo y un criterio de enrutamiento para decidir cuándo una petición puede resolverse sin invocar un modelo grande.
+La tesis declarada es que la mayoría de peticiones no deberían alcanzar un modelo grande. No se aportan cifras de tokens de entrenamiento, composición de dataset, técnicas de alineamiento (RLHF, DPO) ni innovaciones de inferencia como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Documentación de diseño de una escalera de modelos (k0–k3) para enrutamiento de peticiones.
-- Catálogo de modelos mínimos viables por tarea.
-- Descripción de enfoques no paramétricos para tareas pequeñas: reglas, recuperación y memoria.
-- Mapa conceptual de fusión de componentes pequeños con modelos mayores.
-- Referencias al ecosistema Vritta: `vritta-benchmarks`, `vritta-agent-lab`, `vritta-vision`, `vritta-sd-cpp-models` y `vritta-ov-sd15-exports`.
-- No incluye generación de texto, código, visión, tool calling ni capacidades de agente: es material de lectura.
+- Publicación de notas de investigación en Markdown sobre diseño de sistemas basados en modelos pequeños.
+- Catalogación de "modelos mínimos viables" por tarea dentro de la librería small-first.
+- Documentación de enfoques no paramétricos de modelos diminutos: recuperación, reglas y memoria.
+- Mapa de fusión de componentes pequeños y no modelares en comportamiento de asistente.
+- Diseño de política de enrutamiento k0-k3 entre reglas, modelos en dispositivo y APIs.
+- No se declara capacidad de generación de texto, visión, audio, tool calling ni razonamiento multietapa, al no tratarse de un modelo desplegable.
 
 ## Casos de uso
 
-- Diseño de sistemas de enrutamiento de peticiones: las notas sirven para definir qué consultas se resuelven con reglas, cuáles con un mini-modelo en dispositivo y cuáles escalan a un modelo grande, reduciendo coste y latencia.
-- Investigación sobre destilación y modelos pequeños: el catálogo de modelos mínimos viables por tarea ayuda a seleccionar la opción más pequeña que cumple un requisito concreto.
-- Arquitecturas de asistente en dispositivo: los documentos sobre componentes no paramétricos (recuperación, reglas, memoria) orientan el diseño de asistentes que funcionan sin conexión.
-- Evaluación comparativa interna: el ecosistema `vritta-benchmarks` se cita como evidencia medida, útil para equipos que quieran replicar el marco de evaluación.
-- Referencia para equipos de plataforma: la escalera k0–k3 proporciona un vocabulario común para decidir presupuestos de cómputo por tipo de petición.
-- Documentación de proyecto de investigación: el repositorio funciona como cuaderno público del programa, útil para seguimiento de decisiones de diseño y para citar en informes técnicos.
+- Revisión de estrategia de enrutamiento de costes: consultar `LOCAL-MODEL-LADDER.md` para diseñar una política que dirija consultas triviales a reglas y deje los modelos grandes para los casos complejos.
+- Diseño de asistentes en dispositivo: usar `SMALLEST-FIRST-MODEL-LIBRARY.md` como catálogo de partida para elegir el modelo más pequeño viable por tarea (clasificación, extracción, resúmenes cortos).
+- Arquitectura de memoria y recuperación sin modelo: aplicar `nonparametric-tiny-models.md` para resolver tareas de recuperación y memorización con reglas y bases vectoriales en lugar de pesos.
+- Planificación de pipelines híbridos: usar `MODEL-FUSION-MAP.md` para definir interacción entre componentes deterministas y llamadas a modelos pequeñas.
+- Benchmarking comparativo de eficiencia: emplear la nomenclatura k0-k3 para etiquetar niveles de servicio en una evaluación propia de latencia y coste.
+- Documentación de proyecto de I+D: citar el ecosistema declarado (`vritta-benchmarks`, `vritta-agent-lab`, `vritta-vision`) como referencia de una iniciativa de eficiencia en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona un repositorio `vritta-benchmarks` como fuente de "evidencia medida", pero no se incluyen cifras en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- No aplica para inferencia: el repositorio no contiene pesos ni artefactos ejecutables.
-- No requiere VRAM ni GPU; basta con un visor de Markdown o un clon del repositorio.
-- No hay opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI, porque no existe un modelo que servir.
+- No aplica: el repositorio no aporta pesos ni artefactos de inferencia, por lo que no se puede estimar VRAM.
+- No hay GPU recomendadas, no cabe en GPU de consumo y no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
-- Los modelos citados en el catálogo interno (`SMALLEST-FIRST-MODEL-LIBRARY.md`) sí tendrían requisitos propios, pero no se detallan en la información proporcionada.
+- Único requisito práctico: un lector de Markdown o clon del repositorio para consultar los documentos.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vishalaai/vrittaiii-research-notes | Notas de investigación | Documentos Markdown sobre model ladder y fusión | other | Hugging Face, 0 descargas |
-| vritta-benchmarks | Ecosistema citado | Evidencia medida (según la model card) | no disponible | Citado en la model card; sin URL |
-| vritta-agent-lab | Ecosistema citado | Línea de investigación pública (según la model card) | no disponible | Citado en la model card; sin URL |
-| vritta-vision / vritta-sd-cpp-models / vritta-ov-sd15-exports | Ecosistema citado | Exportaciones del nivel generativo en dispositivo | no disponible | Citados en la model card; sin URL |
+| Repositorio | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vishalaai/vrittaiii-research-notes | Notas de investigación | no aplica | no aplica | other | Repo HF, 0 descargas, 0 likes |
+| Repositorios de model cards con pesos (p. ej. familias pequeñas en HF) | Modelos desplegables | variable | variable | variable | no comparable: este repo no contiene pesos |
+| Documentación interna de proyectos de eficiencia (p. ej. notas de enrutamiento de LLM) | Documentación | no aplica | no aplica | variable | no disponible |
 
-No se identifican modelos de pesos comparables porque el repositorio no publica un modelo.
+No se identifican alternativas directamente comparables porque el artefacto no es un modelo, sino un conjunto de notas. Cualquier comparación con modelos de la misma categoría (small models, MoE pequeños) requiere consultar los repositorios mencionados por el autor (`vritta-benchmarks`, `vritta-agent-lab`, `vritta-vision`), cuyos datos no están disponibles en esta información.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede invocarse para generar texto, código ni ninguna otra tarea de inferencia.
-- La licencia figura como "other" sin texto adicional en la información disponible; hay que consultar el repositorio antes de cualquier uso comercial o redistribución.
-- No se declaran idiomas soportados; el contenido de la model card está en inglés.
-- Las notas son material de trabajo ("working research notes"), por lo que pueden contener afirmaciones provisionales o incompletas.
-- Las referencias al ecosistema Vritta no incluyen enlaces en la información proporcionada; habría que localizarlos en el perfil del autor.
-- Sin datos de benchmarks ni métricas medidas en el propio repositorio; cualquier cifra atribuida al programa debe verificarse en `vritta-benchmarks`.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de revisión por parte de la comunidad.
+- No contiene pesos ni código de inferencia: no es usable como modelo en producción.
+- La licencia es "other": no se detallan términos, por lo que debe revisarse el archivo de licencia del repositorio antes de cualquier uso comercial.
+- El repositorio declara estado de "research preview" y "archival dataset snapshot": el contenido puede ser preliminar y no validado.
+- No se aportan métricas, benchmarks ni evaluaciones reproducibles en la documentación facilitada.
+- Idiomas soportados no declarados; los documentos están en inglés.
+- Los enlaces al sitio del producto indican "product launch coming soon", sin disponibilidad confirmada.
+- Las tesis sobre enrutamiento hacia modelos pequeños son afirmaciones de diseño sin evidencia cuantitativa incluida en esta ficha.
+- El identificador del repositorio ("vrittaiii") y la marca ("Vritta") presentan una variación de escritura que puede generar confusión en búsquedas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vishalaai/vrittaiii-research-notes
-- Perfil del autor: https://huggingface.co/vishalaai
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Sitio del proyecto: https://vritta.com
+- Código (motor Vengiance): https://github.com/vishalbadmeraa/vengiance
+- Referencia interna al mapa del ecosistema: `ECOSYSTEM-MAP.md` en el repositorio y en `vrittaiii-data-lake/ECOSYSTEM-MAP.md`
+- Repositorios citados sin enlace directo: `vritta-benchmarks`, `vritta-agent-lab`, `vritta-vision`, `vritta-sd-cpp-models`, `vritta-ov-sd15-exports`

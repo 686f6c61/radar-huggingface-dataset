@@ -5,7 +5,7 @@
   "author": "pankajpandey-dev",
   "url": "https://huggingface.co/pankajpandey-dev/gemma-4-12b-hindi-instruct-checkpoints",
   "created_at": "2026-11-09T08:57:31.000Z",
-  "updated_at": "2026-12-06T06:35:46.000Z",
+  "updated_at": "2026-12-27T12:52:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 28,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

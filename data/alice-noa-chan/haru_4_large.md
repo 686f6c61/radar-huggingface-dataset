@@ -2,117 +2,121 @@
 
 ## Resumen
 
-Haru v4 Large es un modelo de lenguaje causal de tipo decoder-only, denso, desarrollado por alice-noa-chan y publicado en Hugging Face con licencia MIT. Con 98.761.216 parametros entrenables, 14 capas de decoder, una anchura oculta de 768 y un vocabulario de 16.384 tokens, esta especializado en la continuacion de cuentos cortos en coreano. No dispone de ajuste por instrucciones ni de formato de chat: la entrada esperada es la frase inicial de una historia.
+Haru v4 Large es un modelo de lenguaje causal de tipo decoder-only, desarrollado por el usuario alice-noa-chan, especializado en la continuacion de historias cortas en coreano. Con 98.761.216 parametros, arquitectura densa de 14 capas y una anchura oculta de 768, se presenta como el checkpoint de mayor capacidad de la familia Haru v4, entrenado sobre un subconjunto filtrado del dataset psymon/Tiny-Ko-Stories.
 
-El modelo forma parte de la familia Haru v4, que incluye variantes base, Large, Student y Reasoning. La version Large se entrenó durante tres pasadas sobre un subconjunto depurado de cuentos coreanos derivado de `psymon/Tiny-Ko-Stories`, y segun la model card obtuvo la menor perdida de prediccion de cuentos dentro de la comparativa v4. Su contexto configurado es de 2.048 tokens, aunque la ventana maxima utilizada durante el entrenamiento fue de 256 objetivos, por lo que las longitudes superiores no han sido validadas.
+El modelo destaca por su enfoque acotado: no dispone de ajuste por instrucciones ni de tunelado de chat, y su funcion es continuar aperturas narrativas planas en coreano. Incorpora innovaciones tecnicas concretas como normalizacion de query y key, puertas de cabeza de atencion, SwiGLU, embeddings compartidos y una puerta de canal de rango seis anadida en la ultima capa de atencion durante el reentrenamiento.
 
-Su relevancia actual es limitada pero concreta: es un modelo pequeno ( aproximadamente 99 millones de parametros, repo de 0,4 GB ) orientado a generacion creativa en coreano, con pesos en safetensors float32, codigo personalizado y una evaluacion interna de perplejidad de 6,12 sobre 9.078 historias de validacion no usadas para seleccionar el checkpoint. Resulta util como caso de estudio de entrenamiento reproducible en un idioma de recursos medios y como base para experimentos de generacion de historias, no como modelo de proposito general.
+Es relevante ahora por su publicacion reciente (diciembre de 2026) y por ser un ejemplo de modelo pequeno (menos de 100 millones de parametros) con licencia MIT, apto para experimentacion en consumer GPU, aunque con un alcance muy limitado: solo coreano, contexto configurado de 2.048 tokens y una ventana maxima de entrenamiento de 256 objetivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (causal LM) con RoPE parcial, normalizacion de query y key, puertas de cabeza de atencion, SwiGLU y embeddings atados |
+| Arquitectura | Transformer decoder-only denso, causal LM |
 | Parametros totales | 98.761.216 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 configurados; ventana maxima de entrenamiento de 256 objetivos |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32 safetensors) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | MIT (codigo y pesos); el dataset de origen mantiene CC BY 4.0 |
-| Formato de pesos | safetensors (float32) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2.048 tokens configurados; ventana maxima de entrenamiento de 256 objetivos |
+| Tipos de cuantizacion | No disponible (pesos almacenados en float32 safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | MIT (los pesos y el codigo incluido); el dataset fuente mantiene licencia CC BY 4.0 |
+| Formato de pesos | Safetensors (float32) |
 
-Datos adicionales de arquitectura recogidos en la model card:
+Otras especificaciones relevantes:
 
 | Propiedad | Valor |
 |---|---|
-| Capas de decoder | 14 |
+| Capas decoder | 14 |
 | Anchura oculta | 768 |
-| Cabezas de query / key-value | 12 / 4 |
+| Cabezas query / key-value | 12 / 4 |
 | Anchura feed-forward | 1.984 |
 | Vocabulario | 16.384 |
 | Actualizaciones seleccionadas / totales | 61.968 / 61.968 |
 | Objetivos de prediccion hasta la actualizacion seleccionada | 404.460.612 |
-| Tamano de batch de entrenamiento | 64 ventanas |
-| ID de padding / EOS | 0 / 1 |
+| Tamanio de batch de entrenamiento | 64 ventanas |
+| Padding ID | 0 |
+| EOS ID | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder denso de 14 capas con atencion multi-cabeza agrupada (12 cabezas de query y 4 de key-value), anchura oculta de 768 y anchura feed-forward de 1.984 con activacion SwiGLU. Incorpora posiciones rotatorias parciales, normalizacion de query y key, puertas de cabeza de atencion y embeddings atados entre entrada y salida. La model card no describe innovaciones de decodificacion especulativa, atencion lineal ni arquitecturas hibridas; se trata de un transformer causal convencional con modificaciones de atencion.
+El modelo es un decoder denso de 14 capas con atencion causal, posiciones rotatorias parciales, normalizacion de query y key, puertas de cabeza de atencion, activacion SwiGLU y embeddings compartidos entre entrada y salida. La anchura oculta es de 768 con 12 cabezas de query y 4 cabezas key-value, y el feed-forward tiene 1.984 unidades. El vocabulario es de 16.384 tokens, con ID 0 para padding e ID 1 para EOS.
 
-El entrenamiento se realizo en BF16 combinando los optimizadores Muon y AdamW, con 620 actualizaciones de calentamiento seguidas de decaimiento coseno. El proceso parte del modelo padre (Haru v4), que completo una pasada sobre los mismos cuentos coreanos; sobre ese padre se anadio una puerta de canal de rango seis en la ultima capa de atencion, se reiniciaron los optimizadores y se entrenaron todos los pesos durante dos pasadas adicionales. La tabla de la model card contabiliza actualizaciones y objetivos desde ese reinicio, mientras que el checkpoint seleccionado acumula 606.690.916 objetivos de prediccion entre ambas ejecuciones, incluyendo historias repetidas. Los datos proceden de un split de cuentos coreanos depurado de `psymon/Tiny-Ko-Stories` (CC BY 4.0), con eliminacion de duplicados y registros marcados, separacion de historias de validacion y codificacion de cada documento en ventanas independientes. No se menciona uso de RLHF, DPO ni preferencias humanas.
+El entrenamiento partio de un modelo padre que completo una pasada sobre las mismas historias coreanas. Sobre ese punto de partida se anadio una puerta de canal de rango seis en la ultima capa de atencion, se reiniciaron los optimizadores y se entrenaron todos los pesos durante dos pasadas adicionales, con un total de 61.968 actualizaciones seleccionadas y 404.460.612 objetivos de prediccion en la segunda fase. El entrenamiento empleo BF16, Muon y AdamW, con 620 actualizaciones de warmup seguidas de decaimiento coseno. El checkpoint seleccionado acumula 606.690.916 objetivos de prediccion entre ambas fases, incluyendo historias repetidas, y la actualizacion final fue la seleccionada.
+
+Los datos proceden de una division filtrada de historias coreanas derivada de psymon/Tiny-Ko-Stories (CC BY 4.0). El preprocesado elimino duplicados y registros marcados, separo historias de validacion y codifico cada documento en ventanas independientes. No se incluyen archivos del corpus en el repositorio. El checkpoint final minimizo la perdida sobre 1.024 historias de validacion; sobre otras 9.078 historias de validacion reservadas para evaluacion, la log-verosimilitud negativa media fue de 1,8116 nats por objetivo no padding y la perplejidad de 6,12.
 
 ## Capacidades
 
-- Continuacion de cuentos cortos en coreano a partir de una frase inicial, sin formato de chat ni ajuste por instrucciones.
-- Generacion de texto autoregresiva con control de muestreo (temperatura y top-p configurables en el ejemplo oficial).
-- No dispone de soporte documentado de tool calling ni de function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso en el modelo base; la model card remite a la variante `haru_4_reasoning` para un modulo experimental de razonamiento con cinco niveles de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`) que ejecutan 0, 1, 2, 4 y 8 pasadas extra, respectivamente.
-- Capacidad multilingue limitada al coreano segun el campo `language` del repositorio.
-- Capacidades de vision, audio o codigo no estan documentadas.
-- El tokenizador propio del modelo debe usarse obligatoriamente; el padding es el ID 0 y el EOS el ID 1.
+- Generacion de texto narrativo en coreano: continuacion de historias cortas a partir de una apertura plana.
+- Modelo base sin ajuste por instrucciones ni tunelado de chat; no responde a comandos conversacionales.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso en el modelo base.
+- Capacidad multilingue limitada exclusivamente al coreano segun la metadata del Hub.
+- Modulo opcional de razonamiento experimental en el modelo hermano haru_4_reasoning, con cinco niveles de esfuerzo (none, low, medium, high, xhigh) que ejecutan 0, 1, 2, 4 y 8 pasadas adicionales.
+- No dispone de capacidades de vision ni audio documentadas.
 
 ## Casos de uso
 
-- Generacion de cuentos infantiles en coreano: el modelo esta entrenado especificamente sobre cuentos y acepta una frase inicial para continuar la historia, por lo que encaja en herramientas de creacion de relatos breves con post-edicion humana.
-- Prototipado de sistemas de storytelling interactivo: al ser un modelo causal sin ajuste de instrucciones, puede emplearse como generador de continuaciones dentro de flujos donde el usuario elige ramas y el modelo completa cada segmento.
-- Experimentacion academica con modelos de ~100M de parametros: por su tamano y su documentacion de entrenamiento (Muon, AdamW, decaimiento coseno, datos filtrados), sirve como referencia reproducible para estudiar tecnicas de preentrenamiento en idiomas de recursos medios.
-- Evaluacion de tecnicas de inferencia y cuantizacion: al estar en float32 safetensors y ejecutarse con `transformers`, es util como banco de pruebas para comparar cuantizaciones en un modelo pequeno antes de escalar a modelos mayores.
-- Filtrado y depuracion de datasets de historias: la perplejidad del modelo sobre textos coreanos puede usarse como puntuacion auxiliar para detectar o priorizar historias en etapas de preparacion de datos.
-- Educacion y demostraciones de transformer causal: la arquitectura (RoPE parcial, GQA, SwiGLU, embeddings atados) permite ilustrar componentes modernos de transformers en un modelo que cabe en una GPU de consumo.
-- Generacion asistida de prompts de escritura: dada una primera linea en coreano, el modelo puede producir varias continuaciones candidatas para que un autor seleccione y edite, usando el muestreo con temperatura 0,8 y top-p 0,92 del ejemplo oficial.
+- Generacion de microrelatos en coreano: el modelo recibe una apertura narrativa y la continua con 64 tokens o mas, usando temperatura 0,8 y top_p 0,92, lo que permite producir variaciones de una misma premisa para ejercicios creativos o prototipado editorial.
+- Prototipado de asistentes narrativos para aplicaciones educativas en coreano: al ser un modelo de menos de 100 millones de parametros y licencia MIT, puede desplegarse en entornos con recursos limitados para generar cuentos breves en clases de idioma.
+- Investigacion sobre modelos pequenos de lenguaje: sirve como caso reproducible de entrenamiento con Muon y AdamW, puertas de atencion y embeddings compartidos, con el codigo y las recetas publicadas en GitHub.
+- Evaluacion de tecnicas de continuacion de texto con ventanas cortas: su ventana maxima de entrenamiento de 256 objetivos lo hace adecuado para estudiar el comportamiento de modelos con contexto configurado de 2.048 tokens pero entrenados en secuencias cortas.
+- Generacion de datos sinteticos narrativos en coreano: el modelo puede producir borradores de historias que luego se filtran y se usan para aumentar corpora de entrenamiento de modelos mayores.
+- Demo interactiva en Hugging Face Spaces o entornos locales: su tamano de repositorio de 0,4 GB y sus pesos en safetensors float32 permiten cargarlo en portatiles con GPU consumer para demostraciones de generacion de historias.
+- Estudio de degradacion de coherencia a largo plazo: la evaluacion interna de 48 preguntas pareadas, donde acerto 2 de 48 y eligio la misma respuesta en 46 pares, lo convierte en un banco de pruebas para medir consistencia factual en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos cuantitativos de evaluacion son internos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de evaluacion son internos:
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| NLL medio por objetivo no padding | 1,8116 nats | 9.078 historias de validacion no usadas en la seleccion del checkpoint |
-| Perplejidad | 6,12 | 9.078 historias de validacion no usadas en la seleccion del checkpoint |
-| Diagnostico interno de pares de preguntas | 2 de 48 pares correctos | Diagnostico interno; en 46 pares el modelo eligio la misma respuesta en ambas variantes |
+| Metrica | Valor |
+|---|---|
+| NLL media en 9.078 historias de validacion reservadas | 1,8116 nats por objetivo no padding |
+| Perplejidad en el mismo conjunto | 6,12 |
+| Preguntas pareadas respondidas correctamente | 2 de 48 |
+| Pares con la misma respuesta elegida | 46 de 48 |
 
-La model card advierte que las puntuaciones por token dependen del vocabulario y no son comparables directamente entre modelos con tokenizadores distintos, y que estos controles de desarrollo no demuestran razonamiento general, creatividad ni rendimiento en benchmarks publicos.
+Los autores advierten que las puntuaciones por token dependen del vocabulario y no comparan directamente modelos con tokenizadores distintos, y que estas comprobaciones de desarrollo no establecen rendimiento general de razonamiento, creatividad ni benchmarks publicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 0,4 GB para pesos (98,7M de parametros a 4 bytes), mas activaciones y cache KV; en la practica cabe holgadamente en cualquier GPU de consumo.
-- En cuantizacion de 16 bits la huella de pesos seria de unos 0,2 GB, pero no se publican checkpoints cuantizados oficiales ni formatos GGUF.
-- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU consumer con 4 GB o mas (por ejemplo, GTX 1650, RTX 3060, RTX 4090) deberia ser suficiente; el modelo tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, con margen amplio; el limite practico lo marca el contexto (2.048 tokens configurados).
-- Opciones de despliegue: la via documentada es `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True`, y una CLI propia en GitHub (`python -m haru.hub_inference`) que descarga y verifica checksums. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en float32: aproximadamente 0,4 GB para los pesos (98,7 millones de parametros a 4 bytes), mas memoria para activaciones y cache KV, que con 2.048 tokens de contexto y 4 cabezas KV de 14 capas resulta muy reducida.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requieren A100 ni H100.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: el autor documenta transformers con trust_remote_code=True y un CLI propio (python -m haru.hub_inference) con Python 3.11 o superior. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. La unica comparacion interna mencionada es la de la propia familia Haru v4 (base, Large, Student y Reasoning), donde la variante Large se presenta como la de menor perdida de prediccion de cuentos en la comparativa v4, aunque no se ofrecen cifras de las otras variantes en la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Haru v4 Large | 98.761.216 | 2.048 (entrenado con ventanas de 256 objetivos) | Perplejidad 6,12 en validacion interna | MIT | Hugging Face (`alice-noa-chan/haru_4_large`) |
-| Haru v4 (base) | no disponible | no disponible | no disponible | MIT (segun repositorio de la familia) | Hugging Face |
-| Haru v4 Student | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Haru v4 Reasoning | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Haru v4 Large | 98,7 M | 2.048 configurados / 256 en entrenamiento | Coreano | MIT | NLL 1,8116; perplejidad 6,12; 2/48 en preguntas pareadas |
+| Haru v4 | No disponible | No disponible | Coreano | MIT (segun coleccion) | No disponible |
+| Haru v4 Student | No disponible | No disponible | Coreano | MIT (segun coleccion) | No disponible |
+| Haru v4 Reasoning | No disponible | No disponible | Coreano | MIT (segun coleccion) | No disponible |
+
+La familia Haru v4 incluye variantes base, Large, Student y Reasoning; no se han proporcionado datos de parametros, contexto ni benchmarks de las otras variantes en la informacion disponible, por lo que la comparativa cuantitativa con modelos externos no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: la model card advierte explicitamente de que el modelo puede inventar detalles, contradecir hechos anteriores y repetir texto.
-- Seguridad de contenido: puede producir material inapropiado; se recomienda revisar las salidas antes de compartirlas con ninos. El filtrado del dataset no garantiza seguridad ni privacidad.
-- Razonamiento limitado: en un diagnostico interno acerto 2 de 48 pares de preguntas y eligio la misma respuesta en 46 pares, por lo que no debe asumirse capacidad de razonamiento factual.
-- Contexto no validado: la ventana maxima de entrenamiento fue de 256 objetivos, mientras que el contexto configurado es de 2.048 tokens; las longitudes superiores a las usadas en entrenamiento no han sido probadas.
-- Idioma: solo coreano. No hay soporte documentado de otros idiomas, y las puntuaciones de perplejidad no son comparables con modelos de vocabulario distinto.
-- Formato de uso: no hay ajuste por instrucciones ni de chat; alimentarlo con prompts conversacionales no es el uso previsto.
-- Codigo personalizado: la model card exige revisar los archivos Python incluidos antes de habilitar `trust_remote_code`, lo que implica evaluar el codigo por seguridad antes de ejecutarlo.
-- Licencia: pesos y codigo bajo MIT, con permiso de uso comercial, pero el dataset de origen `psymon/Tiny-Ko-Stories` mantiene su propia licencia CC BY 4.0, que debe respetarse en la medida en que afecte al uso de los datos derivados.
-- Madurez: repositorio publicado el 25 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa.
+- Solo soporta coreano; no hay evidencia de capacidades en otros idiomas.
+- No es un modelo de chat ni de instrucciones: no responde a comandos conversacionales ni a formatos de sistema.
+- Riesgo elevado de repeticion de texto, invencion de detalles y contradiccion de hechos previos, segun la propia model card.
+- Puede producir material inapropiado; los autores recomiendan revisar las salidas antes de compartirlas con menores.
+- La evaluacion interna muestra un rendimiento muy bajo en consistencia factual: 2 aciertos de 48 en preguntas pareadas y la misma respuesta en 46 pares.
+- El filtrado de datos no garantiza seguridad ni privacidad de los contenidos.
+- Contextos superiores a los usados en entrenamiento (256 objetivos) no han sido probados; el contexto configurado de 2.048 tokens no implica calidad en ventanas largas.
+- El codigo requiere trust_remote_code=True y revision manual de los archivos Python antes de habilitarlo.
+- La licencia MIT cubre pesos y codigo, pero el dataset fuente retiene su licencia CC BY 4.0, lo que puede afectar a la redistribucion de derivados entrenados con el.
+- Las puntuaciones por token no son comparables con modelos de tokenizadores distintos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alice-noa-chan/haru_4_large
-- Variante base Haru v4: https://huggingface.co/alice-noa-chan/haru_4
+- Variante Haru v4: https://huggingface.co/alice-noa-chan/haru_4
 - Variante Student: https://huggingface.co/alice-noa-chan/haru_4_student
 - Variante Reasoning: https://huggingface.co/alice-noa-chan/haru_4_reasoning
-- Coleccion de la familia Haru: https://huggingface.co/collections/alice-noa-chan/haru-6abb683d0a8b9677162d7704
+- Coleccion Haru v4: https://huggingface.co/collections/alice-noa-chan/haru-6abb683d0a8b9677162d7704
 - Repositorio GitHub: https://github.com/alice-noa-chan/haru
-- Documentacion de comparativa de prompts del modulo de razonamiento: https://github.com/alice-noa-chan/haru/blob/main/docs/prompt_comparison.md
-- Dataset de origen: https://huggingface.co/datasets/psymon/Tiny-Ko-Stories
+- Comparativa de esfuerzo de razonamiento: https://github.com/alice-noa-chan/haru/blob/main/docs/prompt_comparison.md
+- Dataset fuente: https://huggingface.co/datasets/psymon/Tiny-Ko-Stories
 - Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/

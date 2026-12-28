@@ -2,105 +2,113 @@
 
 ## Resumen
 
-Molmo3-4B-QC es una exportación precompilada de los binarios de contexto QNN para el Hexagon HTP v68 de Qualcomm, derivada del modelo de visión-lenguaje allenai/Molmo3-4B. El paquete lo publica Xylolabs (proyecto comunitario, sin afiliación con Qualcomm) y está pensado para ejecutar el modelo sobre el SoC QCS6490 DragonWing mediante ONNX Runtime con el ejecutor QNN. No es un modelo nuevo: es una cuantización y compilación específica de hardware del Molmo3-4B de Ai2, con 4.000 millones de parámetros y licencia Apache 2.0.
+Molmo3-4B-QC es una distribucion precompilada y cuantizada de Molmo3-4B, un modelo de vision-lenguaje (VLM) desarrollado por el Allen Institute for AI (Ai2). El paquete lo publica Xylolabs y su proposito no es otro que ejecutar el modelo sobre aceleradores NPU Hexagon HTP v68 de Qualcomm, concretamente en la placa QCS6490 DragonWing, mediante ONNX Runtime con el proveedor de ejecucion QNN.
 
-La relevancia de esta ficha es práctica: permite ejecutar un VLM de 4B en un SoC de borde con NPU Hexagon, algo que el checkpoint original en Transformers no cubre. El paquete reparte el modelo en un encoder de visión de 378x378 en W8A16, un decoder de 36 capas en W4A16 dividido en 4 shards y una LM head en W8A16 en dos particiones FastRPC. El repositorio ocupa 6,0 GB e incluye scripts de exportación y un runner autónomo en Python.
+El modelo base, Molmo3-4B, es un VLM de 4.000 millones de parametros orientado a comprension espacial y 3D: estimacion de profundidad metrica, normales de superficie, puntos de correspondencia entre vistas, grounding 2D y 3D y razonamiento embodied. Esta variante QC sustituye los pesos originales por binarios de contexto QNN ya compilados para `soc_model=93` y `vtcm_mb=2`, con el codificador visual en W8A16 y el decodificador en cuatro fragmentos W4A16.
 
-Conviene tener claro el alcance: la model card documenta el empaquetado, los benchmarks en dispositivo y el procedimiento de arranque, pero no reproduce la información de entrenamiento ni las evaluaciones del Molmo3-4B original, que se remiten a la ficha del modelo base en Ai2.
+Su relevancia practica es acotada pero clara: permite llevar un VLM de 4B a hardware de borde con NPU, sin GPU, con un consumo y una huella de memoria reducidos. La contrapartida es una ventana de contexto limitada a 1024 tokens y un throughput de decodificacion de 4,63 tok/s, lejos de lo que ofreceria el mismo modelo en una GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM transformer (encoder de visión + decoder de 36 capas), exportado a ONNX/QNN |
-| Parametros totales | 4B (según el modelo base allenai/Molmo3-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens en la compilación QNN (`ctx=1024`) |
-| Tipos de cuantizacion | W8A16 (encoder de visión y LM head), W4A16 (decoder, 4 shards) |
-| Idiomas soportados | no disponible en la ficha; los checks de calidad mencionan inglés, coreano y matemáticas |
+| Arquitectura | VLM transformer con codificador visual y decodificador de 36 capas (base: Molmo3-4B) |
+| Parametros totales | 4B (según el nombre del modelo base; desglose exacto no disponible) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 1024 tokens (configuracion de compilacion QNN: `ctx=1024`) |
+| Tipos de cuantizacion | Codificador visual W8A16; decodificador W4A16 en 4 fragmentos; LM head W8A16 en 2 partes |
+| Idiomas soportados | no disponible (las pruebas de calidad mencionan EN/KO/math) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (HTP v68, `soc_model=93`, `vtcm_mb=2`) sobre ONNX Runtime; repo de 6,0 GB |
+| Formato de pesos | Binarios de contexto QNN Hexagon HTP v68 (libreria: onnxruntime) |
+| Tamano del repositorio | 6,0 GB |
+| Hardware objetivo | QCS6490 DragonWing, `soc_model=93`, `vtcm_mb=2` |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Molmo3-4B, un VLM de la familia Molmo3 del Allen Institute for AI, orientado a comprensión espacial y 3D, grounding 2D/3D y razonamiento encarnado, manteniendo las capacidades de imagen, vídeo y multi-imagen de Molmo2. La model card del paquete QNN no detalla la arquitectura interna más allá del reparto de componentes: encoder de visión que procesa 2 crops de 378x378 (392 tokens) en W8A16, decoder de 36 capas en W4A16 con `AR=64`/`AR=1` y contexto de 1024, y LM head en W8A16 partida en dos FastRPC PDs.
+El modelo base Molmo3-4B combina un codificador visual con un decodificador de lenguaje de 36 capas. En esta distribucion QC, el codificador visual procesa recortes de 378x378 en una configuracion de 2 recortes (392 tokens) y se compila en W8A16, con un binario de 762,8 MB. El decodificador se reparte en cuatro fragmentos W4A16 con `AR=64` y `AR=1`, y la cabeza de lenguaje (LM head) se divide en dos partes W8A16 que se ejecutan sobre dos dominios FastRPC (`PD`).
 
-Sobre el entrenamiento, la información disponible solo indica que Molmo3 se entrenó con datasets públicos de terceros y con nuevos conjuntos que Ai2 publicará. No hay datos en la ficha sobre número de tokens, composición del dataset, ni si se usó RLHF o DPO. Tampoco se documenta ninguna innovación técnica de decodificación o atención en el paquete QNN; la aportación de este repositorio es la compilación para HTP y el pipeline de cuantización (referenciado como tensix-bfp-gptq en los assets del autor).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo base indica que Molmo3 se entreno con conjuntos publicos de terceros y con nuevos datasets que Ai2 planea publicar, pero no detalla cifras. Tampoco se documentan innovaciones tecnicas especificas del entrenamiento en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto e image-text-to-text conversacional (pipeline `image-text-to-text`).
-- Estimación de propiedades 3D de bajo nivel: campo de visión de cámara, profundidad métrica en un punto, normales de superficie y puntos correspondientes entre vistas.
-- Grounding 2D y 3D: puntos, máscaras de segmentación, puntos con profundidad o normal, y cajas 3D a partir de expresiones libres.
-- Razonamiento espacial y de acciones: affordance pointing, instrucciones paso a paso ancladas en puntos y direcciones de movimiento (DoPoints), trayectorias y QA espacial/encarnado.
-- Comprensión de imágenes, vídeos y múltiples imágenes: QA, captioning, conteo, pointing y tracking en vídeo.
-- Capacidades multilingües: la ficha solo verifica inglés, coreano y matemáticas en sus checks de calidad; no hay lista oficial de idiomas.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto y respuesta a preguntas sobre imagenes (VQA), con soporte de conversacion multi-turno.
+- Comprension de video y de multiples imagenes en una misma consulta.
+- Estimacion de propiedades 3D de bajo nivel: campo de vision de la camara, profundidad metrica en un punto, normales de superficie y puntos de correspondencia entre vistas.
+- Grounding 2D y 3D mediante expresiones en lenguaje natural: puntos, mascaras de segmentacion, puntos con profundidad o normal, y cajas delimitadoras 3D.
+- Razonamiento espacial y de acciones: senalizacion de affordances, instrucciones paso a paso ancladas en puntos y direcciones de movimiento (DoPoints), trayectorias y QA espacial y embodied.
+- Conteo, captioning y seguimiento de puntos en video.
+- La model card menciona pruebas de calidad con prompts en ingles, coreano y matematicas, lo que sugiere capacidad multilingue parcial, aunque no se publica la lista completa de idiomas.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Robótica de borde sobre QCS6490: el modelo corre en la NPU Hexagon con 4,63 tok/s en decode, suficiente para consultas puntuales de grounding (señalar un objeto, estimar profundidad) en un robot o dron con presupuesto térmico y de potencia limitado.
-- Inspección visual en dispositivo: el encoder procesa 2 crops de 378x378 en 2,5 s; encaja en cámaras industriales o de vigilancia que necesitan describir o contar objetos sin enviar imágenes a la nube.
-- Asistencia a personas con discapacidad visual: grounding por expresión libre y estimación de profundidad métrica permiten responder "¿qué hay delante y a qué distancia?" con el modelo ejecutándose localmente.
-- Análisis de vídeo con tracking y pointing: las capacidades de vídeo del Molmo3-4B permiten seguir objetos en secuencias cortas, útil en análisis de tráfico o deporte en dispositivos empotrados.
-- Prototipado de agentes encarnados: DoPoints y trayectorias sirven para generar instrucciones paso a paso ancladas en la escena antes de transferirlas a un planificador de movimiento.
-- Evaluación de pipelines de cuantización: el paquete incluye scripts de exportación y benchmarks por etapa, por lo que es un banco de pruebas reproducible para medir el impacto de W4A16/W8A16 en un VLM.
-- Demos offline en hardware Qualcomm: el runner `run_molmo3_qcs6490.py` permite desplegar una demo de VQA sin conexión en placas DragonWing.
+- Inspeccion visual en dispositivos de borde: el modelo puede ejecutarse en una placa QCS6490 sin GPU para responder preguntas sobre una fotografia capturada por el propio dispositivo, con un coste de unos 10 segundos por imagen segun la model card.
+- Robotica y navegacion asistida: el grounding 2D/3D y la estimacion de profundidad metrica permiten generar puntos y cajas 3D a partir de instrucciones en lenguaje natural, utiles para manipular objetos o planificar trayectorias.
+- Analisis de escenas con multiples camaras: la capacidad de correspondencia de puntos entre vistas facilita la reconstruccion o el seguimiento de objetos entre encuadres.
+- Asistencia a personas con discapacidad visual: el modelo puede describir escenas, contar objetos y responder preguntas espaciales en tiempo casi real en un dispositivo portatil.
+- Control de calidad industrial en linea de produccion: con la ventana de 1024 tokens y el throughput de 4,63 tok/s, es viable para inspecciones puntuales con respuestas cortas, no para streaming continuo.
+- Prototipado de aplicaciones de vision-lenguaje en entornos sin GPU: sirve como banco de pruebas para validar prompts y flujos antes de migrar a una GPU o a una NPU de mayor capacidad.
+- Analisis de video con preguntas concretas: el modelo base soporta video y pointing, aunque en esta variante QC la ventana de 1024 tokens limita el numero de fotogramas procesables por consulta.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en QCS6490 DragonWing (`burst`, ONNX Runtime 1.32.0, `onnxruntime-qnn` 2.9.0 / QNN 2.53.0, pico de 48,1 C):
+Mediciones publicadas en la model card sobre QCS6490 DragonWing (modo `burst`, ONNX Runtime 1.32.0 con `onnxruntime-qnn` 2.9.0 / QNN 2.53.0, pico de 48,1 C):
 
-| Etapa | Precisión | Tamaño del binario | QCS6490 DragonWing | Check de calidad |
+| Etapa | Precision | Tamano del binario | QCS6490 DragonWing | Comprobacion de calidad |
 |---|---|---:|---:|---|
-| Vision encoder (2 crops 378x378) | W8A16 | 762,8 MB | 2.536,4 ms mediana (carga 1.669,5 ms) | cos 0,9009 frente a FP32 |
-| Text decoder prefill (`pp128`) | W4A16 (4 shards) | 2.006,8 MB | 91,56 tok/s | VQA + EN/KO/math exact |
-| Text decoder decode (`tg32`) | W4A16 + head W8A16 | 2.384,8 MB | 4,63 tok/s (VQA 4,68 tok/s) | 4/4 prompts exact |
+| Codificador visual (2 recortes 378x378) | W8A16 | 762,8 MB | 2.536,4 ms mediana (carga 1.669,5 ms) | cos 0,9009 frente a FP32 |
+| Prefill del decodificador de texto (`pp128`) | W4A16 (4 fragmentos) | 2.006,8 MB | 91,56 tok/s | VQA + EN/KO/math exacto |
+| Decode del decodificador de texto (`tg32`) | W4A16 + cabeza W8A16 | 2.384,8 MB | 4,63 tok/s (VQA 4,68 tok/s) | 4/4 prompts exactos |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para Molmo3-4B ni para esta cuantización; las evaluaciones del modelo base están en la ficha de allenai/Molmo3-4B.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas metricas son las de rendimiento y calidad de cuantizacion anteriores.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Qualcomm QCS6490 (DragonWing) con Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`). Los binarios de contexto QNN son específicos de ese HTP; no son portables a otras NPU sin recompilar.
-- VRAM/RAM: el repo ocupa 6,0 GB; los binarios activos por etapa suman 762,8 MB (encoder), 2.006,8 MB (decoder prefill) y 2.384,8 MB (decode con head). No se indica el consumo de memoria del sistema en ejecución.
-- GPU: no aplica; el paquete está compilado para NPU Hexagon, no para CUDA. Para ejecutar el modelo base en GPU se requiere el checkpoint original allenai/Molmo3-4B.
-- Consumer GPU: no disponible para esta compilación QNN.
-- Despliegue: ONNX Runtime con `onnxruntime-qnn` (probado con ORT 1.32.0 y QNN 2.53.0), más `numpy`, `tokenizers<1` y `huggingface-hub`. El runner incluido es `run_molmo3_qcs6490.py`.
-- Latencia y throughput: prefill 91,56 tok/s; decode 4,63 tok/s; encoder de visión 2,5 s por par de crops. El modelo base en Transformers o vLLM no tiene cifras en esta ficha.
+- Hardware objetivo: QCS6490 DragonWing con NPU Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`). No esta pensado para GPU de escritorio.
+- Huella de pesos: aproximadamente 6,0 GB en el repositorio; los binarios QNN suman unos 3,15 GB entre codificador, decodificador y cabeza LM.
+- No cabe en GPU de consumo en su formato actual: los pesos son binarios QNN, no safetensors ni GGUF, por lo que no se pueden cargar directamente con llama.cpp, vLLM ni Ollama.
+- Despliegue: ONNX Runtime con `onnxruntime-qnn` 2.9.0 y QNN 2.53.0. El runner incluido es `run_molmo3_qcs6490.py`.
+- Dependencias del quickstart: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1`, `pillow` y `huggingface-hub`.
+- Latencia y throughput medidos: 91,56 tok/s en prefill (`pp128`) y 4,63 tok/s en decode (`tg32`); unos 10 segundos por imagen segun el changelog.
+- Restriccion operativa: si la NPU rechaza un fichero de pesos, el runner actual termina con error; en versiones anteriores podia colgar la placa. Un paquete grande puede fallar por memoria y requiere reintento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs/Molmo3-4B-QC | 4B | 1024 (compilación QNN) | Binarios QNN para HTP v68 (QCS6490) | Apache 2.0 | Hugging Face, 55 descargas |
-| allenai/Molmo3-4B | 4B | no disponible en la ficha | Transformers >= 5.26, vLLM | Apache 2.0 | Hugging Face (modelo base) |
-| allenai/Molmo3-8B | 8B | no disponible en la ficha | Transformers, vLLM | Apache 2.0 | Hugging Face, demo en Ai2 Playground |
-| Molmo2 (familia previa) | no disponible | no disponible | Transformers | Apache 2.0 | Colección en Hugging Face |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Molmo3-4B-QC (esta ficha) | 4B | 1024 tokens (compilacion QNN) | NPU Hexagon HTP v68, QCS6490 | Apache 2.0 | Hugging Face, 87 descargas |
+| Molmo3-4B (base) | 4B | no disponible en la informacion | GPU (vLLM disponible) | Apache 2.0 | Hugging Face, coleccion Ai2 |
+| Molmo3-8B (base) | 8B | no disponible en la informacion | GPU (vLLM disponible) | Apache 2.0 | Hugging Face, coleccion Ai2 |
+| Molmo2 | no disponible | no disponible | GPU | Apache 2.0 (segun coleccion Ai2) | Hugging Face |
 
-La comparación relevante es entre el paquete QNN y el checkpoint original: misma capacidad de modelo, pero el QNN sacrifica contexto (1024 tokens) y precisión (W4A16/W8A16, cos 0,9009 en el encoder) a cambio de ejecución en NPU de borde. No hay datos de benchmarks que permitan comparar calidad frente a Molmo3-8B u otros VLM de tamaño similar.
+La comparativa se limita a la familia Molmo3 porque la informacion proporcionada no incluye datos de otros VLM de tamano similar. Frente a Molmo3-4B base, esta variante pierde ventana de contexto (1024 tokens) y flexibilidad de despliegue, pero gana la capacidad de ejecutarse en NPU de borde sin GPU.
 
 ## Limitaciones y advertencias
 
-- Específico de hardware: los binarios solo funcionan en Hexagon HTP v68 con `soc_model=93` y `vtcm_mb=2`; no se pueden usar en otras NPU, GPU o CPU sin recompilar.
-- Contexto reducido: la compilación fija `ctx=1024`, muy por debajo de lo habitual en VLM; las conversaciones multi-turno y las imágenes con muchos tokens quedan limitadas.
-- Precisión degradada: W4A16 en el decoder y W8A16 en encoder y head; la similitud coseno del encoder frente a FP32 es 0,9009, lo que implica pérdida medible en tareas visuales finas.
-- Riesgo de alucinación: no hay evaluación de alucinación en la ficha; como todo VLM, puede inventar objetos o descripciones, especialmente con cuantización agresiva.
-- Idiomas: solo se verifican inglés, coreano y matemáticas; el comportamiento en castellano no está documentado.
-- Licencia: Apache 2.0 heredada de allenai/Molmo3-4B; el empaquetado, scripts de exportación y runner son Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc., con NOTICE propio que conviene revisar antes de uso comercial.
-- Proyecto comunitario: no está afiliado, respaldado ni patrocinado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
-- Madurez: 55 descargas y 0 likes en el momento de la consulta; el paquete se actualizó tres días después de su creación, por lo que la estabilidad de la API del runner no está garantizada.
-- El prompt de "quickstart with agents" de la model card está pensado para agentes de código; conviene revisar los scripts antes de ejecutarlos en entornos de producción.
+- Ventana de contexto de 1024 tokens: insuficiente para conversaciones largas, documentos extensos o video con muchos fotogramas.
+- Throughput de decodificacion bajo (4,63 tok/s): las respuestas largas tardan decenas de segundos; apto para respuestas cortas, no para generacion extensa.
+- Calidad de cuantizacion: el codificador visual presenta una similitud coseno de 0,9009 frente a FP32, lo que implica perdida apreciable de fidelidad en la representacion visual.
+- Dependencia de hardware muy especifica: solo funciona en QCS6490 DragonWing con `soc_model=93` y `vtcm_mb=2`; no es portable a otras NPU ni a GPU sin recompilar.
+- Formato propietario de facto: los binarios QNN no son compatibles con vLLM, llama.cpp, Ollama ni TGI.
+- Riesgo de alucinacion: como cualquier VLM de 4B, puede inventar detalles en imagenes ambiguas o con texto pequeno; no se han publicado evaluaciones de hallucination en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada, pero el modelo base se entreno con datasets publicos de terceros cuya composicion no se detalla.
+- Idiomas: la lista oficial de idiomas no esta disponible; las pruebas de calidad solo cubren ingles, coreano y matematicas.
+- Licencia: Apache 2.0 permite uso comercial, pero el empaquetado, los scripts de exportacion y el runner son Copyright (c) 2026 Jiyong Youn (hletrd) y Xylolabs Inc.; revisar el fichero NOTICE.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated. Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- Estabilidad del runner: la version actual termina con error si la NPU rechaza un peso; los paquetes grandes pueden fallar por memoria y necesitan reintento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Molmo3-4B-QC
 - Modelo base: https://huggingface.co/allenai/Molmo3-4B
 - Variante 8B: https://huggingface.co/allenai/Molmo3-8B
-- Colección Molmo3: https://huggingface.co/collections/allenai/molmo3
-- Paper: https://allenai.org/papers/molmo3
-- Blog: https://allenai.org/blog/molmo3
-- Código: https://github.com/allenai/molmo3
-- Integración vLLM: https://github.com/allenai/molmo3-vllm
-- Demo: https://playground.allenai.org/?model=molmo3-8b
+- Coleccion Molmo3 en Hugging Face: https://huggingface.co/collections/allenai/molmo3
+- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/molmo3-4b-qc/
+- Benchmarks NPU de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
+- Paper de Molmo3: https://allenai.org/papers/molmo3
+- Blog de Molmo3: https://allenai.org/blog/molmo3
+- Codigo de Molmo3: https://github.com/allenai/molmo3
+- Integracion vLLM de Molmo3: https://github.com/allenai/molmo3-vllm
+- Demo en Ai2 Playground: https://playground.allenai.org/?model=molmo3-8b
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Repositorio de cuantización referenciado en los assets: https://github.com/XylolabsInc/tensix-bfp-gptq

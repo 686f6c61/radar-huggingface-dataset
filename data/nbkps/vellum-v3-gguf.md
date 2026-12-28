@@ -2,60 +2,56 @@
 
 ## Resumen
 
-Vellum v3 es un ajuste fino (post-entrenamiento) derivado de `thinkingmachines/Inkling-2-Mini`, publicado por Kith Precision Services (`nbKPS`) en formato GGUF. Se trata de un modelo de arquitectura MoE con un mecanismo recurrente de bucle ("inkling2_loop", 24 capas por 3 pasadas) y 26.976.354.816 parámetros totales en pesos completos segun los metadatos del Hub. El modelo está orientado a tareas de programación, razonamiento y uso agéntico con llamadas a herramientas nativas.
+Vellum v3 es un ajuste fino (finetune) del modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado de forma independiente por nbKPS (Kith Precision Services) y distribuido en formato GGUF. La arquitectura es del tipo MoE ligera con un bucle recurrente de tres pasadas (`inkling2_loop`, 24 capas × 3 pasadas) y un total de aproximadamente 27.000 millones de parametros, según los metadatos del Hub. Está orientado a generación de texto para tareas de programación, razonamiento y uso agéntico con llamadas a herramientas nativas.
 
-El ajuste se realizó de forma nativa sobre Apple Silicon Metal mediante la herramienta open source Kith Incubator, partiendo de `Vellum-v1` y utilizando selección on-policy de turnos completos y destilación on-policy (OPD) desde `Inkwell v2`. Los pesos de los expertos permanecen idénticos byte a byte tras la fusión en F32, de modo que no se requieren cambios de kernel ni de ABI en los backends soportados.
+El entrenamiento posterior se realizó sobre silicio de Apple (Metal) mediante la herramienta de código abierto Kith Incubator, con selección on-policy de turnos completos y destilación on-policy (OPD) a partir de `Inkwell v2`. El modelo se sirve con un runtime propio llamado Annul, que incorpora decodificación especulativa sin modelo borrador (SoloSpec), prefill INT4 y cuantización de KV cache en 4 bits (TQ4).
 
-Su relevancia actual radica en que ofrece un paquete GGUF de 10,1 GiB (IQ2_M) y 14,0 GiB (MXFP4) con licencia Apache 2.0, pensado para servirse con el motor Annul (decodificación especulativa sin modelo borrador, KV en 4 bits TQ4 y contexto de hasta 1M tokens) en GPUs de consumo como la RTX 3090 o en sistemas con memoria unificada como Strix Halo.
+Su relevancia actual radica en que combina un tamaño de ~27.000 millones de parametros con cuantizaciones agresivas (IQ2_M y MXFP4) que permiten ejecutarlo en una GPU de consumo de 24 GB (RTX 3090) con ventanas de contexto declaradas de hasta 1M tokens, algo poco común en modelos de esta categoría. La licencia Apache 2.0 facilita el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle recurrente (24 capas × 3 pasadas, "inkling2_loop") |
-| Parametros totales | 26.976.354.816 (según metadatos del Hub) |
+| Arquitectura | Transformer MoE recurrente (24 capas × 3 pasadas, `inkling2_loop`) |
+| Parametros totales | ~26.976.354.816 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1M tokens en el servidor Annul (configuración de referencia) |
-| Tipos de cuantizacion | MXFP4 (14,0 GiB) e IQ2_M (10,1 GiB); KV cache TQ4 (4 bits) en Annul |
+| Longitud de contexto | Hasta 1M tokens (declarado por el autor con el runtime Annul y KV TQ4); contexto nativo del modelo base: no disponible |
+| Tipos de cuantizacion | GGUF `MXFP4`, GGUF `IQ2_M` (imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible) |
+| Formato de pesos | GGUF; tensores expertos de fusión en F32 en el merge (pesos base en MXFP4 o IQ2_M) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE con bucle recurrente: 24 capas ejecutadas en 3 pasadas (`inkling2_loop`). El ajuste introduce controladores de bucle nativos en los bloques `blk.{6..17}` (`loop_{msg_query,q/k/v/ffn_ctrl_{forget,gain}}`, escala 0,6) y LoRA en la salida de atención de los bloques `blk.{14..23}` (`r=16, α=32`, escala 1,0). Todos los tensores modificados (118 en total) se fusionaron en F32 exacto, manteniendo los tensores de expertos sin cambios (MXFP4 o IQ2_M).
-
-El entrenamiento parte de `Vellum-v1` y aplica dos técnicas: selección on-policy de turnos completos ("quiet-clarity") con 207 turnos de entrenamiento y 23 de validación en dominios de agentic, coding, reasoning y swe, con `tool_calls` nativas y 0 IDs sellados; y OPD exacto con recorte a cero (`adv_t = max(lp_Inkwell_v2 - lp_Vellum, 0)`) usando `Inkwell v2` (902/904) como referencia. No se mencionan datos sobre número de tokens de entrenamiento ni composición del dataset más allá de estos recuentos de turnos.
+El modelo deriva de `thinkingmachines/Inkling-2-Mini`, un transformer MoE con un mecanismo de bucle recurrente de 3 pasadas sobre 24 capas. Vellum v3 incorpora controladores de bucle nativos en los bloques 6 a 17 (`loop_msg_query`, `loop_q/k/v/ffn_ctrl_forget` y `loop_ffn_ctrl_gain`) y adaptadores LoRA en la salida de atención de los bloques 14 a 23 (`r=16`, alfa=32). El post-entrenamiento se hizo nativamente sobre Apple Silicon Metal con Kith Incubator, combinando selección on-policy de turnos completos (207 turnos de entrenamiento y 23 de validación en tareas de agéntico, coding, razonamiento y SWE, con `tool_calls` nativos) y OPD con av difuminada a cero (`adv_t = max(lp_Inkwell_v2 - lp_Vellum, 0)`) desde `Inkwell v2`. La fusión de los 118 tensores afectados se realizó en F32 exacto, manteniendo los tensores de expertos byte a byte idénticos a los de la cuantización original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (idiomas no confirmados en la ficha).
-- Razonamiento multi-paso con trazas de razonamiento explícitas (p50/p95 de 295/945 caracteres según el autor).
-- Programación y tareas de ingeniería de software (categorías `coding` y `swe` en la evaluación del autor).
-- Matemáticas y ciencia (171/171 y 150/150 en el conjunto de evaluación del autor).
-- Uso agéntico con llamadas a herramientas nativas (`tool_calls`).
-- Modo de esfuerzo configurable (`EFFORT=low` en las pruebas reportadas).
-- Decodificación especulativa sin modelo borrador (SoloSpec) mediante el servidor Annul.
-- Reutilización de prompt (`--ink-prompt-reuse`) para conversaciones multi-turno con contexto largo.
+- Generación de texto conversacional y razonamiento de múltiples pasos.
+- Programación y tareas de ingeniería de software (SWE) con énfasis explícito en el ajuste.
+- Matemáticas y ciencia (destacadas en los resultados reportados por el autor).
+- Uso agéntico con llamadas a herramientas (`tool_calls` nativos).
+- Modo de razonamiento con etiquetas think (mencionado en la model card como parte del formato).
+- Ejecución con contexto largo declarada (hasta 1M tokens con el runtime Annul y KV cuantizada).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación en producción: el modelo soporta `tool_calls` nativas y categorías de coding/SWE, por lo que puede integrarse en pipelines que ejecuten herramientas (lectura de ficheros, tests, parches) y encadenar pasos agénticos.
-- Atención al cliente multi-turno: con contexto de hasta 1M tokens en Annul y reutilización de prompt, puede mantener conversaciones largas con historial extenso sin recomputar el prefijo.
-- Automatización de tareas de razonamiento y matemáticas: los resultados reportados del autor (171/171 en matemáticas, 150/150 en ciencia) lo hacen adecuado para pipelines de verificación y resolución de problemas estructurados.
-- Despliegue en estación de trabajo con GPU de consumo: el paquete IQ2_M (10,1 GiB) cabe en una RTX 3090 de 24 GB con KV TQ4, permitiendo servir hasta 8 slots concurrentes según las mediciones del autor.
-- Servicio en hardware con memoria unificada: en Strix Halo (128 GB) el autor reporta 28 slots concurrentes con 283,1 tok/s agregados, útil para servir a varios usuarios en un único equipo.
-- Evaluación y experimentación en entornos Apple Silicon: el ajuste se entrenó en Metal y el modelo se sirve con Annul en `arm64`, lo que facilita prototipado local en Mac.
-- Procesamiento de documentos largos con recuperación de aguja: el autor reporta PASS exacto en recuperación de aguja con 30,5k tokens de contexto, útil para extracción sobre documentos extensos.
+- Asistente de programación en IDE: el modelo genera código en Python y otros lenguajes con type hints, aprovechando su ajuste específico en tareas de coding; el alcance de contexto de 1M tokens permite incluir archivos grandes o repositorios parciales en el prompt.
+- Agentes autónomos con herramientas: soporta `tool_calls` nativos y turnos de razonamiento encadenados, adecuado para flujos como consulta a APIs, ejecución de comandos y verificación de resultados.
+- Atención al cliente multi-turno: el contexto largo y la naturaleza conversacional permiten mantener sesiones extensas sin perder el hilo; se puede servir con múltiples slots si el proxy gestiona `scope_key` por usuario.
+- Generación de documentación técnica: el modelo puede resumir y redactar a partir de ficheros de código extensos introducidos en el prompt.
+- Automatización de tareas de mantenimiento de software (SWE): descripción de bugs, generación de parches y revisión de cambios integrables en CI/CD mediante el endpoint compatible con OpenAI.
+- Prototipado y evaluación de modelos en hardware de consumo: con la cuantización IQ2_M cabe en una RTX 3090 de 24 GB, lo que permite experimentar localmente con un MoE de ~27.000 millones de parámetros sin clúster.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el creador (no verificados de forma independiente) en el tablero `full-904-v6` con `EFFORT=low`, `TEMP=0.85`, `TOP_P=1`, `TOP_K=0`, `MIN_P=0.05`:
+Los resultados son autoresportados por el creador sobre el tablero interno `full-904-v6` (configuración `EFFORT=low TEMP=0.85 TOP_P=1 TOP_K=0 MIN_P=0.05`), no son benchmarks públicos estandarizados.
 
-| Categoría | Resultado |
+| Conjunto | Resultado |
 |---|---|
-| Tablero completo (904) | 898/904 (99,34%) |
-| Vistas no vistas (697) | 692/697 (99,28%) |
+| Full 904-play board | 898/904 (99,34%) |
+| Unseen (692/697) | 99,28% |
 | Math | 171/171 (100,0%) |
 | Science | 150/150 (100,0%) |
 | Coding | 149/150 (99,3%) |
@@ -63,53 +59,47 @@ Resultados reportados por el creador (no verificados de forma independiente) en 
 | Reasoning | 148/150 (98,7%) |
 | Agentic | 131/133 (98,5%) |
 | Tier hard | 60/60 (100,0%) |
-| Formato | 738/738 (100,0%) |
-| Tasa de turnos sanos | 0,9956 |
+| Formato válido | 738/738 (100,0%) |
+| A/B 152-play vs Vellum-v1 | 152/152 (100,0%) frente a 151/152 (99,3%) |
 
-A/B emparejado de 152 jugadas no vistas en Apple Silicon Catalyst-Metal frente a `Vellum-v1`: 152/152 (100,0%) frente a 151/152 (99,3%), con -11,2% de razonamiento medio y -33% de desajustes `final≠reasoning`.
-
-Rendimiento medido por el autor con Annul (`main @ dd5985f`, IQ2_M, KV TQ4, contexto 1M, 0 spills):
-
-| Plataforma | Prefill en frío | Decodificación |
-|---|---|---|
-| RTX 3090 (24 GB, sm_86, 8 lanes) | 30k en 7,40 s (3.929 tok/s) | C=1: 72,9–80,3 tok/s; C=4: 133,3 agg tok/s; C=8: 247,2 agg tok/s |
-| Strix Halo (128 GB, gfx1151, 28 lanes) | 32,9k en 10,70 s (3.075 tok/s) | C=1: 44,4 tok/s; C=8: 148,2 agg; C=16: 220,2 agg; C=28: 283,1 agg tok/s |
+No se han publicado resultados de benchmarks públicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,0 GiB para el paquete MXFP4 y 10,1 GiB para IQ2_M, más overhead de KV cache (TQ4 en Annul permite contexto de hasta 1M tokens).
-- GPU recomendadas según el autor: NVIDIA RTX 3090 (24 GB, sm_86), AMD Ryzen AI Max+ 395 / Strix Halo (128 GB de memoria unificada) y Apple Silicon (Catalyst-Metal arm64).
-- Cabe en GPU de consumo: sí, en RTX 3090 con el paquete IQ2_M y KV TQ4 (8 slots concurrentes reportados).
-- Opciones de despliegue: motor Annul (Apache 2.0, builds CUDA, AQL y Metal) con decodificación especulativa SoloSpec; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: ver tabla de benchmarks; el autor reporta 72,9–80,3 tok/s en solitario en RTX 3090 y 44,4 tok/s en Strix Halo con C=1.
+- VRAM estimada: el repositorio GGUF ocupa 25,9 GB en total para todas las cuantizaciones; la variante IQ2_M cabe con KV TQ4 en una GPU de 24 GB según las instrucciones del autor (RTX 3090 con `0` spills en la prueba reportada).
+- GPU recomendadas: NVIDIA RTX 3090 (Catalyst-CUDA `sm_86`), AMD Ryzen AI Max+ 395 / Strix Halo (128 GB de memoria unificada, Catalyst-AQL `gfx1151`) y Apple Silicon (Catalyst-Metal `arm64`).
+- GPU consumer: sí, la RTX 3090 de 24 GB es el caso de referencia del autor; para cuantización MXFP4 no se detalla el requisito mínimo.
+- Opciones de despliegue: runtime Annul (`annul_vellum_serve`, licencia Apache 2.0) con kernel CUDA, AQL o Metal; endpoint compatible con `/v1/chat/completions`. No se indican opciones con vLLM, llama.cpp ni Ollama.
+- Throughput y latencia: se mencionan mediciones de throughput en vivo, pero el dato numérico queda cortado en la información disponible; no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vellum v3 (este) | 26,98B totales (MoE) | Hasta 1M en Annul | 898/904 en tablero del autor | Apache 2.0 | GGUF en HF |
-| Vellum-v1 | no disponible | no disponible | 151/152 en A/B del autor | no disponible | no disponible |
-| Inkwell v2 | no disponible | no disponible | 902/904 (referencia OPD) | no disponible | no disponible |
-| Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | HF (thinkingmachines) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vellum v3 (nbKPS) | ~27.000 M (MoE recurrente) | Hasta 1M (con Annul + TQ4) | Apache 2.0 | GGUF en Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | ~27.000 M | no disponible | no disponible en la información | Rigging Face (base) |
+| Vellum-v1 (Annul) | ~27.000 M | no disponible | no disponible en la información | citado por el autor, sin enlace en la información |
+| Inkwell v2 (Thinking Machines) | no disponible | no disponible | no disponible en la información | citado como fuente de OPD |
 
-No se dispone de datos comparativos con modelos de otras familias en la información proporcionada.
+La comparativa se limita a los modelos mencionados en la model card, ya que no se proporcionan datos de alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son reportados por el creador y no se han verificado de forma independiente; el tablero "full-904-v6" es un conjunto de evaluación propio.
-- No es un modelo oficial de Thinking Machines Lab: es un derivado independiente de Kith Precision Services y no está respaldado por el autor original.
-- Idiomas soportados no disponibles; la evaluación y los ejemplos están en inglés, por lo que el rendimiento en castellano no está confirmado.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`Inkling-2-Mini`) puede tener condiciones propias que conviene revisar.
-- El despliegue de referencia depende del motor Annul y de ficheros específicos por plataforma (`vellum_sm86.cubin`, `vellum_gfx1151.hsaco`); no se documenta compatibilidad con otros motores de inferencia.
-- El contexto de 1M tokens está asociado a la configuración de Annul con KV TQ4; no está claro el contexto nativo del modelo base.
-- Los parámetros activos del MoE no están disponibles, lo que dificulta estimar el coste computacional real por token.
+- Las puntuaciones de rendimiento son autoresportadas sobre un tablero interno; no equivalen a benchmarks públicos verificados independientemente.
+- Los parámetros activos no están disponibles, lo que dificulta estimar coste de inferencia real.
+- Los idiomas soportados no están documentados; el rendimiento fuera del inglés no está garantizado.
+- La decodificación SoloSpec requiere un adaptador no incluido en esta release; sin él hay que omitir las opciones `--solospec-`.
+- Aviso de seguridad del autor: las versiones de Annul anteriores al commit `692ca88` permiten que la cabecera `X-Annul-Cache-Namespace` sobrescriba el campo de propietario; se recomienda compilar desde ese commit o posterior y limpiar la cabecera en el proxy si hay usuarios compartidos.
+- En servidores compartidos, los clientes que no envían `scope_key` comparten la misma sesión de prompts reutilizados.
+- Este es un derivado independiente de Inkling 2 Mini, no respaldado ni desarrollado por Thinking Machines Lab.
+- Riesgo de alucinación: no se han publicado tasas específicas.
+- Para uso comercial, la licencia Apache 2.0 del ajuste permite uso comercial, pero el estado de licencia del modelo base no se detalla en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nbKPS/Vellum-v3-GGUF
-- Repositorio Kith Incubator: https://github.com/Kith-Precision-Services
-- Motor Annul: https://github.com/Kith-Precision-Services/annul
-- Ficha en OnPremModels: https://onpremmodels.com/u/nbkps
+- Repositorio Hugging Face: https://huggingface.co/nbKPS/Vellum-v3-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Runtime Annul: https://github.com/Kith-Precision-Services/annul
+- Herramienta Kith Incubator: https://github.com/Kith-Precision-Services
+- Nota de seguridad sobre `X-Annul-Cache-Namespace`: https://github.com/Kith-Precision-Services/annul/blob/main/docs/KEPT-PROMPTS-NOTE-2026-12-27.md
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

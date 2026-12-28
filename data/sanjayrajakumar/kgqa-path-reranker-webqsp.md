@@ -1,97 +1,100 @@
 # sanjayrajakumar/kgqa-path-reranker-webqsp
 
 ## Resumen
-`sanjayrajakumar/kgqa-path-reranker-webqsp` es un cross-encoder basado en `cross-encoder/ms-marco-MiniLM-L-6-v2` que puntúa cómo de bien responde una ruta de relaciones de Freebase a una pregunta en lenguaje natural. Forma parte del sistema KGQA de Jayy1287 (proyecto de fin de grado del NIT Calicut) para responder preguntas sobre grafos de conocimiento completos e incompletos, actuando como selector de ruta: recibe la pregunta y las rutas candidatas de uno o dos saltos que salen de la entidad tema y devuelve una puntuación por par (pregunta, ruta).
 
-Con 22,7 millones de parámetros y una longitud máxima de entrada de 64 tokens, es un modelo muy ligero pensado para reranking dentro de un pipeline de KGQA, no para generación. Su relevancia radica en que mejora el Hits@1 estricto en WebQSP (75,7 en grafo completo y 56,7 en grafo reducido al 50 % de aristas) con un coste de entrenamiento de unos 9 minutos en cuatro hilos de CPU y una licencia Apache 2.0 permisiva.
+kgqa-path-reranker-webqsp es un cross-encoder de 22,7 millones de parámetros afinado por Sanjay Rajakumar, Gautham Sunil y Arjun Krishna M S (NIT Calicut) para reordenar caminos de relaciones en grafos de conocimiento Freebase. El modelo recibe un par (pregunta en inglés, camino de una o dos relaciones) y devuelve una puntuación sin normalizar que indica en qué medida ese camino responde a la pregunta; la ruta con mayor puntuación se sigue para extraer la respuesta final.
+
+Se construye sobre cross-encoder/ms-marco-MiniLM-L-6-v2 (arquitectura BERT, 22M parámetros) y se entrena específicamente con WebQSP (2.812 preguntas de entrenamiento y 285 de desarrollo). Es relevante porque los sistemas de KGQA (question answering sobre grafos de conocimiento) se enfrentan a un número grande de caminos candidatos por pregunta, y un reranker ligero como este permite seleccionar la ruta correcta con muy poco coste computacional.
+
+En el conjunto de test de WebQSP (1.639 preguntas), el reranker solo alcanza un Hits@1 estricto de 75,7 en el grafo completo y 56,7 en la versión con la mitad de las aristas (configuración de grafo incompleto); combinado con BeamQA y caminos SPARQL llega a 77,8 y 58,4 respectivamente, y con finalización por reglas y predicción de enlaces tipada alcanza 62,4 en el grafo incompleto. Licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT/MiniLM) para clasificación de secuencias, cross-encoder de dos entradas |
+| Arquitectura | Transformer cross-encoder (BERT, base ms-marco-MiniLM-L-6-v2) |
 | Parametros totales | 22.713.601 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64 tokens (max_length usado en entrenamiento e inferencia de ejemplo) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en fp32; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Salida | Una puntuación sin normalizar por par (pregunta, ruta) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explícita; el entrenamiento usa max_length 64 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un cross-encoder derivado de `cross-encoder/ms-marco-MiniLM-L-6-v2` (22 millones de parámetros). Recibe la pregunta normalizada (en minúsculas y sin puntuación) y la ruta verbalizada (relaciones de Freebase con puntos y guiones bajos sustituidos por espacios) como par de secuencias, y produce un único logit por par. La comparación de puntuaciones se hace dentro de las candidatas de una misma pregunta; aplicar softmax sobre ellas da una distribución sobre rutas.
 
-El entrenamiento usa las 2.812 preguntas de entrenamiento de WebQSP cuya entidad tema está en el grafo, excluyendo un conjunto de desarrollo retenido de 285 preguntas y sin usar ninguna pregunta de test. Como positivos se toman la ruta anotada y cualquier ruta cuyas respuestas en el grafo coincidan con las respuestas gold (F1 ≥ 0,5), sumando 2.175 positivos equivalentes en respuesta. Los negativos son el resto de rutas de uno y dos saltos desde la entidad tema, con la mitad de las muestras formadas por negativos duros que comparten relación o la mayor parte de sus palabras con una ruta gold. La función de pérdida es entropía cruzada listwise con un positivo frente a 15 negativos por pregunta. Ajuste: 2 épocas, AdamW, tasa de aprendizaje 3e-5 con 10 % de calentamiento y decaimiento lineal, 8 preguntas por paso, longitud máxima 64, semilla 0.
+El modelo es un cross-encoder basado en BERT (familia MiniLM-L6-v2) con una cabeza de clasificación de secuencias que emite una única puntuación por par (pregunta, camino). El tokenizador recibe la pregunta normalizada (minúsculas y sin puntuación) y el camino verbalizado (relaciones separadas por espacios, con puntos y guiones bajos convertidos en espacios). Se trunca a 64 tokens en entrenamiento.
+
+El entrenamiento utiliza las 2.812 preguntas de entrenamiento de WebQSP cuyo tema está en el grafo, excluyendo un conjunto de desarrollo de 285 preguntas; no se usó ninguna pregunta de test. Los positivos son el camino de relación anotado más cualquier camino candidato cuyas respuestas en el grafo coinciden con las respuestas de referencia (F1 ≥ 0,5), lo que suma 2.175 positivos equivalentes a respuestas. Los negativos son el resto de caminos de una y dos relaciones desde la entidad tema; la mitad de los negativos son "hard negatives" que comparten una relación o la mayor parte de las palabras con un camino dorado. La función de pérdida es entropía cruzada listwise con un positivo frente a 15 negativos por pregunta. Se entrenó durante 2 épocas con AdamW, tasa de aprendizaje 3e-5 con calentamiento del 10 % y decaimiento lineal, 8 preguntas por paso, semilla 0, en unos 9 minutos sobre cuatro hilos de CPU. El script de entrenamiento está en scripts/train_reranker.py del repositorio Jayy1287/KGQA.
 
 ## Capacidades
-- Puntuación de rutas de relaciones de Freebase frente a preguntas en inglés (reranking de candidatos de uno y dos saltos).
-- Selección de la ruta con mayor puntuación para seguirla hasta las respuestas en el grafo.
-- Combinación con otros generadores de rutas (BeamQA, SPARQL) y con un ejecutor que recurre a link prediction cuando falta una arista.
-- Salida numérica apta para comparar candidatas dentro de una misma pregunta o para aplicar softmax y obtener una distribución.
-- No es un modelo generativo: no produce texto libre ni respuestas finales, solo puntuaciones.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés; no se documenta soporte de otros idiomas.
-- Integración con `text-embeddings-inference` y endpoints compatibles, según las etiquetas del Hub.
+
+- Puntuación de pares (pregunta, camino de relación) en Freebase mediante cross-encoder, sin normalización; las puntuaciones solo son comparables dentro de una misma pregunta.
+- Reordenación de candidatos de una y dos relaciones; permite aplicar un softmax sobre los candidatos de una pregunta para obtener una distribución de probabilidad sobre caminos.
+- Respuesta a preguntas sobre grafos de conocimiento: selecciona el camino que responde a la pregunta y se integra en un sistema que luego ejecuta la ruta y extrae las respuestas.
+- Capacidades multilingües: solo inglés (etiqueta de idioma "en").
+- No dispone de tool calling, modo de razonamiento explícito (etiquetas think) ni capacidades de visión o audio según la información disponible.
+- Formato de entrada específico: pregunta normalizada (minúsculas, sin puntuación) y camino verbalizado; requiere codificación de dos secuencias (input_ids, token_type_ids).
 
 ## Casos de uso
-- Selección de ruta en KGQA sobre Freebase: dado un tema y las rutas candidatas, el reranker elige la más probable y el ejecutor la recorre para obtener las respuestas; es su función principal y está validado en WebQSP.
-- Atención al cliente sobre grafos de conocimiento internos: si el esquema es compatible con el de Freebase, sirve para enrutar preguntas de usuario hacia la relación correcta (por ejemplo, lugar de nacimiento o nacionalidad de una persona) en lugar de usar un LLM generativo.
-- Reranking de resultados de búsqueda estructurada: en un pipeline que recupera muchas rutas candidatas, el cross-encoder reduce a unas pocas las que se ejecutan, ahorrando consultas al grafo.
-- Evaluación comparativa de generadores de rutas: se usa para medir qué generador propone rutas mejor puntuadas y para combinar varios generadores con pesos basados en las puntuaciones del reranker.
-- Detección de rutas en grafos incompletos: en el ajuste de grafo reducido al 50 % de aristas, el reranker alcanza 56,7 de Hits@1 estricto y 62,4 al combinarlo con completado por reglas y link prediction tipada, útil cuando faltan aristas.
-- Prototipado de bajo coste: con 22,7 M de parámetros y entrenamiento en unos 9 minutos en cuatro hilos de CPU, sirve para experimentar con reranking de rutas antes de invertir en modelos mayores.
-- Clasificación por defecto en el pipeline `text-classification` de Transformers: al estar integrado en el ecosistema del Hub, se puede desplegar con la API estándar `AutoModelForSequenceClassification`.
+
+- Selección de caminos candidatos en un sistema de KGQA: el modelo se integra entre la generación de candidatos (por ejemplo, kgqa/candidates.py del proyecto original) y la ejecución sobre el grafo; el camino con mayor puntuación es el que se sigue para obtener la respuesta. Es adecuado porque el reranker es mucho más ligero (22M parámetros) que un generador de razonamiento que evalúe cada ruta.
+- Búsqueda de respuestas sobre grafos de conocimiento incompletos: en la configuración de grafo con la mitad de las aristas, el reranker combinado con finalización por reglas y predicción de enlaces tipada alcanza 62,4 Hits@1 estricto, lo que lo hace útil cuando faltan hechos en el grafo y se debe priorizar rutas plausibles antes de aplicar el ejecutor.
+- Reclasificación de resultados de una tienda o base de conocimiento con relaciones: para cualquier esquema de relaciones de Freebase, se generan rutas candidatas desde la entidad consultada y el modelo puntúa cuáles responden a la pregunta en lenguaje natural.
+- Integración en un pipeline de transformers o de text-embeddings-inference: el modelo es compatible con TEI y endpoints, lo que permite desplegarlo como un reordenador HTTP en un servicio de búsqueda semántica sobre grafos.
+- Evaluación de modelos de generación de rutas en investigación: sirve como componente de referencia para comparar la calidad de generadores de caminos (BeamQA, SPARQL generados) midiendo el Hits@1 estricto resultante en WebQSP.
+- Filtrado previo en consultas de preguntas de una sola entidad y uno o dos saltos: dado que el entrenamiento se limitó a caminos de una o dos relaciones, encaja en escenarios donde el grafo Freebase expone pocas aristas por entidad y el número de candidatos es manejable.
+- Construcción de un sistema completo de pregunta-respuesta sobre Freebase: el modelo forma parte del sistema Jayy1287/KGQA, un proyecto de fin de grado del NIT Calicut sobre QA sobre grafos completos e incompletos, y se usa junto con BeamQA y el ejecutor con respaldo de predicción de enlaces.
 
 ## Benchmarks y rendimiento
-Resultados publicados en la model card sobre Hits@1 estricto en las 1.639 preguntas de test de WebQSP, sobre el subgrafo de Freebase publicado con BeamQA (el grafo a la mitad conserva un 50 % aleatorio de las aristas):
 
-| Configuracion | Grafo completo | Grafo a la mitad |
+Evaluación sobre las 1.639 preguntas de test de WebQSP, medido como Hits@1 estricto sobre el subgrafo de Freebase publicado con BeamQA; el "half graph" mantiene un 50 % aleatorio de las aristas.
+
+| Sistema | Grafo completo | Grafo con la mitad de aristas |
 |---|---|---|
-| Reranker solo | 75.7 | 56.7 |
-| Reranker + BeamQA + rutas SPARQL | 77.8 | 58.4 |
-| + completado por reglas y link prediction tipada (solo grafo a la mitad) | – | 62.4 |
+| Reranker solo | 75,7 | 56,7 |
+| Reranker + BeamQA + caminos SPARQL | 77,8 | 58,4 |
+| + finalización por reglas y predicción de enlaces tipada | – | 62,4 |
 
-Además, la ruta top del reranker coincide con una ruta gold anotada en el 64,9 % de las preguntas de test del grafo completo. Los intervalos de confianza, tests de significación y ablaciones están en `research/RESEARCH.md` del repositorio. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Además, el camino top del reranker es un camino dorado anotado para el 64,9 % de las preguntas de test en el grafo completo. No se publican otros resultados (MMLU, HumanEval, GSM8K, etc.) en la información disponible; se trata de un modelo especializado en la tarea de KGQA, no de un modelo de propósito general.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: muy baja, aproximadamente entre 100 MB y 500 MB según el tamaño de lote y si se ejecuta en fp32 o fp16, dado que el repositorio pesa 0,1 GB y el modelo tiene 22,7 M de parámetros.
-- GPU recomendadas: no es necesaria GPU; funciona en CPU. Cualquier GPU consumer reciente (RTX 3060, RTX 4090, etc.) es sobrada.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: `transformers` (usado en el ejemplo de la model card), `text-embeddings-inference` (etiqueta del Hub), endpoints compatibles; el modelo es pequeño y admitiría exportación a ONNX o a formatos de llama.cpp, aunque no se documenta.
-- Latencia y throughput estimados: no disponible. Como referencia indirecta, el entrenamiento de 2 épocas sobre 2.812 preguntas con negativos tardó unos 9 minutos en cuatro hilos de CPU.
-- Longitud máxima de entrada de 64 tokens: batching con `padding=True, truncation=True` según el ejemplo del autor.
+
+- VRAM estimada: aproximadamente 0,5-1 GB en precisión completa (22,7M parámetros en fp32 ≈ 90 MB de pesos más activaciones y tokenizador); con cuantización en 8 o 4 bits el consumo baja a menos de 100 MB, aunque no se detallan formatos de cuantización.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento se completó en unos 9 minutos con cuatro hilos de CPU, por lo que la inferencia funciona también en CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: transformers con AutoModelForSequenceClassification y AutoTokenizer; text-embeddings-inference (etiqueta text-embeddings-inference y endpoints_compatible en el Hub); no se menciona soporte de llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles de forma explícita; la tarjeta del modelo indica un entrenamiento de 2 épocas con 8 preguntas por paso y longitud máxima 64 en unos 9 minutos en cuatro hilos de CPU, lo que orienta sobre su bajo coste computacional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sanjayrajakumar/kgqa-path-reranker-webqsp` | 22,7 M | 64 tokens | Reranking de rutas KGQA (Freebase/WebQSP) | Apache 2.0 | Hub de Hugging Face |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` (base) | 22 M | 512 tokens (estándar MiniLM) | Reranking de pasajes en búsqueda web (MS MARCO) | Apache 2.0 | Hub de Hugging Face |
-| BeamQA (Atif et al., SIGIR 2023) | No disponible | No disponible | Generación y ejecución de rutas sobre Freebase | No disponible | Referencia en paper |
-| Modelos tipo LLM para KGQA (p. ej. variantes de Llama o GPT) | Decenas de miles de millones | Miles de tokens | Respuestas generativas sobre grafos | Según modelo | Múltiples proveedores |
+| sanjayrajakumar/kgqa-path-reranker-webqsp | 22,7M | hasta 64 tokens en entrenamiento | Reordenación de caminos de relaciones Freebase/WebQSP | Apache 2.0 | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 (modelo base) | 22,7M | no disponible | Reordenación de pasajes para búsqueda web (MS MARCO) | Apache 2.0 | Hugging Face |
+| BeamQA | no disponible | no disponible | Generación de caminos en grafos de conocimiento (comparado en la evaluación) | no disponible | repo del proyecto BeamQA |
+| Caminos SPARQL (línea base del sistema) | no disponible | no disponible | Generación de caminos mediante SPARQL | no disponible | repo del sistema KGQA |
 
-Comparación cualitativa: frente a su modelo base, comparte arquitectura y tamaño pero se especializa en rutas de relaciones de Freebase verbalizadas en lugar de pasajes web; frente a BeamQA se usa como componente del ensamblaje (el propio sistema combina ambos); frente a LLM de KGQA es tres órdenes de magnitud más pequeño y no genera texto, pero requiere muchos menos recursos y da puntuaciones calibrables por ruta. No hay modelos de reranking específicos de KGQA ampliamente establecidos en la información disponible para una comparación más amplia.
+La comparativa se limita a los modelos que la model card menciona como líneas base o antecesores; no se dispone de datos de otros rerankers especializados en KGQA.
 
 ## Limitaciones y advertencias
-- Entrenado con nombres de relación de Freebase tal como aparecen en WebQSP; otros esquemas requieren reentrenamiento.
-- Solo rankea rutas: no aplica restricciones como fechas, ordinales ni "primero"/"último", que algunas preguntas de WebQSP necesitan.
-- Solo ve nombres de relación, no entidades: no puede distinguir dos rutas que se leen igual pero conectan entidades distintas.
-- Entrada de 64 tokens: rutas y preguntas más largas se truncan, lo que puede degradar las puntuaciones.
-- Dependencia de normalización y verbalización concretas: pregunta en minúsculas sin puntuación y ruta con puntos y guiones bajos convertidos en espacios; no aplicarlas altera los resultados.
-- Idioma restringido al inglés; no se documenta rendimiento en otros idiomas.
-- Sesgos: heredados de WebQSP y de Freebase (cobertura desigual de entidades y dominios), más los posibles sesgos de MS MARCO en el modelo base.
-- Riesgo de alucinación: no aplica en sentido generativo, pero puede elegir rutas sinónimas o erróneas dentro de las candidatas y, al combinarse con link prediction, propagar errores a la respuesta final.
-- Licencia Apache 2.0 permisiva, también para uso comercial; los datasets WebQSP y BeamQA tienen sus propios términos y no se redistribuyen en el repositorio.
-- Cuidado en producción con las reglas de normalización, el truncado a 64 tokens y la falta de redondeo o calibración formal de las puntuaciones (comparar solo dentro de una misma pregunta).
+
+- Entrenado solo para nombres de relaciones de Freebase tal como aparecen en WebQSP; para otros esquemas de grafo necesita reentrenamiento.
+- Solo ordena caminos y no aplica restricciones (fechas, ordinales, "first"/"last"), que algunas preguntas de WebQSP requieren.
+- Al ver solo nombres de relaciones y no entidades, no puede distinguir dos caminos que se leen igual.
+- El entrenamiento se limita a caminos de una y dos relaciones desde la entidad tema; caminos más largos o rutas que requieren múltiples saltos no se cubren.
+- El modelo es monolingüe (inglés).
+- Las puntuaciones son sin normalizar y solo comparables dentro de una misma pregunta; aplicar un softmax sobre las candidatas de una pregunta es la forma descrita de obtener una distribución.
+- Riesgo de alucinación: aunque el modelo puntúa caminos existentes en el grafo, la selección de un camino incorrecto conduce a respuestas erróneas; el sistema debe combinarse con un ejecutor y posiblemente con otros generadores de candidatos.
+- No se redistribuyen datos de entrenamiento (WebQSP y grafo BeamQA), que deben obtenerse de las fuentes originales y con sus propios términos.
+- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de las cláusulas; conviene revisar también las condiciones de WebQSP y Freebase para los datos.
+- Creado y actualizado el 25 de diciembre de 2026; con 40 descargas y 1 like, no cuenta aún con validación amplia de la comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-webqsp
-- Repositorio del sistema KGQA: https://github.com/Jayy1287/KGQA/tree/dev
-- Script de entrenamiento: https://github.com/Jayy1287/KGQA/blob/dev/scripts/train_reranker.py
-- Informe de investigación con intervalos de confianza y ablaciones: https://github.com/Jayy1287/KGQA/blob/dev/research/RESEARCH.md
+- Repositorio del proyecto KGQA: https://github.com/Jayy1287/KGQA
+- Script de entrenamiento: https://github.com/Jayy1287/KGQA/blob/main/scripts/train_reranker.py
+- Documento de investigación (intervalos de confianza, pruebas de significación y ablaciones): https://github.com/Jayy1287/KGQA/blob/main/research/RESEARCH.md
 - Citación: https://github.com/Jayy1287/KGQA/blob/main/CITATION.cff
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2
-- Paper de WebQSP (Yih et al., ACL 2016): no disponible como enlace en la información proporcionada
-- Paper de WebQuestions (Berant et al., EMNLP 2013): no disponible como enlace en la información proporcionada
-- Paper de BeamQA (Atif et al., SIGIR 2023): no disponible como enlace en la información proporcionada

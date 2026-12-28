@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`yasalma/cyrillic2zamanalif` es un modelo de traduccion transliterativa especializado en convertir palabras del tatar escrito en alfabeto cirilico al alfabeto latino Zamanalif (tambien conocido como alfabeto tatar latino moderno). Lo desarrolla el usuario `yasalma`, presumiblemente vinculado al proyecto neurotatarlar, y esta pensado como utilidad linguistica concreta: no genera texto libre, sino que transforma una palabra cirilica en su equivalente Zamanalif, opcionalmente usando una frase como contexto para desambiguar.
+cyrillic2zamanalif es un modelo de transliteración de texto desarrollado por yasalma que convierte oraciones completas en tártaro del alfabeto cirílico al alfabeto latino Zamanalif (la variante latina contemporánea del tártaro). Está construido como un fine-tuning de google/byt5-small, un modelo text-to-text de arquitectura T5 sin tokenizador subword, lo que le permite operar directamente sobre bytes y manejar de forma robusta alfabetos y caracteres fuera del vocabulario habitual.
 
-El modelo parte de `google/byt5-small`, un encoder-decoder T5 basado en tokens de bytes (vocabulario de 256 tokens, sin tokenizacion linguistica), y ha sido afinado para la tarea `text2text-generation` con un formato de prompt muy especifico (`сүз: <palabra>` y, opcionalmente, `контекст: <frase>`). Con aproximadamente 300 millones de parametros, es un modelo pequeno y ligero, adecuado para ejecucion en CPU o GPU de consumo.
+El modelo cuenta con 299.637.760 parámetros y se distribuye en formatos safetensors y ONNX, con un repositorio de 2,9 GB. Está entrenado sobre el dataset yasalma/tt-cyrillic-to-latin-zamanalif, formado por pares de oraciones cirílicas y su transliteración en Zamanalif.
 
-Su relevancia es acotada pero clara: cubre una necesidad linguistica de nicho (transliteracion tatar cirilico-latino) que los modelos multilingues generales rara vez resuelven con precision, y lo hace con un modelo de apenas 1,2 GB de repo y bajo coste de inferencia. No hay datos publicados de benchmarks ni de licencia, lo que limita su uso en produccion sin verificacion adicional.
+Su relevancia actual radica en que cubre una tarea lingüística muy específica y poco atendida: la normalización ortográfica del tártaro entre dos sistemas de escritura, con una tasa de acierto exacto del 91,96% y una tasa de error por carácter del 0,205% sobre 2.250 oraciones de validación. Es útil para pipelines de procesamiento de corpus tártaros, digitalización de textos y sistemas de búsqueda multiformato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer tipo T5 (ByT5), con tokenizacion a nivel de bytes |
+| Arquitectura | T5 (text-to-text, encoder-decoder) basado en google/byt5-small |
 | Parametros totales | 299.637.760 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada (max_length de entrenamiento); 64 tokens de salida |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, pero no documentada por el autor) |
-| Idiomas soportados | tt (tatar) |
+| Longitud de contexto | 1.024 tokens de entrada; generacion con max_length 1.025 |
+| Tipos de cuantizacion | no disponible (repositorio en safetensors y ONNX; sin cuantizaciones publicadas) |
+| Idiomas soportados | tatar (tt) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 1,2 GB) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `google/byt5-small`, un T5 encoder-decoder que opera directamente sobre bytes en lugar de subwords. Esto le permite manejar sin problemas caracteres cirilicos especificos del tatar (como Ә, Ө, Ү, Җ, Ң, Һ) y producir cadenas latinas con caracteres Zamanalif, sin depender de un vocabulario subword que podria fragmentar o desconocer grafemas. La entrada se trunca a 256 tokens y la salida se limita a 64 tokens, suficiente para una palabra transliterada.
+El modelo parte de google/byt5-small, una variante de T5 en la que el tokenizador opera a nivel de bytes en lugar de subpalabras. Esta decisión es especialmente adecuada para la tarea: al no depender de un vocabulario fijo, ByT5 puede representar sin problemas los caracteres cirílicos tártaros (incluidas letras como ө, ү, җ, ң, һ) y los caracteres latinos diacríticos del Zamanalif (ä, ö, ü, ç, ñ, ş, ä, ı). El modelo es un encoder-decoder estándar de 299,6 millones de parámetros, sin innovaciones arquitectónicas adicionales más allá de la propia arquitectura ByT5.
 
-El entrenamiento se realizo sobre un conjunto anotado manualmente de 38.381 ejemplos: 36.798 ejemplos de palabra unica y 1.583 ejemplos con contexto de frase. Los ejemplos se agruparon por palabra o por contexto antes del split train/validacion para evitar fuga de datos (misma entrada en ambos conjuntos). Se entrenaron cinco epochs y se guardo el checkpoint con mejor exact match en validacion. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento se realizó como fine-tuning supervisado sobre pares de oraciones del dataset yasalma/tt-cyrillic-to-latin-zamanalif. El cuaderno de entrenamiento filtra pares en los que alguna de las dos oraciones supera los 1.024 tokens, agrupa las oraciones cirílicas por texto normalizado en Unicode con minúsculas y espacios estandarizados antes de dividir el dataset, y selecciona el checkpoint con menor pérdida de validación. No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Transliteracion de palabras tatars en cirilico a Zamanalif (latino).
-- Uso opcional de una frase de contexto para desambiguar la transliteracion de palabras polisemicas u homografas.
-- Formato de prompt controlado: `сүз: <palabra>` con linea opcional `контекст: <frase>`.
-- Salida restringida a la palabra convertida, no a la frase completa.
-- Manejo nativo de grafemas cirilicos tatars gracias a la tokenizacion por bytes de ByT5.
-- No dispone de tool calling, function calling, capacidades de agente ni multi-step reasoning.
-- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode).
-- Capacidad multilingue limitada al tatar; no se documenta soporte para otras lenguas.
+- Transliteración de oraciones completas de tártaro en cirílico al alfabeto latino Zamanalif.
+- Procesamiento directo de texto sin preprocesado complejo: el tokenizador ByT5 acepta la frase tal cual.
+- Manejo robusto de caracteres fuera del vocabulario convencional gracias a la tokenización a nivel de byte.
+- Generación de texto mediante AutoModelForSeq2SeqLM con parámetros estándar de generación (num_beams, max_length).
+- Ejecución en CPU, CUDA y MPS (Apple Silicon), según el ejemplo de uso del autor.
+- Capacidades multilingües: limitadas al tártaro (idioma declarado: tt); no se documentan otras lenguas.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento (thinking).
 
 ## Casos de uso
 
-- Normalizacion de corpus tatars: convertir textos historicos o contemporaneos en cirilico a Zamanalif para construir corpus paralelos o indices de busqueda en alfabeto latino, usando el modelo palabra a palabra con contexto de frase para reducir ambiguedad.
-- Digitalizacion de patrimonio documental: procesar transcripciones de libros, periodicos o manuscritos tatars en cirilico y generar versiones en Zamanalif para archivos y bibliotecas digitales.
-- Preprocesado para motores de busqueda y recuperacion: transliterar consultas y documentos a una representacion latina comun, facilitando busquedas cross-script en catalogo tatar.
-- Aplicaciones educativas de aprendizaje del tatar: mostrar a estudiantes la forma Zamanalif de una palabra cirilica junto con su contexto de uso, como apoyo en ejercicios de lectura y escritura.
-- Pipelines de NLP tatar: como paso previo a modelos de embeddings, clasificacion o traduccion que operan sobre alfabeto latino, normalizando la entrada cirilica.
-- Herramientas de escritorio o movil offline: al ser un modelo de ~300 M de parametros y 1,2 GB, puede ejecutarse en CPU o GPU de consumo dentro de una aplicacion local de transliteracion sin dependencia de servicios en la nube.
-- Anotacion asistida para linguistas: generar candidatos de transliteracion que despues se revisan manualmente, acelerando la creacion de lexicos y datasets anotados.
+- Normalización de corpus tártaros: convertir millones de oraciones almacenadas en cirílico a Zamanalif para construir corpus paralelos o diccionarios estadísticos. El modelo procesa cada oración de forma independiente y directa, lo que facilita paralelizar el trabajo por lotes.
+- Digitalización de textos históricos o editoriales: al transliterar oraciones completas con una tasa de error por carácter del 0,205%, resulta adecuado para convertir libros o artículos tártaros a la ortografía latina contemporánea con revisión humana mínima.
+- Sistemas de búsqueda y recuperación: almacenar documentos en cirílico y en Zamanalif y usar el modelo para normalizar consultas de usuario entre ambos alfabetos, mejorando la recuperación multiformato.
+- Integración en pipelines de NLP tártaro: servir como paso previo a modelos de análisis sintáctico, corrección ortográfica o traducción automática que esperan entrada en Zamanalif.
+- Generación de datos de entrenamiento: producir pares cirílico-Zamanalif sintéticos para aumentar datasets de modelos de idiomas túrquicos.
+- Aplicaciones educativas y de aprendizaje de idiomas: mostrar la correspondencia entre la escritura cirílica tradicional y la latina Zamanalif en ejercicios o interfaces didácticas.
+- Despliegue en entornos con recursos limitados: con 299,6 millones de parámetros y compatibilidad con ONNX y MPS, el modelo puede ejecutarse en portátiles o dispositivos sin GPU dedicada, algo útil para herramientas de escritorio de transcripción tártara.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona que se selecciono el checkpoint con mejor exact match en validacion, pero no reporta cifras concretas de exact match, precision o recall.
+El cuaderno de entrenamiento reporta los siguientes resultados sobre 2.250 oraciones de validación tras normalización NFC:
+
+| Metrica | Resultado |
+|---|---:|
+| Coincidencia exacta de oracion | 91,96% |
+| Tasa de error por caracter | 0,205% |
+
+No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, mas activaciones; en torno a 1,5-2 GB en total.
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB para pesos, con overhead adicional; cabe holgadamente en GPUs de 4 GB o mas.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas GPUs y se desaprovecharia.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales, e incluso en CPU con un rendimiento aceptable para uso interactivo.
-- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` (metodo documentado por el autor); compatible con Text Generation Inference (tag `text-generation-inference`); tambien puede convertirse a GGUF para llama.cpp u Ollama, aunque no esta documentado por el autor.
-- Latencia y throughput: no disponibles. Por el tamano del modelo y la salida corta (64 tokens), se espera latencia de milisegundos a decenas de milisegundos por palabra en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: con 299,6 millones de parámetros, en precisión completa (fp32) se necesitan aproximadamente 1,2 GB solo para los pesos; en fp16/bf16, alrededor de 600 MB. La memoria adicional para activaciones y caché es moderada, por lo que cabe con holgura en GPUs de 4 GB o menos.
+- GPUs recomendadas: cualquier GPU consumer moderna (RTX 2080, RTX 3060, RTX 4060, RTX 4090) o incluso integradas con suficiente RAM compartida. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, prácticamente en cualquier GPU actual, y también en Apple Silicon mediante MPS y en CPU.
+- Opciones de despliegue: transformers (Python), text-generation-inference según los tags del repositorio, ONNX Runtime (el repositorio incluye formato ONNX), y cualquier pipeline compatible con modelos seq2seq de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El tamaño reducido y la tokenización a nivel de byte sugieren tiempos de generación por oración del orden de decenas de milisegundos en GPU consumer, pero no se aportan medidas verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yasalma/cyrillic2zamanalif | 299,6 M | 256 entrada / 64 salida | Transliteracion tatar cirilico-Zamanalif | no disponible | Hugging Face |
-| google/byt5-small | ~300 M | 512-1024 tokens (segun configuracion ByT5) | Generacion texto2texto generica multilingue | Apache 2.0 (modelo base de Google) | Hugging Face |
-| google/mt5-small | ~300 M | 512 tokens | Traduccion y generacion multilingue | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| yasalma/cyrillic2zamanalif | 299,6 M | 1.024 tokens | no disponible | Hugging Face (safetensors, ONNX) |
+| google/byt5-small | 299,6 M | 1.024 tokens | no disponible en la informacion | Hugging Face |
+| Modelos de transliteracion cirilico-latino para tatar | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con modelos especializados de transliteracion tatar no esta disponible en la informacion proporcionada. Frente a sus modelos base, `cyrillic2zamanalif` sacrifica generalidad y cobertura linguistica a cambio de especializacion en una tarea concreta con formato de prompt fijo.
+No se han identificado en la información disponible otros modelos publicados específicamente para la transliteración tártaro cirílico a Zamanalif con los que comparar.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo translitera palabras tatars de cirilico a Zamanalif; no traduces, no genera texto libre ni cubre otras lenguas.
-- Dependencia del formato de prompt: la entrada debe seguir el esquema `сүз: <palabra>` y opcionalmente `контекст: <frase>`; usos fuera de formato pueden degradar la salida.
-- Salida limitada a 64 tokens y entrada a 256, lo que restringe el contexto disponible para desambiguar.
-- Dataset pequeno (38.381 ejemplos) y anotado manualmente, con posible sesgo hacia el vocabulario y estilo de las fuentes usadas; cobertura limitada de neologismos, nombres propios y variantes dialectales.
-- Riesgo de alucinacion en palabras desconocidas u homografas: el modelo puede producir una transliteracion plausible pero incorrecta, especialmente sin contexto.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar con el autor antes de integrarlo en productos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precision ni de robustez frente a entradas ruidosas.
-- Al derivar de `google/byt5-small`, hereda los sesgos y limitaciones del modelo base, incluida la tokenizacion por bytes que puede producir salidas anomalas en entradas malformadas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- El modelo solo cubre el idioma tártaro (tt); no se documenta soporte para otras lenguas túrquicas ni para otros alfabetos.
+- La ventana de entrada está limitada a 1.024 tokens; las oraciones que la superen son rechazadas por el ejemplo de uso del autor. No está diseñado para documentos largos directamente.
+- La tasa de coincidencia exacta del 91,96% implica que alrededor de un 8% de las oraciones presentan alguna discrepancia, por lo que en producción conviene aplicar revisión humana o validación adicional.
+- El modelo puede recibir texto fuera de distribución (por ejemplo, mezclas de alfabetos o erratas) y producir transliteraciones incorrectas; no se documenta comportamiento ante entradas adversarias.
+- No se especifica la licencia, por lo que no puede confirmarse si el uso comercial está permitido; conviene consultar al autor antes de integrarlo en productos comerciales.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos, aunque al ser un modelo de traducción de secuencias puede generar salidas plausibles pero incorrectas ante entradas ambiguas.
+- Es un fine-tuning de google/byt5-small, por lo que hereda cualquier restricción o limitación asociada al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yasalma/cyrillic2zamanalif
 - Modelo base: https://huggingface.co/google/byt5-small
-- Codigo de entrenamiento: https://github.com/neurotatarlar/cyrillic2zamanalif
+- Dataset de entrenamiento: https://huggingface.co/datasets/yasalma/tt-cyrillic-to-latin-zamanalif
+- Cuaderno de entrenamiento: https://github.com/neurotatarlar/cyrillic2zamanalif/blob/main/train_zamanalif_sentences.ipynb

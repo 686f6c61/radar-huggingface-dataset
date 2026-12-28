@@ -2,107 +2,114 @@
 
 ## Resumen
 
-ufakzeka-kulak ("kulak" significa oreja en turco) es un modelo de reconocimiento automático del habla (ASR) para turco desarrollado por ufak AI y entrenado desde cero. Con 31,56 millones de parámetros, está diseñado para transcribir voz en turco de forma totalmente offline, incluso en CPU, y se distribuye con los mismos pesos en múltiples formatos de ejecución: NeMo, transformers, sherpa-onnx, parakeet.cpp (GGUF) y parakeet-mlx (MLX).
+ufakzeka-kulak ("kulak" significa oreja en turco) es un modelo de reconocimiento automático del habla (ASR) en turco desarrollado por ufak AI y entrenado desde cero. Con 31.594.087 parámetros, está diseñado para transcribir voz en turco de forma totalmente offline sobre CPU, sin necesidad de conexión a internet ni GPU dedicada. Es un modelo compacto pensado para escenarios donde la licencia permisiva y la trazabilidad de las fuentes de entrenamiento son requisitos, como aplicaciones en portátil, servidores modestos o incluso páginas web en el navegador.
 
-El modelo emplea un codificador FastConformer (16 capas, ancho 256, 4 cabezas de atención y reducción temporal de 8) que alimenta dos salidas: un decodificador TDT (token-and-duration transducer) con duraciones 0, 1, 2, 3 y 4, y una cabeza CTC. La entrada es audio mono a 16 kHz con 80 características log-mel, procesado una locución cada vez.
+La arquitectura se basa en un codificador FastConformer de 16 capas con anchura 256, 4 cabezas de atención y reducción temporal de factor 8, que alimenta dos salidas: una cabeza TDT (token-and-duration transducer) y una cabeza CTC. El mismo conjunto de pesos se distribuye en múltiples formatos y runtimes: NeMo, transformers, sherpa-onnx, parakeet.cpp (GGUF) y parakeet-mlx (MLX), además de ONNX y safetensors.
 
-Su relevancia actual radica en que cubre un hueco poco poblado: un ASR turco pequeño, con licencia Apache-2.0 (uso comercial permitido) y con la procedencia de sus datos de entrenamiento documentada en el archivo ATTRIBUTION.md. Además, la ficha advierte explícitamente de sus limitaciones, algo poco habitual en modelos de este segmento.
+Su relevancia actual radica en que cubre un hueco poco poblado: ASR turco pequeño, abierto (Apache-2.0) y ejecutable en CPU con buena precisión (WER normalizado de 0,0921 en FLEURS turco y 0,0916 en Common Voice 27.0 turco). Es una alternativa práctica frente a modelos multilingües mucho más grandes para despliegues en producción con recursos limitados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer + decodificador TDT y cabeza CTC |
-| Parametros totales | 31.564.935 (el archivo NeMo ocupa 126.955.520 bytes) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (una locución por vez; sin modelo de streaming) |
-| Tipos de cuantizacion | float32, int8, f32 y q8_0 (parakeet.cpp); bfloat16 en MLX |
+| Arquitectura | FastConformer (16 capas, anchura 256, 4 cabezas, reducción temporal 8) con cabezas TDT y CTC |
+| Parámetros totales | 31.594.087 |
+| Parámetros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible (procesa un enunciado cada vez; no es streaming) |
+| Tipos de cuantización | GGUF (parakeet.cpp), ONNX (sherpa-onnx), MLX (parakeet-mlx); niveles concretos no disponibles |
 | Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NeMo (.nemo), safetensors (transformers-tdt), ONNX (sherpa-onnx), GGUF (parakeet.cpp), MLX |
+| Formato de pesos | safetensors (NeMo y transformers), GGUF, ONNX, MLX |
+| Tamaño del repositorio | 1,0 GB |
+| Tamaño del fichero NeMo | 126.955.520 bytes |
+| Librería principal | NeMo (también transformers y sherpa-onnx) |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un codificador FastConformer de 16 capas con anchura 256, 4 cabezas de atención y una reducción temporal de 8. Sobre esa representación operan dos cabezales: un decodificador TDT con duraciones discretas 0 a 4 y una cabeza CTC clásica, lo que permite elegir entre decodificación transductora y CTC según el runtime. El vocabulario es un SentencePiece BPE de 1.024 piezas entrenado únicamente sobre las transcripciones de entrenamiento tras un proceso de descontaminación.
+El modelo emplea un codificador FastConformer —una variante eficiente del Conformer que reduce las secuencias temporales mediante submuestreo— con 16 capas, dimensión de modelo 256, 4 cabezas de atención y factor de reducción temporal 8. Sobre la salida del codificador se sitúan dos cabezas: una transducer TDT (token-and-duration transducer) y una CTC, lo que permite decodificación híbrida según el runtime elegido (NeMo emplea TDT/CTC, sherpa-onnx y parakeet.cpp usan las salidas compatibles).
 
-El entrenamiento se realizó desde cero sobre las fuentes documentadas en la model card: espnet/yodas_owsmv4, espnet/yodas3, espnet/yodas2, issai/Turkish_Speech_Corpus, cloud0day3/antalia-voice-corpus y cloud0day3/alania-speech-captions-tr. El cómputo total ascendió a 52,3 horas de sesión en GPU A100 de 80 GB, contabilizando entrenamiento, validación, configuración y guardado de checkpoints. No se indica el número de tokens ni si hubo RLHF o DPO (no disponible). Un detalle relevante de la model card: la mayor parte del texto de entrenamiento de los corpus YODAS (4.326,6 de 4.696,2 horas) fue escrito por un reconocedor del habla y comprobado por otro cuando no coincidía con subtítulos del cargador, de modo que los errores en los que ambos coincidieron permanecen en el texto de entrenamiento.
-
-La salida del modelo es texto en turco con mayúsculas iniciales, puntos, comas, interrogaciones, apóstrofos y guiones dentro de palabras. El resto de puntuación del texto de entrenamiento se mapeó a estos signos (signos de exclamación a puntos; puntos y coma o dos puntos a comas). Los números se escriben como palabras ("iki bin yirmi ikide", no "2022'de") y las letras con circunflejo se escriben sin él.
+El entrenamiento se realizó desde cero sobre corpus turcos: espnet/yodas_owsmv4, espnet/yodas3, espnet/yodas2, issai/Turkish_Speech_Corpus, cloud0day3/antalia-voice-corpus y cloud0day3/alania-speech-captions-tr. La model card advierte que la mayor parte del texto de las grabaciones YODAS (4.326,6 de 4.696,2 horas) fue generado por un reconocedor y revisado por otro cuando no había subtítulos del subidor coincidentes, de modo que pueden persistir errores en los que ambos concordaron. No se documentan detalles de RLHF/DPO ni de decodificación especulativa.
 
 ## Capacidades
 
-- Transcripción de voz en turco, una locución por vez, con audio mono a 16 kHz y 80 características log-mel.
-- Dos métodos de decodificación: TDT (token-and-duration transducer) y CTC, ambos disponibles en los pesos publicados.
-- Ejecución offline en CPU o GPU mediante NeMo, transformers, sherpa-onnx, parakeet.cpp (GGUF) y parakeet-mlx (MLX).
-- Salida con puntuación básica y mayúsculas, aunque con comas a menudo ausentes (ver limitaciones).
-- Cuantización a int8, f32 y q8_0 según el runtime.
-- No soporta identificación de interlocutor, marca de tiempos a nivel de palabra ni streaming.
+- Reconocimiento automático del habla en turco, entrenado específicamente para este idioma.
+- Ejecución offline en CPU, sin conexión a internet, mediante NeMo, transformers, sherpa-onnx, parakeet.cpp (GGUF) o parakeet-mlx (MLX).
+- Doble salida TDT y CTC, lo que facilita la integración con distintos runtimes y decodificadores.
+- Devuelve los números en palabras (por ejemplo, "kırk iki" en lugar de "42"), lo que exige conversión en la aplicación si se necesitan dígitos.
+- Procesamiento de un enunciado cada vez (no streaming); requiere segmentación previa con detección de actividad vocal (VAD) para grabaciones largas.
+- No realiza diarización (no identifica hablantes); las marcas de tiempo por palabra no fueron evaluadas.
+- No dispone de tool calling, capacidades de agente ni modalidades de visión o audio generativo: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción offline en portátil: con 31,56 millones de parámetros y soporte int8, el modelo puede ejecutarse en CPU sobre audio pregrabado, útil para actas de reuniones o notas de voz sin enviar datos a la nube.
-- Subtitulado de contenidos turcos en servidor: usando la salida TDT en NeMo o los pesos GGUF en parakeet.cpp, se pueden subtitular grabaciones troceadas por detección de actividad de voz (VAD), dejando unos cientos de milisegundos de audio a cada lado de cada segmento, como hace la demo del proyecto.
-- Integración web en navegador: el formato sherpa-onnx (float32 e int8) permite desplegar dictado en turco directamente en una página, sin backend, adecuado para formularios de acceso o accesibilidad.
-- Dictado para aplicaciones de escritorio: con transformers (transformers-tdt/ o transformers-ctc/), se puede integrar en un editor de texto o sistema de notas con un pipeline estándar de Hugging Face.
-- Despliegue en dispositivos Apple: la carpeta mlx/ con parakeet-mlx permite transcripción local en Mac (pesos float32 ejecutados en bfloat16, con la función de características del proyecto).
-- Uso comercial en servicios de terceros: la licencia Apache-2.0 permite integrar el modelo en productos propietarios, siempre que se respeten las atribuciones de las fuentes de datos incluidas en ATTRIBUTION.md.
-- Procesamiento por lotes de archivos de audio en servidores: gracias a la lista documentada de fuentes de entrenamiento, es adecuado para entornos donde la trazabilidad de los datos de entrenamiento sea un requisito.
+- Transcripción offline en portátil: el modelo cabe en CPU y funciona sin internet, ideal para periodistas, investigadores o profesionales que graban entrevistas en turco y necesitan transcribirlas en local sin subir audio a la nube.
+- Subtitulado de vídeo en turco: integrado con un pipeline VAD que corte grabaciones largas en enunciados con unos cientos de milisegundos de margen, permite generar subtítulos que luego se posprocesan para añadir puntuación y mayúsculas (el modelo a veces las omite si el corte es ajustado).
+- Atención al cliente por voz en un servidor modesto: con 31 millones de parámetros cabe en un contenedor pequeño y ofrece transcripción en tiempo casi real por lotes, con la ventaja de una licencia Apache-2.0 sin restricciones comerciales.
+- Aplicaciones web en el navegador: el formato ONNX de sherpa-onnx permite ejecutar la transcripción en el cliente, evitando enviar audio a servidores y cumpliendo requisitos de privacidad.
+- Normalización de números en aplicaciones de agenda o transporte: como el modelo devuelve cifras en palabras, un postprocesado convierte "kırk iki" en "42" para alimentar bases de datos de horarios, líneas de autobús o registros de pasajeros.
+- Evaluación y anotación de corpus turcos: sirve como transcriptor de referencia para generar borradores de anotación sobre nuevos audios turcos antes de la revisión humana, gracias a su WER por debajo del 10 % en pruebas estándar.
+- Transcripción en entornos con restricciones legales: al ser Apache-2.0 con fuentes de entrenamiento documentadas, encaja en organizaciones que exigen trazabilidad total de datos y uso comercial sin ataduras.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados por un tercero):
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Conjunto de prueba | WER normalizado | CER normalizado |
+| Dataset | Métrica | Valor |
 |---|---|---|
-| FLEURS Turkish (test) | 0,0921 | 0,0335 |
-| Common Voice Scripted Speech 27.0 Turkish (test) | 0,0916 | 0,0242 |
-| Real-TurnTurk (conversacional, 6 hablantes) | 0,3807 | no disponible |
+| FLEURS Turkish (test, tr_tr) | WER normalizado | 0,0921 |
+| FLEURS Turkish (test, tr_tr) | CER normalizado | 0,0335 |
+| Common Voice Scripted Speech 27.0 Turkish (test) | WER normalizado | 0,0916 |
+| Common Voice Scripted Speech 27.0 Turkish (test) | CER normalizado | 0,0242 |
+| Real-TurnTurk (conversacional, 6 hablantes) | WER normalizado | 0,3807 |
 
-Métricas adicionales de puntuación declaradas en la model card:
+Datos adicionales de puntuación declarados en la model card:
 
-| Métrica | FLEURS Turkish test | Common Voice 27.0 Turkish test |
-|---|---|---|
-| Recall de comas | 0,359 | 0,612 |
-| Recall de puntos | 0,839 | 0,939 |
+| Aspecto | Recall |
+|---|---|
+| Comas en FLEURS Turkish test | 0,359 |
+| Puntos en FLEURS Turkish test | 0,839 |
+| Comas en Common Voice 27.0 Turkish test | 0,612 |
+| Puntos en Common Voice 27.0 Turkish test | 0,939 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en estos benchmarks.
+No se han publicado en la información disponible resultados comparados con otros modelos en los mismos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 31,56 millones de parámetros, los pesos en float32 ocupan aproximadamente 126 MB (tamaño del archivo NeMo reportado); en int8 o q8_0, menos de la mitad.
-- GPU recomendadas para entrenamiento: el autor usó A100 80 GB (52,3 horas de sesión). Para inferencia, cualquier GPU con unos pocos cientos de MB libres es suficiente; no se publican cifras específicas de latencia o throughput.
-- Cabe en GPU de consumo: sí, de forma holgada, en cualquier tarjeta actual con al menos 1-2 GB disponibles, y también en CPU según el autor.
-- Opciones de despliegue: NeMo 3.0.0, transformers 5.20.1, sherpa-onnx 1.13.8, parakeet.cpp v0.6.1 (GGUF) y parakeet-mlx 0.5.3 con mlx 0.32.4.
-- Comprobación de fidelidad: el autor verificó que las carpetas transformers-tdt/ y transformers-ctc/ producen los mismos token ids que NeMo en todos los enunciados de desarrollo; los archivos sherpa-onnx se comprobaron con ganancia de entrada 8 (CTC con el pad del usuario), y gguf/ en TDT y CTC.
+- Inferencia en CPU: es el escenario principal; el modelo (126,9 MB en NeMo) se ejecuta sin GPU y sin conexión a internet.
+- VRAM estimada: no disponible en la información proporcionada; por el tamaño de pesos (unos 127 MB en punto flotante estándar), el consumo es mínimo en cualquier GPU de consumo.
+- GPU recomendadas: no se especifican; el modelo no requiere GPU. Cualquier GPU con unos pocos cientos de megabytes de VRAM sería suficiente.
+- Cabe en cualquier GPU de consumo (y también en CPU), dado su tamaño de ~32 millones de parámetros.
+- Opciones de despliegue: NeMo, transformers, sherpa-onnx (ONNX), parakeet.cpp (GGUF) y parakeet-mlx (MLX para Apple Silicon).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de otros modelos turcos en la información disponible, por lo que no se puede ofrecer una comparativa cuantitativa con alternativas.
-
-| Modelo | Parámetros | Contexto | WER FLEURS tr | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ufakzeka-kulak | 31,56 M | una locución por vez | 0,0921 (declarado) | Apache-2.0 | Hub de Hugging Face, múltiples runtimes |
-| Alternativas similares | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado en la información disponible modelos comparables concretos con los que contrastar parámetros, contexto, rendimiento y licencia. La model card no incluye una tabla comparativa frente a otras alternativas de ASR turco.
 
 ## Limitaciones y advertencias
 
-- Solo turco: no se midió el rendimiento en otros idiomas ni en turco mezclado con ellos.
-- Una locución a la vez: no es un modelo de streaming. Las grabaciones largas deben trocearse con detección de actividad de voz, dejando unos cientos de milisegundos de contexto a cada lado; segmentos ajustados al habla pueden salir sin mayúsculas ni puntuación.
-- No identifica al interlocutor, y las marcas de tiempo a nivel de palabra no fueron evaluadas.
-- Los números salen como palabras; las aplicaciones que necesiten dígitos deben convertirlos.
-- Las comas suelen faltar: recall de 0,359 en FLEURS Turkish test y 0,612 en Common Voice 27.0 Turkish test, frente a 0,839 y 0,939 para los puntos.
-- Habla conversacional notablemente peor: WER normalizado de 0,3807 en Real-TurnTurk frente a 0,0921 en FLEURS, con un intervalo muy amplio por tener solo 6 hablantes.
-- Posible contaminación de la verdad de referencia en el entrenamiento: 4.326,6 de 4.696,2 horas de YODAS provienen de transcripciones generadas por reconocedores automáticos; los errores en los que dos sistemas coincidían permanecen en el texto de entrenamiento.
-- No se midió la precisión por género, edad o acento regional del hablante.
-- La model card restringe el uso: identificación, seguimiento o perfilado de las personas que hablan queda fuera de alcance, igual que actuar sobre una transcripción relativa a una persona sin revisión humana.
-- Licencia Apache-2.0: permite uso comercial, pero requiere mantener las atribuciones del archivo ATTRIBUTION.md; este repositorio es un espejo de ufakai/ufakzeka-kulak y el crédito pertenece a los autores originales.
-- Cada runtime tiene sus propios límites, documentados en la sección "Known limitations" de la model card original.
+- Solo turco. No se midieron otros idiomas ni mezclas de turco con otras lenguas.
+- No es streaming: procesa un enunciado cada vez; las grabaciones largas deben segmentarse con VAD y conservar unos cientos de milisegundos de audio alrededor de cada segmento, ya que un corte ajustado puede perder mayúsculas y puntuación.
+- No realiza diarización ni informa de quién habla; las marcas de tiempo por palabra no fueron evaluadas.
+- Los números salen en palabras; la aplicación debe convertirlos a dígitos si los necesita.
+- Las comas se pierden con frecuencia (recall de 0,359 en FLEURS y 0,612 en Common Voice 27.0), frente a un recall de puntos alto (0,839 y 0,939).
+- El habla conversacional es notablemente más difícil: WER normalizado de 0,3807 en Real-TurnTurk frente a 0,0921 en FLEURS; con solo 6 hablantes, el intervalo de confianza es amplio.
+- El texto de entrenamiento de YODAS (4.326,6 de 4.696,2 horas) proviene de un reconocedor revisado por otro cuando no había subtítulos coincidentes; errores en los que ambos coincidieron pueden persistir.
+- No se ha medido la precisión por género, edad o acento regional del hablante.
+- Uso ético: la identificación, seguimiento o perfilado de hablantes queda fuera del alcance previsto, y no debe actuarse sobre una transcripción relativa a una persona sin revisión humana.
+- Cada runtime (NeMo, transformers, sherpa-onnx, parakeet.cpp, MLX) tiene sus propias limitaciones, enumeradas en la sección "Known limitations" de la model card original.
+- Restricciones de licencia: Apache-2.0 permite uso comercial sin copyleft; requiere mantener avisos de licencia y atribución.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/turkishai/ufakzeka-kulak
-- Repositorio original (espejo): https://huggingface.co/ufakai/ufakzeka-kulak
+- Modelo en Hugging Face: https://huggingface.co/turkishai/ufakzeka-kulak
+- Versión original (ufakai): https://huggingface.co/ufakai/ufakzeka-kulak
+- Árbol del commit original: https://huggingface.co/ufakai/ufakzeka-kulak/tree/886194bb06f71460169cd741e1fd8ed515fd9d1c
 - Demo: https://kulak.ufakzeka.com
-- Papers citados en las etiquetas: arxiv:2311.17741, arxiv:2310.02943, arxiv:2611.03605
-- Datasets de entrenamiento: espnet/yodas_owsmv4, espnet/yodas3, espnet/yodas2, issai/Turkish_Speech_Corpus, cloud0day3/antalia-voice-corpus, cloud0day3/alania-speech-captions-tr
+- Blog y página de modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Página de la ficha: https://turkishai-blog.static.hf.space/kartlar/ufakzeka-kulak.html
+- Dataset de prueba citado: https://huggingface.co/datasets/ymoslem/MediaSpeech
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Referencias arXiv citadas en las etiquetas: https://arxiv.org/abs/2311.17741 · https://arxiv.org/abs/2310.02943 · https://arxiv.org/abs/2611.03605

@@ -1,102 +1,102 @@
 # litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
 
 ## Resumen
-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM es una conversión cuantizada para LiteRT-LM del modelo multimodal Nemotron 3.5 Super VL 120B-A12B de NVIDIA, publicado por la comunidad litert-community. El modelo original tiene 120 mil millones de parámetros totales y su nombre indica que 12 mil millones están activos, pero no se ha detallado la arquitectura MoE en la documentación accesible. El problema que contextualiza esta conversión es ejecutar un modelo vision-lenguaje de gran escala en hardware de consumo, concretamente en un Mac con GPU de Apple y 128 GB de memoria. La relevancia radica en que LiteRT-LM 0.21.0 permite lanzar un modelo de 120B con una sola orden, sin compilación, usando un archivo de 71,45 GB y un backend GPU. Es una conversión de terceros, no un lanzamiento oficial de NVIDIA, y la cuantización reduce los expertos a int4 y el resto de las partes grandes a int8.
+
+NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM es una conversión de terceros del modelo multimodal NVIDIA Nemotron 3.5 Super VL 120B-A12B, realizada por la comunidad litert-community para ejecutarse con el runtime LiteRT-LM de Google AI Edge. El modelo original, desarrollado por NVIDIA, tiene 120.000 millones de parámetros totales y 12.000 millones activos (arquitectura MoE), y es capaz de procesar texto e imágenes (pipeline image-text-to-text). Esta conversión empaqueta los pesos cuantizados en formato `.litertlm` para su despliegue en GPU de Apple Silicon y en CPU de Linux.
+
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de gran tamaño en hardware de consumo: según la model card, un Apple M4 Max con 128 GB de memoria genera aproximadamente 35 tokens por segundo con el archivo `int4_gpu_v0210.litertlm` (71,0 GB). Se trata de una conversión no oficial, no publicada por NVIDIA, distribuida bajo licencia openmdw-1.1. El repositorio ocupa 285,4 GB e incluye varios archivos de pesos cuantizados en int4/q4.
 
 ## Especificaciones tecnicas
-| Parámetro | Valor |
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (el nombre indica mezcla de expertos: 120B totales, 12B activos) |
-| Parámetros totales | 120 mil millones |
-| Parámetros activos | 12 mil millones (según el nombre del modelo) |
-| Longitud de contexto | 4.096 tokens compartidos entre prompt, pensamiento y respuesta; una imagen ocupa unos 265 tokens |
-| Tipos de cuantización | int4 en expertos y int8 en otras partes grandes (pesos de texto) |
-| Idiomas soportados | No disponible |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | litertlm (LiteRT-LM), 71,45 GB por archivo |
-| Repositorio | 214,3 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 |
-| Revision base | fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe |
-| Creado | 2026-12-22 |
-| Actualizado | 2026-12-25 |
-| Descargas | 3.268 |
-| Likes | 0 |
+| Arquitectura | MoE (mixture of experts) multimodal text+image, según el modelo base NVIDIA Nemotron 3.5 Super VL 120B-A12B |
+| Parametros totales | 120.000 millones (120B) |
+| Parametros activos | 12.000 millones (12B) |
+| Longitud de contexto | 4.096 tokens compartidos entre prompt, pensamiento y respuesta (según la model card de la conversión); una imagen consume ~265 tokens |
+| Tipos de cuantizacion | int4 (GPU, archivo `int4_gpu_v0210.litertlm`, 71,0 GB) y q4 (CPU, archivo `q4_thinking_fix.litertlm`, 71,45 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | `.litertlm` (formato LiteRT-LM); modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
-No se dispone de detalles de la arquitectura del modelo original más allá de la nomenclatura 120B-A12B, que sugiere una arquitectura de mezcla de expertos con 120 mil millones de parámetros totales y 12 mil millones activos. La conversión para LiteRT-LM cuantiza los pesos de texto con expertos en int4 y el resto de partes grandes en int8, y separa el codificador visual, que se ejecuta en la CPU. La model card menciona igualmente una modificación relacionada con la predicción multi-token, aunque el texto está cortado y no se detalla el mecanismo.
 
-No constan datos sobre volumen de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de ajuste por refuerzo o preferencia humana en la información proporcionada. La inferencia admite modo de pensamiento (etiquetas think) que puede desactivarse con la opción `--thinking=false`; el modelo imprime primero su razonamiento y después la respuesta.
+El modelo base es un transformer multimodal con arquitectura de mezcla de expertos (MoE): 120.000 millones de parámetros totales con 12.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso equivalente. Incluye un codificador de visión que procesa las imágenes; en la conversión LiteRT-LM, el codificador de visión se ejecuta en CPU mientras el modelo de lenguaje lo hace en GPU.
+
+Esta ficha corresponde a una conversión cuantizada a int4/q4 realizada por litert-community, no al modelo original. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, número de tokens, composición de datos ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base más allá de la propia arquitectura MoE y la capacidad multimodal. La conversión sí documenta una corrección en el archivo `q4_thinking_fix.litertlm` respecto a la marca de fin de pensamiento del archivo original `q4.litertlm`, que estaba mal y provocaba que la respuesta quedara dentro del bloque de pensamiento.
 
 ## Capacidades
-- Generación de texto y razonamiento multimodal con entrada de texto e imagen (pipeline image-text-to-text).
-- Resolución de preguntas cortas con respuesta única: 12 de 12 aciertos con y sin modo de pensamiento en las pruebas de la model card.
-- Lectura de imágenes: lectura de las tres líneas de texto de un dibujo de un cartel; también lectura de números de 48 dígitos en textos de 1.243 a 3.639 tokens sin errores.
-- Generación de código funcional: escribió un programa de lista de tareas de 107 líneas que se ejecutó sin errores de sintaxis.
-- Conversación multi-turno en terminal mediante el modo chat sin `--prompt`; se verificó una conversación de tres turnos.
-- Modo de pensamiento activable o desactivable (`--thinking=false`).
-- Division automática de imágenes grandes en teselas mediante un script, probado solo en Linux, para mitigar la pérdida de texto pequeño al reescalar las imágenes a 512x512 píxeles.
-- Capacidad de agentes, llamadas a herramientas y vídeo: no verificada según la model card.
+
+- Generación de texto y razonamiento multimodal: procesa texto e imágenes en la misma conversación (pipeline image-text-to-text).
+- Modo de pensamiento (thinking): el modelo imprime primero su razonamiento y después la respuesta; se puede desactivar con `--thinking=false`.
+- Comprensión de imágenes: lectura de texto en imágenes (según la model card, leyó correctamente las tres líneas de texto de un cartel dibujado).
+- Razonamiento matemático básico: la model card reporta 12 de 12 respuestas correctas en 12 preguntas cortas con una única respuesta correcta.
+- Conversación multi-turno en terminal mediante el comando sin `--prompt`.
+- Capacidades de tool calling y function calling: no verificadas según la model card ("not checked").
+- Capacidades de vídeo: no verificadas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Preguntas y respuestas sobre imágenes en un Mac de sobremesa: con un archivo de 71,45 GB y LiteRT-LM 0.21.0 se puede consultar una foto mediante `--attachment` y obtener respuestas a 24,47 tokens por segundo en un M4 Max, un rendimiento realista para tareas de inspección visual de baja frecuencia.
-- Reconocimiento de texto en carteles y documentos simples: la prueba con un cartel leyó las tres líneas correctamente y el parte de pruebas indica lecturas de números de 48 dígitos en textos largos, adecuado para extracción de datos puntuales de imagen y texto.
-- Análisis de documentos largos sin pensamiento: con 4.096 tokens compartidos y un texto de hasta 3.639 tokens, los números se devuelven sin errores; sirve para extraer cifras de informes cortos, siempre que se reinicie la conversación al agotar el contexto.
-- Generación de código en local: el modelo escribió una lista de tareas de 107 líneas que funcionó sin correcciones; encaja en prototipos de automatización doméstica o aprendizaje en equipos con GPU de Apple.
-- Estudio y evaluación de cuantizaciones: permite comparar el comportamiento del modelo con pesos int4/int8 frente al modelo original BF16, con desviaciones mínimas reportadas (misma respuesta palabra por palabra en 10 de 12 preguntas; en el resto faltó solo el punto final).
-- Asistente de terminal con razonamiento opcional: el modo chat y el modo de pensamiento desactivable permiten pruebas interactivas de razonamiento matemático simple (el ejemplo oficial resuelve 17 + 25 = 42), útil para validación de modelos en entornos con poca infraestructura.
+
+- Asistente multimodal local en Mac de gama alta: ejecutar un modelo de 120B con entrada de imagen en un Apple M4 Max de 128 GB mediante un único comando con `uvx`, sin compilar nada, para consultas que combinan texto e imágenes (por ejemplo, preguntar por el contenido de una foto o un diagrama).
+- Descripción y lectura de imágenes en local: el modelo puede leer texto en imágenes y responder preguntas sobre ellas; útil para digitalizar carteles, capturas o documentos fotografiados en entornos sin conexión a servicios en la nube.
+- Razonamiento matemático asistido: con el modo de pensamiento activado, el modelo resuelve problemas aritméticos y escolares paso a paso; la model card reporta un 12/12 en preguntas cortas de respuesta única.
+- Prototipado e investigación de modelos MoE multimodales: permite a investigadores experimentar con un MoE de 120B/12B activos en hardware de consumo (Apple Silicon) sin infraestructura de centro de datos, útil para estudiar comportamiento de razonamiento y cuantización int4.
+- Evaluación de cuantización y runtimes: comparar el rendimiento de LiteRT-LM en GPU (34,82 tokens/s en M4 Max) frente a CPU (0,52-0,85 tokens/s en Linux) para decidir estrategias de despliegue.
+- Procesamiento por lotes en CPU Linux: con el archivo q4 para CPU, ejecutar inferencias offline en servidores sin GPU, aceptando el bajo throughput (menos de 1 token/s) a cambio de no requerir acelerador.
+- Análisis de imágenes grandes por teselado: el script de DETAILS.md divide una imagen grande en tiles (probado solo en Linux) para mitigar la pérdida de texto pequeño al reescalar las imágenes a 512x512.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí constan métricas de la propia model card:
 
-| Prueba | Resultado |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta mediciones de rendimiento de la conversión:
+
+| Medicion | Valor |
 |---|---|
-| Velocidad en Mac M4 Max (40 núcleos GPU, 128 GB, macOS 27.0), archivo `q4_gpu_composite_v0210.litertlm` | 24,47 tokens/s (prompt de 1.024 tokens, respuesta de 256, contexto de 2.048) |
-| Velocidad en Mac M4 Max, archivo `q4_thinking_fix.litertlm` | 21,51 tokens/s |
-| Velocidad en Linux, CPU (dos Intel Xeon E5-2620 v3, LiteRT-LM 0.19.2) | 0,52 a 0,85 tokens/s (prompt de 796 tokens, respuesta de 128) |
-| Memoria pico en Linux con imagen dividida en 11 teselas | 73,6 GB |
-| Preguntas cortas (12 por serie) | 12/12 con pensamiento y 12/12 sin pensamiento |
-| Coincidencia con pesos originales BF16 (sin cuantizar) | 10 de 12 respuestas idénticas palabra por palabra; en las otras dos solo faltó el punto final |
-| Tiempo de primera ejecución con archivo en SSD externo | 111 a 189 s; 8 s en la segunda ejecución inmediata |
+| Apple M4 Max (40 núcleos GPU, 128 GB), archivo int4 GPU, prompt 1.024 tokens, respuesta 256, contexto 2.048 | 34,82 tokens/s |
+| Apple M4 Max, archivo q4 CPU | 21,51 tokens/s |
+| Linux, 2x Intel Xeon E5-2620 v3, archivo q4, LiteRT-LM 0.19.2, prompt 796 tokens, respuesta 128 | 0,52 a 0,85 tokens/s |
+| Preguntas cortas con respuesta única (12 preguntas) | 12 de 12 correctas con pensamiento activado |
+| Memoria pico en Linux con imagen dividida en 11 tiles | 73,6 GB |
+| Tiempo de primera ejecución (archivo en SSD externo) | 101 s; segunda ejecución: 10 s |
 
 ## Requisitos de hardware
-- Memoria en Mac: 128 GB; el modelo ocupa unos 79 GB. Conviene cerrar otros programas grandes, que en las pruebas ocupaban hasta 48 GB al inicio.
-- Disco: 142 GB. La primera ejecución escribe 70,5 GB de caché junto al archivo; el archivo descargado ocupa 71,45 GB por unidad.
-- Archivo único de 71,45 GB por variante; el repositorio completo suma 214,3 GB.
-- GPU probada: Apple M4 Max con 40 núcleos GPU (macOS 27.0), 24,47 tokens/s con el archivo optimizado para GPU.
-- CPU probada: Linux con dos Intel Xeon E5-2620 v3, entre 0,52 y 0,85 tokens/s.
-- GPU de consumo discreta (RTX 4090 y similares), Windows y móviles: no comprobados según la model card.
-- Despliegue: LiteRT-LM 0.21.0 (también se menciona uso con 0.19.2 en Linux), mediante `uvx --from litert-lm==0.21.0` o `pip install litert-lm==0.21.0` con Python 3.11 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Directorio de caché configurable con `export LITERT_LM_DIR="/Volumes/NAME/litert-lm"`; descargas interrumpidas se guardan en `~/.litert-lm/downloading/`.
-- En una imagen dividida en 11 teselas la memoria pico medida en Linux fue de 73,6 GB.
+
+- VRAM/memoria: aproximadamente 80 GB de memoria en el Mac (modelo de 120B cuantizado a int4, archivo de 71,0 GB); en Linux, memoria pico de 73,6 GB con imagen teselada.
+- GPU recomendadas: Apple M4 Max con 40 núcleos GPU y 128 GB de memoria unificada (único hardware verificado). No se ha comprobado en GPUs NVIDIA/AMD ni en Windows, teléfonos u otros dispositivos.
+- Cabe en GPU de consumo: sí, en Apple Silicon de gama alta con 128 GB (M4 Max); no verificado en GPUs de consumo tipo RTX 4090 (24 GB), donde no cabría.
+- Disco: 141 GB necesarios (archivo de 71,0 GB más 69,8 GB de caché generados en el primer arranque).
+- Opciones de despliegue: LiteRT-LM 0.21.0 (comando `uvx --from litert-lm==0.21.0 litert-lm run ...` o `pip install litert-lm==0.21.0` con Python 3.11+), backend GPU para Mac y backend CPU para Linux. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.litertlm`.
+- Latencia y throughput: 34,82 tokens/s en M4 Max (GPU, int4); 21,51 tokens/s en M4 Max (CPU, q4); 0,52-0,85 tokens/s en 2x Xeon E5-2620 v3. Primera ejecución 101 s, segunda 10 s.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento observado |
-|---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM (esta conversión) | 120B totales, 12B activos según nombre | 4.096 tokens compartidos | openmdw-1.1 | Hugging Face, 3.268 descargas | 24,47 tokens/s en M4 Max; 0,52-0,85 tokens/s en CPU Linux |
-| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (original) | 120B totales, 12B activos según nombre | No disponible | No disponible | Hugging Face, referencia base | Sin cuantizar; sirvió de referencia para comparar respuestas |
-| `q4.litertlm` (variante incluida en el repositorio) | Mismos pesos cuantizados | 4.096 tokens | openmdw-1.1 | Mismo repositorio | Mismo comportamiento en Mac; marca de fin de pensamiento incorrecta, lo que puede dejar respuestas dentro del pensamiento |
 
-No se han encontrado otros modelos comparables con datos verificables en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única referencia directa es el modelo base del que deriva esta conversión:
+
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (base) | 120B totales / 12B activos | no disponible | BF16 (safetensors presumible) | no disponible | Hugging Face (nvidia) |
+| Esta conversión LiteRT-LM | 120B totales / 12B activos (cuantizado int4/q4) | 4.096 tokens | `.litertlm` | openmdw-1.1 | Hugging Face (litert-community), 4.623 descargas |
+
+No se identifican en la información proporcionada alternativas de la misma categoría (MoE multimodal de ~120B) para comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado; se recomienda verificar respuestas críticas, especialmente con imágenes de texto pequeño.
-- Texto pequeño en imágenes: puede perderse porque todas las imágenes se reescalan a 512x512 píxeles; el script de teselado solo se probó en Linux.
-- Límite de contexto: prompt, pensamiento y respuesta comparten 4.096 tokens y cada imagen consume unos 265. Al agotarse, la respuesta se corta en mitad sin error.
-- El archivo `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-q4.litertlm` tiene la marca de fin de pensamiento incorrecta; conviene usar `q4_gpu_composite_v0210.litertlm` o `q4_thinking_fix.litertlm`, o bien `--thinking=false`.
-- Licencia openmdw-1.1: es necesario revisar el archivo LICENSE para uso comercial y atribución, dado que la tarjeta enlaza a "other".
-- Es una conversión de terceros, no oficial de NVIDIA; cualquier defecto de conversión es atribuible a litert-community.
-- No comprobados: Mac con menos memoria, Windows, teléfonos, otras GPU, llamadas a herramientas, vídeo, varias imágenes por orden, modelo de texto en CPU en Mac, otras versiones de LiteRT-LM en Mac.
-- Descargas interrumpidas se reinician desde cero; el espacio de caché debe gestionarse manualmente en `~/.litert-lm/cache/...`.
-- Latencia de arranque: 111 a 189 segundos en el primer lanzamiento con el archivo en SSD externo.
-- El repositorio ocupa 214,3 GB, considerablemente más que un único archivo de 71,45 GB.
+
+- Conversión de terceros: no es una publicación oficial de NVIDIA; el soporte y la validez de los resultados dependen de litert-community.
+- Contexto muy limitado: prompt, pensamiento y respuesta comparten 4.096 tokens; una imagen consume ~265 tokens. Al agotarse, la respuesta se corta a mitad sin error.
+- El modo de pensamiento puede consumir casi todo el contexto: en 1 de 40 preguntas de matemáticas escolares el pensamiento no había terminado tras 3.000 tokens; se recomienda `--thinking=false` en esos casos.
+- Pérdida de texto pequeño en imágenes: el archivo reescala toda imagen a 512x512 píxeles, por lo que el texto pequeño puede perderse; el teselado solo se probó en Linux.
+- Archivo retirado con error conocido: `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-q4.litertlm` (2026-12-22) tiene mal la marca de fin de pensamiento, de modo que la respuesta queda dentro del pensamiento o vacía en Python; solo está en el historial de la página.
+- Sin verificar: Mac con menos memoria, Windows, teléfonos, otras GPU, tool calls, vídeo, varias imágenes en un mismo comando, el paso de descarga del comando, otras versiones de LiteRT-LM y el modelo de texto en CPU en Mac.
+- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos de lenguaje; no hay evaluación de sesgos publicada.
+- Licencia openmdw-1.1: es necesario revisar el archivo LICENSE del repositorio para conocer las restricciones de uso comercial; la etiqueta de Hugging Face figura como "other".
+- Consumo de recursos elevado: 141 GB de disco y ~80 GB de memoria; una descarga interrumpida se reinicia desde cero y los restos quedan en `~/.litert-lm/downloading/`.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano u otros idiomas.
 
 ## Enlaces
-- Hugging Face de esta conversión: https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
-- Modelo base original: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Revisión base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/tree/fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe
+
+- Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta uv: https://github.com/astral-sh/uv
-- Licencia: archivo LICENSE en el repositorio de Hugging Face (openmdw-1.1)
-- Detalles de ejecución en CPU Linux y script de teselado: archivo DETAILS.md del repositorio
+- Utilidad uv: https://github.com/astral-sh/uv
+- Historial de la página (archivo q4 retirado): https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM/tree/03ec19a5b0febc3e8f7b9163597c6f9f08b9b875
+- Detalles de ejecución (DETAILS.md): https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM/blob/main/DETAILS.md

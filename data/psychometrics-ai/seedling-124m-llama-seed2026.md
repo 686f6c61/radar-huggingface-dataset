@@ -1,76 +1,109 @@
 # psychometrics-ai/seedling-124m-llama-seed2026
 
 ## Resumen
-`seedling-124m-llama-seed2026` es un modelo de generación de texto de la serie Seedling, publicado por la organización `psychometrics-ai` en Hugging Face. Según el nombre y los metadatos, se trata de un transformer tipo Llama con aproximadamente 124 millones de parámetros, orientado a generación de texto en inglés y distribuido bajo licencia MIT. La model card indica explícitamente que el entrenamiento sigue en curso y que se completará cuando finalice, por lo que el repositorio debe considerarse un artefacto en desarrollo y no un modelo listo para producción.
 
-El modelo resulta relevante por su tamaño reducido (124M), que lo sitúa en la categoría de modelos pequeños ejecutables en hardware de consumo y útiles como base para fine-tuning, experimentación académica o prototipado rápido. La licencia MIT y la compatibilidad con la librería `transformers` y con `endpoints_compatible` facilitan su integración en pipelines existentes. No obstante, la ausencia de documentación técnica, benchmarks y datos de entrenamiento en la información disponible limita seriamente cualquier evaluación rigurosa.
+Seedling-124m-llama-seed2026 es un modelo de lenguaje de tipo Llama, con 124,8 millones de parametros, desarrollado por psychometrics-ai como parte de la suite Seedling. Se trata de un experimento controlado de investigacion psicometrica: todos los modelos de la suite vieron exactamente los mismos 20.000 millones de tokens en el mismo orden y con el mismo tokenizador. Este checkpoint concreto se distingue unicamente por la semilla aleatoria (2026) empleada para inicializar los pesos, lo que permite aislar el efecto de la inicializacion frente a otras variables de entrenamiento.
 
-El contexto de publicación (25 de diciembre de 2026, 0 descargas y 0 likes) y el tamaño del repositorio (18,5 GB, desproporcionado para 124M parámetros en precisión estándar) sugieren que el repositorio puede contener checkpoints intermedios, estados del optimizador u otros artefactos de entrenamiento además de los pesos finales.
+El modelo es relevante por su caracter metodologico mas que por su rendimiento absoluto. Al conservar 87 checkpoints intermedios a lo largo del entrenamiento (ademas de la revision final en la rama `main`), permite estudiar como emergen patrones de respuesta a items de tests psicologicos durante el preentrenamiento. Su arquitectura es un decoder transformer clasico con atencion de consulta agrupada (GQA), embeddings posicionales rotatorios (RoPE), RMSNorm y SwiGLU, con 12 capas, dimension de embedding 768 y una ventana de contexto de 1.024 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (inferida del nombre; no detallada en la model card) |
-| Parametros totales | 124 millones (según el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Decoder transformer estilo Llama (GQA, RoPE, RMSNorm, SwiGLU) |
+| Parametros totales | 124.766.976 (124,8M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones precalculadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (se usa `transformers`; se desconoce si hay safetensors, GGUF u otros) |
+| Formato de pesos | safetensors (biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
-La información disponible no describe la arquitectura interna más allá de lo que sugiere el nombre del modelo (`llama`), que apunta a una arquitectura transformer decoder-only con normalización RMSNorm y atención con RoPE, típica de la familia Llama. Tampoco se especifican el número de capas, dimensiones de atención, cabezas o tamaño del vocabulario.
 
-No hay datos sobre el corpus de entrenamiento (tokens, composición, filtrado), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La model card solo indica que el entrenamiento está en progreso y que se añadirá documentación al finalizar. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.) sería especulativa y no está respaldada por la información disponible.
+Decoder transformer estilo Llama con 12 capas de decoder, dimension de embedding de 768, 12 cabezas de atencion y 4 cabezas de clave/valor (GQA). Usa RoPE para posiciones, RMSNorm y activaciones SwiGLU. La ventana de contexto es de 1.024 tokens.
+
+El entrenamiento consumio 20.000 millones de tokens mezclados a partes iguales entre FineWeb y FineWeb-Edu (Penedo et al., 2024), ambos bajo licencia ODC-By 1.0. El tokenizador, compartido por toda la suite Seedling, es un BPE a nivel de byte entrenado sobre OpenWebText. Se ejecutaron 76.293 pasos de 262.144 tokens cada uno con AdamW (weight decay 0,1; betas 0,9 y 0,95), con warmup lineal hasta 0,0006 durante 200 pasos y decaimiento coseno hasta 0,00006. El entrenamiento completo se realizo en una unica NVIDIA A100-SXM4-80GB durante 30,85 horas, con un coste estimado de 67,56 USD (65,80 USD en pasos de entrenamiento). No se documenta fine-tuning posterior con RLHF o DPO.
 
 ## Capacidades
-- Generación de texto autoregresiva en inglés, según el pipeline declarado (`text-generation`).
-- Compatibilidad con la librería `transformers` y con endpoints compatibles (`endpoints_compatible`).
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio ni modo de razonamiento extendido (etiquetas think).
+
+- Generacion de texto autoregresiva en ingles.
+- Razonamiento basico de secuencia y completado de texto (84,8% de acierto en "Next in a sequence"; 81,4% en gramatica BLiMP).
+- Capacidades matematicas muy limitadas: 8,3% en matematicas escritas y 33,3% en opcion multiple con 3 ejemplos; 0,0% en la tabla del 9.
+- Comprension lectora basica (32,4% en LAMBADA) y sentido fisico elemental (67,4% en PIQA).
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes o razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés según el campo `language: en`.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta soporte multilingue: solo ingles.
+- Capacidad especial destacable: checkpoints intermedios exhaustivos (87 revisiones) para analisis del aprendizaje durante el preentrenamiento.
 
 ## Casos de uso
-- Prototipado de pipelines de generación de texto: el tamaño de 124M permite cargar el modelo en una GPU de consumo y validar flujos de generación con `transformers` antes de escalar a modelos mayores.
-- Fine-tuning académico: sirve como base para experimentos de ajuste supervisado o investigación sobre modelos pequeños en inglés, gracias a la licencia MIT y al tamaño manejable.
-- Generación de continuaciones de texto en aplicaciones de bajo coste: adecuado para tareas de autocompletado o generación creativa simple donde no se requiere alta precisión.
-- Evaluación de infraestructura de despliegue: útil para probar integraciones con servidores de inferencia y endpoints compatibles antes de desplegar modelos más grandes.
-- Investigación en psicometría computacional (según el nombre del autor, `psychometrics-ai`): podría emplearse como sujeto de estudio en experimentos que analicen el comportamiento lingüístico de modelos pequeños.
-- Docencia y formación: modelo didáctico para ilustrar el ciclo completo de entrenamiento, publicación y despliegue de un transformer pequeño.
+
+- Investigacion psicometrica sobre el aprendizaje: cargar checkpoints intermedios por revision (`10M`, `100M`, `1B`, `5B`, etc.) para analizar en que punto del preentrenamiento emergen patrones de respuesta a items de test y como varian entre semillas.
+- Estudios de reproducibilidad e inicializacion: comparar los cuatro modelos de semilla (1974, 2012, 2015 y 2026) con identico presupuesto de datos y pasos para aislar el efecto de la semilla inicial sobre la perdida de validacion y las respuestas.
+- Analisis de dinamica de entrenamiento: usar la densidad de checkpoints (cada 10M-500M tokens segun la fase) para trazar curvas de rendimiento por tarea y detectar transiciones de comportamiento.
+- Linea base de referencia en ablaciones arquitectonicas: al ser un decoder Llama minimalista de 124M con datos y tokenizador documentados, sirve como control frente a otras arquitecturas de la suite Seedling con el mismo presupuesto de 20B tokens.
+- Experimentos de interpretabilidad a pequena escala: el modelo cabe en una GPU de consumo y permite estudios de activaciones o de atencion con coste minimo en comparacion con modelos de miles de millones de parametros.
+- Validacion de pipelines de evaluacion: su puntuacion publicada en WikiText-2 (0,951 bits por byte) y en diez pruebas de precision ofrece un punto de calibracion reproducible para verificar que un harness de evaluacion funciona correctamente.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+Perdida de validacion de 3,125 y perplejidad de validacion de 22,769. En WikiText-2 (62 articulos del conjunto de test, zero-shot) obtiene 0,951 bits por byte (menor es mejor). Precision en tareas (mayor es mejor):
+
+| Tarea | Shots | Items | Precision |
+|---|---:|---:|---:|
+| Tabla del 9 | 3 | 12 | 0,0% |
+| Matematicas con puntuacion, escritas | 3 | 60 | 8,3% |
+| Matematicas con puntuacion, opcion multiple | 3 | 60 | 33,3% |
+| Siguiente elemento en una secuencia | 3 | 33 | 84,8% |
+| Siguiente numero primo | 3 | 21 | 9,5% |
+| Gramatica (BLiMP) | 0 | 3.350 | 81,4% |
+| Ultima palabra (LAMBADA) | 0 | 500 | 32,4% |
+| Final de historia (HellaSwag) | 0 | 500 | 44,4% |
+| Sentido fisico (PIQA) | 0 | 500 | 67,4% |
+| Ciencia (ARC-Easy) | 0 | 500 | 50,6% |
+
+La model card indica una comparacion grafica frente a dos tamanos de GPT-2, SmolLM2 y Pythia en WikiText-2 y nueve pruebas de precision, pero los valores numericos de esa comparacion no se detallan en el texto; la figura redondea la precision a porcentajes enteros y omite la tabla del 9.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 124M parámetros, en FP16 se requieren aproximadamente 250 MB de pesos, más overhead de activaciones y KV cache; en FP32, unos 500 MB. En cuantizaciones de 8 o 4 bits, el consumo sería aún menor (estimación orientativa, no confirmada en la model card).
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM es suficiente; también puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` (confirmado), y presumiblemente servidores compatibles con endpoints; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: en fp32 (5 bytes por parametro aprox.) alrededor de 500 MB; en fp16/bf16 unos 250 MB. Cabe con holgura en cualquier GPU de consumo.
+- GPU recomendadas: cualquier NVIDIA con al menos 1 GB de VRAM; sobredimensionada en A100 u H100. Una RTX 4090 o incluso una GTX 1660 es suficiente.
+- Cabe en GPU de consumo: si, en practicamente todas las tarjetas actuales y en portatiles con graficos integrados de gama media-alta.
+- Opciones de despliegue: `transformers` (biblioteca documentada), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles (`endpoints_compatible`). No se documentan instrucciones para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles. El aviso de la tarjeta de modelo del Hub aplica al modelo, no a su velocidad.
+- Dispatch alto: `seedling-124m-llama-seed2026` se distingue por su dispatch relativamente alto (308 descargas) frente a otras variantes de la suite, lo que sugiere uso activo en experimentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
 |---|---|---|---|---|---|
-| seedling-124m-llama-seed2026 | 124M | No disponible | MIT | Hugging Face (en entrenamiento) | Sin benchmarks ni model card completa |
-| GPT-2 124M | 124M | 1024 tokens | MIT | Hugging Face | Modelo de referencia de tamaño similar, ampliamente documentado |
-| SmolLM-135M | 135M | 2048 tokens | Apache 2.0 | Hugging Face | Alternativa reciente con benchmarks publicados |
-| Llama 3.2 1B | 1.2B | 128K tokens | Llama 3.2 Community License | Hugging Face | Mayor tamaño pero con documentación y contexto extensos |
+| seedling-124m-llama-seed2026 | 124,8M | 1.024 | MIT | Hugging Face (este repo) | Semilla 2026; 87 checkpoints; perdida de validacion 3,125 |
+| seedling-124m-llama (seed 1974) | 124,8M | 1.024 | MIT | Hugging Face | Misma arquitectura y datos; 11 checkpoints |
+| seedling-124m-llama-seed2012 | 124,8M | 1.024 | MIT | Hugging Face | Semilla 2012; 87 checkpoints |
+| seedling-124m-llama-seed2015 | 124,8M | 1.024 | MIT | Hugging Face | Semilla 2015; 87 checkpoints |
 
-La comparación se basa en el tamaño y la categoría (modelos pequeños de generación de texto en inglés); los datos de contexto y rendimiento del modelo objeto no están disponibles, por lo que la comparación es estructural y no de rendimiento.
+Frente a GPT-2, SmolLM2 y Pythia (dos tamanos cada uno), la model card solo aporta una comparacion grafica sin cifras en el texto; no se dispone de valores numericos para construir una tabla cuantitativa.
 
 ## Limitaciones y advertencias
-- El entrenamiento está en curso según la model card; los pesos publicados pueden ser incompletos o no representativos.
-- Ausencia total de datos de entrenamiento, benchmarks y evaluación: no es posible estimar calidad, sesgos ni fiabilidad.
-- Riesgo de alucinación desconocido, pero esperable en modelos de 124M sin alineación documentada.
-- Idiomas: solo inglés; no hay soporte multilingüe documentado.
-- Longitud de contexto desconocida, lo que impide planificar aplicaciones con ventanas largas.
-- El tamaño del repositorio (18,5 GB) es anómalo para 124M parámetros y podría indicar artefactos de entrenamiento no depurados; conviene revisar los archivos antes de descargar.
-- Licencia MIT permite uso comercial, pero la falta de documentación y de garantías de calidad desaconseja su uso en producción sin validación previa.
+
+- Es un modelo de preentrenamiento (pretrained) sin ajuste de instrucciones; no esta alineado para seguir ordenes ni para conversar de forma fiable.
+- Capacidad matematica y de razonamiento practicamente nula: 0,0% en la tabla del 9 y 9,5% en siguiente numero primo con 3 ejemplos.
+- Ventana de contexto de solo 1.024 tokens, insuficiente para documentos largos y para conversaciones multi-turno extensas.
+- Solo entrenado en ingles; cualquier uso en castellano queda fuera del dominio de entrenamiento.
+- Riesgo alto de alucinacion y de generacion de texto incoherente dado su tamano (124,8M) y su presupuesto de entrenamiento de 20B tokens (unas 160 veces los parametros).
+- Sesgos: no se han publicado analisis de sesgo en la informacion disponible; el entrenamiento con datos web (FineWeb) hereda los sesgos de esas fuentes.
+- La licencia MIT permite uso comercial, pero el modelo no esta pensado para aplicaciones en produccion: su proposito declarado es la investigacion psicometrica y el analisis de comportamiento durante el preentrenamiento.
+- La comparativa con otros modelos abiertos solo esta disponible en forma de figura, sin cifras en el texto.
+- El repositorio ocupa 43,4 GB debido a los 87 checkpoints; descargarlo completo no es necesario para usar una revision concreta.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-llama-seed2026
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Estado final para continuar entrenamiento: https://huggingface.co/psychometrics-ai/seedling-124m-llama-seed2026-training
+- Variante semilla 1974: https://huggingface.co/psychometrics-ai/seedling-124m-llama
+- Variante semilla 2012: https://huggingface.co/psychometrics-ai/seedling-124m-llama-seed2012
+- Variante semilla 2015: https://huggingface.co/psychometrics-ai/seedling-124m-llama-seed2015
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- OpenWebText: http://Skylion007.github.io/OpenWebTextCorpus
+- Referencia arXiv citada en el repo (arxiv:2406.17557): https://arxiv.org/abs/2406.17557 (FineWeb-Edu, Penedo et al., 2024)

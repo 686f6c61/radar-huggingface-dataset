@@ -2,106 +2,115 @@
 
 ## Resumen
 
-NavCoder-4B-v3 es un ajuste fino (fine-tuning) de Qwen/Qwen3-4B-Thinking-2507 desarrollado por el usuario Navaneeth123456789, orientado a generacion y razonamiento de codigo en Python, C++20 y CUDA C++. El modelo aborda un problema concreto del modelo base: el gasto excesivo de tokens dentro de las etiquetas think, que agota los presupuestos de inferencia en GPU de consumo (0,378 en HumanEval+ con 2.560 tokens en el base).
+NavCoder-4B-v3 (también referido en la model card como NavCoder-4B-Think) es un ajuste fino de Qwen/Qwen3-4B-Thinking-2507 orientado a generación de código en Python, C++20 y CUDA C++, desarrollado por el usuario Navaneeth123456789. Parte de un modelo denso de 4.022.468.096 parámetros con arquitectura Qwen3 y ventana de contexto heredada del modelo base (no especificada en la información disponible), y aplica un pipeline de refinamiento RLVR (DAPO) en tres etapas consecutivas en FP16 sobre dos NVIDIA Tesla T4.
 
-El autor aplica un refinamiento multi-etapa con RLVR (aprendizaje por refuerzo con recompensas verificables) mediante el algoritmo DAPO, entrenando en dos NVIDIA Tesla T4 en precision FP16. El resultado es una compresion del ~45 % de las trazas de razonamiento, una mejora de HumanEval+ @2560 de 0,378 a 0,829 y un aumento en la tasa de compilacion con nvcc de 2/20 a 9/20 (11/20 con reparacion en 3 turnos) en tareas KernelBench Nivel 1.
+Su problema principal es el gasto excesivo de tokens dentro de las etiquetas think del modelo base: según la model card, Qwen3-4B-Thinking-2507 agota presupuestos prácticos de generación en GPU de consumo (0,378 en HumanEval+ con 2.560 tokens). NavCoder-4B-v3 comprime las trazas de razonamiento aproximadamente un 45 % y eleva HumanEval+ a 2.560 tokens de 0,378 a 0,829 (+45,1 puntos), además de incorporar entrenamiento verificado con compilación C++20 bajo ASan/UBSan y compilación CUDA con nvcc para sm_75.
 
-El modelo tiene 4.022.468.096 parametros (~4 B), se distribuye en formato safetensors, es compatible con transformers y TGI, y se publica bajo licencia Apache 2.0. Su interes actual radica en que demuestra que un modelo de 4 B puede competir en generacion de codigo verificado con presupuestos de 2.560 tokens, algo relevante para despliegues en una sola GPU de consumo.
+Es relevante porque demuestra que un modelo de 4B puede obtener rendimiento competitivo en tareas de código con presupuestos de tokens realistas para GPU de consumo, empleando recompensas verificadas por ejecución en lugar de datos sintéticos sin validar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Qwen3-4B-Thinking-2507 (detalles internos de capas no disponibles) |
-| Parametros totales | 4.022.468.096 (~4 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no se documentan cuantizaciones oficiales; los pesos se publican en FP16 (safetensors) y son compatibles con cuantizacion posterior via llama.cpp/GGUF o AWQ/GPTQ no verificadas |
-| Idiomas soportados | no disponibles (la model card no declara idiomas; el entrenamiento se centra en codigo y prompts en ingles) |
+| Arquitectura | Qwen3 (transformer causal, modelo denso; detalles internos de capas y cabezas no disponibles) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (heredada de Qwen3-4B-Thinking-2507; no se indica cifra) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, entrenamiento y fusión en FP16) |
+| Idiomas soportados | No disponibles en los metadatos del Hub |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); tamano del repo 16,1 GB |
+| Formato de pesos | Safetensors (librería transformers; pipeline text-generation, compatible con Text Generation Inference) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Thinking-2507, un transformer denso de ~4 B con modo de razonamiento (etiquetas think). El ajuste se realiza en tres etapas secuenciales en FP16 sobre dos Tesla T4:
+El modelo es un ajuste fino denso de Qwen3-4B-Thinking-2507 con un pipeline RLVR basado en DAPO en tres etapas secuenciales en FP16, entrenado en dos NVIDIA Tesla T4. La etapa 1 (compresión de razonamiento Python) usa tests unitarios ejecutados como recompensa con modelado de longitud suave y adaptadores rsLoRA de rango r=32, fusionados posteriormente en FP16. La etapa 2 añade C++20 compilado y ejecutado con `g++ -std=c++20 -O2 -fsanitize=address,undefined` y mezcla con replay de Python duro (KodCode-Light-RL-10K). La etapa 3A es un SFT de arranque en CUDA con kernels concisos `ModelNew` + `load_inline` derivados de SakanaAI/AI-CUDA-Engineer-Archive, excluyendo por identificador de tarea y hash normalizado de código las 20 tareas de evaluación de KernelBench Level-1. La etapa 3B aplica DAPO RLVR con calificación aislada por proceso hijo con `nvcc` (sm_75), verificación de paridad `torch.allclose` con tres ensayos aleatorizados y recompensas acotadas por speedup sobre tareas KernelBench L1+L2 compatibles con T4.
 
-1. **Etapa 1 — compresion de razonamiento en Python (DAPO RLVR):** recompensas basadas en tests unitarios de ejecucion real con moldeado suave de longitud, usando rsLoRA con r=32 y posterior fusion en FP16. El objetivo es reducir la verbosidad de las trazas sin perder correctitud.
-2. **Etapa 2 — C++20 y replay de Python (DAPO RLVR):** verificacion de compilacion y ejecucion con `g++ -std=c++20 -O2 -fsanitize=address,undefined` sobre problemas de Codeforces, mezclado con replay de Python sobre KodCode-Light-RL-10K para evitar olvido catastrofico.
-3. **Etapa 3A — SFT de arranque en CUDA sin fuga de datos:** kernels CUDA concisos con `ModelNew` y `load_inline` derivados de SakanaAI/AI-CUDA-Engineer-Archive, excluyendo estrictamente las 20 tareas held-out de KernelBench L1 por ID y hash normalizado de codigo.
-4. **Etapa 3B — RLVR de compilacion y speedup en CUDA:** evaluacion aislada con `nvcc` (`sm_75`) en subproceso, paridad `torch.allclose` con 3 ensayos aleatorizados y recompensas acotadas de speedup sobre tareas KernelBench L1+L2 seguras para T4.
-
-Innovaciones destacables: el ciclo de refuerzo verificado por ejecucion (tests, compilador, ASan/UBSan, nvcc) y el control de longitud del razonamiento, que reduce el consumo de tokens sin sacrificar precision.
+La innovación destacable es el uso de recompensas de ejecución verificadas (compilación, ejecución con sanitizers y comprobación numérica) para reducir la longitud de las trazas de razonamiento y aumentar la tasa de código ejecutable, en lugar de introducir capas o mecanismos de atención nuevos. No se menciona entrenamiento con RLHF/DPO general ni visión.
 
 ## Capacidades
 
-- Generacion de codigo en Python, C++20 y CUDA C++ (objetivo `nvcc sm_75`).
-- Razonamiento multi-paso explícito mediante etiquetas think, con trazas comprimidas (~45 % mas cortas que el base).
-- Verificacion implicita de compilacion y saneamiento: los datos de entrenamiento provienen de compilacion real y ejecucion con ASan/UBSan.
-- Reparacion iterativa de codigo CUDA: en 3 turnos de reparacion con compilador, la tasa de compilacion pasa de 9/20 a 11/20.
-- Soporte de conversacion multi-turno (pipeline `text-generation`, formato de chat de Qwen3 via `apply_chat_template`).
-- Generacion de tests unitarios y soluciones a problemas de programacion competitiva (Codeforces).
-- Compatible con text-generation-inference y endpoints compatibles; integrable en transformers con `AutoModelForCausalLM`.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Generación de código en Python, C++20 y CUDA C++ (kernels con `nvcc` para arquitectura sm_75).
+- Razonamiento explícito en modo thinking mediante etiquetas think, con trazas comprimidas en longitud respecto al modelo base.
+- Verificación y autocorrección por compilador: reparación en múltiples turnos (`repair@3` en KernelBench, reparación de compilador a 2 turnos en LiveCodeBench).
+- Generación de código competitivo C++20 con ejecución bajo ASan/UBSan.
+- Soporte de búsqueda de ejecución (ExecSearch@8 con consenso entre tests públicos y propios).
+- Conversacional y formato de chat mediante plantilla de Qwen3 (tokens de sistema, usuario y asistente).
+- Generación de texto general como modelo de lenguaje causal (pipeline text-generation).
+- Compatibilidad con Text Generation Inference y endpoints compatibles del Hub.
+- Tool calling, function calling, visión y audio: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Generacion de codigo Python con tests unitarios: el modelo produce soluciones que se validan automaticamente; en HumanEval+ alcanza 0,829 con 2.560 tokens, util en pipelines de generacion y verificacion continua.
-- Sistemas en C++20 con requisitos de seguridad de memoria: al entrenarse con ASan/UBSan, es adecuado para generar codigo que se compila con `-fsanitize=address,undefined` en checks de CI.
-- Escritura de kernels CUDA basicos para GPUs Turing (sm_75): util para prototipado rapido de operaciones (activaciones, normalizaciones, reducciones) con compilacion verificada en 9/20 tareas KernelBench L1.
-- Asistente de programacion competitiva: genera soluciones C++20 para problemas estilo Codeforces; el 83,3 % de las soluciones compiladas en la evaluacion pasaron todos los tests ocultos.
-- Despliegue en GPU de consumo: con 4 B de parametros en FP16 (~8 GB de pesos) cabe en tarjetas como RTX 4090 o Tesla T4 (16 GB), lo que permite servir asistencia de codigo en local.
-- Iteracion con reparacion de errores del compilador: el modelo puede encadenarse en un bucle generate-compile-repair aprovechando la mejora de 9/20 a 11/20 con 3 turnos documentada por el autor.
-- Investigacion en RLVR/DAPO: replicar o extender el pipeline de recompensas verificables por ejecucion para otros lenguajes o dominios.
+- Generación de código Python en producción: el modelo mantiene 0,878 en HumanEval y 0,829 en HumanEval+ con 2.560 tokens, lo que permite integrarlo en pipelines de generación de utilidades o pruebas dentro de CI/CD con presupuestos de contexto acotados.
+- Reparación automática de errores de compilación C++: la componente C++20 logra una tasa de compilación del 100 % en tareas Codeforces desconocidas con ejecución más reparación en dos turnos, adecuada para bucles de compilación correctiva en IDE o en servicios de revisión de código.
+- Generación de kernels CUDA para GPU de gama baja y media: el modelo produce kernels compilables con `nvcc` (9/20 en una pasada y 11/20 con tres turnos de reparación en KernelBench Level-1), útil como asistente de autoría de kernels con comprobación posterior en un entorno con T4.
+- Pruebas y comprobaciones de seguridad de memoria: al haber sido entrenado con ejecución bajo AddressSanitizer y UndefinedBehaviorSanitizer, puede generar utilidades y pequeños módulos C++20 con pruebas unitarias, reduciendo casos de uso indebido de memoria en prototipos.
+- Tutor o asistente de código competitivo: con LiveCodeBench v6 (43,3 % en una pasada y 60,0 % con búsqueda de ejecución y reparación), sirve para explicar y depurar soluciones paso a paso con razonamiento breve.
+- Despliegue en entornos de bajo presupuesto de VRAM: el tamaño de 4B en FP16 (unos 8 GB de pesos) cabe en GPU de consumo y servidores pequeños, permitiendo ejecutar razonamiento sobre código sin infraestructura de clase A100/H100.
+- Evaluación y filtrado de código generado: el patrón ExecSearch@8 (generar varias candidatas, ejecutar pruebas y elegir por consenso) puede reutilizarse como base para un pipeline de filtrado de código en herramientas internas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (`max_new_tokens=2560`, `temp=0.6`, `top_p=0.95`, `top_k=20`):
+Resultados de la model card, con `max_new_tokens=2560`, `temp=0.6`, `top_p=0.95` y `top_k=20`:
 
-| Etapa | HumanEval pass@1 | HumanEval+ pass@1 | Codeforces C++20 pass@1 (n=50) | KernelBench L1 compila con nvcc | KernelBench L1 correcto |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Base Qwen3-4B-Thinking-2507 | 0,390 | 0,378 | no disponible | no disponible | no disponible |
-| Etapa 1 (Python DAPO) | 0,854 | 0,823 | 0,080 | no disponible | no disponible |
-| Etapa 2 (C++20 + Python DAPO) | 0,854 | 0,817 | 0,100 | 2/20 | 0/20 |
-| Etapa 3A (CUDA SFT) | 0,890 | 0,817 | no disponible | no disponible | no disponible |
-| Stage 3B (NavCoder-4B-v3, pass@1) | **0,878** | **0,829** | no disponible | **9/20 (45 %)** | **1/20** |
-| Stage 3B (NavCoder-4B-v3, repair@3) | **0,878** | **0,829** | no disponible | **11/20 (55 %)** | **1/20** |
+| Etapa | HumanEval pass@1 | HumanEval+ pass@1 | Codeforces C++20 no visto (n=50) | Errores C++20 compilación / ASan | KernelBench L1 cerrado (n=20) | KernelBench L1 compilación nvcc | KernelBench L1 correcto |
+|---|---|---|---|---|---|---|---|
+| Base Qwen3-4B-Thinking-2507 | 0,390 | 0,378 | — | — | — | — | — |
+| Etapa 1 (Python DAPO) | 0,854 | 0,823 | 0,080 | 0,100 / 0 | — | — | — |
+| Etapa 2 (C++20 + Python DAPO) | 0,854 | 0,817 | 0,100 | 0,120 / 0 | 4/20 | 2/20 | 0/20 |
+| Etapa 3A (CUDA SFT) | 0,890 | 0,817 | — | — | 20/20 | — | — |
+| Etapa 3B (NavCoder-4B-Think, pass@1) | 0,878 | 0,829 | — | — | 20/20 | 9/20 (45 %) | 1/20 |
+| Etapa 3B (NavCoder-4B-Think, repair@3) | 0,878 | 0,829 | — | — | 20/20 | 11/20 (55 %) | 1/20 |
 
-Nota adicional del autor: en C++20, el 83,3 % (5/6) de las soluciones compiladas de la Etapa 2 superaron todos los tests ocultos con 0 violaciones ASan/UBSan; los fallos restantes fueron truncamientos por presupuesto (43/50 sin cerrar la etiqueta think a 2.560 tokens).
+Detalle adicional de la model card: en las 50 tareas C++20 no vistas, de las soluciones compiladas el 83,3 % (5/6) pasó todos los tests ocultos con 0 violaciones de ASan/UBSan; 43/50 no cerraron con presupuesto de 2.560 tokens.
+
+LiveCodeBench v6 (test6.jsonl, n=60, `max_new_tokens=3584`):
+
+| Configuración | Global (n=60) | Fácil (n=20) | Medio (n=20) | Difícil (n=20) |
+|---|---|---|---|---|
+| Single-shot pass@1 | 43,3 % (26/60) | 90,0 % | 35,0 % | 5,0 % |
+| ExecSearch@8 | 58,3 % (35/60) | — | — | — |
+| ExecSearch@8 + 2 turnos de reparación | 60,0 % (36/60) | 100,0 % | 70,0 % | 10,0 % |
+
+En tareas Codeforces C++20 disjuntas (n=54) con `g++ -std=c++20 -O2 -fsanitize=address,undefined`: 100,0 % de compilación y 61,1 % de aprobación con ExecSearch + Repair (44,4 % en una pasada).
 
 ## Requisitos de hardware
 
-- **VRAM estimada (inferencia FP16):** ~8 GB solo para pesos, mas cache KV y buffers; en la practica requiere ~10-12 GB con presupuestos de 2.560 tokens.
-- **GPU recomendadas:** NVIDIA Tesla T4 (16 GB), RTX 4090 (24 GB), A100 (40/80 GB), H100. El autor entreno y evaluo en dos Tesla T4.
-- **Cabe en GPU de consumo:** si, en RTX 4090/3090 con FP16; con cuantizacion a 8 bits o 4 bits (no documentada oficialmente) cabria en tarjetas de 8-12 GB.
-- **Opciones de despliegue:** transformers, text-generation-inference y endpoints compatibles; llama.cpp/Ollama/vLLM no estan documentados en la model card (compatibilidad probable en vLLM al derivar de Qwen3, pero no verificada).
-- **Latencia y throughput:** no disponibles. El entrenamiento y las evaluaciones se hicieron con 2.560 tokens maximos por muestra, lo que sugiere generaciones de duracion acotada.
-- **Restriccion de VRAM en CUDA:** 4 tareas KernelBench L1 (Sigmoid 12 GiB, GELU 12 GiB, RMSNorm 14 GiB, Cumsum 8 GiB) compilan pero provocan OOM en T4 de 14,56 GiB al evaluar las referencias.
+- Entrenado en dos NVIDIA Tesla T4 (14,56 GiB de VRAM según la model card); la propia model card documenta OOM en cuatro tareas KernelBench Level-1 (Sigmoid 12 GiB, GELU 12 GiB, RMSNorm 14 GiB, Cumsum 8 GiB) por el techo de memoria de la T4.
+- Inferencia en FP16: 4.022.468.096 parámetros equivalen a unos 8,0 GB de pesos; se necesita aproximadamente 9-10 GB de VRAM incluyendo caché KV y activaciones (estimación a partir de los pesos, no cifra publicada).
+- En cuantización no se proporcionan variantes; no hay datos de cuantización oficiales.
+- Cabe en GPU de consumo: una T4 (16 GB) ejecutó el pipeline completo; también es viable en tarjetas de 12-16 GB en FP16, y en tarjetas de 8-12 GB con cuantización de terceros (no publicada por el autor).
+- Opciones de despliegue: transformers (código de ejemplo proporcionado), Text Generation Inference y endpoints compatibles, según las etiquetas del Hub.
+- Latencia y throughput: no disponibles.
+- Para las evaluaciones CUDA se requiere toolchain con `nvcc` (objetivo sm_75 documentado) y compilador C++20 con ASan/UBSan (`g++`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval+ pass@1 | Licencia | Disponibilidad |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| NavCoder-4B-v3 | 4,0 B | no disponible | 0,829 (@2560) | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Thinking-2507 (base) | 4,0 B | no disponible en la informacion | 0,378 (@2560) | Apache 2.0 | Hugging Face (oficial) |
-| Modelos de 7 B orientados a codigo (p. ej. Qwen-Coder 7B) | 7 B | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Código | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NavCoder-4B-v3 | 4,022 B (denso) | No disponible (heredada de Qwen3-4B-Thinking-2507) | HumanEval 0,878, HumanEval+ 0,829; LCB v6 43,3 %/60,0 % | Apache 2.0 | Hugging Face (142 descargas, 2 likes) |
+| Qwen/Qwen3-4B-Thinking-2507 | ~4 B | No disponible en el material (modelo base) | HumanEval 0,390, HumanEval+ 0,378 a 2.560 tokens | Apache 2.0 | Hugging Face |
+| Modelos alternativos de código 4B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa disponible se limita al modelo base; no se han documentado en la informacion proporcionada otros modelos de 4 B con los que comparar directamente en C++20 o CUDA.
+El único comparable con datos en la información proporcionada es el modelo base. No hay cifras de otros modelos de código de tamaño similar (por ejemplo, series Qwen2.5-Coder o Granite Code) en el material disponible, por lo que la comparación con alternativas queda sin datos.
 
 ## Limitaciones y advertencias
 
-- **Alucinacion y correctness de CUDA:** solo 1/20 tareas KernelBench L1 son correctas tras compilar; la correccion funcional en convoluciones 2D/3D CUDA es un area abierta segun el autor.
-- **Truncamiento por presupuesto:** el 86 % (43/50) de las soluciones C++20 en Codeforces no cerraban la etiqueta think a 2.560 tokens, lo que induce fallos por longitud y no por incorrectitud.
-- **Sesgos:** no se documentan evaluaciones de sesgo, toxicidad o seguridad; el entrenamiento se centra en codigo y problemas de programacion.
-- **Idiomas:** sin declaracion de idiomas soportados; los prompts y datasets son predominantemente en ingles, por lo que el rendimiento en castellano no esta validado.
-- **Contexto:** la longitud de contexto no esta documentada en la model card, por lo que no se debe asumir la del modelo base.
-- **Licencia:** Apache 2.0 permite uso comercial, pero la procedencia de los datasets (Codeforces, KodCode, SakanaAI/AI-CUDA-Engineer-Archive) no se detalla en cuanto a restricciones heredadas; conviene revisar antes de produccion.
-- **Reproducibilidad:** no se publican hiperparametros, semillas ni scripts de entrenamiento; las cifras son solo las reportadas por el autor.
-- **Tamano del repo (16,1 GB)** para un modelo de 4 B en FP16 (~8 GB de pesos) indica artefactos adicionales o checkpoints; la procedencia de ese exceso no se especifica.
+- Presupuesto de tokens: 43 de las 50 tareas Codeforces C++20 no cerraron con 2.560 tokens; la precisión depende del límite de generación, y el rendimiento en una pasada es bajo en tareas competitivas (0,080-0,100 en C++20, 5 % en LiveCodeBench difícil).
+- Corrección funcional CUDA: aunque KernelBench L1 cierra el 20/20 con SFT, la corrección funcional en una pasada es solo 1/20; las convoluciones 2D/3D complejas siguen siendo un área abierta reconocida por el autor.
+- Compilación CUDA: 9/20 en una pasada y 11/20 con tres turnos de reparación; requiere un bucle de compilación correctiva para ser útil.
+- Dependencia de ejecución: los resultados principales de C++ y CUDA se obtienen con reparación y verificación de compilador; no se garantiza la corrección sin ese bucle.
+- Sesgos: no se documentan sesgos conocidos; los datos de entrenamiento se centran en Python, C++20 y CUDA, lo que puede reducir la calidad en otros lenguajes.
+- Idiomas: no se indican capacidades multilingües; se dispone de etiquetas de código y conversación, pero no de lista de idiomas.
+- Alucinación: no hay una evaluación general de alucinación; el énfasis en verificación por ejecución mitiga los errores de código, no los de afirmaciones sin comprobar.
+- Licencia Apache 2.0: en principio permite uso comercial, pero el modelo base y los datos de entrenamiento (KodCode-Light-RL-10K, SakanaAI/AI-CUDA-Engineer-Archive) tienen sus propias condiciones que hay que revisar antes de producción.
+- Modelo pequeño y de nicho: 142 descargas y 2 likes indican una validación comunitaria muy baja; los números proceden del autor.
+- La model card usa el nombre NavCoder-4B-Think; el identificador del Hub es NavCoder-4B-v3.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Navaneeth123456789/NavCoder-4B-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Dataset de replay usado en el entrenamiento: KodCode-Light-RL-10K (referencia en la model card)
-- Dataset de kernels CUDA: SakanaAI/AI-CUDA-Engineer-Archive (referencia en la model card)
-- Paper y repositorio oficiales: no disponibles en la informacion proporcionada
+- Dataset de replay mencionado: KodCode-Light-RL-10K (referencia en la model card; no se proporciona URL)
+- Fuente SFT de CUDA mencionada: SakanaAI/AI-CUDA-Engineer-Archive (referencia en la model card; no se proporciona URL)
+- Paper, blog, repositorio y demo: no disponibles en la información proporcionada.

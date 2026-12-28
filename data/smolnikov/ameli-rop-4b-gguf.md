@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Ameli-ROP-4B v1.0 (GGUF) es un modelo de lenguaje especializado de 4.000 millones de parametros desarrollado por Smolnikov Research, disenado como auditor automatico de calidad de llamadas de ventas B2B en ruso (el denominado "AI-ROP", responsable de calidad de llamadas). A partir de la transcripcion de un dialogo entre comercial y cliente, el modelo devuelve una ficha JSON estricta con la categoria de objecion detectada, una evaluacion por checklist con citas textuales de evidencia, la puntuacion total calculada y recomendaciones de coaching accionables en ruso.
+Ameli-ROP-4B v1.0 (GGUF) es un modelo especializado de auditoría de calidad de llamadas de ventas B2B en ruso, desarrollado por Smolnikov Research sobre la base de Ameli-4B v1.0.1-soup. Su función concreta es recibir la transcripción de un diálogo manager-cliente y devolver una scorecard JSON estricta con tipo de objeción, checklist con evaluación 0/1 por ítem, citas literales de evidencia, puntuación total, tier y acciones de coaching en ruso.
 
-El modelo deriva del base smolnikov/Ameli-4B v1.0.1-soup, sobre el que se ha realizado un ajuste fino especifico para scoring estructurado. Se distribuye en formato GGUF para llama.cpp, con cuantizaciones Q8_0 y Q4_K_M, conservando los 15 tensores de MTP nativo (Multi-Token Prediction) del modelo original y un proyector de vision opcional (mmproj) en BF16 o Q8_0. Su relevancia actual radica en que combina salida JSON estricta, evaluacion con evidencia literal y calculo aritmetico autoconsistente en un unico pase de generacion, algo habitual en pipelines de control de calidad comercial.
+El modelo conserva los 15 tensores Native MTP del modelo base y se distribuye en cuantizaciones GGUF Q8_0 (4,61 GB) y Q4_K_M (2,88 GB), además de dos proyectores de visión (Q8_0 y BF16). Con 4.326.350.848 parámetros y licencia Apache-2.0, está pensado para despliegues en llama.cpp con salida estructurada JSON y bajo requisito de hardware.
 
-La licencia es Apache-2.0 y el entrenamiento se realizo exclusivamente con dialogos B2B sinteticos anonimizados (1.019 muestras de entrenamiento y 180 de evaluacion fuera de distribucion con industrias disjuntas), sin llamadas reales ni datos personales.
+Es relevante ahora porque combina una tarea de negocio muy acotada (scoring estructurado de llamadas) con métricas de fiabilidad publicadas sobre un conjunto OOD de 180 diálogos sintéticos, mostrando saltos muy grandes frente al modelo base sin ajuste (por ejemplo, 99,44 % de JSON válido frente a 96,67 %, y 99,44 % de key_recall frente a 21,48 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con MTP nativo (15 tensores MTP preservados); arquitectura exacta de la base no detallada (el base incluye tensores SSM, lo que sugiere componentes hibridos segun la descripcion de cuantizacion) |
-| Parametros totales | 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32.768 tokens en el ejemplo de llama-server (`-c 32768`); no se especifica contexto de entrenamiento |
-| Tipos de cuantizacion | Q8_0 (recomendada), Q4_K_M (compacta con imatrix y Q6_K en embedding/output/ssm) |
-| Idiomas soportados | Ruso (`ru`) |
+| Arquitectura | Transformer con Native MTP (15 tensores MTP preservados); no se detalla si es densa o híbrida SSM |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 32.768 tokens en el quickstart oficial; evaluado con ventana de 49.152 en benchmarks de retención general |
+| Tipos de cuantizacion | GGUF Q8_0 (recomendada) y Q4_K_M (compacta) |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Ficheros disponibles: `Ameli-ROP-4B-Q8_0.gguf` (4,61 GB), `Ameli-ROP-4B-Q4_K_M.gguf` (2,88 GB), `mmproj-Ameli-ROP-4B-Q8_0.gguf` (367 MB) y `mmproj-Ameli-ROP-4B-BF16.gguf` (676 MB), con sumas SHA-256 publicadas.
+| Formato de pesos | GGUF (llama.cpp); proyectores de visión en gguf (mmproj Q8_0 y BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Ameli-4B v1.0.1-soup (4B parametros, Apache-2.0) y conserva los 15 tensores de prediccion multi-token (MTP nativo), lo que permite decodificacion especulativa integrada en llama.cpp con `--spec-type draft-mtp`. El ajuste fino se ha orientado a la generacion de JSON estructurado para auditoria de llamadas: el orden de los campos es deliberado, calculandose `score_total`, `score_max`, `score_pct` y `tier` despues del checklist para mantener consistencia autoregresiva con los valores ya emitidos.
+El modelo se construye sobre Ameli-4B v1.0.1-soup, un modelo de 4B parámetros con Native MTP (multi-token prediction) cuyos 15 tensores asociados se conservan en esta versión ajustada. La cuantización Q4_K_M emplea imatrix y mantiene embed/out/ssm en Q6_K, además de los 15 tensores Native MTP. No se especifica en la información disponible la arquitectura interna exacta (densa, MoE o híbrida SSM), aunque la mención a tensores «ssm» en la cuantización sugiere componentes tipo state space.
 
-El entrenamiento se realizo integramente sobre 1.019 dialogos B2B sinteticos anonimizados, con 180 muestras de evaluacion fuera de distribucion de industrias, empresas y tematicas disjuntas. La auditoria del dataset reporta aceptacion sin solapamiento entre particiones y cero llamadas reales ni PII. No se menciona el uso de RLHF, DPO ni datos adicionales de preentrenamiento.
+El ajuste se realizó exclusivamente con diálogos B2B sintéticos anonimizados: 1.019 ejemplos de entrenamiento y 180 de evaluación OOD con industrias, empresas ficticias y temáticas disjuntas. El autor declara «Dataset Auditor: ACCEPT», con 0 solapamiento entre splits y 0 llamadas reales o datos personales. No se informa del número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO. La evaluación se ejecutó en llama-server con `--reasoning-format deepseek`, temperature 0.0 y max_tokens 2048.
 
 ## Capacidades
 
-- Generacion de texto en ruso orientada a dominios comerciales B2B.
-- Generacion de JSON estricto con campos `objection_type`, `checklist` (evaluacion 0/1 por item con `evidence_quote` literal extraida de la transcripcion), `score_total`, `score_max`, `score_pct`, `tier`, `missed_criteria` y `coaching_actions`.
-- Evaluacion por rubrica con necesidad de citar evidencia textual de la transcripcion.
-- Razonamiento en modo think (soportado via `--reasoning-format deepseek` en llama-server).
-- Recomendaciones de coaching accionables en ruso.
-- Capacidad multimodal opcional mediante proyector de vision (`mmproj`, no descrito en las capacidades del ajuste fino).
-- No se documenta soporte de tool calling ni de ejecucion de agentes mas alla del tag `agent` presente en los metadatos.
+- Auditoría estructurada de llamadas de ventas B2B en ruso con salida JSON estricta.
+- Detección de tipo de objeción del cliente (`objection_type`).
+- Evaluación por ítems de checklist con valores 0/1 y cita literal de evidencia (`evidence_quote`).
+- Cálculo autoregresivo de `score_total`, `score_max`, `score_pct` y `tier` tras la checklist, para consistencia aritmética.
+- Generación de `missed_criteria` y `coaching_actions` en ruso.
+- Soporte de modo razonamiento mediante etiquetas think y `--reasoning-format deepseek`.
+- Decodificación especulativa con Native MTP (`--spec-type draft-mtp`, `--spec-draft-n-max 3`).
+- Retención general de instrucciones (IFEval, IFBench) y generación de código (HumanEval/HumanEval+).
+- Proyectores de visión incluidos (mmproj Q8_0 y BF16), aunque la model card no documenta tareas de visión concretas.
+- Soporte de etiquetas de agente y structured-output según los tags del repositorio; no se documenta tool calling explícito.
 
 ## Casos de uso
 
-- Auditoria automatica de calidad de llamadas comerciales: el modelo recibe la transcripcion de manager y cliente y devuelve un scorecard JSON con puntuacion y tier, integrándose en un CRM o plataforma de QA para clasificar y priorizar llamadas.
-- Extraccion estructurada de objeciones de cliente: `objection_type` permite agregar objeciones mas frecuentes por producto o comercial para analitica comercial.
-- Evaluacion con evidencia auditable: las `evidence_quote` literales permiten que un revisor humano verifique cada item del checklist sin releer toda la llamada.
-- Coaching automatico de comerciales: las `missed_criteria` y `coaching_actions` generan planes de mejora personalizados a partir de la llamada evaluada.
-- Dashboards de KPIs comerciales: el campo `score_total`/`score_pct` alimenta paneles de rendimiento; por su tasa de coincidencia exacta (81,11% en Q8_0) se recomienda recalcular la suma en postprocesado para facturacion o KPIs estrictos.
-- Pipeline de CI/CD para regresiones de calidad del propio modelo: los benchmarks publicados en `benchmarks_rop.json` y la evaluacion con `temp=0.0` permiten validar cambios de cuantizacion o prompt en un conjunto OOD.
-- Clasificacion de llamadas para compliance y formacion: el `tier` y el checklist permiten enrutar llamadas a revision humana priorizada o a formacion.
+- Auditoría de calidad de llamadas de venta B2B en ruso: se pasa la transcripción y el modelo devuelve scorecard JSON con checklist y score, apta para alimentar dashboards de KPI con validación posterior.
+- Control de objeciones en equipos comerciales: el campo `objection_type` permite clasificar sistemáticamente las objeciones de clientes para análisis agregado y formación.
+- Coaching automatizado de comerciales: `missed_criteria` y `coaching_actions` generan recomendaciones accionables en ruso que pueden entregarse al manager o al propio comercial.
+- Evaluación de formación y simulaciones: dado que se entrenó con diálogos sintéticos, encaja en entornos de práctica y certificación con rúbricas fijas.
+- Procesamiento por lotes en llama.cpp: con 4,61 GB en Q8_0 y modo servidor puede servir cientos de transcripciones en paralelo (`-np 4`), integrable en pipelines de análisis post-llamada.
+- Cumplimiento y trazabilidad: cada ítem de checklist incluye una cita literal del transcript, lo que facilita revisiones humanas y auditorías de las decisiones del modelo.
+- Detección de incumplimientos en guiones de venta: el checklist 0/1 permite marcar de forma binaria qué pasos obligatorios se omitieron en cada conversación.
 
 ## Benchmarks y rendimiento
 
-Evaluacion OOD con `n = 180`, industrias disjuntas, `temp = 0.0`, `max_tokens = 2048`, `--reasoning-format deepseek` en llama-server:
+Evaluación OOD retenida (`n = 180`, industrias disjuntas, `temp = 0.0`) en llama-server:
 
-| Modelo / cuantizacion | Tamano | json_valid | key_recall | obj_match | checklist_acc | arith_ok | score_exact | tier_match |
+| Modelo / cuantización | Tamaño | json_valid | key_recall | obj_match | checklist_acc | arith_ok | score_exact | tier_match |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Ameli-ROP-4B v1.0 Q8_0 (recomendada) | 4,61 GB | 99,44% | 99,44% | 99,44% | 89,58% | 94,44% | 81,11% | 87,78% |
-| Ameli-ROP-4B v1.0 Q4_K_M (compacta) | 2,88 GB | 98,89% | 97,04% | 95,00% | 81,60% | 80,00% | 61,11% | 83,33% |
-| Ameli-4B v1.0.1-soup Q4_K_M (base sin ajuste) | 2,88 GB | 96,67% | 21,48% | 0,00% | 0,00% | 0,00% | 13,33% | 0,00% |
+| Ameli-ROP-4B v1.0 Q8_0 (recomendada) | 4,61 GB | 99,44 % | 99,44 % | 99,44 % | 89,58 % | 94,44 % | 81,11 % | 87,78 % |
+| Ameli-ROP-4B v1.0 Q4_K_M | 2,88 GB | 98,89 % | 97,04 % | 95,00 % | 81,60 % | 80,00 % | 61,11 % | 83,33 % |
+| Ameli-4B v1.0.1-soup Q4_K_M (base sin ajuste) | 2,88 GB | 96,67 % | 21,48 % | 0,00 % | 0,00 % | 0,00 % | 13,33 % | 0,00 % |
 
-El ajuste fino mejora la consistencia aritmetica (+14,4 pp en Q8_0 frente a Q4_K_M) y la coincidencia exacta de puntuacion (+20,0 pp). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Retención general (Kaggle 2x T4, llama-server, `-c 49152 -np 4 -fa on -ctk q8_0 -ctv q8_0 --jinja --reasoning-format deepseek`, `temperature=0.0`):
+
+| Modelo / cuantización | IFEval prompt-strict (loose) | IFEval inst-strict (loose) | IFBench prompt-strict (loose) | IFBench inst-strict | HumanEval / HumanEval+ |
+|---|---:|---:|---:|---:|---:|
+| Ameli-ROP-4B v1.0 Q8_0 | 75,23 % (78,19 %) | 80,82 % (83,09 %) | 26,00 % (29,00 %) | 27,33 % | 78,0 % / 73,2 % |
+| Ameli-ROP-4B v1.0 Q4_K_M | 70,98 % (73,75 %) | 77,94 % (80,22 %) | 23,67 % (26,00 %) | 24,71 % | 75,6 % / 72,6 % |
+| Ameli-4B v1.0.1-soup Q4_K_M (base) | 73,01 % | no disponible | 22,33 % | no disponible | 78,7 % / 72,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4,6 GB (Q8_0) o ~2,9 GB (Q4_K_M) solo para los pesos; anadir 1-2 GB de overhead de contexto KV cache segun la longitud (`-ctk q8_0 -ctv q8_0` en el ejemplo).
-- Cualquier GPU consumer moderna con 8 GB VRAM o mas (RTX 3070, 4060 Ti, 4070, 4090) puede ejecutar ambas cuantizaciones; las de 6 GB deberian usar Q4_K_M.
-- En GPUs de datacenter (A100, H100) sobra capacidad y se pueden aplicar varios workers concurrentes con `llama-server`.
-- Despliegue: llama.cpp (`llama-server`), con opciones `--spec-type draft-mtp --spec-draft-n-max 3`, `-ctk/-ctv q8_0`, `-fa on` y `--jinja` para plantillas. Compatible con Ollama y otros frontales que consuman GGUF; no se especifica soporte de vLLM o TGI para este formato.
-- Latencia y throughput: no se han publicado medidas concretas; la decodificacion especulativa MTP con hasta 3 borradores reduce el coste por token en generacion estructurada.
+- VRAM estimada: ~4,61 GB para Q8_0 y ~2,88 GB para Q4_K_M, más overhead de contexto KV (con `-ctk q8_0 -ctv q8_0` y 32k de contexto el consumo adicional es moderado).
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090). Con Q4_K_M y contexto reducido puede encajar en GPU de 6 GB.
+- GPU recomendadas: RTX 4090 o L40S para mayor throughput; A100/H100 no son necesarias para el tamaño del modelo. La model card reporta evaluación en Kaggle con 2x T4.
+- Opciones de despliegue: llama.cpp / llama-server (flujo oficial validado), Ollama y otros servidores compatibles con GGUF; el repositorio se marca como `endpoints_compatible`. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles de forma explícita; la model card menciona uso de decodificación especulativa Native MTP (`--spec-draft-n-max 3`) y `-np 4` en evaluación, y tiempo medio de razonamiento `avg_rc` de 5631,0 en Q8_0 y 5820,2 en Q4_K_M durante IFBench.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados para comparar con modelos especializados externos del mismo nicho (scoring de llamadas B2B en ruso). La unica comparativa aportada por el autor es frente a su propio modelo base sin ajuste (Ameli-4B v1.0.1-soup):
+| Modelo | Parametros | Contexto | Uso principal | Idioma | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|---|
+| Ameli-ROP-4B v1.0 (GGUF) | 4,33 B | hasta 32.768 en quickstart | Scoring de llamadas de venta B2B con JSON estricto | Ruso | Apache-2.0 | GGUF Q8_0 / Q4_K_M en HF |
+| Ameli-4B v1.0.1-soup (Q4_K_M) | ~4 B | no disponible | Modelo base generalista | Ruso (multilingüe no documentado) | Apache-2.0 | GGUF en HF |
+| Alternativas generalistas de ~4B (p. ej., Qwen, Llama) | ~4 B | variable | Chat, código, instrucciones generales | Multilingüe | variable | amplia |
 
-| Aspecto | Ameli-ROP-4B v1.0 Q8_0 | Ameli-ROP-4B v1.0 Q4_K_M | Ameli-4B v1.0.1-soup Q4_K_M |
-|---|---|---|---|
-| Parametros | 4B | 4B | 4B |
-| Contexto | hasta 32.768 tokens (ejemplo) | hasta 32.768 tokens | no disponible |
-| json_valid | 99,44% | 98,89% | 96,67% |
-| checklist_acc | 89,58% | 81,60% | 0,00% |
-| score_exact | 81,11% | 61,11% | 13,33% |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Tamano del fichero | 4,61 GB | 2,88 GB | 2,88 GB |
-
-Alternativas externas (por ejemplo Qwen3-4B, Gemma 3 4B u otros modelos multilingues fine-tuneados para scoring) no tienen resultados en la informacion disponible; no disponible.
+No se dispone de datos de benchmarks de terceros comparables en el mismo dominio (scoring de llamadas B2B en ruso) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion muy estrecha: el ajuste solo esta entrenado para auditoria de llamadas de ventas B2B en ruso; fuera de ese dominio su calidad no esta garantizada.
-- Monolingue: solo ruso; no se ha evaluado en castellano ni en otros idiomas.
-- Entrenamiento 100% sintetico: el rendimiento OOD se midio sobre un conjunto sintetico de industrias disjuntas; el dominio comercial real puede introducir distribuciones, jerga y ruido no cubiertos.
-- Riesgo de alucinacion en `evidence_quote`: aunque se espera cita literal, no hay garantia formal de que cada cita exista exactamente en la transcripcion; conviene validar en postprocesado.
-- Inconsistencia aritmetica residual: en Q4_K_M `arith_ok` baja al 80%, por lo que para KPIs o facturacion conviene recalcular `score_total` a partir de `checklist`.
-- `score_exact` de solo 61,11% en Q4_K_M frente a 81,11% en Q8_0: recomienda usar Q8_0 en produccion.
-- No se documenta soporte de tool calling; el tag `agent` es informativo y no describe un protocolo de agentes.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar el NOTICE correspondiente.
-- Ventana de contexto declarada solo en el ejemplo de `llama-server` (`32768`), sin documentar la longitud de entrenamiento.
-- El proyector de vision (`mmproj`) esta presente en el repositorio pero no se documenta su uso ni su rendimiento en este ajuste fino.
+- Especialización muy estrecha: rinde de forma óptima solo como auditor de llamadas de venta B2B en ruso; su uso como modelo generalista puede ser inferior a modelos base del mismo tamaño.
+- Idioma único: la model card solo declara ruso; no hay garantía de calidad en castellano, inglés u otros idiomas.
+- Entrenamiento 100 % sintético: los diálogos son ficticios y pueden no cubrir la variabilidad, acentos o jergas de llamadas reales; el rendimiento en producción puede diferir del OOD reportado.
+- Riesgo de alucinación en `evidence_quote`: aunque se pide cita literal, no hay métrica publicada que verifique la exactitud de la cita; conviene validarla contra la transcripción.
+- Fiabilidad aritmética no perfecta: `arith_ok` es 94,44 % en Q8_0 y 80,00 % en Q4_K_M; se recomienda recalcular `score_total` en post-procesado para KPI o facturación.
+- Diferencia marcada entre cuantizaciones: Q4_K_M reduce score_exact de 81,11 % a 61,11 %; para producción se recomienda Q8_0.
+- Riesgo de JSON inválido residual (~0,56 % en Q8_0): debe haber validación y reintento en el pipeline.
+- Licencia Apache-2.0 sin restricción comercial aparente; revisar NOTICE para atribución al autor y al modelo base.
+- Sesgos no evaluados: la model card no documenta análisis de sesgo por género, edad o sector.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smolnikov/Ameli-ROP-4B-GGUF
-- Hub de modelos Ameli: https://huggingface.co/smolnikov/ameli
-- Coleccion Ameli Russian Multimodal & Agentic Models: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
+- Modelo en Hugging Face: https://huggingface.co/smolnikov/Ameli-ROP-4B-GGUF
 - Modelo base: https://huggingface.co/smolnikov/Ameli-4B-GGUF
-- Informe de benchmarks: `benchmarks_rop.json` (en el repositorio del modelo)
+- Ameli Model Hub: https://huggingface.co/smolnikov/ameli
+- Colección Ameli Russian Multimodal & Agentic Models: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
+- Informe de evaluación: benchmarks_rop.json (referenciado en el repositorio del modelo)
+- Sumas de verificación: sha256sums.txt (referenciado en el repositorio del modelo)
+- Licencia y avisos: LICENSE y NOTICE (referenciados en el repositorio del modelo)

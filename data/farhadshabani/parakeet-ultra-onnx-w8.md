@@ -1,89 +1,86 @@
 # FarhadShabani/parakeet-ultra-onnx-w8
 
 ## Resumen
+Parakeet Ultra ONNX w8 es una build cuantizada a 8 bits (weight-only) en formato ONNX de Moondream Parakeet Ultra, una variante post-entrenada de NVIDIA Parakeet TDT 0.6B v3 orientada a reconocimiento automatico del habla (ASR). Lo publica FarhadShabani en Hugging Face y su proposito es ofrecer un reemplazo directo ("drop-in replacement") de parakeet-tdt-0.6b-v3-onnx-w8, manteniendo los grafos y el vocabulario originales y modificando unicamente los pesos `.onnx.data`.
 
-Parakeet Ultra ONNX W8 es una conversión cuantizada a 8 bits (weight-only) del modelo de reconocimiento automático del habla Moondream Parakeet Ultra, una variante entrenada por Moondream sobre la base de NVIDIA Parakeet TDT 0.6B v3. Lo publica el usuario FarhadShabani en Hugging Face como build ONNX listo para inferencia con ONNX Runtime, con pesos cuantizados de forma simétrica en los MatMul del encoder y el resto de pesos en FP32.
+El modelo base es un sistema de reconocimiento de voz del orden de 600 millones de parametros (segun la nomenclatura del modelo NVIDIA original), con una arquitectura encoder-decoder TDT (Token-and-Duration Transducer). Esta build reduce el tamano del repositorio a 0,8 GB gracias a la cuantizacion de los pesos MatMul del encoder, lo que facilita su despliegue en entornos con recursos limitados mediante ONNX Runtime.
 
-El modelo resuelve la tarea de transcripción de voz a texto (pipeline `automatic-speech-recognition`) con un tamaño de alrededor de 0,6B parámetros, de modo que puede ejecutarse en hardware modesto sin depender de GPUs de gran memoria. Su relevancia práctica reside en que es un reemplazo directo de `parakeet-tdt-0.6b-v3-onnx-w8`: los grafos `.onnx` y el `vocab.txt` coinciden byte a byte, y solo cambian los ficheros `.onnx.data` de pesos, por lo que se puede integrar en pipelines existentes sin tocar el código de carga.
+Su relevancia actual radica en que permite ejecutar un modelo ASR derivado de un checkpoint reconocido (Parakeet TDT 0.6B v3) en formato ONNX optimizado para carga rapida, sin necesidad de modificar el pipeline de inferencia existente y con licencia CC BY 4.0 sin restricciones adicionales.
 
-La ficha se centra en el build ONNX cuantizado, no en el modelo original de NVIDIA ni en la variante post-entrenada de Moondream. El repositorio ocupa 0,8 GB y se distribuye bajo licencia CC BY 4.0 sin restricciones adicionales.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (transducer con predictor de duración) exportado a ONNX; derivado de NVIDIA Parakeet TDT 0.6B v3 |
-| Parámetros totales | ~0,6B (según el modelo base NVIDIA Parakeet TDT 0.6B v3) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits weight-only (`com.microsoft.MatMulNBits`, `block_size=32`, `accuracy_level=4`) en los MatMul 2D del encoder, incluidos los pointwise 1x1 reescritos; resto de pesos en FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`.onnx` + `.onnx.data`); requiere ONNX Runtime con soporte de `com.microsoft.MatMulNBits` (opset 1) |
+| Arquitectura | Encoder-decoder TDT (Token-and-Duration Transducer) exportada a ONNX |
+| Parametros totales | ~0,6B (segun el modelo base parakeet-tdt-0.6b-v3); recuento exacto no disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit weight-only (symmetric 8-bit `com.microsoft.MatMulNBits`, `block_size=32`, `accuracy_level=4`) en pesos MatMul 2-D del encoder; resto de pesos en FP32 |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
+| Licencia | CC BY 4.0 (sin restricciones adicionales) |
+| Formato de pesos | ONNX (`.onnx` y `.onnx.data`), con grafo optimizado opcional `encoder-model.optimized.onnx` |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de NVIDIA Parakeet TDT 0.6B v3, un sistema de reconocimiento automatico del habla basado en arquitectura TDT (Token-and-Duration Transducer), compuesto por un encoder acustico y un decoder que predice tanto tokens como duraciones. Moondream publico una variante post-entrenada (parakeet-ultra) sobre ese checkpoint, y esta build en concreto repaqueta los pesos de Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx (`1024c48e`) dentro del grafo de istupakov/parakeet-tdt-0.6b-v3-onnx.
 
-El modelo subyacente es un transducer TDT (Token-and-Duration Transducer) de NVIDIA, del que este repositorio solo contiene la exportación ONNX. La model card no detalla el dataset de entrenamiento original ni si hubo RLHF o DPO; únicamente indica que la variante "Ultra" procede de un post-entrenamiento de Moondream sobre Parakeet TDT 0.6B v3 y que los pesos de este build provienen de una exportación intermedia de Olicorne, repackada en el grafo ONNX de istupakov.
-
-Los cambios técnicos del build son concretos: los pesos MatMul 2D del encoder (incluidas las convoluciones pointwise 1x1 reescritas) se cuantizan a 8 bits simétricos con `com.microsoft.MatMulNBits` y bloque de 32, mientras el resto permanece en FP32. Los pesos conservan el redondeo a mantisa de 12 bits de la exportación de origen y el sesgo de `<unk>` suprimido. Este build omite la cabecera VAD (detección de actividad de voz), por lo que la segmentación previa del audio debe hacerse fuera del modelo.
+Tecnicamente, la cuantizacion afecta solo a los pesos MatMul 2-D del encoder (incluidas convoluciones pointwise 1x1 reescritas), que pasan a `com.microsoft.MatMulNBits` simetrico de 8 bits con `block_size=32` y `accuracy_level=4`; el resto de pesos permanece en FP32. Se conservan del export original el redondeo de mantisa de 12 bits y el sesgo `<unk>` suprimido, y esta build omite la cabeza VAD. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada. El grafo `encoder-model.optimized.onnx` pliega constantes y omite formas de entrada para acelerar la carga.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (transcripción de audio a texto).
-- Inferencia mediante ONNX Runtime, sin dependencias de PyTorch.
-- Compatible como reemplazo directo de `parakeet-tdt-0.6b-v3-onnx-w8` a nivel de grafo y vocabulario.
-- Salida con tokens y duraciones por el mecanismo TDT del modelo base.
-- No dispone de cabecera VAD integrada en este build.
-- Capacidades multilingües, de tool calling, de agentes o multimodales: no disponibles en la información publicada.
+- Reconocimiento automatico del habla (ASR) en formato encoder-decoder TDT.
+- Transcripcion de audio con prediccion conjunta de tokens y duraciones (mecanismo TDT).
+- Formato ONNX listo para ejecucion en ONNX Runtime, con grafo optimizado para carga mas rapida.
+- Reemplazo directo de parakeet-tdt-0.6b-v3-onnx-w8: los grafos y el `vocab.txt` coinciden byte a byte.
+- Cuantizacion weight-only de 8 bits para reducir huella de memoria en inferencia.
+- Sin cabeza VAD integrada (omision explicita en esta build).
+- Soporte de tool calling, agentes, vision, audio generativo o razonamiento multi-paso: no disponible (modelo ASR especializado).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Transcripción por lotes en servidores de CPU: al ser un modelo de ~0,6B en ONNX 8 bits, puede ejecutarse con ONNX Runtime en máquinas sin GPU para procesar ficheros de audio archivados.
-- Sustitución directa en pipelines existentes: al compartir grafos `.onnx` y `vocab.txt` con `parakeet-tdt-0.6b-v3-onnx-w8`, se puede cambiar solo el repositorio de pesos para pasar de la variante base a la variante "Ultra" sin modificar el código de carga.
-- Subtitulado y generación de transcripciones en aplicaciones de escritorio: el tamaño reducido del repositorio (0,8 GB) permite empaquetar el modelo en aplicaciones locales que transcriben grabaciones sin conexión.
-- Análisis de llamadas y reuniones: integrar el modelo en un pipeline de post-procesado que recibe audio segmentado por un VAD externo (al faltar la cabecera VAD en este build) y genera texto para búsqueda y resúmenes posteriores.
-- Prototipado rápido de ASR en entornos de investigación: la exportación ONNX con pesos 8 bits facilita medir el impacto de la cuantización frente al modelo de referencia en FP32.
-- Servicio de transcripción de bajo coste en edge: su tamaño permite desplegarlo en dispositivos con memoria limitada cuando no se requiere la máxima precisión del modelo completo.
+- Transcripcion en produccion con ONNX Runtime: al ser un reemplazo directo de una build ONNX ya existente, se puede integrar en pipelines de ASR sin cambiar grafos ni vocabulario, aprovechando la carga reducida de memoria de la cuantizacion a 8 bits.
+- Despliegue en servidores con VRAM o RAM limitadas: el repositorio ocupa 0,8 GB, lo que permite ejecutar ASR en maquinas donde un checkpoint FP32 completo resultaria mas costoso en memoria.
+- Procesado por lotes de audio en backend: las builds ONNX se integran en servicios de inferencia basados en ONNX Runtime, adecuadas para transcripcion masiva de llamadas o reuniones.
+- Carga rapida en arranque en frio: usar `encoder-model.optimized.onnx` reduce el tiempo de carga en ONNX Runtime, util en funciones serverless o contenedores que se reinician con frecuencia.
+- Sustitucion de modelos ASR en aplicaciones existentes: al compartir `vocab.txt` y grafos con parakeet-tdt-0.6b-v3-onnx-w8, encaja como actualizacion de pesos sin cambios en el codigo de integracion.
+- Evaluacion de variantes post-entrenadas (Parakeet Ultra) en entornos de investigacion sobre reconocimiento de voz, con licencia permisiva CC BY 4.0.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Memoria estimada: el repositorio ocupa 0,8 GB; la mayor parte de los pesos del encoder están en 8 bits y el resto en FP32, por lo que la huella de inferencia ronda el gigabyte, más el overhead de ONNX Runtime.
-- GPU recomendadas: no se especifican en la model card; por tamaño, cualquier GPU consumer con más de 2 GB de VRAM puede cargar el modelo, incluida una RTX 3060 o superior.
-- Cabe en GPU consumer y en CPU: el build está orientado a ONNX Runtime y no requiere GPU.
-- Opciones de despliegue: ONNX Runtime con soporte de `com.microsoft.MatMulNBits`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: no disponible de forma exacta; el repositorio pesa 0,8 GB, aunque parte de los pesos permanece en FP32 y la memoria en ejecucion depende del grafo y del runtime.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el formato ONNX permite ejecucion en CPU y GPU mediante ONNX Runtime, pero no consta validacion especifica.
+- Opciones de despliegue: ONNX Runtime con soporte de `com.microsoft.MatMulNBits` (opset 1). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan indicadas para este modelo.
+- Latencia y throughput: no disponibles.
+- Nota de carga: para reducir el tiempo de carga en ONNX Runtime, usar `encoder-model.optimized.onnx`, manteniendo `encoder-model.onnx.data` a su lado con el nombre original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Cuantización | Licencia | Notas |
+| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FarhadShabani/parakeet-ultra-onnx-w8 | ~0,6B | ONNX | 8 bits weight-only (encoder) | CC BY 4.0 | Objeto de esta ficha; sin cabecera VAD |
-| FarhadShabani/parakeet-tdt-0.6b-v3-onnx-w8 | ~0,6B | ONNX | 8 bits weight-only | CC BY 4.0 | Reemplazo directo; grafos y vocabulario idénticos |
-| Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx | ~0,6B | ONNX | no disponible | CC BY 4.0 | Exportación de origen de los pesos "Ultra" |
-| istupakov/parakeet-tdt-0.6b-v3-onnx | ~0,6B | ONNX | no disponible | CC BY 4.0 | Grafo ONNX base sobre el que se repackean los pesos |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,6B | no disponible | no disponible | CC BY 4.0 | Modelo original de NVIDIA |
-| moondream/parakeet-ultra | no disponible | no disponible | no disponible | CC BY 4.0 | Variante post-entrenada de Moondream |
+| FarhadShabani/parakeet-ultra-onnx-w8 | ~0,6B (base) | ONNX, 8-bit weight-only | No disponible | CC BY 4.0 | Hugging Face |
+| FarhadShabani/parakeet-tdt-0.6b-v3-onnx-w8 | ~0,6B (base) | ONNX, 8-bit | No disponible | CC BY 4.0 | Hugging Face |
+| moondream/parakeet-ultra | No disponible | No disponible | No disponible | CC BY 4.0 | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | No disponible | No disponible | CC BY 4.0 | Hugging Face |
+| Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx | ~0,6B (base) | ONNX | No disponible | CC BY 4.0 | Hugging Face |
+| istupakov/parakeet-tdt-0.6b-v3-onnx | ~0,6B (base) | ONNX | No disponible | CC BY 4.0 | Hugging Face |
+
+Todos los modelos comparados comparten linaje y licencia; esta build se distingue por ser una variante cuantizada de 8 bits (weight-only) compatible byte a byte con la build de referencia de parakeet-tdt-0.6b-v3-onnx-w8.
 
 ## Limitaciones y advertencias
-
-- Este build omite la cabecera VAD: el audio debe segmentarse previamente con una herramienta externa.
-- La inferencia exige ONNX Runtime con el operador `com.microsoft.MatMulNBits` (opset 1); versiones sin ese operador fallarán al cargar el grafo.
-- Los pesos conservan el redondeo a mantisa de 12 bits de la exportación de origen y el sesgo de `<unk>` suprimido, lo que puede afectar a la precisión respecto al modelo en FP32.
-- No se han publicado idiomas soportados ni benchmarks; la evaluación de calidad debe hacerse por cuenta del usuario.
-- Es una conversión de terceros: la precisión y el comportamiento pueden diferir del modelo original de NVIDIA y de la variante de Moondream.
-- Licencia CC BY 4.0: permite uso comercial con atribución obligatoria a Moondream, NVIDIA, Olicorne, Ilya Stupakov y el autor del repack.
-- Riesgo de alucinación en transcripciones con audio ruidoso o dominios no cubiertos: no disponible en la información publicada.
+- No se dispone de informacion sobre idiomas y sesgos; aunque el modelo base sea Parakeet TDT 0.6B v3, no debe asumirse cobertura multilingue sin verificar.
+- Riesgo de alucinacion/transcripcion erronea inherente a los modelos ASR; no se han publicado metricas (WER) en la informacion disponible.
+- Esta build omite la cabeza VAD, por lo que no realiza deteccion de actividad de voz; habra que gestionarla en el pipeline externo.
+- Requiere ONNX Runtime con el operador `com.microsoft.MatMulNBits` (opset 1); runtimes sin soporte no podran ejecutarla.
+- El grafo optimizado `encoder-model.optimized.onnx` omite formas de entrada; usar el grafo original si las herramientas requieren formas de entrada explicitas.
+- No publica recuento de descargas ni likes (0/0), lo que limita la evidencia comunitaria sobre el rendimiento en produccion.
+- Licencia CC BY 4.0 sin restricciones adicionales, por lo que el uso comercial es permitido siempre que se mantenga la atribucion.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8
-- Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Modelo NVIDIA original: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Exportación de origen de los pesos: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx
-- Grafo ONNX base: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
-- Build al que reemplaza: https://huggingface.co/FarhadShabani/parakeet-tdt-0.6b-v3-onnx-w8
+- Modelo base Moondream Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
+- Modelo original NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Export ONNX de Olicorne: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx
+- Grafo de referencia de istupakov: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
+- Build de reemplazo directo parakeet-tdt-0.6b-v3-onnx-w8: https://huggingface.co/FarhadShabani/parakeet-tdt-0.6b-v3-onnx-w8
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

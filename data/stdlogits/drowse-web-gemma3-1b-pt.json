@@ -5,7 +5,7 @@
   "author": "stdlogits",
   "url": "https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt",
   "created_at": "2026-09-06T08:06:59.000Z",
-  "updated_at": "2026-12-15T16:16:07.000Z",
+  "updated_at": "2026-12-28T00:24:33.000Z",
   "license": "mixed-artifact-licenses",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

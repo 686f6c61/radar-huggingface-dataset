@@ -57,15 +57,15 @@
   "benchmarks": [
     {
       "task": "Classification d'intentions",
-      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "dataset": "ha-intents-fr (huit jeux de test, 5 163 phrases)",
       "metric": "Exactitude",
-      "value": 98.15
+      "value": 98.49
     },
     {
       "task": "Classification d'intentions",
-      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "dataset": "ha-intents-fr (huit jeux de test, 5 163 phrases)",
       "metric": "F1 macro (53 intentions)",
-      "value": 98.39
+      "value": 98.69
     }
   ],
   "sources": []

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RezaRoustaei/khatkhan",
+  "slug": "rezaroustaei-khatkhan",
+  "author": "RezaRoustaei",
+  "url": "https://huggingface.co/RezaRoustaei/khatkhan",
+  "created_at": "2026-12-28T16:04:13.000Z",
+  "updated_at": "2026-12-28T16:09:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnxruntime",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "ocr",
+    "persian",
+    "farsi",
+    "text-recognition",
+    "image-to-text",
+    "fa",
+    "base_model:PaddlePaddle/arabic_PP-OCRv5_mobile_rec",
+    "base_model:finetune:PaddlePaddle/arabic_PP-OCRv5_mobile_rec",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29659976,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/arabic_PP-OCRv5_mobile_rec",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

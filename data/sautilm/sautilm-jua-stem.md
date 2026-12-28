@@ -2,105 +2,99 @@
 
 ## Resumen
 
-SautiLM-Jua-STEM es un modelo de lenguaje de tipo edge, desarrollado por MusanTek Research para el ecosistema SautiLM desde Bunia (Ituri, República Democrática del Congo). Se trata de un ajuste fino supervisado del modelo base `unsloth/gemma-3-270m-it` de Google, orientado a generación de texto en el dominio STEM y empaquetado en formato LiteRT-LM para su ejecución completamente offline en dispositivos Android de gama baja.
+SautiLM-Jua-STEM es un modelo de generación de texto de 270 millones de parámetros desarrollado por SautiLM Research (Bunia, Ituri, República Democrática del Congo) y afinado a partir de `unsloth/gemma-3-270m-it`. Forma parte de la arquitectura multinivel de SautiLM, en la que la familia Jua constituye el estándar móvil de 270M, pensada para ejecutarse íntegramente en dispositivos Android de gama baja sin conexión a internet.
 
-El modelo forma parte de una arquitectura modular por niveles: SautiLM-Jua (270M, móvil), SautiLM-Nuru (clasificadores de visión TFLite de hasta 45 MB) y SautiLM-Kuu (1B móvil / 4B escritorio). SautiLM-Jua-STEM es la variante STEM de la familia Jua, pensada para entornos con conectividad limitada o inexistente, como escuelas rurales o despliegues de campo en África Oriental y la RDC.
+El modelo está especializado en dominios STEM y orientado a casos de uso de África Oriental y la RDC, con soporte declarado para francés, inglés y suajili. Se distribuye como paquete LiteRT-LM cuantizado en INT8 (`dynamic_wi8_afp32`) de 283,48 MB, verificado para Android 8.0+ con al menos 2 GB de RAM y CPU ARM Cortex-A53/A55.
 
-Con 270 millones de parámetros, una ventana de contexto de 2048 tokens y un artefacto de 283,48 MB cuantizado en INT8 (`dynamic_wi8_afp32`), el modelo está diseñado para ejecutarse en CPU ARM Cortex-A53/A55 con 2 GB de RAM o más. Su relevancia actual radica en su enfoque de "IA soberana" y su estrategia de entrenamiento con aislamiento estricto de dominio, aunque su escala lo limita a tareas asistidas y siempre acompañado de guardarraíles deterministas en producción.
+Su relevancia radica en el enfoque de inferencia offline en el borde (edge AI) para entornos con conectividad limitada. El propio autor advierte de que, por su tamaño, el modelo debe utilizarse siempre acompañado de guardas deterministas en producción: no es apto para recall libre de dosis pediátricas, citas legales sin fundamento ni recuperación de diccionario sin apoyo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), `Gemma3ForCausalLM`, 18 capas, `hidden_size=640` |
-| Parametros totales | 270M |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 2048 tokens (`cache_length=2048`) |
-| Tipos de cuantizacion | INT8 dinámico (`dynamic_wi8_afp32`) |
-| Idiomas soportados | Francés (fr), inglés (en), suajili (sw) |
+| Arquitectura | Google Gemma 3 270M IT (Gemma3ForCausalLM), 18 capas, hidden_size=640 |
+| Parámetros totales | 270 millones (tamaño de la familia; el paquete LiteRT ocupa 283,48 MB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (cache_length=2048) |
+| Tipos de cuantización | INT8 dinámico (`dynamic_wi8_afp32`) |
+| Idiomas soportados | Francés, inglés y suajili |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | LiteRT-LM (`.litertlm`), safetensors en el repositorio |
-| Tamano del artefacto | 283,48 MB |
-| Modelo base | `unsloth/gemma-3-270m-it` |
-| Hardware objetivo | Android 8.0+ (API 26+), ≥ 2 GB RAM, CPU ARM Cortex-A53/A55 |
-| Datos de entrenamiento | 1024 ejemplos verificados, aislamiento de dominio estricto |
-| Metodo de ajuste | LoRA (`r=16`, `alpha=32`), 234 pasos |
+| Formato de pesos | Paquete LiteRT-LM (`sautilm-jua-stem.litertlm`); el repositorio incluye safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Google Gemma 3 270M en su variante instruction-tuned, un transformer decoder-only de 18 capas con dimensión oculta de 640 y ventana de contexto de 2048 tokens. Sobre esta base se aplicó un ajuste fino con LoRA (`r=16`, `alpha=32`) durante 234 pasos, con una pérdida de entrenamiento final de 0,6713 y una mejor pérdida de validación de 1,6432. El conjunto de entrenamiento consta de 1024 ejemplos verificados con aislamiento de dominio estricto, es decir, sin filtración de datos de otros dominios del ecosistema (por ejemplo, el léxico Bbadha de la variante Lex).
+El modelo es un transformer causal de la familia Gemma 3 en su variante de 270M parámetros (instrucción-tuning), con 18 capas y dimensión oculta de 640. El ajuste se realizó con LoRA de rango 16 y alpha 32 durante 234 pasos sobre 1.024 ejemplos verificados, con aislamiento estricto de dominio declarado (0 % de fuga de Bbadha). Las métricas de entrenamiento son de pérdida 0,6713 en entrenamiento y 1,6432 en la mejor validación.
 
-La exportación se realiza mediante `litert-torch` con cuantización INT8 dinámica (`dynamic_wi8_afp32`), que mantiene las activaciones en punto flotante de 32 bits mientras cuantiza los pesos a 8 bits, optimizando el consumo de memoria en CPU. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa. La innovación principal es el empaquetado LiteRT-LM para inferencia offline nativa en Android, junto con la política de seguridad por niveles (`MODEL_TIER_POLICY`) que obliga a emparejar el modelo con guardarraíles deterministas en producción.
+La exportación se hizo mediante `litert-torch` con cuantización móvil INT8 `dynamic_wi8_afp32`. La verificación de runtime declarada es de 4/10 en la versión final, con base de 0 pasos en 5/10 y modelo seleccionado en 6/10, lo que indica un ajuste modesto sobre la línea base. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto en francés, inglés y suajili, con orientación al dominio STEM.
-- Respuesta a instrucciones conversacionales básicas heredadas del modelo base Gemma 3 IT.
-- Razonamiento de un solo turno y tareas de formato simple (resúmenes, explicaciones breves, listas).
-- Ejecución completamente offline en dispositivo, sin dependencia de red.
-- Integración en el SDK `sautilm_sdk` con política de niveles y guardarraíles deterministas.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible de forma nativa documentada.
-- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles.
+- Generación de texto en francés, inglés y suajili.
+- Enfoque en contenido STEM (ciencia, tecnología, ingeniería y matemáticas).
+- Ejecución íntegramente offline en Android mediante LiteRT-LM.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking ni etiquetas think.
+- No se documentan capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Asistencia educativa offline en aulas rurales: el modelo puede responder preguntas básicas de matemáticas y ciencias en suajili, francés o inglés desde un dispositivo Android sin conexión, aprovechando su tamaño reducido y su ventana de 2048 tokens para mantener el contexto de una conversación corta.
-- Tutor de refuerzo en campo: integrado en la aplicación `com.musantek.sautilm`, sirve como capa de explicación para estudiantes en zonas con conectividad intermitente, siempre acompañado de los guardarraíles del SDK para evitar respuestas no verificadas.
-- Preprocesamiento de consultas en pipelines de RAG: el modelo puede reformular o clasificar consultas de usuario antes de pasarlas a un motor de recuperación, dado su bajo coste de inferencia en CPU.
-- Asistente de vocabulario técnico bilingüe: con el aislamiento de dominio documentado, puede apoyar la consulta de términos STEM entre suajili, francés e inglés, aunque la recuperación de diccionario debe delegarse al motor determinista `BbadhaDeterministicLexiconEngine` para garantizar precisión.
-- Despliegue en dispositivos de gama baja para triaje de información: en escenarios de ONG o proyectos de desarrollo, el modelo puede clasificar y resumir textos cortos en campo desde un teléfono Android con 2 GB de RAM.
-- Componente de enrutamiento en arquitecturas multi-nivel: dentro del ecosistema SautiLM, puede actuar como clasificador o enrutador inicial que decide si una consulta debe escalarse a SautiLM-Kuu (1B/4B) o resolverse localmente.
-- Demostraciones y prototipado de IA soberana: útil para investigadores que quieran evaluar el rendimiento de un modelo Gemma 3 ajustado y cuantizado en hardware móvil sin infraestructura cloud.
+- Tutoring STEM offline en zonas rurales: el modelo puede resolver dudas básicas de matemáticas y ciencias en francés y suajili sin conexión, ejecutándose en teléfonos Android con 2 GB de RAM.
+- Aplicaciones educativas embebidas: integración en el SDK `com.musantek.sautilm` para asistencia en el aula en contextos de baja conectividad.
+- Clasificación y enrutado de consultas: primer nivel de un pipeline multinivel que deriva peticiones complejas a los modelos SautiLM-Kuu (1B/4B).
+- Asistencia a la toma de decisiones agronómicas: respuestas guiadas con el modelo Nuru de visión para diagnóstico de cultivos en el ecosistema Juamea.
+- Apoyo a personal sanitario en contextos sin red: el modelo se usa como componente de un sistema con `ClinicalMobileGuard` y `BbadhaDeterministicLexiconEngine`; no debe usarse en recall libre de dosis pediátricas.
+- Soporte legal de primer nivel en RDC: integrado con `LegalCitationVerifier` para búsqueda en la familia Jua-Ius (ley DRC/OHADA); no genera citas sin verificación.
+- Telemetría y asistencia en campo: respuesta a consultas técnicas en suajili/francés en dispositivos de bajo consumo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de evaluación publicados en la información disponible son los de la verificación de runtime y las métricas internas del ecosistema SautiLM:
+Los datos proporcionados incluyen evaluaciones internas, no benchmarks públicos estándar como MMLU o HumanEval:
 
-| Evaluacion | Resultado |
+| Evaluación | Resultado |
 |---|---|
-| Verificacion de runtime (sobre 10) | 4/10 (base 0-step: 5/10; seleccionado: 6/10) |
-| `domain_eval_v2` (semantica parametrica) | 15,0 % |
-| `bbadha_eval_v1` (parametrico) | 5,56 % |
-| `bbadha_eval_v1` (hibrido con RAG) | 47,78 % |
-| `BbadhaDeterministicLexiconEngine` (referencia) | 81,11 % |
+| `domain_eval_v2` (semántica, pesos paramétricos) | 15,0 % |
+| `bbadha_eval_v1` (hibrido RAG) | 5,56 % (47,78 % híbrido) |
+| `bbadha_eval_v1` con `BbadhaDeterministicLexiconEngine` | 81,11 % (motor determinista, sin hardcoding) |
+| Verificación de runtime | 4/10 (base 0-step 5/10; seleccionado 6/10) |
+| Pérdida train / val | 0,6713 / 1,6432 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 283,48 MB para los pesos INT8, más overhead de runtime; se recomienda un mínimo de 2 GB de RAM en el dispositivo.
-- GPU recomendadas: no aplica; el objetivo es CPU ARM Cortex-A53/A55. No se documenta soporte para GPU de escritorio.
-- Cabe en GPU de consumo: no aplica para el artefacto LiteRT-LM; el modelo base en safetensors podría ejecutarse en cualquier GPU con al menos 1-2 GB de VRAM, pero no es el objetivo del despliegue.
-- Opciones de despliegue: LiteRT-LM en Android 8.0+ (API 26+) a través del SDK `sautilm_sdk`; el modelo base podría servirse con llama.cpp, Ollama o vLLM si se convierte a los formatos correspondientes, aunque no se documenta oficialmente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Dispositivo objetivo: Android 8.0+ (API 26+), ARM Cortex-A53/A55, mínimo 2 GB de RAM.
+- Paquete LiteRT-LM de 283,48 MB; no requiere GPU dedicada.
+- No aplica a GPU de datacenter (A100, H100) en el formato publicado.
+- Opciones de despliegue: LiteRT-LM (formato nativo); no se documenta vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles; el modelo hermano previsto SautiLM-Radi aspira a < 50 ms, pero no en esta versión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| SautiLM-Jua-STEM | 270M | 2048 | Gemma Terms | LiteRT-LM INT8 | Edge offline STEM, fr/en/sw |
-| Gemma 3 270M IT (base) | 270M | 32K (según documentación de Google) | Gemma Terms | safetensors, GGUF | Modelo general instruction-tuned |
-| Qwen2.5-0.5B-Instruct | 500M | 32K | Apache 2.0 | safetensors, GGUF | Modelo general multilingüe |
-| SmolLM2-360M-Instruct | 360M | 8K | Apache 2.0 | safetensors, GGUF | Modelo pequeño para edge |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SautiLM-Jua-STEM | 270M | 2048 | Gemma Terms of Use | LiteRT-LM, safetensors |
+| Gemma 3 270M IT (base) | 270M | 2048 | Gemma Terms of Use | Hugging Face, various runtimes |
+| SautiLM-Jua-Lex | 270M | 2048 | Gemma Terms of Use | LiteRT-LM (ecosistema SautiLM) |
+| SautiLM-Jua-Med | 270M | 2048 | Gemma Terms of Use | LiteRT-LM (ecosistema SautiLM) |
 
-La comparativa se limita a características estructurales; no se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de rendimiento objetivas frente a estas alternativas.
+No hay resultados de benchmarks comparables publicados para contrastar el rendimiento frente a la línea base.
 
 ## Limitaciones y advertencias
 
-- A 270M parámetros, el modelo obtiene un 15,0 % de precisión semántica en `domain_eval_v2` y un 5,56 % en `bbadha_eval_v1` sin RAG, lo que refleja una capacidad paramétrica muy limitada para conocimiento factual.
-- La política de seguridad del SDK obliga a emparejar el modelo con guardarraíles deterministas en producción; nunca debe usarse para dosificación pediátrica libre, citas legales sin verificar ni recuperación de diccionario sin asistencia.
-- Riesgo elevado de alucinación en consultas fuera del dominio STEM o que requieran conocimiento factual preciso.
-- Ventana de contexto limitada a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Cobertura lingüística restringida a francés, inglés y suajili; no se documenta soporte para lingala, swahili congoleño u otras lenguas locales.
-- La licencia Gemma Terms of Use impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos antes de un despliegue comercial.
-- El conjunto de entrenamiento de 1024 ejemplos es muy reducido, lo que puede provocar sobreajuste al dominio y escasa generalización.
-- El formato LiteRT-LM limita el despliegue a Android; no se documenta soporte para iOS, Linux embebido ni servidores.
-- No se han publicado evaluaciones de sesgo, toxicidad ni robustez adversarial en la información disponible.
+- Riesgo elevado de alucinación en recuperación libre: 15,0 % semántico en `domain_eval_v2` y 5,56 % en `bbadha_eval_v1`.
+- Obligatorio el uso de guardas deterministas en producción (política `sautilm_sdk.MODEL_TIER_POLICY`), en particular `BbadhaDeterministicLexiconEngine`, `ClinicalMobileGuard` y `LegalCitationVerifier`.
+- Prohibido en producción el cálculo de dosis pediátricas, las citas legales sin fundamento y el recall de diccionario sin apoyo.
+- Contexto limitado a 2048 tokens; los documentos largos requieren recuperación y troceado.
+- Idiomas limitados a francés, inglés y suajili; no se documenta cobertura adicional.
+- Ajuste LoRA con solo 1.024 ejemplos y 234 pasos, con mejora de runtime de 5 a 6 sobre 10 (base 0-step); la ganancia sobre la línea base es modesta.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial y de redistribución; hay que revisar los términos antes de integrar en productos.
+- Repositorio con 16 descargas y 0 likes en el momento de la consulta; ecosistema y documentación en fase temprana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua-STEM
-- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
-- Sitio web de SautiLM: https://sautilm.com
-- MusanTek: https://musantek.com
 - Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Sitio de SautiLM: https://sautilm.com
+- Socio técnico MusanTek: https://www.musantek.com
+- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it

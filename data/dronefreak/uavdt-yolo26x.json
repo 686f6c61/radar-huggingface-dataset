@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "dronefreak/uavdt-yolo26x",
+  "slug": "dronefreak-uavdt-yolo26x",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/uavdt-yolo26x",
+  "created_at": "2026-10-04T10:14:12.000Z",
+  "updated_at": "2026-12-28T13:47:43.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "safetensors",
+    "object-detection",
+    "detectionbench",
+    "pytorch",
+    "computer-vision",
+    "aerial-imagery",
+    "drone",
+    "uav",
+    "vehicle-detection",
+    "traffic-surveillance",
+    "small-object-detection",
+    "dataset:dronefreak/UAVDT",
+    "arxiv:2606.03748",
+    "base_model:Ultralytics/YOLO26",
+    "base_model:finetune:Ultralytics/YOLO26",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 645,
+  "trending_score": 0,
+  "parameters": 58921290,
+  "parameters_human": "58.9M",
+  "storage_bytes": 247772918,
+  "storage_human": "248 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLO26",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "UAVDT",
+      "metric": "mAP@50 (test split)",
+      "value": 32.65
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "UAVDT",
+      "metric": "mAP@50-95 (test split)",
+      "value": 19.22
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "UAVDT",
+      "metric": "Precision (test split)",
+      "value": 41.85
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "UAVDT",
+      "metric": "Recall (test split)",
+      "value": 38.19
+    }
+  ],
+  "sources": []
+}

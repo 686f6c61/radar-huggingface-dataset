@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Okothr/chinese-handwriting-a1-a2",
+  "slug": "okothr-chinese-handwriting-a1-a2",
+  "author": "Okothr",
+  "url": "https://huggingface.co/Okothr/chinese-handwriting-a1-a2",
+  "created_at": "2026-12-28T15:48:51.000Z",
+  "updated_at": "2026-12-28T15:49:33.000Z",
+  "license": "arphic-public-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "handwriting-recognition",
+    "chinese",
+    "education",
+    "image-classification",
+    "zh",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1982052,
+  "parameters_human": "2.0M",
+  "storage_bytes": 15855595,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

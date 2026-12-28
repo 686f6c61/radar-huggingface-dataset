@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "gzmo/Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF",
+  "slug": "gzmo-qwen3-5-9b-wave10-sdpo-tsvm-mtp-gguf",
+  "author": "gzmo",
+  "url": "https://huggingface.co/gzmo/Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF",
+  "created_at": "2026-12-28T07:17:16.000Z",
+  "updated_at": "2026-12-28T13:46:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "imatrix",
+    "llama-cpp",
+    "mtp",
+    "speculative-decoding",
+    "tsv-m",
+    "sdpo",
+    "edge-ai",
+    "qwen3.5",
+    "text-generation",
+    "en",
+    "dataset:gzmo/sovereign-edge-nvml-telemetry",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:quantized:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9197093888,
+  "parameters_human": "9.20B",
+  "storage_bytes": 8081073184,
+  "storage_human": "8.1 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140)",
+      "metric": "4-Axis Combined Accuracy",
+      "value": 89.53
+    },
+    {
+      "task": null,
+      "dataset": "ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140)",
+      "metric": "BFCL Tool-Calling Accuracy (n=400)",
+      "value": 93.5
+    },
+    {
+      "task": null,
+      "dataset": "ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140)",
+      "metric": "HumanEval Solo + 1-Turn bwrap Repair (n=164)",
+      "value": 83.54
+    }
+  ],
+  "sources": []
+}

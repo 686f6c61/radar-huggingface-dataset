@@ -2,116 +2,124 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje de gran escala desarrollado por Qwen (Alibaba) y redistribuido en formato GGUF cuantizado por el autor san-digital bajo el nombre `Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF`. La ficha corresponde a una cuantización Q4_K específicamente optimizada para Apple Silicon (Metal) mediante el runtime tokspur, que permite ejecutar el modelo completo —un modelo MoE de aproximadamente 177 000 millones de parámetros con 512 expertos enrutados— en un Mac con 128 GB de memoria unificada.
+Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF es una cuantización en formato GGUF del modelo Qwen3.8-Flash-Next (Qwen), publicada por el usuario san-digital el 13 de noviembre de 2026. El modelo base tiene 177.000 millones de parámetros según la model card, y esta versión lo empaqueta para ejecutarse íntegramente en Macs con Apple Silicon y al menos 128 GB de memoria unificada, sin coste por token.
 
-El modelo resuelve el problema de ejecutar localmente un modelo de gran tamaño con capacidades de agente de código y revisión documental, sin coste por token. La cuantización Q4_K reduce el peso de los parámetros a ~4 bits manteniendo el vocabulario, embeddings y cabecera de borrador MTP en archivos separados. La descarga completa (118,2 GB) incluye los expertos enrutados y un borrador MTP integrado para decodificación especulativa.
+El paquete no es un GGUF convencional: está dividido en tres ficheros (un GGUF base con embeddings y vocabulario, un GGUF con los pesos en formato Planar Pack v3 e incluido un cabezal MTP, y un drafter DFlash2 opcional) que requieren el runtime propietario tokspur v1.2.0. No obstante, los metadatos del Hub reportan solo 51.835.944.960 parámetros para el GGUF base, por lo que el recuento completo del modelo según la model card es de 177B.
 
-Su relevancia actual radica en que demuestra la viabilidad de inferencia local de modelos de ~177B en hardware de consumo de gama alta (M5 Max con 128 GB), con ventanas de contexto que alcanzan el millón de tokens en modo experimental y latencias de seguimiento en caché de 435 ms medianos según las pruebas del propio autor.
+Su relevancia radica en que demuestra la viabilidad de servir un modelo MoE de esa escala en hardware de consumo con Mac, con decodificación especulativa (DFlash2 y MTP) y KV forks en vivo que permiten ramificar respuestas sobre contexto largo compartido.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mezcla de Expertos) con decodificación especulativa MTP |
-| Parametros totales | ~177 000 millones (según la model card); 51 835 944 960 en metadatos del Hub para el GGUF base (cubre solo parte del modelo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | Hasta 1 048 576 tokens en modo experimental (M5 con 128 GB, macOS 27+); 32 768 tokens en modo live-forks |
-| Tipos de cuantizacion | Q4_K (pesos GPU), Q8_0 (cabecera MTP), base GGUF con embeddings y vocabulario |
+| Arquitectura | Transformer MoE (no se detalla en la información disponible) |
+| Parámetros totales | 177.000 millones (según la model card del autor); 51.835.944.960 reportados en los metadatos del Hub para el GGUF base |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Hasta 1.048.576 tokens (ventana experimental en M5 con macOS 27+ y 128 GB); 32.768 tokens en modo estándar |
+| Tipos de cuantizacion | Q4_K (pesos GPU, Planar Pack v3) y Q8_0 (cabezal draft MTP) |
 | Idiomas soportados | No disponible |
-| Licencia | qwen-community-license-1.0 (marcada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (Planar Pack v3) |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | GGUF (dividido en tres ficheros: base, pesos GPU y cabezal MTP) |
+
+Tamaños de fichero:
+
+| Fichero | Tamaño | Contenido |
+|---|---|---|
+| `Qwen3.8-Flash-Next-Q4_K.tokspur.gguf` | 85,9 GB | Planar Pack v3 con los pesos de GPU |
+| `Qwen3.8-Flash-Next-base.gguf` | 29,5 GB | Embeddings, vocabulario, metadatos y plantilla de chat |
+| `MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf` | 2,79 GB | Cabezal MTP de borrador integrado |
+| Repo completo | 118,2 GB | Los tres ficheros anteriores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura de Transformer con Mezcla de Expertos (MoE), con 512 expertos enrutados según indica la model card. La redistribución GGUF separa el modelo en tres archivos: un GGUF base con embeddings, vocabulario, metadatos y plantilla de chat (29,5 GB), un GGUF principal con los pesos cuantizados en Q4_K mediante Planar Pack v3 (85,9 GB) y una cabecera de borrador MTP compartida en Q8_0 (2,79 GB) para decodificación especulativa. La model card menciona también un segundo drafter opcional, DFlash2, que añade 1,21 GB y habilita funcionalidades como live forks.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base. Los datos disponibles permiten afirmar que se trata de un modelo mixto de expertos (MoE) con 512 expertos enrutados, cuya totalidad está incluida en el fichero de 85,9 GB, y que incorpora un cabezal de predicción multi-token (MTP) integrado y un drafter externo DFlash2 de 1,21 GB con un vocabulario de borrador de 98.304 tokens en tokspur v1.2.0.
 
-No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. La innovación técnica destacable desde el lado de la infraestructura es la decodificación especulativa con MTP y DFlash2, que según el autor reduce el tiempo total de una batería de 208 preguntas sobre archivos de un millón de tokens de 55m 10s a 24m 24s, con 14 respuestas más correctas (136/208 frente a 122/208).
+La cuantización es propia del runtime: el autor etiqueta los pesos como Planar Pack v3 en Q4_K y los separa del GGUF base con embeddings y vocabulario. El despliegue requiere ambos ficheros, ya que el recuento de parámetros que muestra el Hub para el GGUF base cubre solo una parte del modelo. No hay información disponible sobre tokens de entrenamiento, composición del dataset ni sobre si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y seguimiento de instrucciones multi-turno.
-- Razonamiento sobre documentos extensos y archivos de más de un millón de tokens en modo experimental.
-- Agente de código: trazado de errores entre archivos y edición abierta en aplicaciones de escritorio según la model card.
-- Revisión documental: comprobación de contratos contra políticas y edición en Word según la model card.
-- Decodificación especulativa con MTP integrado y drafter alternativo DFlash2 para acelerar la inferencia.
-- Live forks: ramificación de conversaciones en un mismo punto hasta 4 respuestas en paralelo (requiere DFlash2 y contexto de 32 768 tokens).
-- Caché de prefijos largos: reutilización de texto idéntico en memoria a temperatura cero.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo razonamiento (thinking): la model card menciona que live forks usan thinking desactivado, lo que implica que existe un modo de razonamiento controlable mediante etiquetas think.
-- Compatibilidad de endpoints: etiqueta `endpoints_compatible` en Hugging Face.
+- Generación de texto conversacional con plantilla de chat incluida.
+- Razonamiento multi-paso y seguimiento de instrucciones, con modo de pensamiento conmutable (las etiquetas think aparecen conceptualmente en el stack de tokspur, que permite desactivar el razonamiento en ciertos modos).
+- Agentes de programación y edición de código sobre repositorios; la model card cita explícitamente el rastreo de errores entre ficheros.
+- Revisión de documentos largos y contraste con políticas o plantillas (por ejemplo, revisión de contratos con apertura de ediciones en Word).
+- KV forks en vivo: hasta tres respuestas adicionales iniciadas sobre el mismo punto de una conversación, usando texto Chat Completions a temperatura cero y con el razonamiento desactivado.
+- Reutilización de caché de prefijos largos (hasta 25.600 tokens en pruebas de la model card).
+- Ventana de contexto de hasta un millón de tokens en modo experimental.
+- Inferencia local sin coste por token sobre Apple Silicon.
 
 ## Casos de uso
 
-- Agente de código en local: trazado de errores entre múltiples archivos y aplicación de parches directamente desde un editor conectado al servidor tokspur, aprovechando la ventana de contexto extensa y la ausencia de coste por token.
-- Revisión de contratos contra políticas internas: el modelo puede analizar acuerdos extensos y comprobar cláusulas concretas (por ejemplo, si un correo cuenta como notificación escrita), con resultados exportables a Word.
-- Archivística y búsqueda sobre corpus de un millón de tokens: lectura de archivos largos sintéticos o reales con preguntas posteriores de seguimiento a latencias subsegundo gracias a la caché de prefijos.
-- Generación de ramificaciones analíticas (live forks): un asistente puede explorar hasta cuatro hipótesis o respuestas distintas al mismo punto con un único prompt compartido, útil para comparar redacciones o análisis alternativos.
-- Asistente de programación en un Mac M5 con 128 GB: ejecución en local sin enviar código a la nube, cumpliendo requisitos de confidencialidad de código propietario.
-- Análisis de documentación técnica corporativa: seguir conversaciones multi-turno sobre manuales, normativas o bases de conocimiento internas sin coste de API.
-- Prototipado de agentes con tool calling mediante endpoints compatibles con OpenAI, integrándolo en pipelines locales de automatización.
+- Agente de programación local: rastrear un fallo entre varios ficheros, proponer ediciones y aplicarlas desde el editor o IDE conectado al servidor de tokspur, aprovechando el contexto largo para cargar varios módulos del repositorio.
+- Revisión de contratos: cargar un acuerdo completo y formular preguntas de cláusulas concretas (por ejemplo, si el correo cuenta como notificación escrita) con dos respuestas independientes mediante live forks sobre el mismo contexto.
+- Documentación extensa: consultas sobre archivos de un millón de tokens con caché de prefijo compartido, donde una ventana experimental evita reenviar todo el documento en cada petición.
+- Servicio multi-cliente en Mac: cuatro ranuras estándar o forks en vivo para atender varias sesiones de revisión de documentos en paralelo con 40-60 tokens/s por grupo.
+- Automatización de cumplimiento: contrastar borradores o contratos contra un catálogo de políticas cargado como contexto fijo y generar ediciones revisables.
+- Asistente local con privacidad: ejecución sin salida a la nube en un M5 Max con 128 GB, adecuada para documentación interna o material sensible.
+- Investigación y experimentación con MoE a escala: análisis de enrutamiento de 512 expertos y comparación de drafter DFlash2 frente a MTP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye únicamente pruebas propias del runtime tokspur sobre dos archivos sintéticos de algo más de un millón de tokens:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card aporta cifras de rendimiento de despliegue de tokspur v1.2.0 sobre M5 Max de 128 GB (27 de diciembre de 2026):
 
-| Build | Tiempo total | Respuesta en caché (mediana) | Respuestas exactas |
-|---|---:|---:|---:|
-| tokspur v0.12.0 | 55m 10s | 931 ms | 122/208 |
-| tokspur v0.13.0 (candidato, 17 dic 2026) | 24m 24s | 435 ms | 136/208 |
-
-Estas cifras miden el conjunto (modelo + runtime) en un M5 Max con 128 GB, no el modelo aislado, por lo que no son comparables con resultados de benchmarks de modelos publicados en entornos de investigación.
+| Prueba | Resultado |
+|---|---|
+| Cambio de pregunta final sobre documento de 26K con `--live-forks` | Primer texto en 200 ms |
+| Mismo caso con 4 ranuras estándar | Primer texto en 224 ms |
+| Reutilización de tokens cacheados en el caso anterior | 25.600 tokens |
+| Respuestas de seguimiento con caché (inicio) | 267 ms a 2K, 246 ms a 9K, 200 ms a 26K con live forks; 37 ms en repetición exacta |
+| Ventana de un millón de tokens (candidato v0.13.0) | 208 preguntas en 24 min 24 s (frente a 55 min 10 s en v0.12.0), con 14 respuestas correctas más |
+| Forks en vivo, grupos compartidos de 2K | 59,8 tokens/s |
+| Forks en vivo, grupos compartidos de 9K | 40,3 tokens/s |
+| Cuatro chats independientes de 2K | 54,4 tokens/s |
+| Mismo conjunto en tokspur v1.1.0 | 49,4, 34,2 y 37,1 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 128 GB en Apple Silicon es el requisito para el modelo completo con contexto de un millón de tokens (límite configurable `--native-memory-gib 116`). Para 32 768 tokens en modo live-forks también se recomienda 128 GB.
-- Compatibilidad: Apple Silicon M1–M4 con Metal 3.2 y macOS 26 o posterior; M5 con Metal 4 y macOS 27 o posterior.
-- No está diseñado para GPU NVIDIA/AMD: los pesos están empaquetados en formato Planar Pack v3 para el runtime tokspur sobre Metal.
-- Opciones de despliegue: tokspur (v1.0.0 o superior; v1.1.0 recomendado), instalado vía `tokspur` CLI. No se indica compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Almacenamiento: 118,2 GB para los tres archivos, o 119,4 GB con el drafter DFlash2 añadido.
-- Latencia observada: mediana de 435 ms para respuestas cortas en caché sobre archivos de un millón de tokens (v0.13.0) en M5 Max con 128 GB.
-- Alternativa para equipos más pequeños: el autor recomienda Qwen4-35B-A3B-tokspur-DFlash2 a partir de 32 GB.
+- VRAM/memoria unificada: 118,2 GB de descarga (119,4 GB con DFlash2) para el modelo completo; el rango operativo mínimo es 128 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: Apple M5 Max con 128 GB o más; los M1 a M4 requieren Metal 3.2 y macOS 26 o posterior; los M5 con Metal 4 requieren macOS 27 o posterior.
+- GPU de consumidor NVIDIA/AMD: no disponible; el paquete está etiquetado para Apple Silicon y Metal y depende de tokspur, por lo que no se documenta despliegue en GPU tipo RTX 4090.
+- Hardware inferior: la model card recomienda Qwen4-35B-A3B-tokspur-DFlash2, que parte de 32 GB.
+- Despliegue: exclusivamente tokspur v1.2.0 (`tokspur --model flash-next pull --dflash2` y `serve --speed-preset --drafter dflash2`); no se documenta uso con llama.cpp, Ollama, vLLM o TGI.
+- Ventana de un millón de tokens: experimental, requiere M5, macOS 27 o superior, al menos 128 GB, `--native-memory-gib 116`, `--kv-mode share` y `--parked-lanes-mib 1024`, además de cerrar otras aplicaciones con uso intensivo de memoria.
+- Latencia y throughput: 200-267 ms hasta el primer token en contexto de 26K con caché, y 40-60 tokens/s en grupos de forks en vivo (ver tabla de benchmarks).
+- Live forks: limitado a texto Chat Completions a temperatura cero, sin razonamiento ni herramientas ni cadenas de parada personalizadas; el servidor estándar debe reiniciarse para agentes de código o revisión de documentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Ejecución local en Mac |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.8-Flash-Next Q4_K (esta ficha) | ~177B (MoE, 512 expertos) | Hasta 1 048 576 (experimental) | qwen-community-license-1.0 | 128 GB unificado (M5 Max) |
-| Qwen4-35B-A3B (tokspur-DFlash2, mismo autor) | 35B (MoE, 3B activos) | No disponible | No disponible | Desde 32 GB |
-| Modelos Qwen3.8-Flash-Next en FP16/BF16 (originales de Qwen) | ~177B | No disponible | qwen-community-license-1.0 | No viable en consumo |
+| Qwen3.8-Flash-Next-Q4_K-Tokspur (esta ficha) | 177B totales (51,8B en GGUF base) | Hasta 1M experimental; 32K estándar | qwen-community-license-1.0 | Hugging Face y tokspur (Apple Silicon, 128 GB) |
+| Qwen4-35B-A3B-tokspur-DFlash2 | 35B con 3B activos | No disponible | No disponible | Hugging Face y tokspur desde 32 GB |
+| Qwen3.8-Flash-Next (base) | 177B | No disponible | qwen-community-license-1.0 | Hugging Face |
 
-La información disponible no incluye modelos equivalentes de otros fabricantes (Llama, DeepSeek, Mistral) con los que comparar directamente dimensiones o benchmarks. Las únicas alternativas documentadas son el propio modelo base en precisión completa (Qwen/Qwen3.8-Flash-Next) y la recomendación del autor para equipos con menos memoria.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4_K introduce pérdida de precisión frente al modelo original; los resultados de benchmarks del base no son extrapolables directamente.
-- El número de parámetros mostrado en el Hub (51,8B) no refleja el modelo completo: el total real según la model card es de ~177B, y para ejecutarlo hay que usar los tres archivos juntos con el runtime tokspur.
-- El modelo está empaquetado específicamente para tokspur y Apple Metal; no es desconectable a llama.cpp u otros motores GGUF estándar sin conversión.
-- El modo de contexto de un millón de tokens es experimental y requiere hardware muy específico (M5 Max, 128 GB, macOS 27+, memoria libre amplia).
-- Live forks tiene restricciones: solo texto Chat Completions, temperatura cero, thinking desactivado y sin herramientas ni cadenas de parada personalizadas.
-- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo de lenguaje, puede inventar referencias o resultados en tareas de recuperación documental.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas oficialmente soportados: no disponibles; la model card está en inglés y no declara coberturas multilingües.
-- Licencia `qwen-community-license-1.0`: conviene revisar sus términos antes de uso comercial; la etiqueta "other" en Hugging Face indica que no es una licencia estándar SPDX.
-- El rendimiento del modelo depende del runtime tokspur; versiones anteriores (v0.12.0) mostraron tiempos totales más de 2× superiores y 14 respuestas correctas menos en las pruebas del autor.
-- No hay resultados de benchmarks independientes ni auditorías de terceros sobre esta cuantización.
+- Requiere tokspur v1.2.0, runtime propietario y específico de Apple Silicon; el GGUF no es portable a llama.cpp, Ollama ni servidores estándar sin soporte del formato Planar Pack v3.
+- El modelo completo necesita dos ficheros GGUF; usar solo el GGUF base produce un modelo incompleto. El recuento de parámetros del Hub no refleja el tamaño real del modelo.
+- Los live forks no admiten herramientas, cadenas de parada personalizadas ni razonamiento activo, y operan a temperatura cero.
+- La ventana de un millón de tokens es experimental, depende de M5 y macOS 27, de 128 GB o más y de parámetros de memoria específicos.
+- No se documentan idiomas soportados, por lo que la cobertura multilingüe no puede verificarse.
+- No hay resultados de benchmarks estandarizados publicados; las cifras de calidad proceden solo de evaluaciones internas del autor (352 preguntas clasificadas, 208 respuestas).
+- La licencia es "other" / qwen-community-license-1.0: debe revisarse el fichero LICENSE antes de cualquier uso comercial o redistribución.
+- Riesgo de alucinación y sesgos: no documentado en la información disponible, pero aplicable a cualquier modelo de lenguaje en tareas de recuperación y razonamiento.
+- La cuantización Q4_K introduce pérdida de precisión frente al modelo original; no se aporta comparativa de calidad entre el modelo base y esta cuantización.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
+- Modelo en Hugging Face: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Drafter DFlash2: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2
-- Alternativa para Mac más pequeños: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2
+- Alternativa para Mac pequeños: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2
 - Licencia: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF/blob/main/LICENSE
-- Runtime tokspur (instalación): https://tokspur.com/get-started/
-- Guía de inicio y primera petición: https://tokspur.com/get-started/#first-request
-- Documentación de integración con editores y agentes: https://tokspur.com/docs/integrations/#clients
-- Documentación de revisión documental: https://tokspur.com/docs/review/#document
-- Documentación de live forks y API: https://tokspur.com/docs/api/#live-forks
-- Guía de live forks con ejemplo en Python: https://tokspur.com/guides/live-forks/#example
-- Documentación de configuración y caché: https://tokspur.com/docs/configuration/#cache
-- Resultados públicos del autor: https://tokspur.com/results/
-- Resultados de flash-archive: https://tokspur.com/results/#flash-archive
+- Instalación de tokspur: https://tokspur.com/get-started/#prepare
+- Primera petición: https://tokspur.com/get-started/#first-request
+- Documentación de integraciones: https://tokspur.com/docs/integrations/#clients
+- Documentación de revisión de documentos: https://tokspur.com/docs/review/#document
+- API de live KV forks: https://tokspur.com/docs/api/#live-forks
+- Guía de live forks: https://tokspur.com/guides/live-forks/#example
+- Configuración de caché: https://tokspur.com/docs/configuration/#cache
+- Resultados de flash archive: https://tokspur.com/results/#flash-archive
 - Resultados de live forks: https://tokspur.com/results/#live-forks
-- Ejemplo de bifurcación de respuestas: https://tokspur.com/#supplier-agreement
-- Repositorio de tokspur (release v0.12.0): https://github.com/san-digital/tokspur/releases/tag/v0.12.0
-- Pull request del v0.13.0 candidato: https://github.com/san-digital/tokspur/pull/42
+- Ejemplo de revisión de contratos: https://tokspur.com/#supplier-agreement

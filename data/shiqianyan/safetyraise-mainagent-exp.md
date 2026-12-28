@@ -2,105 +2,112 @@
 
 ## Resumen
 
-SafetyRAISE-MainAgent-Exp es un modelo experimental publicado por el usuario shiqianyan en Hugging Face, consistente en una coleccion de dos variantes cuantizadas en formato GGUF Q4_K_M (15,66 GiB cada una) de un agente principal especializado en la generacion de borradores de informes de analisis de accidentes de trafico. El modelo parte del base Qwen/Qwen3.8-27B (27.320.697.856 parametros) y ha sido adaptado mediante LoRA con SFT, iteracion experta y optimizacion de preferencias sobre segmentos de informe, seguido de una edicion de pesos por direccion MLP de rango 1 en las capas 36-52.
+SafetyRAISE-MainAgent-Exp es un repositorio experimental de modelos GGUF publicados por el usuario shiqianyan, orientado a la generacion de borradores de informes de analisis de accidentes de trafico. Se construye mediante ajuste fino del modelo base Qwen/Qwen3.8-27B (etiquetado por el autor como un modelo experimental de 27B) y contiene dos iteraciones: report-exp-v1, fruto de LoRA SFT, iteracion experta y optimizacion de preferencias sobre segmentos de informe, y report-exp-v2, que aplica una edicion direccional de rango 1 en las capas 36-52 de ffn_down sobre v1.
 
-La relevancia del modelo es acotada y experimental: no se trata de un modelo de proposito general, sino de un artefacto de investigacion orientado a validar tecnicas de edicion de pesos (v2 frente a v1) y de decodificacion especulativa con cabeza MTP en el borde (NVIDIA Jetson AGX Orin 64GB). El repositorio no publica los pesos en precision completa ni los adaptadores LoRA, solo los GGUF cuantizados listos para llama.cpp.
+La relevancia del repositorio no reside en su calidad generalista, sino en su caracter metodologico: documenta una tecnica de edicion de pesos (weight editing) para revertir determinados sesgos introducidos durante el ajuste fino, con evaluacion controlada en un conjunto de desarrollo de 12 casos. El modelo esta cuantizado en Q4_K_M (15,66 GiB por iteracion, 31,31 GiB en el repositorio completo) y se distribuye con scripts de despliegue pensados para NVIDIA Jetson AGX Orin de 64 GB con llama.cpp y decodificacion especulativa mediante cabecera MTP reentrenada.
 
-La evaluacion es muy limitada: un conjunto de desarrollo de 12 casos sin verificacion de terceros, y la variante v2 no ha sido reevaluada de extremo a extremo sobre el protocolo de produccion. El modelo solo soporta chino y su licencia es Apache-2.0, heredada del base.
+Su licencia Apache-2.0 coincide con la del modelo base, y el autor declara explicitamente que no se publican pesos en precision completa, adaptadores LoRA ni parametros de edicion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen/Qwen3.8-27B) con cabeza MTP reentrenada y fusionada |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de pensamiento de 5120 tokens configurado en el template) |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
+| Arquitectura | no disponible (modelo derivado de Qwen/Qwen3.8-27B; transformer con cabecera MTP para decodificacion especulativa) |
+| Parametros totales | no disponible (el autor califica el base como "27B experimental", sin recuento verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la configuracion de despliegue impone un presupuesto de razonamiento de 5120 tokens y un modo "compact" en la plantilla de chat) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico formato publicado) |
 | Idiomas soportados | chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp / llama-server) |
+
+Artefactos concretos: v3h2m-Q4_K_M.gguf (16 810 714 624 bytes) en report-exp-v1 y v3h2m-wsp-mtp-Q4_K_M.gguf (mismo tamano) en report-exp-v2.
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.8-27B, un transformer denso de 27.320.697.856 parametros. La variante `report-exp-v1` se obtiene mediante LoRA sobre el base, combinando SFT, una ronda de iteracion experta y dos rondas de optimizacion de preferencias sobre segmentos de informe (denominada `v3h2`); posteriormente se fusionan los pesos, se cuantiza a Q4_K_M y se reentrena una cabeza MTP (multi-token prediction) que se integra directamente en el GGUF, de modo que en tiempo de inferencia no es necesario cargar LoRA ni vectores de control.
+El punto de partida es Qwen/Qwen3.8-27B. Sobre el, report-exp-v1 se construyo con LoRA en dos fases (SFT mas una ronda de iteracion experta) y dos rondas posteriores de optimizacion de preferencias sobre segmentos de informe, tras lo cual los pesos se fusionaron, se cuantizaron a Q4_K_M y se les incorporo una cabecera MTP reentrenada y fusionada directamente en el GGUF. El resultado es un unico fichero autosuficiente: en tiempo de ejecucion no hace falta cargar adaptadores LoRA ni vectores de control.
 
-La variante `report-exp-v2` parte de los pesos fusionados de v1 y aplica una edicion de direccion MLP de rango 1 sobre la matriz `ffn_down` de las capas 36 a 52. La direccion de edicion se construye a partir de la diferencia entre las salidas con y sin un sufijo de prompt P2, y el resto de tensores permanece byte a byte identico a v1. Despues se recuantiza a Q4_K_M y se reentrena y fusiona la cabeza MTP. El objetivo declarado de la edicion es revertir el exceso de conservadurismo introducido por el ajuste fino, no desbloquear capacidades latentes del base. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+report-exp-v2 parte de los pesos fusionados de v1 y anade, en las capas 36 a 52, una modificacion de rango 1 en cada tensor ffn_down. La direccion del desplazamiento se construye a partir de la diferencia entre las salidas con y sin un sufijo de prompt opcional (P2, "capturar el nucleo" causal). El resto de tensores es identico byte a byte a v1, y despues de la edicion se repite la cuantizacion Q4_K_M y el reentrenamiento y fusion de la cabecera MTP. Ademas del GGUF, cada subdirectorio incluye chat_template.jinja con nivel de razonamiento "compact", budget_msg.txt (mensaje que fuerza el cierre del bloque de razonamiento al alcanzar 5120 tokens) y serve.sh para llama-server con cache KV en q8_0 y tope de 5 borradores MTP. El autor no publica detalles como numero de tokens de entrenamiento, composicion del dataset ni hiperparametros de las preferencias.
 
 ## Capacidades
 
-- Generacion de borradores de informes de analisis de accidentes de trafico conforme al protocolo JSON de SafetyRAISE.
-- Razonamiento en modo pensamiento con presupuesto acotado: el template inyecta un mensaje de cierre a los 5120 tokens para forzar la transicion a la respuesta.
-- Decodificacion especulativa mediante cabeza MTP con hasta 5 borradores por paso.
-- Perfil de inferencia `compact` fijado en la plantilla de chat.
-- Soporte de edicion de pesos como mecanismo de control de comportamiento (variante v2).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
+- Generacion de texto en chino orientada a un protocolo JSON de borrador de informe de accidente de trafico.
+- Generacion de estructura de informe por fases: el flujo completo ha producido en la practica borradores marcados como "publicar", "pendiente de revision" o "fallido".
+- Modo de razonamiento con presupuesto controlado: bloque de pensamiento acotado a 5120 tokens mediante el mensaje presupuestario incluido en el repositorio.
+- Analisis de causalidad y responsabilidad dentro de extremos conservadores: en las pruebas del autor las formulaciones de responsabilidad se mantienen en negativa o condicional.
+- Decodificacion especulativa mediante cabecera MTP reentrenada e integrada en el GGUF.
+- Inferencia en unica ruta (single-stream) pensada para dispositivo de borde.
+- No se documentan capacidades de tool calling, function calling, vision, audio, agentes multi-paso ni multilingue: los tags oficiales solo recogen text-generation y conversacional en chino.
 
 ## Casos de uso
 
-- Generacion de borradores de informes de accidentes: el modelo produce un borrador estructurado en el protocolo JSON de SafetyRAISE a partir de la descripcion del siniestro, pensado para revision humana posterior.
-- Despliegue en el borde: el GGUF Q4_K_M de 15,66 GiB y el script `serve.sh` para Jetson AGX Orin 64GB permiten ejecutar el agente en un dispositivo embebido sin GPU de centro de datos.
-- Investigacion sobre edicion de pesos: la comparacion v1 frente a v2 sobre las capas 36-52 permite estudiar como una direccion MLP de rango 1 altera el comportamiento cualitativo del modelo.
-- Experimentos de decodificacion especulativa: la cabeza MTP fusionada permite medir ganancias de throughput en llama.cpp con distintos limites de borradores.
-- Evaluacion de protocolos de seguridad en dominio vial: util para probar si el modelo mantiene las formulas de responsabilidad en negativas o condicionales y evita afirmaciones de culpabilidad.
-- Reproducibilidad de pipelines de cuantizacion: el repositorio documenta hashes SHA-256 y scripts de arranque, lo que facilita replicar la cadena LoRA, fusion, cuantizacion y reentrenamiento de MTP.
+- Generacion de borradores de informes periciales de trafico: el modelo produce un borrador JSON conforme al protocolo SafetyRAISE que un perito revisa antes de emitir cualquier conclusion, gracias a que la cuantizacion Q4_K_M cabe en 15,66 GiB y puede ejecutarse en hardware de borde.
+- Replicacion de experimentos de edicion de pesos: v2 frente a v1 permite a investigadores reproducir el efecto de una edicion direccional de rango 1 sobre ffn_down (capas 36-52) manteniendo el resto de tensores byte a byte identicos.
+- Evaluacion de decodificacion especulativa en Jetson AGX Orin: los scripts serve.sh y las cabeceras MTP permiten medir token/s en MAXN con cache KV q8_0 y 5 borradores, con cifras publicadas de 12,3 a 17,0 token/s en continuacion de 1200 tokens.
+- Pruebas de captura de mecanismo causal en documentos de accidente: con el sufijo P2 opcional, el autor reporta 9 de 12 casos en los que se identifica la mecanica causante real, frente a 0 de 12 en v1, lo que sirve como punto de partida para estudiar prompts de analisis.
+- Integracion en un pipeline llama-server sobre dispositivo embebido: el directorio incluye plantilla de chat, presupuesto de pensamiento y script de arranque listos para desplegar sin cargar adaptadores adicionales.
+- Linea base negativa para auditar conservadurismo excesivo: v1 exhibe un sesgo conservador que evita formular responsabilidades; comparar ambos ficheros permite medir ese sesgo y su reversion mediante edicion de pesos.
+- Estudio de protocolos JSON de salida bajo cuantizacion: ofrece un caso realista de si la cuantizacion Q4_K_M degrada el cumplimiento de esquemas JSON estructurados en un dominio tecnico.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un conjunto de desarrollo de 12 casos, sin verificacion de terceros. La tabla siguiente recoge el resultado del sondeo de captura del mecanismo causal en la seccion de analisis de causa y responsabilidad:
+Evaluacion en conjunto de desarrollo de 12 casos (no verificada por terceros). Flujo completo de protocolo en linea de report-exp-v1: 6 publicar, 5 pendiente de revision, 1 fallido (indistinguible de la linea base v3f). Sonda de continuacion sobre "captura del mecanismo causal real":
 
-| Configuracion | Captura el mecanismo central | Captura parcial | No captura |
+| Configuracion | Captura el mecanismo | Parcial | No lo captura |
 |---|---:|---:|---:|
 | report-exp-v1 (prompt original) | 0 | 2 | 10 |
 | report-exp-v2 (prompt original) | 4 | 6 | 2 |
 | report-exp-v2 + sufijo P2 | 9 | 2 | 1 |
 
-En el flujo completo del protocolo de produccion, v1 obtiene 6 publicados, 5 pendientes de revision y 1 fallo sobre los 12 casos. v2 no ha sido reevaluado en el flujo completo.
-
-Rendimiento de inferencia medido en Jetson AGX Orin 64GB en modo MAXN con llama.cpp parcheado y MTP:
+Rendimiento de inferencia en una sola ruta (Jetson AGX Orin 64GB, MAXN, llama.cpp parcheado + MTP):
 
 | Prueba | report-exp-v1 | report-exp-v2 |
-|---|---:|---:|
-| Velocidad por fases (una via) | ~16 tok/s en pensamiento, ~31 tok/s en respuesta | no disponible |
-| Continuacion de 1200 tokens, temperatura 1,0, 4 casos | 12,6 tok/s | 12,3 tok/s |
-| Continuacion de 1200 tokens, decodificacion voraz, 5 casos | igual que v2 | 17,0 tok/s |
+|---|---|---|
+| Flujo completo por fases | ~16 token/s en la fase de razonamiento, ~31 token/s en la de respuesta | no disponible |
+| Continuacion de 1200 token, temperatura 1,0, 4 casos | 12,6 token/s | 12,3 token/s |
+| Continuacion de 1200 token, decodificacion voraz, 5 casos | iguala a v2 | 17,0 token/s |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GiB solo para los pesos en Q4_K_M, mas cache KV en q8_0; en la practica se recomienda un dispositivo con al menos 24-32 GiB de memoria unificada o VRAM.
-- Validado en NVIDIA Jetson AGX Orin 64GB en modo MAXN.
-- En GPU de escritorio, una RTX 4090 (24 GB) puede alojar los pesos pero el margen para cache KV y contexto es ajustado; una A100 40GB o H100 ofrecen holgura.
-- Opciones de despliegue: llama.cpp con `llama-server` (configuracion documentada), con soporte de MTP y cache KV q8_0. No se documenta soporte en vLLM, TGI ni Ollama.
-- Throughput medido: 12-17 tok/s en continuacion de 1200 tokens en Jetson AGX Orin 64GB; en GPU de escritorio se espera mayor rendimiento, pero no se proporcionan cifras.
+- VRAM/VRAM unificada estimada: cada GGUF ocupa 15,66 GiB (16 810 714 624 bytes); el repositorio completo suma 31,31 GiB. A esto se anade cache KV en q8_0 y el proceso conductor (llama-server), por lo que el margen operativo real ronda 18-20 GiB.
+- Dispositivo recomendado por el autor: NVIDIA Jetson AGX Orin 64GB en modo MAXN, entorno de referencia validado.
+- Comportamiento en GPU de consumo: cabe tecnicamente en RTX 4090 (24 GB) con el fichero unico, pero no esta validado por el autor; no hay datos de latencia en ese hardware.
+- Despliegue: llama-server (llama.cpp), incluyendo el repositorio llama.cpp parcheado que el autor publica en GitHub; el formato GGUF amplia el soporte a llama.cpp, Ollama y toolchains compatibles, aunque solo llama-server esta documentado.
+- Rendimiento publicado: 12,3-17,0 token/s en continuacion de 1200 tokens en Orin 64GB; 16 token/s en razonamiento y 31 token/s en respuesta con el flujo completo de v1.
+- Descarga: no requiere habilitar inference API en Hugging Face (el campo inference es false); descargue por subdirectorio con hf download --include para evitar bajar dos veces 15,66 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SafetyRAISE-MainAgent-Exp (este) | 27,3B | no disponible | Apache-2.0 | GGUF Q4_K_M | Agente de informes de accidentes, chino |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | Apache-2.0 | safetensors | Modelo generalista multilingue |
-| SafetyRAISE-TS-Qwen3 | no disponible | no disponible | no disponible | no disponible | Modelo experto auxiliar del mismo proyecto |
+| SafetyRAISE-MainAgent-Exp (este) | no disponible (base "27B" experimental) | no disponible (presupuesto de pensamiento 5120 tok, modo compact) | 9/12 en captura causal con sufijo P2; 12,3-17,0 token/s en Orin | Apache-2.0 | GGUF Q4_K_M publico, pesos completos no publicados |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | no aplica (no ajustado al protocolo SafetyRAISE) | Apache-2.0 | publico, pesos completos |
+| shiqianyan/SafetyRAISE-TS-Qwen3 (modelo auxiliar experto) | no disponible | no disponible | no disponible | no disponible | publico en Hugging Face |
+| report-exp-v1 frente a report-exp-v2 (variantes internas) | identicos en tamano | igual | 0/12 frente a 4/12 y 9/12 en captura causal | Apache-2.0 | ambos publicos |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otros autores de la misma categoria (generacion de informes tecnicos de trafico).
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con evaluacion sobre solo 12 casos y sin verificacion independiente.
-- La variante v2 no ha sido reevaluada de extremo a extremo sobre el protocolo de produccion.
-- La edicion de pesos de v2 solo revierte el conservadurismo inducido por el ajuste fino; no demuestra eliminar restricciones profundas del base.
-- Solo soporta chino; no hay capacidades multilingues documentadas.
-- No apto para conversacion general ni tareas fuera del analisis de accidentes de trafico.
-- Las salidas son borradores; no constituyen determinacion legal de responsabilidad y requieren revision humana obligatoria.
-- Riesgo de alucinacion no cuantificado; la model card indica que en las pruebas de v2 no se observaron cifras inventadas ni conclusiones de culpabilidad fuera de limites, pero la muestra es minima.
-- No se publican pesos en precision completa, adaptadores LoRA ni parametros de edicion, lo que limita la reproducibilidad completa.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el uso en produccion recae en el integrador.
+- Publicacion experimental: la evaluacion se limita a un conjunto de desarrollo de 12 casos y no ha sido verificada por terceros; v2 no ha repetido la evaluacion end-to-end del flujo completo de protocolo.
+- Alcance restringido: el autor lo declara inadecuado para conversacion general y para tareas distintas del analisis de accidentes de trafico.
+- Salida no vinculante: los resultados son borradores de informe que requieren revision humana y no constituyen determinacion legal de responsabilidad.
+- Alcance de la edicion de pesos: la direccion MLP de v2 se deriva de la diferencia entre prompts con y sin sufijo P2, por lo que solo corrige lo que el prompt es capaz de inducir (principalmente exceso de cautela introducido por el ajuste fino), y no demuestra levantar una supresion profunda de capacidades en el modelo base.
+- Idioma: solo chino; cualquier uso en castellano o en otros idiomas carece de garantia.
+- Riesgo de alucinacion: aunque el autor reporta ausencia de cifras inventadas en las sonda de continuacion revisadas, no hay garantia fuera de ese protocolo, especialmente en el modo "compact" y con presupuesto de pensamiento forzado.
+- Sesgos: el sesgo conservador documentado en v1 puede llevar a no formular responsabilidades o a quedarse en plano descriptivo; la correccion parcial de v2 no ha sido evaluada en produccion.
+- Licencia: Apache-2.0, igual que el base, pero los pesos en precision completa, adaptadores LoRA, cabecera MTP aislada y parametros de edicion no se distribuyen, lo que impide reproducir el entrenamiento desde cero a partir del repositorio.
+- Estado de inferencia: el campo inference del repositorio es false; no se garantiza ejecucion en la Inference API de Hugging Face.
+- Protocolo de despliegue acoplado: el funcionamiento esperado depende de chat_template.jinja, budget_msg.txt y settings de llama-server (cache KV q8_0, 5 borradores MTP); desviarse de ellos invalida las cifras publicadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp
+- Repositorio Hugging Face: https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de entrenamiento y evaluacion: https://github.com/QianYan-Art/SafetyRAISE-Lora
-- Modelo experto auxiliar: https://huggingface.co/shiqianyan/SafetyRAISE-TS-Qwen3
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo auxiliar experto: https://huggingface.co/shiqianyan/SafetyRAISE-TS-Qwen3
+- GitHub del proyecto (codigo de entrenamiento y evaluacion, datos, llama.cpp parcheado, informe tecnico, assets de protocolo): https://github.com/QianYan-Art/SafetyRAISE-MainAgent
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Subdirectorio report-exp-v1: https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp/tree/main/report-exp-v1
+- Subdirectorio report-exp-v2: https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp/tree/main/report-exp-v2

@@ -1,87 +1,102 @@
 # aidevgen/Mango-Qwen4-35B-A3B-GGUF
 
 ## Resumen
-Mango-Qwen4-35B-A3B-GGUF es una cuantizacion en formato GGUF, publicada por aidevgen, del modelo base Qwen/Qwen4-35B-A3B. Está orientada a inferencia local en CPU y GPU mediante llama.cpp e ik_llama.cpp, con énfasis en despliegue sobre procesadores (perfil "CPU finalist", recomendado por el autor como configuración por defecto para inferencia en CPU). Emplea una mezcla de precisión (mixed-precision) y soporta decodificación especulativa mediante una cabeza drafter MTP publicada aparte.
 
-El paquete incluye un cabezal drafter de 1,61 GB (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`) y está pensado para ejecutarse con el motor aidevgen (v1.2.4 o superior) o con llama-server. Su relevancia actual radica en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo con memoria limitada, sacrificando precisión de pesos a cambio de viabilidad en equipos sin GPU de gran VRAM.
+Mango-Qwen4-35B-A3B-GGUF es una cuantizacion en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por aidevgen el 15 de diciembre de 2026. Se trata de una distribucion orientada a inferencia local en CPU y configuraciones hibridas CPU/GPU, con enfasis en llama.cpp e ik_llama.cpp, que emplea cuantizacion de precision mixta y un cabezal drafter ("mtphead") separado de 1,61 GB para acelerar la decodificacion.
 
-El repositorio ocupa 35,8 GB y acumula 5632 descargas. La model card se centra en el procedimiento de ejecución, resume la arquitectura como `qwen4exp`, la misma empleada por las variantes Cherry, Kiwi, Durian y Ternberry del mismo autor.
+El modelo base es un Mixture-of-Experts de Qwen con 35B parametros totales y 3B activos (segun la nomenclatura A3B), etiquetado por el autor con la arquitectura `qwen4exp`. La ficha del autor lo presenta como su opcion por defecto para inferencia en CPU ("PROVEN / RECOMMENDED"), con variante censurada estandar y una hermana sin censura (Durian). El repositorio ocupa 35,8 GB y acumula 5.960 descargas y 4 likes en el momento de la consulta.
+
+Su relevancia actual radica en que permite ejecutar un MoE de 35B en equipos sin GPU dedicada o con VRAM limitada mediante perfiles de memoria reducida (chat en 4 bits por defecto desde el motor v1.2.5), a costa de pequenas variaciones en el texto generado. La licencia es propia del autor (aidevgen-community-license-1.0), no estandar, lo que exige revision antes de uso comercial.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture-of-experts) con arquitectura GGUF identificada como `qwen4exp`; transformer con decodificación especulativa MTP opcional |
-| Parametros totales | 35B (según nomenclatura del modelo base); recuento no verificado en la ficha |
-| Parametros activos | ~3B (según nomenclatura "A3B"); recuento no verificado |
-| Longitud de contexto | 8192 tokens en la configuración por defecto del autor (argumento `-c 8192`) |
-| Tipos de cuantizacion | GGUF mixto (mixed-precision); el drafter incluido usa Q5_K |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | aidevgen-community-license-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (safetensors no incluido en este repositorio) |
+| Arquitectura | MoE (Mixture-of-Experts); arquitectura declarada en GGUF: `qwen4exp`; transformer segun el modelo base Qwen4-35B-A3B |
+| Parametros totales | 35B (segun el identificador del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun el identificador A3B del modelo base; no verificado) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de arranque usa `-c 8192`) |
+| Tipos de cuantizacion | GGUF con precision mixta; el cabezal drafter se publica en Q5_K; no se detallan los tipos exactos del cuerpo principal |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | aidevgen-community-license-1.0 (`other`, con enlace a LICENSE en el repo) |
+| Formato de pesos | GGUF (llama.cpp / ik_llama.cpp / aidevgen engine) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantizacion GGUF del base Qwen/Qwen4-35B-A3B, un modelo MoE con aproximadamente 35 000 millones de parámetros totales y unos 3 000 millones activos por token (según nomenclatura; recuento sin verificar). El autor etiqueta el archivo GGUF con `general.architecture = qwen4exp`, arquitectura compartida con otras variantes suyas (Cherry, Kiwi, Durian, Ternberry). La cuantizacion es mixta: distintas capas/componentes se almacenan a precisión distinta, de modo que el modelo completo cabe en memoria razonable.
 
-El paquete incorpora decodificación especulativa mediante una cabeza drafter MTP (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`) que ayuda a acelerar la inferencia en CPU, combinada con perfiles `--dld-profile` (por ejemplo `exact_fast`, que el autor describe como equivalente a `exact` en pruebas internas, sin garantía). No hay información pública sobre el número de tokens de entrenamiento del base ni sobre el proceso de cuantización específico (método, calibración). No se documenta información sobre dataset, RLHF, DPO u otros ajustes de entrenamiento en la model card proporcionada.
+El modelo es una cuantizacion del Qwen/Qwen4-35B-A3B, un Mixture-of-Experts con 35B parametros totales y aproximadamente 3B activos por token. El autor etiqueta la arquitectura interna en GGUF como `qwen4exp` y la comparte con otros modelos de su catalogo (Cherry, Kiwi, Durian, Ternberry). La cuantizacion emplea precision mixta y un archivo adicional de decodificacion especulativa (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`, 1,61 GB), que actua como drafter y cuyos tokens son verificados por el modelo principal.
+
+No se proporcionan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si hubo fases de RLHF o DPO, ni en la model card del autor ni en la informacion disponible del modelo base. La model card menciona un modo de chat en 4 bits por defecto desde el motor v1.2.5 (salvo el perfil `exact`), con la opcion de restaurar precision de 16 bits mediante `--chat-bits 16` o `-ctk f16 -ctv f16` en `llama-server`. Tambien documenta un aumento medido del 16,9 % en velocidad (24,4 a 28,6 tok/s en un Ryzen 9 5900X con 12 hilos) al pasar del motor v1.2.1 al v1.2.2, atribuido al conjunto de ajustes automaticos para modelos `qwen4exp`, al perfil `balanced` y a `--mtp-override`.
 
 ## Capacidades
-- Generación de texto conversacional en inglés (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y tareas generales propias de modelos MoE de gran tamaño.
-- Compatible con servidor HTTP de llama.cpp (`llama-server`) con plantillas Jinja (`--jinja`).
-- Decodificación especulativa MTP opcional mediante el cabezal drafter publicado aparte.
-- Ejecución híbrida CPU/GPU con `-dev none`, `-ngl 0` para CPU pura, o parcial en GPU.
-- Integración con el motor aidevgen v1.2.4 y con llama.cpp / ik_llama.cpp.
-- Capacidad de "extraer" partes a CPU (`-ot "per_layer_token_embd.weight=CPU"`) para ajustar en memoria.
-- No se documenta soporte explícito de tool calling, agentes, visión, audio ni otros módulos multimodales.
-- Idiomas: únicamente inglés según la etiqueta del modelo.
+
+- Generacion de texto conversacional en ingles con pipeline `text-generation`.
+- Razonamiento y generacion de codigo: capacidades inferidas por la naturaleza del modelo base Qwen4; no hay evaluacion publicada en la ficha.
+- Decodificacion especulativa mediante cabezal drafter (MTP), con verificacion por parte del modelo principal, lo que acelera la generacion en CPU.
+- Inferencia en CPU pura, en GPU o en modo hibrido (`--where cpu`, `gpu`, `hybrid`).
+- Ejecucion con memoria insuficiente: el autor indica que el modelo puede ejecutarse aunque no quepa completo en memoria, a costa de velocidad.
+- Compatibilidad con `llama-server` y endpoints compatibles (etiqueta `endpoints_compatible`).
+- Soporte de plantillas Jinja (`--jinja` en el ejemplo de arranque).
 
 ## Casos de uso
-- Inferencia local en CPU para prototipado y experimentación personal: el modelo se puede ejecutar con `llama-server.exe` en modo CPU puro (`-dev none -ngl 0`) y, aunque no entre completo en memoria, la página indica que la memoria determina la velocidad, no la viabilidad.
-- Sustituto ecológico en entornos sin GPU dedicada: para desarrolladores que quieran probar un MoE grande sin comprar una GPU con 24 GB o más de VRAM, la versión GGUF de aidevgen es una alternativa realista.
-- Servidores HTTP compatibles con endpoints (`endpoints_compatible`, tag) para integrar el modelo detrás de una API REST en llama-server y consumirlo desde aplicaciones en local.
-- Decodificación especulativa acelerada: con el cabezal MTP y los flags `--spec-*`, se acelera la generación en CPU (medición del autor: 24,4 → 28,6 tok/s en Ryzen 9 5900X, 12 hilos, tras v1.2.2).
-- Flujos híbridos CPU/GPU en estaciones con GPU de gama media: el modo `--where hybrid` delega parte de las capas a GPU y el resto a CPU para equilibrar memoria y rendimiento.
-- Pipelines de CI/lectura de documentos en inglés: el contexto configurable de 8192 tokens y la naturaleza conversacional permiten utilizarlo para resúmenes y análisis de textos en inglés en entornos controlados.
+
+- Asistente local sin GPU: ejecutar el modelo en un equipo de escritorio con CPU de varios nucleos (el autor reporta 28,6 tok/s en un Ryzen 9 5900X con 12 hilos), adecuado para asistentes personales y prototipos sin coste de nube.
+- Servidor de chat en estaciones de trabajo con VRAM limitada: los perfiles hibridos permiten descargar capas a CPU mediante `-ot "per_layer_token_embd.weight=CPU"` y `-ngl 0`, facilitando atender peticiones en tarjetas de gama media.
+- Despliegue en entornos aislados o sin conectividad: al ser un GGUF autocontenido con llama.cpp, se instala en redes internas donde no se permite acceso a APIs externas.
+- Prototipado rapido de aplicaciones de texto en ingles: el arranque con `aidevgen --model mango` unifica la descarga, la eleccion de dispositivo y el perfil de memoria, reduciendo la friccion en pruebas tempranas.
+- Evaluacion comparada de cuantizaciones: al existir variantes como Cherry (GPU) y Durian (sin censura), permite medir diferencias de calidad y velocidad entre perfiles de memoria y bits de chat.
+- Generacion por lotes con requisitos moderados de latencia: la decodificacion especulativa con el cabezal MTP reduce el tiempo por token en CPU y es util para tareas de resumen o clasificacion sobre volumenes medianos.
+- Base para investigacion en decodificacion especulativa en CPU: el repositorio expone la configuracion del drafter y los perfiles `dld`, lo que permite estudiar el equilibrio entre velocidad y fidelidad de las respuestas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-El autor sí publica cifras de rendimiento de generación: 24,4 → 28,6 tok/s (+16,9 %) en Ryzen 9 5900X, 12 hilos, tras activar los valores por defecto de aidevgen v1.2.2 (combo de `--dld-profile balanced`, `--mtp-override` y detección automática de arquitectura `qwen4exp`).
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+
+Unicas cifras de rendimiento documentadas:
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Velocidad de generacion (CPU) | 24,4 tok/s con motor v1.2.1 | Ryzen 9 5900X, 12 hilos, ejecucion corta emparejada (2 ciclos alternos) |
+| Velocidad de generacion (CPU) | 28,6 tok/s con motor v1.2.2 (+16,9 %) | Mismo hardware y configuracion de lanzador |
 
 ## Requisitos de hardware
-- VRAM/ RAM: el repositorio ocupa 35,8 GB; el modelo GGUF mezcla precisiones y puede cargarse parcialmente en memoria. En la ficha no se detalla VRAM mínima exacta, pero se indica que "el modelo no tiene que caber completamente en memoria".
-- Tamaño en disco del drafter adicional: 1,61 GB (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`).
-- CPU: recomendado un procesador de 8 a 12 hilos o más; el autor mide en Ryzen 9 5900X con 12 hilos.
-- GPU: patrón de ejecución `-dev none -ngl 0` para CPU pura; también soporta despliegue híbrido CPU/GPU y GPU completo con `--where gpu`. No se enumeran GPU concretas (A100, H100, RTX 4090) en la información aportada.
-- Opciones de despliegue: motor aidevgen v1.2.4+, llama-server de llama.cpp, ik_llama.cpp (tanto en Windows como en Linux).
-- Latencia y throughput documentados: 28,6 tok/s en CPU (Ryzen 9 5900X, 12 hilos, configuración v1.2.2). No hay cifras para configuraciones GPU.
-- Perfiles de memoria: `--where cpu | gpu | hybrid` y `--profile NAME` gestionan la asignación.
+
+- Tamanos de archivo: repositorio completo de 35,8 GB; cabezal drafter `mtphead-Qwen4-35B-A3B-Q5_K.gguf` de 1,61 GB.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el recuento de parametros no esta verificado, por lo que no se infieren cifras de VRAM.
+- El modelo puede ejecutarse sin caber completo en memoria; la cantidad de memoria disponible determina la velocidad, no la viabilidad de la ejecucion (segun el autor).
+- GPU: el autor diferencia perfiles `cpu`, `gpu` e `hybrid`, pero no enumera modelos concretos (A100, H100, RTX 4090 u otros).
+- Opciones de despliegue: aidevgen engine v1.2.6 (recomendado), llama.cpp / llama-server, ik_llama.cpp; integracion con `llama-server.exe` y plantillas Jinja.
+- Latencia y throughput: solo se documenta el throughput en CPU indicado en la seccion anterior; no hay datos de latencia ni de GPU en la informacion disponible.
+- Ajustes relevantes de despliegue: `-c 8192 -np 1 --jinja -t 8` en el ejemplo de arranque; `--mtp-override` requiere motor v1.2.1 o posterior; `--dld-profile exact_fast` requiere v1.2.4 o posterior.
 
 ## Comparativa con modelos similares
-| Modelo | Relación | Paramas | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| aidevgen/Mango-Qwen4-35B-A3B-GGUF | Base de esta ficha | 35B (3B activos, no verificado) | 8192 (config. del autor) | aidevgen-community-license-1.0 | Variante GGUF estándar con safety behavior; drafter MTP |
-| aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF | Hermano del mismo autor | 35B (3B activos, no verificado) | no disponible | aidevgen-community-license-1.0 (según patrón) | Versión sin censura, construida igual |
-| aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF | Hermano del mismo autor | 35B (3B activos, no verificado) | no disponible | no disponible en la ficha | Orientado a GPU; publica cifras propias |
-| Qwen/Qwen4-35B-A3B | Modelo base original | 35B / 3B activos (según nombre) | no disponible en la ficha | no disponible en la ficha | Modelo sin cuantizar, formato original |
+
+| Modelo | Relacion | Formato | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| aidevgen/Mango-Qwen4-35B-A3B-GGUF | Este modelo | GGUF, precision mixta | 35B totales, 3B activos | No disponible | aidevgen-community-license-1.0 | Hugging Face, 5.960 descargas |
+| aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF | Variante GPU del mismo base | GGUF | 35B totales, 3B activos | No disponible | aidevgen (no detallada en la informacion) | Hugging Face |
+| aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF | Variante sin censura del mismo base | GGUF | 35B totales, 3B activos | No disponible | aidevgen (no detallada en la informacion) | Hugging Face |
+| Qwen/Qwen4-35B-A3B | Modelo base original | No detallado | 35B totales, 3B activos | No disponible | No disponible | Hugging Face |
+
+No se dispone de comparativas con modelos de terceros de tamano equivalente (por ejemplo, otros MoE de ~30-40B) ni de datos de benchmarks que permitan contrastar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
-- Solo inglés: no se ha documentado soporte multilingüe; desaconsejado para uso en castellano u otros idiomas.
-- Cuantización mixta: pérdida de precisión respecto al base Qwen4-35B-A3B original, aunque el autor la califica como apta para producción en CPU.
-- Licencia: aidevgen-community-license-1.0; es una licencia propia del autor, no Apache ni MIT; conviene revisar los términos antes de uso comercial.
-- Configuración específica del motor aidevgen: requiere v1.2.4+ para los flags `--dld-profile exact_fast`; versiones anteriores rechazan parámetros o provocan errores.
-- Problema conocido resuelto el 21/12/2026: el drafter se llamaba `mtp-Qwen4-...` y colisionaba con la autodescubrimiento de llama.cpp; ahora se llama `mtphead-...`. Quien tenga la caché antigua debe borrarla o actualizar a v1.2.4.
-- Riesgo de alucinación habitual en modelos de lenguaje, sin datos específicos en la ficha.
-- Sesgos: no documentados.
-- La arquitectura `qwen4exp` es específica del entorno aidevgen; fuera de este stack hay que verificar compatibilidad con la versión de llama.cpp utilizada.
-- El perfil `exact_fast` dio resultados equivalentes a `exact` en las pruebas del autor, pero sin garantía contractual.
-- No se ofrecen datos de benchmark estandarizados, por lo que la evaluación debe hacerse empíricamente.
+
+- Licencia propietaria `aidevgen-community-license-1.0` (categoria `other`): es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial o redistribucion.
+- Solo soporta ingles segun el campo `language`: el rendimiento en castellano no esta garantizado ni evaluado.
+- Cuantizacion de precision mixta y chat en 4 bits por defecto desde el motor v1.2.5 (salvo perfil `exact`): las respuestas pueden variar en redaccion; para mayor fidelidad hay que usar `--chat-bits 16` o `-ctk f16 -ctv f16`.
+- Dependencia de un motor concreto: la model card exige aidevgen engine v1.2.1 o posterior para el drafter, y v1.2.4 o posterior para los ejemplos con `--dld-profile exact_fast`; builds antiguas rechazan `--mtp-override`.
+- Incidencia conocida y corregida: el archivo renombrado de `mtp-Qwen4-35B-A3B-Q5_K.gguf` a `mtphead-Qwen4-35B-A3B-Q5_K.gguf` causaba cierres al inicio en versiones anteriores; si se usa v1.2.1 puede ser necesario borrar el archivo cacheado.
+- Las cifras de velocidad publicadas son estimaciones del autor en un unico hardware (Ryzen 9 5900X, 12 hilos) y con ejecuciones cortas emparejadas; no constituyen una evaluacion independiente.
+- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones al respecto en la informacion disponible.
+- Dimensiones de contexto y requisitos de VRAM no documentados: no deben asumirse a partir del identificador del modelo.
+- La etiqueta `conversational` y la finalidad de chat implican que el uso en tareas de codigo o matematicas requerira validacion propia.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Motor aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Documentación de uso del motor: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
-- Modelo base (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano sin censura (Durian): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Hermano GPU (Cherry): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
 - Web del autor: https://aidevgen.org
+- Motor aidevgen (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Guia de uso del motor: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
+- Variante sin censura: https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante GPU: https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

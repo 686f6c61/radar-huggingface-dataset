@@ -2,55 +2,49 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw es un checkpoint cuantizado del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicado por el usuario karwin7664 el 22 de diciembre de 2026. Se distribuye en el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization), un formato de pesos cuantizados hardware-neutral que, segun la model card, permite ejecutar el mismo fichero en CUDA sm_70+, sm_80+, sm_86, sm_89, sm_90, sm_100, sm_120 y Apple Metal sin reconversion especifica por arquitectura.
+Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization) del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicado por el usuario karwin7664. El objetivo es ofrecer una version de 3,50 bits por peso (15,66 GB) del modelo base de 30B para ejecutarse en GPUs con 20 GiB de VRAM, como la NVIDIA RTX A4500 (sm_86), manteniendo un contexto objetivo de 32k y KV cache en q8.
 
-El objetivo de esta cuantizacion es encajar el modelo en un presupuesto de 20 GiB de VRAM con KV cache en q8 y una ventana de contexto de 32k, a un bitrate efectivo de 3,50 bits por peso y un tamano de 15,66 GB. El modelo base es de tipo image-text-to-text, por lo que la ficha cubre tanto generacion de texto como entrada multimodal (imagen y texto). El repo ocupa 17,1 GB e incluye, ademas de los pesos, un drafter especulativo DFlash-2 en GGUF.
+El modelo es multimodal de tipo image-text-to-text y conversacional, segun los metadatos del Hub. La cuantizacion emplea trellis quantization con un formato portable entre arquitecturas CUDA (sm_70+, sm_80+) y Metal, verificado con `fitq verify`. La ficha se publico el 22 de diciembre de 2026 y acumula 310 descargas en el momento de redactarla.
 
-Su relevancia practica es doble: por un lado, ofrece una ruta de despliegue de un modelo de la familia Muse-Glimmer en GPU de gama profesional con 20 GB (por ejemplo, RTX A4500) en lugar de requerir 40-80 GB; por otro, la cuantizacion mantiene las etiquetas de licencia Apache 2.0 del modelo original, lo que facilita el uso comercial bajo los terminos de dicha licencia.
+Su relevancia radica en hacer viable un modelo de 30B multimodal en hardware de gama profesional con 20 GB de VRAM, algo imposible con pesos en fp16 o bf16. No obstante, la ficha del autor esta muy centrada en el ecosistema CUDAXceed y carece de datos detallados sobre arquitectura interna, entrenamiento, idiomas y benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base image-text-to-text; la model card no detalla la arquitectura interna) |
-| Parametros totales | 2.772.159.744 (metadatos del Hub para los pesos del repo); el nombre del modelo base indica 30B, dato no coincidente con los metadatos |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32k (objetivo de calidad de la cuantizacion) |
-| Tipos de cuantizacion | FITQ 1.0 / trellis quantization a 3,50 bpw efectivos; KV cache en q8; drafter DFlash-2 en GGUF VTQ_T4 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | FITQ 1.0 (`.fitq`) + GGUF para el drafter especulativo (`muse_glimmer_1_5_30b_dflash2_vtq_t4.gguf`) |
-
-Otros datos de la model card: presupuesto de VRAM objetivo 20 GiB, tamano de pesos 15,66 GB, repo 17,1 GB, verificacion de integridad `fitq verify PASS` con SHA-256 listado en `SHA256SUMS.txt`.
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
+| Parametros totales | no disponible (el Hub indica 2.772.159.744 parametros en metadatos; el nombre del modelo declara 30B, discrepancia sin aclarar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32k (contexto objetivo de la conversion) |
+| Tipos de cuantizacion | FITQ 1.0 (trellis quantization), 3,50 bpw |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | FITQ (.fitq), no GGUF ni safetensors; el tag del repo incluye gguf pero el formato real es FITQ 1.0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, normalizacion, datos de entrenamiento, tokens vistos, uso de RLHF o DPO). La model card de este repositorio solo documenta el proceso de cuantizacion, no el entrenamiento.
+No se dispone de datos sobre la arquitectura interna del modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored: ni tipo de transformer, ni si es MoE, ni detalles del dataset de entrenamiento, politicas de alineamiento o si emplea RLHF/DPO. Segun los tags del repositorio, el pipeline es image-text-to-text, por lo que el modelo base parece ser un modelo de vision-lenguaje con capacidad conversacional.
 
-Lo que si se detalla es el procedimiento de cuantizacion: conversion automatica mediante EPYC2 FITQ Model Factory, ejecutada de forma oportunista en un servidor con hasta 6 Tesla V100-SXM2 sm_70 en reposo mediante el fork publico `wjsghk7664/fitq-Volta`, derivado de `Morrowmake/fitq` (Apache-2.0). El formato FITQ 1.0 se define como determinista y hardware-neutral: la misma asignacion de cuantizacion se deriva del presupuesto de VRAM (20 GiB), la longitud de contexto (32k) y el dtype de KV (q8), y el fichero resultante se ejecuta sin reconversion en las arquitecturas CUDA y Metal indicadas.
-
-El repo incorpora ademas un drafter especulativo DFlash-2 (`5L`, `B=16`, 1,49 GB / 1,39 GiB, VTQ_T4) pensado para decodificacion especulativa 100% sin perdida (`--no-relax`) con los runtimes AmpereXceed-Dense (`axd`) y VoltaXceed-Dense (`vxd`). El mismo drafter es compatible con los checkpoints original y uncensored de Muse-Glimmer-1.5-30B.
+La innovacion tecnica destacable de esta ficha es el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization), que produce un archivo de 15,66 GB a un bitrate efectivo de 3,50 bits por peso. El autor declara que el formato es portable entre arquitecturas CUDA (sm_70+, sm_80+) y Metal, verificado con SHA-256 y con el comando `fitq verify`, y que se convierte y valida en el "EPYC2 FITQ Model Factory". Tambien se menciona el uso de KV cache en q8 y el modo `--quality fast` durante la conversion. No se aportan datos sobre el proceso de cuantizacion mas alla de lo anterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: image-text-to-text, con tag `conversational`).
-- Procesamiento de entradas multimodal de imagen y texto (image-text-to-text), segun el pipeline tag.
-- Generacion de codigo: la propia model card propone como ejemplo la escritura de una busqueda binaria iterativa en Python.
-- Decodificacion especulativa sin perdida mediante el drafter DFlash-2 incluido, con los runtimes `axd` y `vxd`.
-- Ejecucion portable entre arquitecturas CUDA (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120, ademas de sm_70 segun la nota de portabilidad) y Apple Metal sin reconversion.
-- Ventana de contexto de 32k tokens en el presupuesto de cuantizacion documentado.
+- Generacion de texto conversacional y multimodal (entrada de imagen y texto) segun el `pipeline_tag` image-text-to-text.
+- Capacidad de razonamiento, codigo, matematicas y uso de herramientas: no disponible en la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento, audio u otras capacidades especiales: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): vision inferida por el pipeline; modo thinking y audio no disponibles.
+- El modelo base tiene el sufijo "Uncensored", lo que sugiere ausencia de filtros de contenido, aunque no se detallan las implicaciones tecnicas.
 
 ## Casos de uso
 
-- Despliegue en GPU profesional de 20 GB: el checkpoint esta dimensionado para caber en 20 GiB de VRAM con KV q8 y 32k de contexto, lo que permite servir el modelo en tarjetas como la RTX A4500 sin necesidad de GPUs de 40-80 GB.
-- Inferencia portable entre generaciones de GPU: al ser FITQ hardware-neutral, el mismo fichero sirve en un nodo Ampere, Ada, Hopper o Blackwell y en Apple Metal, lo que simplifica entornos heterogeneos y evita recalibrar la cuantizacion por cluster.
-- Generacion de codigo asistida con baja latencia: el drafter DFlash-2 incluido habilita decodificacion especulativa sin perdida con `axd`/`vxd`, adecuada para completado de codigo interactivo con prompts cortos y `--max-tokens` moderado (el ejemplo de la model card usa 256 tokens).
-- Prototipado de asistentes conversacionales multimodales: al declararse pipeline image-text-to-text, el modelo puede alimentarse con imagenes y texto en flujos de preguntas y respuestas sobre documentos o capturas, siempre que se acepte la naturaleza del modelo base y su falta de documentacion sobre idiomas.
-- Evaluacion comparativa de cuantizaciones: con verificacion SHA-256 y `fitq verify PASS`, el repo sirve como referencia reproducible para medir la degradacion de calidad de 3,50 bpw frente a otros formatos de cuantizacion del mismo modelo base.
-- Puntos de partida para fine-tuning o destilacion: al mantener la licencia Apache 2.0 del upstream y un formato de pesos abierto y portable, puede usarse como base de experimentos o para generar variantes cuantizadas adicionales con las mismas herramientas.
+- Ejecucion local de un modelo multimodal de 30B en una RTX A4500 de 20 GB: el checkpoint ocupa 15,66 GB y deja margen para KV cache en q8 y contexto de hasta 32k, lo que permite desplegar un modelo vision-lenguaje en una GPU de estacion de trabajo.
+- Prototipado de asistentes conversacionales con imagenes: al soportar image-text-to-text y 32k de contexto, se pueden construir prototipos de descripcion de imagenes, VQA o asistencia visual en entornos de desarrollo sin infraestructura de datacenter.
+- Migracion portable entre generaciones de GPU: al ser FITQ un formato hardware-neutro, el mismo archivo puede ejecutarse en Ampere, Ada, Hopper, Blackwell, Volta o Apple Metal segun el autor, lo que simplifica la distribucion de un modelo en flotas heterogeneas.
+- Evaluacion de modelos sin censura/Uncensored en investigacion: el sufijo del modelo base indica ausencia de filtros, adecuado para estudios de sesgos, seguridad o comportamiento de modelos sin salvaguardas.
+- Despliegue en estacion de trabajo con VRAM limitada: para profesionales que solo disponen de GPUs de 20 GB, esta cuantizacion de 3,50 bpw es una alternativa frente a modelos de menor tamano con mayor fidelidad de pesos.
+- Integracion en pipelines de vision por computador: como preprocesador visual o asistente de analisis de imagenes en herramientas locales, siempre que el entorno admita el motor CUDAXceed.
 
 ## Benchmarks y rendimiento
 
@@ -58,41 +52,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20 GiB segun el presupuesto de cuantizacion de la model card, con KV cache q8 y contexto de 32k; los pesos ocupan 15,66 GB.
-- GPU de referencia: NVIDIA RTX A4500 20 GB (sm_86), indicada explicitamente como hardware de referencia.
-- GPU compatibles segun la model card: arquitecturas CUDA sm_80, sm_86, sm_89, sm_90, sm_100 y sm_120 (Ampere, Ada, Hopper, Blackwell), Volta sm_70 (via fork `fitq-Volta`) y Apple Metal.
-- GPU de consumo: no disponible en la informacion proporcionada; el presupuesto de 20 GiB excede las GPUs de consumo habituales de 16 GB y no se documenta una configuracion para 12 GB o 16 GB.
-- Opciones de despliegue: runtimes AmpereXceed-Dense (`axd`) y VoltaXceed-Dense (`vxd`), con ejemplo en la model card de `axd run --model ./model.fitq --drafter ./muse_glimmer_1_5_30b_dflash2_vtq_t4.gguf --ctx 8192 --max-tokens 256 --temp 0.0 --no-relax --device 0`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 20 GiB segun el autor (checkpoint de 15,66 GB mas KV cache en q8 y contexto de hasta 32k).
+- GPU recomendadas: NVIDIA RTX A4500 de 20 GB (sm_86, hardware de referencia). Compatible oficialmente con Volta (sm_70), Turing (sm_75), Ampere (sm_80/86), Ada (sm_89), Hopper (sm_90a), Blackwell (sm_100a/103a/120a/121a) y Apple Metal, segun los forks del ecosistema CUDAXceed.
+- Cabe en GPU consumer: si, en GPUs con al menos 20 GB de VRAM (por ejemplo RTX 3090/4090 de 24 GB). En GPUs de 16 GB no cabe con el presupuesto indicado.
+- Opciones de despliegue: el autor distribuye motores propios (CUDAXceed y forks como AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, etc.) y la herramienta de cuantizacion fitq-Volta. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw (este) | 30B segun nombre; 2.772.159.744 en metadatos del Hub | 32k | FITQ 1.0 + GGUF (drafter) | Apache-2.0 | Hugging Face, 199 descargas |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B segun nombre | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Modelo original Muse-Glimmer-1.5-30B (referido en la card) | 30B segun nombre | No disponible | No disponible | No disponible | No disponible |
+| Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw | no disponible (nombre indica 30B; metadatos Hub 2,77B) | 32k | FITQ 1.0 (3,50 bpw) | apache-2.0 | Hugging Face (310 descargas) |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (modelo base) | no disponible | no disponible | original del autor | apache-2.0 | Hugging Face |
+| Modelos comparables cuantizados (GGUF Q4, AWQ, GPTQ) de 30B aprox. | no disponible | no disponible | GGUF/AWQ/GPTQ | variable | no disponible |
 
-No hay informacion sobre alternativas de la misma categoria en la documentacion proporcionada; la unica comparacion directa posible es frente al modelo base del que deriva esta cuantizacion.
+No hay datos suficientes para una comparativa cuantitativa con alternativas concretas. El unico comparable claro es el modelo base sin cuantizar, cuyos detalles tampoco se pormenorizan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia en el numero de parametros: el nombre del modelo indica 30B, mientras que los metadatos del Hub registran 2.772.159.744 parametros. Debe comprobarse antes de dimensionar despliegues o presupuestos de memoria.
-- Modelo "uncensored" derivado de un upstream ya modificado: no hay evaluacion de seguridad ni de alineacion publicada, por lo que puede producir contenido no filtrado o inapropiado en produccion.
-- No se indican idiomas soportados ni evaluaciones multilingues; el rendimiento fuera de los idiomas del modelo base es desconocido.
-- No hay benchmarks publicados: no es posible afirmar la degradacion de calidad de 3,50 bpw frente al modelo sin cuantizar.
-- La model card combinada en coreano e ingles no documenta arquitectura, datos de entrenamiento ni limitaciones del modelo base.
-- La licencia Apache-2.0 heredada permite uso comercial, pero cualquier obligacion adicional del modelo base debe verificarse en el repositorio upstream.
-- Requiere runtimes especificos (`axd`, `vxd`) para el fichero `.fitq` y el drafter; el soporte directo en vLLM, llama.cpp u Ollama no esta documentado.
-- La decodificacion especulativa del ejemplo fija `--no-relax` para ser 100% sin perdida; el uso de modo relajado no esta caracterizado en la informacion disponible.
-- La cuantizacion se realizo en un servidor compartido con V100 en reposo (fork Volta), lo que puede implicar diferencias frente a conversiones hechas en el hardware final.
+- Incongruencia de parametros: el nombre del modelo declara 30B, pero los metadatos del Hub indican 2.772.159.744 parametros (aproximadamente 2,77B). Esta discrepancia no se aclara en la ficha y debe verificarse antes de produccion.
+- La model card dedica la mayor parte del contenido a enlaces del ecosistema CUDAXceed (multiples repositorios y forks) y carece de informacion sobre arquitectura, entrenamiento, idiomas y benchmarks.
+- El modelo base tiene el sufijo "Uncensored", por lo que puede generar contenido sensible o inapropiado sin las salvaguardas habituales; hay que evaluar riesgo de uso y cumplimiento legal antes de desplegarlo.
+- Formato propietario FITQ: requiere los motores CUDAXceed o fitq-Volta, no es compatible directamente con runners estandar como llama.cpp, vLLM u Ollama, lo que supone dependencia de un toolchain concreto.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles.
+- Licencia apache-2.0 permite uso comercial, aunque el autor recomienda conservar la atribucion heredada del modelo base.
+- La cuantizacion a 3,50 bpw puede degradar la calidad respecto al modelo original; el autor no publica comparativas de calidad ni de perplejidad.
+- La verificacion de integridad se limita a un SHA-256 truncado en la ficha (`42deab79e09c36f6e1c226ba...`) y al archivo SHA256SUMS.txt del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw
+- Hugging Face: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-Uncensored-FITQ-3.5bpw
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Especificacion FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Proyecto FITQ: https://github.com/Morrowmake/fitq
-- Fork Volta de FITQ: https://github.com/wjsghk7664/fitq-Volta
-- Runtime AmpereXceed-Dense (`axd`): https://github.com/wjsghk7664/AmpereXceed-Dense
-- Runtime VoltaXceed-Dense (`vxd`): https://github.com/wjsghk7664/VoltaXceed-Dense
+- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta X del autor del toolchain: https://x.com/CudaXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664
+- AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Herramienta de cuantizacion fitq-Volta: https://github.com/wjsghk7664/fitq-Volta

@@ -1,104 +1,81 @@
 # skypro1111/liltts
 
 ## Resumen
+liltts v2 es un modelo de síntesis de voz (text-to-speech) en ucraniano desarrollado por skypro1111, diseñado para generar habla expresiva con control emocional en un tamaño muy reducido. El modelo cuenta con 16,8 millones de parámetros (aproximadamente 65 MB) y dispone de dos voces etiquetadas (`Siren`, femenina, y `Boyd`, masculina), doce etiquetas de estilo emocional y mezcla continua de emociones, además de acento lógico automático y explícito, y capacidad de introducir risas directamente en el texto.
 
-liltts v2 es un modelo de síntesis de voz (text-to-speech) en ucraniano desarrollado por el autor independiente skypro1111. Con tan solo 16,8 millones de parámetros (~65 MB), el modelo ofrece dos voces diferenciadas (`Siren`, femenina, y `Boyd`, masculina), doce etiquetas de estilo emocional con mezcla continua de emociones, énfasis lógico automático o explícito y risas integradas en el texto. Está diseñado para ejecutarse íntegramente en CPU (unas 30 veces más rápido que el tiempo real con ONNX Runtime) y también en el navegador.
+Su relevancia radica en que se trata de un modelo excepcionalmente compacto que funciona en CPU a unas 30 veces más rápido que el tiempo real mediante ONNX Runtime, y puede ejecutarse íntegramente en el navegador. Incorpora una etapa de flow-matching condicional (`SmallFlowDecoder`) y un vocoder GAN (`Vocos 384×8`), lo que elimina el reverberación metálica típica en susurros, risas y voz alta. La salida es mono a 24 kHz.
 
-El modelo combina una arquitectura acústica con Transformer en bucle, una etapa de flow-matching compacta (`SmallFlowDecoder`) y un vocoder GAN (`Vocos 384×8`), lo que elimina el reverberado metálico típico en susurros y risas. Su relevancia radica en demostrar que un TTS emocional de calidad puede caber en un peso de tamaño de móvil y funcionar sin GPU, algo poco común en el ecosistema del ucraniano, donde la oferta es escasa.
+El modelo se distribuye con licencia MIT y está orientado a desarrolladores que necesiten TTS ucraniano de baja latencia y bajo consumo de recursos, tanto en servidores como en entornos cliente sin GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer acústico en bucle + head mel por flow-matching (SmallFlowDecoder) + vocoder GAN Vocos 384×8 |
-| Parametros totales | 16.806.747 (~65 MB en `liltts.pt`) |
+| Arquitectura | Transformer con bucles (looped transformer) para texto y prosodia, etapa de flow-matching condicional (SmallFlowDecoder) y vocoder GAN Vocos 384×8 |
+| Parametros totales | 16.806.747 (~65 MB el checkpoint `liltts.pt`; ~74 MB el grafo ONNX) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (TTS, sin ventana de contexto declarada) |
-| Tipos de cuantizacion | no disponible (se distribuye en PyTorch y ONNX; no se documentan cuantizaciones explícitas) |
-| Idiomas soportados | Ucraniano (uk) |
+| Longitud de contexto | no disponible explícitamente; el modelo procesa texto sin una ventana especificada |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX opset 17 y pesos PyTorch; no se indican variantes cuantizadas) |
+| Idiomas soportados | ucraniano (`uk`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`liltts.pt`), ONNX (opset 17, ~74 MB) y exportación web (`web/`) |
+| Formato de pesos | PyTorch `liltts.pt` y ONNX (`model.onnx`, `model.json`); también archivos para navegador en `web/` |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en un transformer con bucles en las etapas de texto y prosodia: `text_loops=3` (profundidad efectiva del codificador de 4×3=12) y `prosody_loops=3` (profundidad efectiva de prosodia de 2×3=6), con inyección de entrada y embeddings de paso de bucle. Sobre el mel grueso (`MelStage`, 256×4) se sitúa una etapa de flow-matching condicional compacta de 2,58 M de parámetros (`SmallFlowDecoder`, 10 pasos Euler) como primera etapa de refinamiento, y finalmente un vocoder GAN Vocos 384×8 afinado con pérdida MRD (`--mrd 0.5`).
 
-La arquitectura acústica está entrenada desde cero con 100.000 pasos en bf16 sobre un dataset de unas 20 horas con dos voces etiquetadas (`skypro1111/ukrainian_emotional_dataset`). El encoder usa un Transformer con bucles (`text_loops=3`, `prosody_loops=3`, es decir, 12 y 6 capas efectivas) con inyección de entrada y embeddings de paso de bucle (+224K parámetros). El condicionamiento emocional se aplica mediante FiLM (`style_film`) sobre las etapas prosódica y acústica, y permite vector de mezcla continua con pesos positivos y negativos.
-
-Entre el head mel grueso (`MelStage`, 256×4, 15.000 pasos) y el vocoder se ubica el `SmallFlowDecoder` (2,58M parámetros, 40.000 pasos, pesos EMA), un ConvNeXt condicional de flow-matching con 10 pasos de Euler que elimina el reverberado metálico. El vocoder `Vocos 384×8` (preentrenado durante 1.000.000 pasos) se ajusta con GAN sobre los mels del SmallFlow congelado (`--mrd 0.5`, sin `--gvar`, 15.000 pasos). El acento lógico se calibra con un `prosody_focus` que modula a nivel de frame y un scorer de foco afinado sobre texto ucraniano limpio con precisión de validación del 67,1%.
+El entrenamiento se realizó desde cero con ~20 horas de audio del dataset `skypro1111/ukrainian_emotional_dataset`, con dos voces etiquetadas (`Siren` y `Boyd`), 100.000 pasos en bf16 y 6× sobremuestreo (según la model card). Se entrenó con `style_film=True` (condicionamiento FiLM en prosodia y acústica) y `prosody_focus=True` (modulación por fotograma pre-focal, focalizado y post-focal). El foco de énfasis lógica se ajustó sobre texto ucraniano limpio con una precisión de validación del 67,1 %. La etapa de flujo se entrenó 40.000 pasos con EMA, el vocoder 15.000 pasos y la etapa previa del vocoder 1.000.000 pasos. No se menciona RLHF ni DPO.
 
 ## Capacidades
-
 - Síntesis de voz en ucraniano con dos voces: `Siren` (femenina) y `Boyd` (masculina).
-- Doce etiquetas de estilo: `excited`, `angry`, `happy`, `annoyed`, `sad`, `surprised`, `thoughtful`, `curious`, `whispers`, `shouting`, `sarcastic`, `laughing`.
-- Mezcla continua de emociones con pesos positivos y negativos (`"angry:0.9,whispers:0.9"`), con control de intensidad (`--style-strength`).
-- Énfasis lógico oracional: explícito con marcas (`*palabra*`) o automático mediante scorer entrenado sobre texto.
-- Risas escritas en el texto (`ха-ха-ха`, `хе-хе`, `х-х`).
-- Control de velocidad dentro del texto mediante etiquetas `[speed=0.7]...[/speed]`.
-- Acento automático con posibilidad de marcar manualmente (`ˈ` o acento combinado tras vocal).
-- Inferencia en CPU a ~30× tiempo real con ONNX Runtime y ejecución íntegra en navegador.
-- Salida mono a 24 kHz.
-- No dispone de tool calling, agentes, visión ni audio de entrada.
+- Control emocional mediante 12 etiquetas de estilo: `excited`, `angry`, `happy`, `annoyed`, `sad`, `surprised`, `thoughtful`, `curious`, `whispers`, `shouting`, `sarcastic`, `laughing`, más mezcla continua con pesos positivos y negativos (por ejemplo, `"angry:0.9,whispers:0.9"`).
+- Acento lógico explícito mediante `*palabra*` y acento automático mediante un scorer entrenado sobre texto (precisión de validación del 67,1 %).
+- Risas integradas en el texto: `ха-ха-ха`, `хе-хе`, `х-х`.
+- Control de velocidad dentro del texto con marcas `[speed=0.7]...[/speed]`.
+- Colocación manual de acento con `ˈ` o acento agudo combinante tras una vocal.
+- Inferencia en CPU (ONNX Runtime) a ~30× tiempo real y ejecución en navegador.
+- No se indican capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
-
-- Audiolibros en ucraniano: el modelo permite narrar capítulos largos en CPU con control de velocidad y énfasis en palabras clave, lo que reduce costes de infraestructura al no requerir GPU.
-- Asistentes de voz para aplicaciones ucranianas: la ejecución en navegador (`tts.skravchenko.dev`) posibilita lectura de respuestas en cliente sin enviar texto a servidores externos y respetando privacidad.
-- Sistemas de accesibilidad para personas con discapacidad visual: el tamaño de 65 MB permite empaquetar el modelo en extensiones o apps de escritorio con latencia baja y funcionamiento sin conexión.
-- Contenido de videojuegos y mods con personajes emocionales: las doce etiquetas y la mezcla de emociones permiten reaccionar con voz sospechosa, sorprendida o susurrada sin reentrenar por emoción.
-- Locuciones publicitarias con prosodia controlada: las marcas `*palabra*` y el control de velocidad interna permiten ajustar el énfasis a guiones concretos sin edición posterior.
-- Educación y aprendizaje de ucraniano: el acento automático y el mezclado de estilos permiten generar audios de ejemplo con entonación interrogativa, exclamativa o neutra.
-- Integración en pipelines de generación de podcast o boletines automáticos: con dos voces y salida a 24 kHz, se puede alternar narrador y narradora en scripts generados por un LLM.
-- Sistemas embebidos o Raspberry Pi: el modelo corre en CPU a 30× tiempo real, lo que permite síntesis en dispositivos de bajos recursos sin acelerador.
+- Narración de audiolibros en ucraniano: el modelo permite alternar entre las voces `Siren` y `Boyd` y aplicar estilos por frase, con acento lógico automático o explícito para diálogos y énfasis narrativo.
+- Asistentes de voz para atención al cliente: al ejecutarse en CPU a ~30× tiempo real y con salida de 24 kHz, puede integrarse en servicios backend sin GPU para respuestas habladas en ucraniano con tono ajustable.
+- Generación de locuciones para vídeo y publicidad: las 12 etiquetas emocionales y la mezcla continua permiten adaptar el tono del anuncio (por ejemplo, `happy` o `excited`) sin reentrenamiento.
+- Contenido accesible para personas con discapacidad visual: lectura en voz alta de textos en ucraniano directamente en el navegador mediante el export ONNX y los archivos de `web/`.
+- Aplicaciones educativas de idiomas: prácticas de escucha con frases que marcan acentos (`ˈ`) y velocidad variable (`[speed=0.7]`) para ejercicios de pronunciación.
+- Personajes y NPC de videojuegos o animación: el modelo compacto (~65 MB) se puede empaquetar en el cliente o en el navegador, con risas y susurros escritos en el guion para dar expresividad sin dependencias de nube.
+- Pruebas de voz para prototipos de UX: integración rápida en pipelines Python con `liltts speak` para evaluar prosodia, foco y emociones sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
-
-La tarjeta del modelo no publica resultados de benchmarks estándar (como MMLU o similares, no aplicables a TTS) ni métricas objetivas de MOS o WER comparadas con otros TTS. Los únicos datos numéricos aportados son internos del entrenamiento y rendimiento operativo:
-
-| Métrica | Valor |
-|---|---|
-| Parámetros totales | 16.806.747 |
-| Tamaño `liltts.pt` | ~65 MB |
-| Tamaño ONNX (opset 17) | ~74 MB |
-| Diferencia ONNX vs PyTorch | < 1e-4 |
-| Velocidad CPU | ~30× tiempo real (ONNX Runtime) |
-| Precisión del scorer de foco | val_acc = 67,1% |
-
-No se han publicado resultados de benchmarks comparativos de calidad de voz en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica estrictamente; el modelo está pensado para CPU. En GPU ocuparía menos de 1 GB.
-- GPU recomendadas: cualquier GPU moderna (A100, H100, RTX 4090) es sobredimensionada; el modelo está optimizado para CPU.
-- Cabe en GPU de consumo (RTX 3060, RTX 4060, GTX 1650 y similares) y en CPU de escritorio, Raspberry Pi o navegador.
-- Opciones de despliegue: PyTorch (`liltts speak`), ONNX Runtime, exportación web (`liltts export-web`) y ejecución en navegador vía ONNX.
-- Latencia y throughput: ~30× tiempo real en CPU con ONNX Runtime; el resto de mediciones no disponible.
+- VRAM estimada: el checkpoint `liltts.pt` pesa ~65 MB y el ONNX ~74 MB; cabe en memoria RAM de cualquier equipo. No se indica VRAM concreta, pero por tamaño es viable incluso en CPU sin GPU.
+- GPU recomendadas: no disponibles; no se requiere GPU para la inferencia ONNX en CPU.
+- Cabe en cualquier GPU de consumo, e incluso en CPU; la model card confirma ejecución en CPU a ~30× tiempo real.
+- Opciones de despliegue: `liltts` (CLI y API Python del repositorio), ONNX Runtime (`onnx/model.onnx`), y exportación a navegador (`web/`, mediante `liltts export-web`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~30× más rápido que tiempo real en CPU con ONNX Runtime; no se aportan cifras de latencia en GPU ni de throughput en tokens o audio por segundo.
 
 ## Comparativa con modelos similares
+No se proporcionan datos de modelos comparables en la información disponible. Como referencia estructural, se compara con el propio modelo en su versión previa v1 (14 M de parámetros, preservada bajo la etiqueta git `v1`), que no incluía la etapa `SmallFlowDecoder`, el Vocos GAN afinado, el transformer en bucle, FiLM de emociones ni el scorer de foco textual.
 
-| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| liltts v2 | 16,8M | Ucraniano | MIT | HF + GitHub + demo web | TTS emocional en CPU, 2 voces, 12 estilos |
-| liltts v1 | 14M | Ucraniano | MIT | Tag `v1` en repo HF | Versión anterior sin flow-matching |
-| Modelos TTS ucranianos de código abierto | no disponible | Ucraniano | no disponible | no disponible | No se identifican alternativas comparables en los datos disponibles |
-| Modelos TTS multilingües comerciales (tipo XTTS) | no disponible | Multilingüe | no disponible | no disponible | Fuera del alcance por licencia y tamaño |
-
-No se dispone de comparación cuantitativa con otros TTS ucranianos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| liltts v2 | 16,8 M | no disponible | MIT | Hugging Face, GitHub, demo web |
+| liltts v1 | 14 M | no disponible | MIT | Hugging Face (etiqueta `v1`) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Solo soporta ucraniano; no es apto para otros idiomas.
-- La precisión del scorer de énfasis automático es del 67,1%, por lo que puede fallar en frases complejas o ambiguas; conviene usar `*palabra*` cuando el énfasis sea crítico.
-- No se han publicado métricas objetivas de calidad (MOS, WER) ni evaluaciones de sesgo; la evaluación auditiva subjetiva queda por parte del usuario.
-- El modelo se entrenó con ~20 horas de audio de dos voces; la variedad de acentos, edades y registros fuera de esas voces será limitada.
-- Riesgo de alucinación prosódica o entonación incorrecta en textos largos sin puntuación clara.
-- La licencia MIT permite uso comercial y modificación, pero el dataset de entrenamiento (`skypro1111/ukrainian_emotional_dataset`) tiene su propia licencia que debe verificarse antes de redistribuir derivados.
-- El modelo no implementa detección de contenido sensible ni moderación; el filtrado debe hacerse en la capa de aplicación.
-- Los archivos de `training/` requieren el script `scripts/two_voices/run_v2.sh` y no están pensados para inferencia directa.
+- El modelo solo soporta ucraniano (`uk`); no se ha entrenado para otros idiomas.
+- Solo dispone de dos voces (`Siren` y `Boyd`), con lo que la variedad de timbres es limitada.
+- El scorer de acento automático tiene una precisión de validación del 67,1 %, por lo que el énfasis lógico puede no coincidir con la intención del texto en un porcentaje notable de casos; se recomienda usar `*palabra*` o marcas de acento para control fino.
+- No se han publicado evaluaciones objetivas de naturalidad (MOS), inteligibilidad ni sesgos; los datos de rendimiento se limitan a la velocidad de inferencia (~30× tiempo real en CPU).
+- Riesgo de alucinación auditiva o artefactos de audio en estilos extremos (gritos, susurros, risas) no documentado; la versión v2 corrige parte de la reverberación metálica, pero no se cuantifica.
+- La licencia MIT permite uso comercial, pero no se indican las condiciones de atribución ni posibles restricciones del dataset `ukrainian_emotional_dataset` más allá de la licencia del modelo.
+- El despliegue en navegador requiere los archivos de `web/` y no se detallan requisitos de memoria ni compatibilidad de navegadores.
+- El tamaño del repositorio de Hugging Face es de 1,3 GB, mucho mayor que el checkpoint de inferencia (~65 MB), debido a los archivos de entrenamiento; conviene descargar solo `liltts.pt` o `onnx/model.onnx` para producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/skypro1111/liltts
-- Repositorio de código: https://github.com/skypro1111/liltts
-- Demo en navegador (HF Space): https://huggingface.co/spaces/skypro1111/liltts
-- Demo externa: https://tts.skravchenko.dev
+- Modelo en Hugging Face: https://huggingface.co/skypro1111/liltts
+- Código: https://github.com/skypro1111/liltts
+- Demo en Space: https://huggingface.co/spaces/skypro1111/liltts
+- Demo web: https://tts.skravchenko.dev
 - Dataset: https://huggingface.co/datasets/skypro1111/ukrainian_emotional_dataset
-- Tag v1: `hf download skypro1111/liltts liltts.pt --revision v1`

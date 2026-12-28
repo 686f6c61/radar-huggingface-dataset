@@ -2,92 +2,84 @@
 
 ## Resumen
 
-ASH PRIME GGUF es la distribucion cuantizada en formato GGUF del modelo ASH PRIME, publicado por vectolith el 11 de diciembre de 2026. Se trata de un fine-tuning de Qwen3-8B (revision b968826, licencia Apache 2.0) mediante un adaptador LoRA de rango 16 fusionado en los pesos, orientado a generacion de texto conversacional en ingles con una voz directa y basada en evidencia. La identidad declarada del asistente es "Ash Prime".
+ASH PRIME es un ajuste fino (LoRA) del modelo NVIDIA Nemotron 3.5 Bolt E4B, publicado por el usuario vectolith en Hugging Face bajo el identificador `vectolith/ash-prime`. El repositorio que nos ocupa, `vectolith/ash-prime-GGUF`, se presenta como la version cuantizada en formato GGUF del modelo, aunque la propia model card avisa de que en la release actual no hay ningun GGUF publicado: el modelo se distribuye como adaptador LoRA sobre `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` dentro del repositorio `vectolith/ash-prime`.
 
-El modelo esta pensado para ejecucion local con llama.cpp y Ollama, e incluye quants desde f16 hasta Q4_K_M, lo que permite desde aproximadamente 5,6 GB de RAM hasta unos 17 GB. Con 8.190.735.360 parametros totales, es una opcion accesible para GPUs de consumo y despliegues en CPU, con la plantilla de chat integrada en los metadatos del GGUF y la arquitectura `qwen3`.
+El objetivo declarado del proyecto es ofrecer un modelo de generacion de texto en ingles, derivado de un corpus de destilacion propio (`vectolith/distillation-lab`), con licencia Apache 2.0 y una orientacion clara a la comunidad de inferencia local mediante llama.cpp. Su relevancia actual radica en que permite aplicar un LoRA de bajo coste sobre un modelo base NVIDIA, manteniendo la licencia permisiva, y esta pensado para integrarse en el ecosistema de herramientas que consumen GGUF.
 
-Su relevancia actual radica en que democratiza un ajuste conversacional especifico sobre una base solida Qwen3-8B, con licencia permisiva (Apache 2.0) y una evaluacion interna documentada (20/30) publicada en el repositorio padre. No obstante, la informacion disponible es limitada: no se detallan composicion del dataset, procesos de RLHF o resultados de benchmarks estandar.
+No obstante, el estado del repositorio GGUF (42.7 GB, sin ficheros GGUF funcionales segun la model card) y las cifras de parametros sin verificar obligan a tratar esta ficha como una referencia descriptiva y no como una guia de despliegue inmediato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `qwen3` (base Qwen3-8B con LoRA de rango 16 fusionada) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformador (modelo base NVIDIA Nemotron 3.5 Bolt E4B); el ajuste se entrega como adaptador LoRA |
+| Parametros totales | No disponible (el conteo del repositorio figura como sin verificar) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles (segun metadatos del Hub y model card) |
-| Licencia | Apache 2.0 (Copyright 2026 vectolith; derivado de Qwen/Qwen3-8B, Apache 2.0) |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF (cualquier cuantizacion dependera de la que publique el autor; no disponible) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (Copyright 2026 Vectolith) |
+| Formato de pesos | GGUF en este repo (sin publicar en la release actual); el modelo base y el LoRA estan en el repo `vectolith/ash-prime` |
 
 ## Arquitectura y entrenamiento
 
-ASH PRIME parte de Qwen3-8B (revision b968826) y aplica un adaptador LoRA de rango 16 que se fusiona en los pesos base. La arquitectura subyacente es la de Qwen3, un transformer denso de aproximadamente 8.000 millones de parametros. Los archivos GGUF se generan con llama.cpp, con la plantilla de chat embebida en los metadatos y la recomendacion de pasar `--jinja` al servidor para que el template se aplique correctamente.
+El modelo parte de NVIDIA Nemotron 3.5 Bolt E4B, un modelo base de NVIDIA sobre el que vectolith aplica un ajuste mediante LoRA. El resultado se distribuye como adaptador de bajo rango sobre los pesos BF16 del modelo base (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`). No se dispone de informacion detallada sobre la arquitectura interna del base en la informacion proporcionada, salvo que se trata de un transformador de la familia Nemotron 3.5 Bolt.
 
-No se publican detalles sobre el corpus de entrenamiento en la model card del repositorio GGUF; se enlaza un dataset denominado `vectolith/distillation-lab` (carpeta `ash-prime/corpus`), pero no se especifica su tamano, composicion, numero de tokens ni si hubo fases de RLHF, DPO o etapas de destilacion adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste LoRA, ni si la ventana de contexto se ha ampliado respecto al modelo base. La evaluacion se limita a una puntuacion interna de 20/30 recogida en `eval/v2-grades.json` del repositorio padre.
+Los datos de entrenamiento del ajuste proceden del corpus de destilacion publicado por el autor en `vectolith/distillation-lab` (carpeta `ash-prime/corpus`). No se especifican el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco hay informacion sobre innovaciones tecnicas especificas del ajuste mas alla del propio esquema LoRA.
 
 ## Capacidades
 
-- Generacion de texto en ingles con un estilo directo y orientado a evidencia.
-- Conversacion multi-turno con identidad de asistente definida ("Ash Prime").
-- Razonamiento y respuesta conversacional generica propia de Qwen3-8B.
-- Ejecucion local mediante llama.cpp, llama-server y Ollama.
-- Integracion en entornos compatibles con la API de endpoints (tag `endpoints_compatible`).
-- Plantilla de chat embebida en los metadatos del GGUF, con soporte de `--jinja`.
-- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
-- No se documentan capacidades multilingues mas alla del ingles.
+- Generacion de texto en ingles.
+- Integracion con llama.cpp (segun la libreria declarada en el repositorio).
+- Hereda las capacidades del modelo base NVIDIA Nemotron 3.5 Bolt E4B, no detalladas en la informacion disponible.
+- No se documenta soporte explicito de tool calling, function calling, modo agente ni razonamiento multi-paso.
+- No se documenta soporte multilingue (solo ingles).
+- No se documenta soporte de vision, audio ni modo de razonamiento extendido (etiquetas think u otras).
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: el modelo puede desplegarse con Ollama o llama-server para gestionar conversaciones con una voz directa y consistente, sin depender de APIs externas.
-- Prototipado de chatbots en entornos con GPU de consumo: con el quant Q4_K_M (~5,6 GB de RAM) se puede ejecutar en una RTX 4090 o incluso en portatiles con GPU de gama media para iterar rapidamente.
-- Evaluacion academica de fine-tuning con LoRA: el repositorio padre documenta adaptador, corpus y evaluacion interna, lo que lo convierte en un caso practico para estudiar el flujo completo de ajuste y cuantizacion GGUF.
-- Inferencia en CPU para servidores sin GPU: los quants Q4_K_M y Q5_K_M permiten ejecucion en maquinas con 6-8 GB de RAM usando llama.cpp, adecuado para demos o entornos de desarrollo.
-- Integracion en pipelines con API compatible: gracias al tag `endpoints_compatible`, puede montarse tras un servidor llama-server con interfaz HTTP para pruebas de integracion en aplicaciones.
-- Base para ajustes adicionales: al ser un GGUF derivado de Qwen3-8B con licencia Apache 2.0, puede servir como punto de partida para experimentos de cuantizacion o evaluacion comparativa frente al Qwen3-8B original.
-- Comparativa de cuantizaciones: los cinco niveles publicados (f16 a Q4_K_M) permiten medir degradacion de calidad frente a huella de memoria en un mismo modelo.
+- Generacion de texto general en ingles con despliegue local: el modelo puede cargarse en llama.cpp una vez que exista una version GGUF valida, lo que permite ejecutar inferencia en equipos sin GPU dedicada o con GPU de consumo.
+- Prototipado rapido de asistentes conversacionales en ingles: al ser un LoRA sobre un modelo base NVIDIA, el coste de adaptacion a dominios concretos es bajo y el autor publica el corpus de destilacion, lo que facilita reentrenar o ajustar el comportamiento.
+- Investigacion sobre destilacion de modelos: el repositorio `distillation-lab` documenta el corpus, lo que permite reproducir experimentos de ajuste y comparar resultados frente a otros LoRAs.
+- Evaluacion comparativa de licencias permisivas: al estar bajo Apache 2.0, el modelo puede usarse como referencia para comparar con otros modelos de la misma familia en terminos de calidad y coste de despliegue.
+- Integracion en pipelines de generacion de texto por lotes: la libreria llama.cpp y el formato GGUF son compatibles con herramientas de inferencia en CPU y GPU, lo que facilita ejecutar tareas de generacion masiva en ingles.
+- Base para fine-tunes descendientes: al ser un LoRA sobre Nemotron 3.5 Bolt E4B y estar bajo Apache 2.0, otros equipos pueden partir de este adaptador para nuevos ajustes de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa es una evaluacion interna de 20/30 en `eval/v2-grades.json` del repositorio padre, sin detalle sobre las tareas, el protocolo ni la comparacion contra el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM/VRAM estimada segun la model card: ~17 GB (f16), ~10 GB (Q8_0), ~7,5 GB (Q6_K), ~6,5 GB (Q5_K_M) y ~5,6 GB (Q4_K_M).
-- GPU recomendadas: no se especifican; por tamano, el quant Q4_K_M cabe en GPUs de consumo con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 3080, RTX 4090) y los quants mayores encajan en GPUs de 12-24 GB (RTX 4080, RTX 4090, A10, L4, A100).
-- Cabe en GPU de consumo: si, con Q4_K_M y Q5_K_M en tarjetas de 8-12 GB de VRAM; Q8_0 y f16 requieren 12-24 GB o ejecucion parcial en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server -hf vectolith/ash-prime-GGUF:Q4_K_M --host 127.0.0.1 --port 8080 --jinja`) y Ollama (`ollama run hf.co/vectolith/ash-prime-GGUF:Q4_K_M`). No se documentan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- No disponible: el repositorio declara un tamano de 42.7 GB y un conteo de parametros sin verificar; no se puede derivar de forma fiable la VRAM necesaria.
+- No se especifican GPU recomendadas ni compatibilidad con GPU de consumo (RTX 4090, etc.) en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp (libreria declarada en el repositorio) y, en general, cualquier runtime compatible con GGUF. No se documenta vLLM, TGI, Ollama ni soporte oficial de otros backends.
+- No se publican cifras de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad local |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vectolith/ash-prime-GGUF | 8,19 B (Qwen3-8B + LoRA r16) | No disponible | GGUF | Apache 2.0 | Si (Ollama, llama.cpp) |
-| Qwen/Qwen3-8B (base) | ~8 B | No disponible en la informacion proporcionada | safetensors / GGUF oficiales | Apache 2.0 | Si |
-| Qwen3-4B (variante menor) | ~4 B | No disponible en la informacion proporcionada | safetensors / GGUF | Apache 2.0 | Si |
-| Llama-3.1-8B (referencia de tamano similar) | ~8 B | 128K (segun datos publicos del modelo, no verificado en esta ficha) | safetensors / GGUF | Llama 3.1 Community License | Si |
+| vectolith/ash-prime-GGUF | No disponible | No disponible | No disponible | Apache 2.0 | Repositorio GGUF sin ficheros publicados en la release actual |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Modelo base en pesos BF16 |
+| vectolith/ash-prime (LoRA) | No disponible | No disponible | No disponible | Apache 2.0 | Repositorio del modelo y adaptador |
 
-Esta comparativa se limita a modelos de tamano equivalente; no se han encontrado en la informacion proporcionada benchmarks que permitan comparar rendimiento de ASH PRIME frente a sus alternativas. Las cifras de contexto de los modelos comparados no se han verificado en las fuentes de esta ficha y se indican solo como referencia estructural.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no se documenta comportamiento multilingue.
-- No se ha publicado evaluacion de sesgos, toxicidad ni robustez frente a alucinaciones.
-- Riesgo de alucinacion inherente a un modelo de 8 B ajustado con LoRA, sin datos de veracidad publicados.
-- La evaluacion publicada (20/30) es interna y carece de protocolo detallado, por lo que no debe tomarse como garantia de calidad en produccion.
-- La longitud de contexto no esta documentada en la ficha; conviene verificar la configuracion real de la arquitectura Qwen3 antes de desplegar casos con ventanas largas.
-- No se documenta soporte de tool calling ni de agentes; no asumirlo en produccion sin pruebas.
-- Aunque la licencia es Apache 2.0, los archivos derivan de Qwen/Qwen3-8B y del trabajo de vectolith; conservar las atribuciones y el aviso de copyright original.
-- El tamano del repositorio (42,7 GB) incluye varias cuantizaciones; descargar solo el archivo GGUF necesario.
-- Las cuantizaciones Q4_K_M y Q5_K_M introducen degradacion de calidad frente a f16; no se han publicado metricas de la perdida.
-- La model card recomienda `temperature 0` y `--jinja`; no usarlos puede alterar el formato de la conversacion.
+- El repositorio GGUF no contiene ningun fichero GGUF publicado en la release actual, segun advierte la propia model card; no debe usarse en produccion hasta que se publique una version valida.
+- El conteo de parametros figura como sin verificar; no se pueden hacer estimaciones fiables de VRAM ni de tamano de descarga a partir de el.
+- Solo se declara soporte para ingles; no hay evidencia de capacidades multilingues.
+- El riesgo de alucinacion y los sesgos conocidos del modelo base no se documentan en la informacion disponible.
+- El ajuste es un LoRA sobre un modelo base de NVIDIA; la calidad final depende del modelo base y del corpus de destilacion, cuyos detalles no se publican en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base NVIDIA si el adaptador se combina con el, y no se detallan restricciones adicionales del proyecto.
+- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado como pieza central de arquitecturas agenticas sin verificacion previa.
 
 ## Enlaces
 
-- Hugging Face del repo GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
-- Modelo y adaptador base: https://huggingface.co/vectolith/ash-prime
-- Dataset del corpus: https://huggingface.co/datasets/vectolith/distillation-lab
-- Codigo: https://github.com/vectolith/ash-prime
-- Evaluacion (en el repositorio padre): `eval/v2-grades.json`
+- Repositorio GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
+- Modelo base y adaptador LoRA: https://huggingface.co/vectolith/ash-prime
+- Dataset de destilacion: https://huggingface.co/datasets/vectolith/distillation-lab
+- Repositorio de codigo: https://github.com/vectolith/ash-prime
+- Modelo base NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16

@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-heretic-NVFP4-Basalt es un empaquetado cuantizado del modelo Inkling 2 Mini, un modelo de mezcla de expertos (MoE) de 26,4 B de parametros totales y 3,4 B activos desarrollado por Thinking Machines Lab, en su variante "heretic" editada por yanauto para eliminar los rechazos (abliteracion de la capa de refusal). L3Digital ha convertido y validado este checkpoint para el motor de inferencia Basalt, manteniendo la mezcla original de precisiones NVFP4 (expertos enrutados de las capas 0 a 19) y MXFP8 (expertos de las capas 20 a 23), con el resto de tensores en Q8_0, BF16 o FP32.
+Inkling-2-Mini-heretic-NVFP4-Basalt es un empaquetado en formato Basalt del modelo Inkling-2-Mini-heretic, una edición "uncensored" (abliterated, con los mecanismos de rechazo suprimidos) del Inkling 2 Mini de Thinking Machines Lab. Se trata de un modelo de mezcla de expertos (MoE) de 26.400 millones de parámetros totales y 3.400 millones activos, con 24 capas de las cuales las 12 centrales se ejecutan tres veces, que acepta texto e imágenes en entrada. El modelo base fue editado por yanauto con Heretic 2.1.0 sobre las proyecciones de salida de atención en BF16 (21 de las 24 modificadas) y este paquete lo convierte a NVFP4/MXFP8 mediante Basalt 0.10.0 sin calibración.
 
-El modelo procesa texto e imagenes (pipeline image-text-to-text) gracias a un codificador de vision y un proyector incluidos en el propio paquete, y anade un borrador DSpark para decodificacion especulativa activada por defecto. Su relevancia practica reside en que ofrece una ventana de contexto nativa de 1.048.576 tokens y un unico archivo de 19,6 GB que contiene pesos, encoder visual y borrador, pensado para GPU NVIDIA Blackwell (requiere NVFP4 nativo), lo que lo convierte en una opcion compacta para despliegues de largo contexto con tool calling en hardware de centro de datos moderno. El paquete esta bajo licencia Apache 2.0 y cuenta con validaciones propias (GPQA Diamond 83,8%, GSM8K 97,0%, HumanEval 98,8%, 84,7/100 en tool-eval-bench).
+La relevancia de esta ficha está en dos rasgos: por un lado, una ventana de contexto nativa de 1.048.576 tokens, poco habitual en modelos de este tamaño; por otro, el requisito estricto de GPU NVIDIA Blackwell y del motor Basalt compilado con la familia `inkling2`. El paquete pesa 19,61 GB e incluye en un único fichero los pesos, el codificador de visión y el drafter DSpark para decodificación especulativa.
+
+Es un modelo orientado a despliegue experimental en hardware Blackwell (RTX PRO 6000 u equivalentes), no a consumo en GPU convencionales. La ficha documenta sus especificaciones, las métricas publicadas por el conversor y las advertencias de uso derivadas de la edición sin censura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con 24 capas, de las cuales las 12 centrales se ejecutan tres veces (loop); incluye encoder de vision y borrador DSpark |
-| Parametros totales | 26,4 B |
-| Parametros activos | 3,4 B |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (expertos de capas 0-19), MXFP8 (expertos de capas 20-23), Q8_0 (proyecciones BF16 convertidas), BF16 (cabecera de salida, embeddings, controladores, vision y borrador), FP32 (norms, router, biases, loop queries) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con 24 capas; las 12 centrales se ejecutan tres veces (recursión de capas). Codificador de visión y drafter DSpark incluidos |
+| Parametros totales | 26,4 mil millones (26.4B) |
+| Parametros activos | 3,4 mil millones (3.4B) |
+| Longitud de contexto | 1.048.576 tokens nativos; prompt más largo probado: 133.120 tokens nominales (143.445 según el recuento del motor) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, capas 0-19), MXFP8 (expertos enrutados, capas 20-23), Q8_0 (proyecciones BF16 convertidas), BF16 (cabecera de salida, embeddings, codificador de visión, drafter) y FP32 (normas, router, sesgos) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (archivo unico `.basalt`, 19.606.374.312 bytes, SHA-256 `6d569ed3aa1124df672496d3b2c09af6e4fa0fafe991c387fd1bd8580668faa5`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Basalt pack (`Inkling-2-Mini-heretic-NVFP4-MX8.basalt`, 19.606.374.312 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini emplea una arquitectura MoE de 26,4 B de parametros con 3,4 B activos por token, dispuesta en 24 capas de las que las 12 centrales se ejecutan tres veces (bucle de capas). El checkpoint original de Thinking Machines Lab ya se distribuyo con los expertos enrutados de las capas 0 a 19 en NVFP4 y los de las capas 20 a 23 en MXFP8, mientras que el resto de tensores (atencion, gate, convolucion corta, proyecciones de salida) permanecia en BF16 o FP32. La edicion "heretic" de yanauto aplico Heretic 2.1.0 sobre las proyecciones de salida de atencion en BF16, modificando 21 de las 24, para reducir los rechazos; el resto del modelo queda como se publico.
+El modelo base es Inkling 2 Mini de Thinking Machines Lab, una arquitectura MoE de 26,4B parámetros con 3,4B activos y 24 capas, en la que las 12 capas centrales se recorren tres veces. Thinking Machines Lab lo distribuyó en un único formato: expertos enrutados de las capas 0-19 en NVFP4, los de las capas 20-23 en MXFP8 y el resto en BF16 o FP32. Sobre ese checkpoint, yanauto aplicó Heretic 2.1.0 para editar las proyecciones de salida de atención en BF16, cambiando 21 de las 24 citadas, con el objetivo de eliminar los mecanismos de rechazo (edición "abliterated"). No se indica en la información disponible qué datos de entrenamiento, número de tokens ni métodos de alineación (RLHF/DPO) se emplearon en el modelo original.
 
-La conversion a formato Basalt la realizo L3Digital con `convert.py` de Basalt 0.10.0 sin calibracion y con los ajustes por defecto: los expertos NVFP4 y MXFP8 conservan los codigos y escalas originales (con una escala FP32 por matriz NVFP4 calculada por el conversor), las proyecciones BF16 pasan a Q8_0, la cabecera y los embeddings se mantienen en BF16 (redondeada a Q8_0 al cargar) y el encoder de vision, el proyector y el borrador DSpark se conservan en BF16. La unica perdida adicional de precision respecto al checkpoint es el Q8_0 en las proyecciones BF16. No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+La conversión a Basalt se realizó con `convert.py` de Basalt 0.10.0 sin calibración y con ajustes por defecto. Las únicas pérdidas de precisión añadidas son la cuantización a Q8_0 de las proyecciones BF16 (incluidas las 21 editadas) y el redondeo a Q8_0 de la cabecera de salida durante la carga; los expertos conservan los códigos y escalas de bloque originales, calculándose una escala FP32 por matriz NVFP4. El paquete incluye además el codificador de visión y el drafter DSpark, que se activa por defecto y actúa como decodificación especulativa para acelerar la generación.
 
 ## Capacidades
 
-- Generacion de texto con modo "thinking" (etiquetas think); el razonamiento puede reducirse pero no desactivarse por completo.
-- Procesamiento de imagenes: pipeline `image-text-to-text`, con encoder de vision y proyector incluidos en el paquete.
-- Tool calling y function calling: 84,7 de 100 de media en tool-eval-bench en tres ejecuciones (88,7 con temperatura 0,6 y reglas de seguridad en el prompt de sistema).
-- Razonamiento matemático y de sentido comun: GSM8K (primeros 200 problemas de test) 97,0%; GPQA Diamond 83,8% (166 de 198).
-- Generacion de codigo: HumanEval 98,8%.
-- Decodificacion especulativa integrada (borrador DSpark activado por defecto).
-- Modelo sin censura (abliterado): 1 rechazo en 100 segun dos modelos juez, frente a 81 y 90 de la version original.
-- Capacidades multilingues: no disponibles; la model card no detalla idiomas.
+- Generación de texto y razonamiento con modo "thinking" activo por defecto; la intensidad del pensamiento se puede reducir, pero no desactivar por completo.
+- Procesamiento de imagen y texto en entrada (pipeline `image-text-to-text`), con codificador de visión incluido en el peso; probado con una imagen pequeña de un solo color respondida correctamente.
+- Llamada a herramientas (tool calling / function calling) con una media de 84,7 sobre 100 en tool-eval-bench en tres ejecuciones (88,7 a temperatura 0,6 con reglas de seguridad en el prompt de sistema); el modelo original obtiene 91,0.
+- Decodificación especulativa mediante el drafter DSpark, activada por defecto.
+- Contexto extremadamente largo: 1.048.576 tokens nativos.
+- Modelo sin rechazo (refusal-ablated): 1 rechazo en 100 según dos jueces, frente a 81 y 90 del modelo original.
+- No se documentan capacidades de audio ni de agente multipaso evaluadas de forma independiente.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 1.048.576 tokens de contexto nativo, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos de soporte adjuntos sin recortar, aunque en la prueba de velocidad solo se valido hasta un prompt nominal de 133.120 tokens.
-- Generacion de codigo en produccion: con HumanEval de 98,8% y soporte de tool calling (84,7/100), puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o aplicacion de parches mediante herramientas externas.
-- Analisis de documentos e imagenes: el encoder de vision integrado permite extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas combinando texto e imagen.
-- Agentes de multiples pasos: el modo thinking y el function calling permiten encadenar llamadas a herramientas para tareas de investigacion o automatizacion de procesos, con la precaucion de que el razonamiento no es desactivable.
-- Evaluacion de investigacion sobre refusal y seguridad: al ser una variante abliterada con benchmarks de rechazo medidos (1/100 frente a 81-90 de la original), es util para estudios comparativos sobre edicion de modelos y alineacion.
-- Razonamiento cientifico especializado: GPQA Diamond de 83,8% lo hace adecuado para preguntas tecnicas de nivel doctorado en dominios como fisica, quimica o biologia, en entornos con GPU Blackwell.
-- Inferencia de largo contexto con documentos muy extensos: la ventana de un millon de tokens permite procesar libros completos o bases de codigo, si bien la velocidad solo se ha medido hasta 133.120 tokens nominales (143.445 segun el conteo del motor).
+- Análisis de documentos extensos: la ventana de 1.048.576 tokens permite cargar libros técnicos, expedientes o logs completos sin trocear, manteniendo razonamiento a lo largo de todo el contexto.
+- Llamada a herramientas en flujos de automatización: el modelo soporta function calling con una puntuación media de 84,7/100 en tool-eval-bench, adecuada para orquestar APIs y agentes sobre datos estructurados.
+- Generación de código y resolución de problemas algorítmicos: obtuvo 98,8% en HumanEval, por lo que puede integrarse en asistentes de programación o pipelines de evaluación de código.
+- Razonamiento científico y matemático: 83,8% en GPQA Diamond y 97,0% en los primeros 200 problemas de GSM8K permiten usarlo en asistentes de análisis técnico y tutorización especializada.
+- Procesamiento de imagen y texto combinados: el pipeline `image-text-to-text` con codificador de visión permite describir imágenes, extraer información de captures o realizar preguntas sobre documentos escaneados, aunque la validación publicada se limita a una prueba unitaria.
+- Investigación sobre ediciones abliteradas: la métrica de fidelidad frente al propio checkpoint editado (KLD medio 0,0032; mismo top-1 en 97,65%) lo hace útil para comparar comportamiento refusivo frente al modelo original con la misma arquitectura.
+- Despliegue en clúster con NVIDIA Blackwell: la memoria medida (19.518 MiB tras carga en RTX PRO 6000 Blackwell) permite planificar infraestructura de inferencia para prompts de hasta 133k tokens nominales.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados en la model card del conversor (ejecuciones únicas salvo tool calling y velocidad, con tres ejecuciones):
+
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| GPQA Diamond | 83,8% (166 de 198) | Ejecucion unica |
-| GSM8K | 97,0% | Primeros 200 problemas de test |
-| HumanEval | 98,8% | Sin diferencia medible respecto al modelo original |
-| tool-eval-bench | 84,7/100 | Media de tres ejecuciones; 88,7 a temperatura 0,6 con reglas de seguridad en el prompt de sistema; el original obtiene 91,0 |
-| Fidelidad frente a los pesos de la edicion | KLD medio 0,0032; mismo top-1 97,65% | Respecto a los pesos de la propia edicion |
-| Rechazos | 1/100 | Dos modelos juez; el modelo original obtiene 81 y 90 |
+| GPQA Diamond | 83,8% (166 de 198) | Razón y ciencias |
+| GSM8K (primeros 200 problemas de test) | 97,0% | Sin diferencia medible frente al modelo original |
+| HumanEval | 98,8% | Sin diferencia medible frente al modelo original |
+| tool-eval-bench | 84,7/100 de media; 88,7 a temperatura 0,6 con reglas de seguridad | Modelo original: 91,0 |
+| Refusals (jueces) | 1 rechazo en 100 con cada uno de dos jueces | Modelo original: 81 y 90 |
+| Fidelidad frente al checkpoint editado | KLD medio 0,0032; mismo top-1 97,65% | — |
+| Velocidad (llama-benchy 0.4.0) | No se reporta cifra de tokens/s en la información disponible | Prompt de 133.120 tokens nominales |
+| Memoria | 19.518 MiB VRAM tras carga; 40.838 MiB al final de la prueba de velocidad | RTX PRO 6000 Blackwell, 96 GB |
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell obligatoria para NVFP4 nativo (la model card lo indica explicitamente).
-- Memoria medida: 19.518 MiB de VRAM tras la carga en una RTX PRO 6000 Blackwell (96 GB); 40.838 MiB al finalizar la prueba de velocidad con prompts de 133.120 tokens nominales. La RAM de host no se midio.
-- Tamano en disco: 19,61 GB (18,3 GiB) en un unico archivo `.basalt`.
-- Motor de despliegue: Basalt compilado con la familia `inkling2` (probado en 0.10.0), con `BASALT_MODELS` incluyendo `inkling2` o `all` (por defecto en el Dockerfile de Basalt).
-- No se ofrecen variantes GGUF en este paquete; yanauto publica una version GGUF separada. No se especifican GPU consumer compatibles.
-- Latencia y throughput: no disponibles como cifras; solo se reporta el pico de memoria durante la prueba de velocidad con llama-benchy 0.4.0.
+- GPU NVIDIA Blackwell obligatoria: el motor Basalt debe compilarse con la familia `inkling2` (probado en 0.10.0) y requiere Blackwell para NVFP4/MXFP8.
+- Memoria medida en RTX PRO 6000 Blackwell (96 GB): 19.518 MiB de VRAM tras carga y 40.838 MiB al final de la prueba de velocidad con prompts de 133.120 tokens nominales. La RAM del sistema no se midió.
+- No cabe en GPUs de consumo (RTX 4090/5090 u otras): el peso del paquete es de 19,61 GB y el escenario validado requiere Blackwell con al menos 96 GB de VRAM. No hay variante de 8 bits disponible.
+- Requisito de software: Basalt con `BASALT_MODELS` incluyendo `inkling2` (o `all`, valor por defecto en el Dockerfile de Basalt).
+- Opciones de despliegue: únicamente el motor Basalt; no se documentan compatibilidades con vLLM, llama.cpp, Ollama o TGI en la información disponible. Existe una versión GGUF del modelo editado (yanauto/Inkling-2-Mini-heretic-GGUF) para otros motores, aunque las métricas aqui descritas corresponden al paquete Basalt.
+- Latencia y throughput: no disponibles (solo se reporta uso de memoria al final de la prueba de velocidad y la longitud del prompt).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-heretic-NVFP4-Basalt (este) | 26,4 B totales / 3,4 B activos | 1.048.576 tokens | GPQA Diamond 83,8%; HumanEval 98,8%; GSM8K 97,0%; tool-eval-bench 84,7 | Apache 2.0 | Basalt, GPU Blackwell |
-| jesdga/Inkling-2-Mini-Basalt (paquete "stock") | 26,4 B / 3,4 B activos | 1.048.576 tokens | El modelo original obtiene 91,0 en tool-eval-bench y 81-90 rechazos frente a 1/100 de la edicion | no disponible en la informacion proporcionada | Basalt |
-| yanauto/Inkling-2-Mini-heretic (checkpoint BF16) | 26,4 B / 3,4 B activos | 1.048.576 tokens | Base de esta conversion; 21 de 24 proyecciones de salida de atencion editadas | Apache 2.0 | Hugging Face, checkpoint sin empaquetar |
-| yanauto/Inkling-2-Mini-heretic-GGUF | 26,4 B / 3,4 B activos | no disponible | no disponible | no disponible en la informacion proporcionada | GGUF |
-| yanauto/Inkling-2-Mini-heretic-full | 26,4 B / 3,4 B activos | no disponible | Variante con todos los expertos editados | no disponible en la informacion proporcionada | Hugging Face |
+| Inkling-2-Mini-heretic-NVFP4-Basalt (este) | 26,4B / 3,4B | 1.048.576 tokens | GPQA Diamond 83,8%; GSM8K 97,0%; HumanEval 98,8%; tool-eval-bench 84,7 | Apache-2.0 | Pack Basalt, requiere Blackwell + Basalt `inkling2` |
+| jesdga/Inkling-2-Mini-Basalt (pack stock de Thinking Machines Lab) | 26,4B / 3,4B | 1.048.576 tokens | No se reportan cifras en la información disponible | no disponible | Pack Basalt oficial del autor de Basalt |
+| yanauto/Inkling-2-Mini-heretic-GGUF | 26,4B / 3,4B | no disponible | No se reportan cifras en la información disponible | no disponible | GGUF para motores alternativos |
+| yanauto/Inkling-2-Mini-heretic-full | 26,4B / 3,4B | no disponible | No se reportan cifras en la información disponible | no disponible | Variante con todos los expertos editados |
+| Modelo original Inkling 2 Mini (Thinking Machines Lab) | 26,4B / 3,4B | 1.048.576 tokens | GPQA Diamond 83,8%; GSM8K 97,0%; HumanEval 98,8%; tool-eval-bench 91,0; rechazos 81/90 por 100 | no disponible | Publicado solo en NVFP4/MXFP8/BF16/FP32 (un único formato) |
+
+Comparativas externas (otros modelos MoE de tamaño similar de distintos fabricantes) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere GPU NVIDIA Blackwell: no funciona en hardware anterior sin soporte NVFP4.
-- Es una conversion independiente de L3Digital, no avalada por Thinking Machines Lab, yanauto ni el autor de Basalt.
-- El modelo esta abliterado (sin censura): los rechazos bajan a 1/100 segun los jueces, lo que implica riesgo de generar contenido inapropiado y responsabilidad adicional en produccion.
-- El modo thinking no se puede desactivar por completo, solo reducir.
-- El rendimiento en tool calling (84,7/100) es inferior al del modelo original (91,0).
-- La validacion de vision se limito a una peticion con una imagen pequena de un solo color; no hay benchmark de imagenes.
-- La prueba de velocidad solo llego a 133.120 tokens nominales, muy por debajo del maximo de 1.048.576; el rendimiento a contexto completo no esta verificado.
-- La mayoria de resultados son ejecuciones unicas (salvo tool calling, con tres), sin intervalos de confianza.
-- La model card no detalla idiomas soportados ni composicion del entrenamiento; el riesgo de alucinacion no se ha medido.
-- La licencia Apache 2.0 permite uso comercial, pero el tag "uncensored" puede chocar con politicas de moderacion de plataformas.
-- La memoria de host no se midio y no se publican cifras de latencia ni throughput.
+- Modelo "uncensored" (abliterated): la edición elimina la mayoría de rechazos, lo que incrementa el riesgo de generar contenido sensible o inapropiado en producción; requiere filtros y reglas de seguridad propias (el propio conversor observa mejora de tool calling con reglas de seguridad en el prompt).
+- Riesgo de alucinación propio de un MoE grande con contexto extremadamente largo; la ventana de 1M no garantiza calidad en toda su extensión (solo se probó velocidad a 133.120 tokens nominales).
+- No se documentan idiomas soportados; evaluar antes de usarlo en entornos multilingües.
+- Dependencia de hardware estricta: solo NVIDIA Blackwell y motor Basalt con soporte `inkling2`. Sin Blackwell no ejecuta; sin alternativa GGUF documentada para las cuantizaciones descritas.
+- Pérdida de rendimiento en tool calling frente al original (84,7 vs 91,0), atribuible probablemente a la edición abliterada.
+- La conversión añade cuantización Q8_0 a las proyecciones BF16 (incluidas las editadas) y la cabecera se redondea a Q8_0 en carga; la fidelidad frente al propio checkpoint editado es alta (KLD 0,0032) pero no nula.
+- Modo "thinking" activado por defecto; no se puede desactivar completamente, lo que afecta a latencia y consumo.
+- La validación de visión es mínima: una sola prueba con imagen simple, sin benchmark de imagen.
+- Confirmar la compatibilidad de licencia Apache-2.0 en el uso derivado, dado que el modelo base fue editado por terceros (yanauto) sobre una edición de Thinking Machines Lab y este pack es una conversión independiente no avalada por ninguna de las partes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/L3Digital/Inkling-2-Mini-heretic-NVFP4-Basalt
-- Modelo base: https://huggingface.co/yanauto/Inkling-2-Mini-heretic
-- Version GGUF del autor de la edicion: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-GGUF
+- Hugging Face del modelo: https://huggingface.co/L3Digital/Inkling-2-Mini-heretic-NVFP4-Basalt
+- Modelo base editado: https://huggingface.co/yanauto/Inkling-2-Mini-heretic
+- Versión GGUF del modelo editado: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-GGUF
 - Variante con todos los expertos editados: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-full
-- Paquete stock de Basalt: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Documentacion de Inkling 2 en Basalt: https://github.com/jesdga95/basalt/blob/v0.10.0/docs/models/inkling2.md
-- Coleccion de paquetes Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Pack Basalt oficial del modelo stock: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Documentación del modelo en Basalt: https://github.com/jesdga95/basalt/blob/v0.10.0/docs/models/inkling2.md
+- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Perfil del conversor: https://huggingface.co/L3Digital

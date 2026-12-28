@@ -5,7 +5,7 @@
   "author": "sk4l",
   "url": "https://huggingface.co/sk4l/GovorBG-TTS-ZONOS3-Mini",
   "created_at": "2026-12-26T22:32:00.000Z",
-  "updated_at": "2026-12-26T22:32:48.000Z",
+  "updated_at": "2026-12-27T15:25:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 1041465640,
   "parameters_human": "1.04B",

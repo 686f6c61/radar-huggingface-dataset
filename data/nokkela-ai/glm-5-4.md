@@ -1,96 +1,82 @@
 # nokkela-ai/GLM-5.4
 
 ## Resumen
+GLM-5.4 es el primer modelo insignia de Z.ai (zai-org) construido sobre la arquitectura Loop Transformer, una variante en la que el modelo reutiliza bloques de atención y FFN en varios ciclos en lugar de apilar capas únicamente en profundidad. El modelo declara alcanzar niveles de inteligencia comparables a modelos de entre 2 y 3 billones de parámetros con 753.985.860.610 parámetros residentes en pesos, lo que reduce drásticamente la huella de memoria frente a sus alternativas de escala equivalente. La versión aquí analizada es un fork independiente publicado por nokkela-ai con pesos en formato `mxfp8` (MXFP8) y soporte directo para `transformers` bajo la arquitectura `glm_loop`.
 
-GLM-5.4 es un modelo de lenguaje de gran escala publicado por nokkela-ai en el repositorio de Hugging Face `nokkela-ai/GLM-5.4`, descrito por su model card como el primer modelo insignia construido sobre la arquitectura Loop Transformer, con un nivel de capacidad que el autor equipara al de modelos de 2T a 3T de parámetros. El objetivo declarado es el "Generalized Coding": llevar el código como base para resolver un rango más amplio de tareas y desbloquear nuevas capacidades, en la línea del trabajo previo GLM-5 orientado a agentes de ingeniería.
-
-El modelo se distribuye únicamente en pesos transformers (`library_name: transformers`, arquitectura `glm_loop`) con etiquetas `mxfp8` y `region:eu`, lo que apunta a un despliegue en formato MXFP8 y a una distribución con restricciones geográficas europeas. El repositorio ocupa 676,4 GB, está etiquetado como `text-generation` y `conversational`, soporta inglés y chino, y se acompaña de informes técnicos en arXiv y recetas de despliegue para SGLang, vLLM, TokenSpeed y Transformers.
-
-Su relevancia actual radica en la propuesta arquitectónica: un Loop Transformer frente al transformer estándar, presentado como una vía para alcanzar capacidad de modelos multi-billonarios con un coste de parámetros menor. No obstante, la información pública disponible es muy limitada en cuanto a número exacto de parámetros, ventana de contexto, datos de entrenamiento y benchmarks.
+El objetivo declarado del modelo es la "programación generalizada" (Generalized Coding): usar el código como sustrato para resolver tareas que exceden la generación de código en sí, incluyendo razonamiento agéntico y flujos de varios pasos. Es relevante ahora porque las arquitecturas con cómputo iterativo (loop) empiezan a ofrecer calidad de modelos de frontera con un presupuesto de parámetros mucho menor, cambiando las cuentas de coste de despliegue en producción. El modelo soporta inglés y chino, pipeline `text-generation`, y dispone de recetas oficiales para SGLang, vLLM, TokenSpeed y Transformers.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Loop Transformer (familia `glm_loop`), transformer con bucle iterativo |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP8 (etiqueta `mxfp8`); no se detallan otros formatos |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Other (licencia personalizada, no estándar) |
-| Formato de pesos | Transformers (safetensors presumiblemente, no confirmado); repo de 676,4 GB |
+| Arquitectura | Loop Transformer (`glm_loop`) |
+| Parametros totales | 753.985.860.610 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP8 (los pesos del repo están en `mxfp8`); no se documentan otros formatos en la información disponible |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | other (licencia personalizada; consultar términos en el repo original) |
+| Formato de pesos | safetensors (con cuantización MXFP8), librería `transformers` |
 
 ## Arquitectura y entrenamiento
+GLM-5.4 emplea una arquitectura Loop Transformer, en la que una serie de bloques se ejecuta de forma iterativa (loop) antes de producir la salida final, en lugar de un stack puramente secuencial de capas. El identificador de arquitectura en Transformers es `glm_loop` y la model card enlaza la documentación específica `glm_loop.md` del repositorio de Transformers. Con 753.985.860.610 parámetros, el modelo se posiciona como una alternativa de un solo dígito de billones de parámetros frente a modelos de 2T–3T, según la afirmación del autor sobre su nivel de capacidad. El technical report asociado se titula "GLM-5: from Vibe Coding to Agentic Engineering" (arXiv:2602.15763).
 
-La model card identifica a GLM-5.4 como el primer modelo insignia construido sobre la arquitectura Loop Transformer, una variante del transformer en la que el bloque de capas se aplica de forma iterativa (bucle) antes de producir la salida. El autor afirma que este diseño permite alcanzar niveles de inteligencia comparables a modelos de 2T-3T de parámetros sin especificar el tamaño real del modelo. La documentación técnica de referencia es el informe "GLM-5: from Vibe Coding to Agentic Engineering" (arXiv:2602.15763), del que esta ficha no ha podido extraer detalles concretos de configuración.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicaron etapas de RLHF, DPO o refuerzo con ejecución de código, ni sobre innovaciones adicionales como decodificación especulativa o atención lineal. La etiqueta `mxfp8` sugiere que existe una variante cuantizada en formato de 8 bits con escalado de micro-bloques, pero no se documenta el procedimiento de cuantización ni los formatos alternativos.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas concretas de alineación como RLHF, DPO o RL con recompensa verificable. Tampoco se detallan innovaciones específicas como decodificación especulativa, atención lineal o mecanismos de atención alternativa. Este fork, publicado por nokkela-ai, conserva el modelo base `zai-org/GLM-5.4` y añade un banner de fork y metadatos de región (`region:eu`), sin cambios arquitectónicos documentados.
 
 ## Capacidades
-
 - Generación de texto y conversación multi-turno en inglés y chino.
-- Orientación explícita al código dentro del marco "Generalized Coding", que el autor presenta como base para resolver tareas más amplias que la generación de código pura.
-- Capacidad declarada de aproximarse a modelos de 2T-3T de parámetros en tareas de inteligencia general, según afirmación del autor sin datos de benchmark que la respalden.
-- Compatibilidad con la librería `transformers` mediante la arquitectura `glm_loop`.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su exposición como servicio de inferencia.
-- Capacidad de tool calling, agentes o razonamiento multi-paso: no disponible en la información pública.
-- Modo de razonamiento (etiquetas think), visión o audio: no disponible en la información pública.
+- Programación: generación, razonamiento sobre código y uso de código como base para resolver tareas más amplias ("Generalized Coding").
+- Razonamiento agéntico y flujos de varios pasos orientados a ingeniería agéntica (según el título del technical report).
+- Se infiere soporte de tool calling y function calling por su posicionamiento como modelo agéntico y `endpoints_compatible`, aunque no se detalla explícitamente en la información disponible.
+- Capacidades multilingües limitadas a en y zh.
+- Capacidad de "thinking" (modo de razonamiento prolongado): no se detalla en la información disponible si emplea etiquetas think explícitas.
 
 ## Casos de uso
-
-- Asistencia a la programación en IDE: dado su enfoque explícito en "Generalized Coding", el modelo puede integrarse como backend de autocompletado, generación de funciones y explicación de código, siempre que la ventana de contexto y los benchmarks de generación de código se confirmen fuera de la model card.
-- Agentes de ingeniería de software: el informe técnico del que deriva (GLM-5) se titula "from Vibe Coding to Agentic Engineering", por lo que el uso previsto es la orquestación de tareas de desarrollo en varios pasos, aunque la model card no detalla capacidades concretas de tool calling.
-- Atención al cliente multilingüe inglés-chino: el soporte bilingüe en y zh lo hace apto para flujos conversacionales en mercados donde se cruzan ambos idiomas.
-- Generación de código para pipelines de CI/CD: puede integrarse como servicio vía vLLM o SGLang para tareas de revisión automatizada, generación de tests o documentación de código, aprovechando la compatibilidad con esos frameworks.
-- Despliegue soberano en la UE: las etiquetas `region:eu` y `license:other` indican una distribución orientada a la región europea, lo que encaja en casos de uso con requisitos de localización de datos.
-- Investigación sobre arquitecturas Loop Transformer: como primer modelo insignia de esta arquitectura, es un caso de estudio para equipos que quieran evaluar iteración de bloques frente a escalado de parámetros.
-- Evaluación comparativa de capacidad: su tamaño de repositorio (676,4 GB) sugiere una instalación tipo cluster, adecuada para laboratorios que quieran medir su afirmada paridad con modelos 2T-3T.
+- Generación y refactorización de código en producción: el modelo está orientado a "Generalized Coding", lo que lo hace adecuado para pipelines de análisis estático, generación de parches y revisión automatizada de cambios.
+- Ingeniería agéntica: su designación como modelo de razonamiento agéntico permite encadenar pasos de planificación, ejecución y verificación en tareas de desarrollo asistido.
+- Asistentes de programación en IDE: con soporte en transformers y pesos MXFP8, puede servirse desde infraestructura propia con vLLM o SGLang para asistencia en tiempo real.
+- Codificación competitiva y resolución de problemas algorítmicos: el objetivo de "programación generalizada" encaja con tareas de razonamiento y síntesis de código.
+- Traducción técnica bidireccional inglés-chino en contextos de documentación de software.
+- Despliegue soberano en la UE: el tag `region:eu` del fork y su naturaleza open-weights permiten ejecución en entornos con requisitos de residencia de datos.
+- Evaluación interna de arquitecturas loop: investigadores pueden usar el modelo como referencia para estudiar el impacto del cómputo iterativo frente a modelos densos de mayor tamaño.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card solo afirma que GLM-5.4 "reaches intelligence levels comparable to 2T-3T parameter models" sin ofrecer tablas de MMLU, HumanEval, GSM8K ni comparativas numéricas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Tamaño del repositorio: 676,4 GB, lo que implica requisitos de almacenamiento y VRAM muy elevados, probablemente en el orden de cientos de GB en formato MXFP8.
-- VRAM estimada para inferencia: no disponible de forma exacta; por el tamaño del repo, no es viable en GPU de consumo.
-- GPU recomendadas: no disponible en la documentación; por la escala de pesos, solo GPU de centro de datos (A100 80 GB, H100, H200 o superiores, en configuraciones multi-GPU) son plausibles.
-- No cabe en GPU de consumo (rol de RTX 4090, RTX 5090, etc.).
-- Opciones de despliegue documentadas: SGLang, vLLM, TokenSpeed y Transformers, cada una con su receta correspondiente en los enlaces del repositorio.
+- VRAM estimada para inferencia: con 753.985.860.610 parámetros en MXFP8 (aproximadamente 8 bits por parámetro), el modelo requiere del orden de 750 GB de memoria para los pesos, además de KV cache y overhead. Repo total de 780,3 GB.
+- GPU recomendadas: configuraciones multi-GPU de clase H100/H200/B200 (o nodos con varias GPUs de 80–192 GB); no cabe en una única GPU estándar.
+- GPU de consumo (RTX 4090, 24 GB): no cabe, ni siquiera con cuantización agresiva hasta 4 bits (que seguiría requiriendo ~380 GB).
+- Opciones de despliegue: SGLang (cookbook oficial), vLLM (recipes oficiales), TokenSpeed (recetas oficiales) y Transformers (`model_doc/glm_loop`). No se documenta soporte GGUF/llama.cpp ni Ollama en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.4 | No disponible (equivalente declarado a 2T-3T) | No disponible | Sin benchmarks públicos | Other | Hugging Face + API Z.ai |
-| GLM-5 | No disponible en esta ficha | No disponible | Informe técnico arXiv:2602.15763 | No disponible | arXiv + repo zai-org |
-| Alternativas de 2T-3T (p. ej. modelos insignia abiertos) | 2T-3T declarados | No disponible | No disponible | No disponible | No verificable con esta información |
+| GLM-5.4 (nokkela-ai, fork) | 753,98 B | no disponible | no disponible | other | Hugging Face |
+| GLM-5.4 (zai-org, oficial) | 753,98 B | no disponible | no disponible | other | Hugging Face |
+| Modelos de escala 2T–3T declarados como comparables por el autor | 2T–3T | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa numérica no es posible con la información disponible: no se han publicado parámetros exactos ni resultados de benchmarks para GLM-5.4 ni para los modelos de referencia que el autor cita.
+No se han identificado en la información proporcionada otros modelos concretos de la misma categoría (Loop Transformer de código abierto) con los que realizar una comparativa numérica fiable.
 
 ## Limitaciones y advertencias
-
-- No hay benchmarks públicos que respalden la afirmación de paridad con modelos de 2T-3T de parámetros.
-- Idiomas oficialmente soportados: solo inglés y chino; otros idiomas, incluido el español, pueden degradar el rendimiento y no están declarados.
-- Licencia `other`: es una licencia personalizada, por lo que hay que revisar los términos exactos antes de cualquier uso comercial o redistribución.
-- Etiqueta `region:eu`: la disponibilidad puede estar restringida geográficamente, lo que afecta a despliegues fuera de la UE.
-- Ausencia de información sobre tool calling, agentes y modo de razonamiento: no conviene asumir estas capacidades en producción sin pruebas directas.
-- Tamaño del repositorio (676,4 GB) y formato MXFP8: alta barrera de entrada para inferencia local y menor portabilidad frente a pesos BF16/INT8/INT4 estándar.
-- Sesgos conocidos y riesgo de alucinación: no documentados en la model card; como en cualquier modelo de lenguaje, deben evaluarse en ámbito concreto antes de producción.
-- Ventana de contexto no documentada: es un factor crítico para casos de uso sobre código o documentos largos; debe verificarse con la configuración de `transformers`/`vLLM` antes de dimensionar.
-- Número de parámetros no publicado: complica la planificación de infraestructura y la comparativa justa frente a otros modelos.
+- La licencia es "other": es obligatorio revisar los términos concretos del repositorio original antes de cualquier uso comercial.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- No se han publicado benchmarks verificables en la información disponible, por lo que las afirmaciones de "nivel comparable a 2T–3T" proceden del autor y no están validadas de forma independiente en esta ficha.
+- Riesgo de alucinación no cuantificado; como modelo de código y razonamiento, debe validarse su salida en pipelines críticos.
+- Este repositorio es un fork de terceros (nokkela-ai) con metadatos autodeclarados (`region:eu`, `endpoints_compatible`); se recomienda contrastar con el repositorio oficial `zai-org/GLM-5.4` para producción.
+- Los pesos en MXFP8 pueden requerir kernels y versiones de framework específicos; la portabilidad a hardware no amparado por MXFP8 no está documentada.
+- No se documentan sesgos conocidos en la información disponible.
+- Requisitos de hardware muy elevados (≈750 GB de pesos); no apto para despliegue en una sola GPU ni en hardware de consumo.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/nokkela-ai/GLM-5.4
-- Informe técnico (arXiv): https://arxiv.org/abs/2602.15763
-- Blog oficial GLM-5.4: https://z.ai/blog/glm-5.4
+- Fork analizado: https://huggingface.co/nokkela-ai/GLM-5.4
+- Modelo base oficial: https://huggingface.co/zai-org/GLM-5.4
+- Blog de GLM-5.4: https://z.ai/blog/glm-5.4
+- Technical report (arXiv): https://arxiv.org/abs/2602.15763
 - Documentación API Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
-- Repositorio GitHub de la familia GLM-5: https://github.com/zai-org/GLM-5
-- Receta SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
-- Receta vLLM: https://recipes.vllm.ai/zai-org/GLM-5.4
-- Receta TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
-- Documentación Transformers (`glm_loop`): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
-- Comunidad Discord: https://discord.gg/QR7SARHRxK
+- Cookbook SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- Recipes vLLM: https://recipes.vllm.ai/zai-org/GLM-5.4
+- TokenSpeed recipes: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
+- Documentación transformers `glm_loop`: https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md

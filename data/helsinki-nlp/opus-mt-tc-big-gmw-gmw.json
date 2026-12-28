@@ -1,0 +1,373 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-gmw-gmw",
+  "slug": "helsinki-nlp-opus-mt-tc-big-gmw-gmw",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmw-gmw",
+  "created_at": "2022-08-12T10:17:12.000Z",
+  "updated_at": "2026-12-28T18:06:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "af",
+    "de",
+    "en",
+    "fy",
+    "gos",
+    "hrx",
+    "lb",
+    "multilingual",
+    "nds",
+    "nl"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "af",
+    "de",
+    "en",
+    "fy",
+    "gos",
+    "hrx",
+    "lb",
+    "multilingual",
+    "nds",
+    "nl",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 354,
+  "trending_score": 0,
+  "parameters": 212947826,
+  "parameters_human": "212.9M",
+  "storage_bytes": 4989470932,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation deu-eng",
+      "dataset": "news-test2008",
+      "metric": "BLEU",
+      "value": 27.2
+    },
+    {
+      "task": "Translation deu-eng",
+      "dataset": "news-test2008",
+      "metric": "chr-F",
+      "value": 0.54584
+    },
+    {
+      "task": "Translation eng-deu",
+      "dataset": "news-test2008",
+      "metric": "BLEU",
+      "value": 23.7
+    },
+    {
+      "task": "Translation eng-deu",
+      "dataset": "news-test2008",
+      "metric": "chr-F",
+      "value": 0.53204
+    },
+    {
+      "task": "Translation afr-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 50.3
+    },
+    {
+      "task": "Translation afr-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.68633
+    },
+    {
+      "task": "Translation afr-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 56.4
+    },
+    {
+      "task": "Translation afr-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.70502
+    },
+    {
+      "task": "Translation afr-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 55.5
+    },
+    {
+      "task": "Translation afr-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.715
+    },
+    {
+      "task": "Translation bar-bar",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 54.1
+    },
+    {
+      "task": "Translation bar-bar",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.57238
+    },
+    {
+      "task": "Translation deu-afr",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 54.2
+    },
+    {
+      "task": "Translation deu-afr",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.70191
+    },
+    {
+      "task": "Translation deu-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 34.6
+    },
+    {
+      "task": "Translation deu-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.57304
+    },
+    {
+      "task": "Translation deu-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 48.4
+    },
+    {
+      "task": "Translation deu-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.65919
+    },
+    {
+      "task": "Translation deu-nds",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 23.2
+    },
+    {
+      "task": "Translation deu-nds",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.48028
+    },
+    {
+      "task": "Translation deu-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 54.4
+    },
+    {
+      "task": "Translation deu-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.71366
+    },
+    {
+      "task": "Translation deu-tpi",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 42.9
+    },
+    {
+      "task": "Translation deu-tpi",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.6169
+    },
+    {
+      "task": "Translation drt-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 53.4
+    },
+    {
+      "task": "Translation drt-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.71148
+    },
+    {
+      "task": "Translation drt-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 41.9
+    },
+    {
+      "task": "Translation drt-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.60142
+    },
+    {
+      "task": "Translation drt-fry",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 26.3
+    },
+    {
+      "task": "Translation drt-fry",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.43513
+    },
+    {
+      "task": "Translation drt-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 62.9
+    },
+    {
+      "task": "Translation drt-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.73241
+    },
+    {
+      "task": "Translation eng-afr",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 56.4
+    },
+    {
+      "task": "Translation eng-afr",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.7194
+    },
+    {
+      "task": "Translation eng-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 41.8
+    },
+    {
+      "task": "Translation eng-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.62912
+    },
+    {
+      "task": "Translation eng-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 66.3
+    },
+    {
+      "task": "Translation eng-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.80136
+    },
+    {
+      "task": "Translation eng-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 54.3
+    },
+    {
+      "task": "Translation eng-nld",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.70929
+    },
+    {
+      "task": "Translation eng-sco",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 21.4
+    },
+    {
+      "task": "Translation eng-sco",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.50135
+    },
+    {
+      "task": "Translation eng-srn",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 37
+    },
+    {
+      "task": "Translation eng-srn",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.6592
+    },
+    {
+      "task": "Translation eng-tpi",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 34.5
+    },
+    {
+      "task": "Translation eng-tpi",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.53886
+    },
+    {
+      "task": "Translation enm-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 36.4
+    },
+    {
+      "task": "Translation enm-deu",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.52972
+    },
+    {
+      "task": "Translation enm-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "BLEU",
+      "value": 22.1
+    },
+    {
+      "task": "Translation enm-eng",
+      "dataset": "tatoeba-test-v2020-07-28-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.44876
+    }
+  ],
+  "sources": []
+}

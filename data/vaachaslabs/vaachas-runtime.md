@@ -2,88 +2,80 @@
 
 ## Resumen
 
-Vaachas Runtime es un paquete binario de inferencia desarrollado por VaachasLabs que permite ejecutar el modelo Ternary Vaachas 1.0 30B, un modelo cuantizado en formato GGUF con un layout comprimido propietario. No es un modelo de lenguaje en si mismo, sino el software de ejecucion necesario para cargarlo, ya que los runners GGUF genericos (llama.cpp estandar, LM Studio, Ollama) no pueden interpretar ese formato comprimido.
+Vaachas Runtime es un paquete de binarios de inferencia distribuido en el repositorio de Hugging Face `VaachasLabs/vaachas-runtime`, publicado por VaachasLabs el 25 de diciembre de 2026 y actualizado el 28 de diciembre de 2026. No es un modelo de lenguaje en si, sino el runtime necesario para ejecutar el modelo Ternary Vaachas 1.0 30B, que emplea un formato GGUF comprimido propietario que las herramientas estandar de GGUF (llama.cpp, LM Studio, Ollama) no pueden cargar.
 
-El repositorio (1,1 GB) contiene dos paquetes para Linux x86-64: una version CUDA para GPU con cubins para sm_80/86/89 y fallback PTX para sm_80, y una version solo CPU con soporte AVX2. El runtime derivado de llama.cpp expone un servidor HTTP (`llama-server`) para servir el modelo con hasta 16.384 tokens de contexto en la configuracion de ejemplo documentada.
-
-Su relevancia radica en que el modelo asociado no es ejecutable sin este runtime, por lo que cualquier evaluacion de Ternary Vaachas 1.0 30B requiere descargar y verificar los binarios. La licencia es MIT y el codigo fuente de los kernels esta publicado en el repositorio de GitHub del autor.
+El repositorio, de 6,9 GB, incluye dos paquetes binarios para Linux x86-64: una build CUDA con cubins para sm_80, sm_86, sm_89 y sm_90 mas PTX de respaldo para sm_80, y una build solo CPU con requisito AVX2. Los binarios derivan de llama.cpp bajo licencia MIT y se publican con codigo fuente de kernels en el repositorio de GitHub del proyecto. Su relevancia es practica: es la unica via documentada para ejecutar un modelo de 30B en formato ternario comprimido, con servidor HTTP compatible con la interfaz de `llama-server`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Runtime de inferencia binario derivado de llama.cpp (no es un modelo) |
-| Parametros totales | no disponible (el runtime sirve al modelo Ternary Vaachas 1.0 30B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens en el ejemplo de arranque (`-c 16384`) |
-| Tipos de cuantizacion | formato GGUF comprimido propietario; no compatible con GGUF estandar |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (binarios derivados de llama.cpp; OpenSSL Apache 2.0; CUDA propietario) |
-| Formato de pesos | binarios tar.gz con ejecutables (`vaachas-cuda-runtime.tar.gz`, `vaachas-cpu-runtime.tar.gz`); el modelo se sirve como `.gguf` |
+| Arquitectura | Runtime de inferencia (binarios derivados de llama.cpp) para modelos GGUF ternarios comprimidos |
+| Parametros totales | No aplica (el runtime no tiene parametros; el modelo objetivo es Ternary Vaachas 1.0 30B) |
+| Parametros activos | No aplica |
+| Longitud de contexto | Configurable por flag `-c`; ejemplos documentados de 8192 (CPU) y 16384 (GPU) |
+| Tipos de cuantizacion | Formato GGUF propietario del modelo objetivo; variable de entorno `VAACHAS_V2_Q8=1` para ruta rapida de decodificacion en AVX2 |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (binarios); OpenSSL incluido bajo Apache 2.0; CUDA runtime, cuBLAS y NCCL son propietarios de NVIDIA y no se redistribuyen |
+| Formato de pesos | Binarios `vaachas-cuda-runtime.tar.gz` y `vaachas-cpu-runtime.tar.gz`; pesos en GGUF propietario |
 
 ## Arquitectura y entrenamiento
 
-El runtime esta construido a partir de llama.cpp y se distribuye como ejecutable `llama-server` para CUDA (Linux x86-64) con cubins compilados para sm_80 (A100), sm_86 (A10/RTX 30xx) y sm_89 (RTX 40xx), mas un fallback PTX para sm_80. Incluye OpenSSL enlazado con rpath `$ORIGIN` para funcionar sin configuracion de entorno en Ubuntu 22.04 o superior. Las bibliotecas CUDA (cudart, cuBLAS, NCCL, serie 12.4) no se redistribuyen y deben estar presentes en el sistema, por ejemplo via toolkit, imagen de contenedor CUDA o wheels de pip.
+El runtime se compone de dos paquetes empaquetados en tar.gz. El paquete CUDA incluye cubins compilados para las arquitecturas sm_80 (A100), sm_86 (RTX 30-series), sm_89 (RTX 40-series) y sm_90 (H100), con respaldo PTX para sm_80, librerias OpenSSL empaquetadas y rpath `$ORIGIN` para resolver las librerias relativas al directorio del binario. El paquete CPU esta pensado para x86-64 con AVX2 o superior, con modulos de backend y librerias incluidas. Ambos exponen un binario `llama-server` con interfaz HTTP y flags compatibles con llama.cpp (`-m`, `-ngl`, `-c`, `-np`, `-t`, `--host`, `--port`).
 
-La variante CPU ofrece modulos de backend, lanzador `vaachas-cpu-server` y bibliotecas empaquetadas para Linux x86-64 con AVX2 o superior. El codigo fuente de los kernels se publica en el repositorio de GitHub del autor bajo licencia MIT. No se dispone de informacion sobre datos de entrenamiento, RLHF o innovaciones algoritmicas del runtime mas alla de la compatibilidad con el layout GGUF comprimido propietario.
+No es un modelo entrenado: no hay datos de entrenamiento, RLHF/DPO ni innovaciones arquitectonicas del modelo en si en la informacion disponible. La innovacion del paquete es el soporte de un layout GGUF comprimido propietario que el upstream de llama.cpp no puede interpretar. El runtime CPU reempaqueta los pesos en carga y requiere entre 15 y 16 GB de RAM en ejecucion, con 24 GB como minimo practico y 32 GB recomendado.
 
 ## Capacidades
 
-- Servir modelos en formato GGUF comprimido propietario que los runners GGUF estandar no pueden cargar.
-- Servidor HTTP de inferencia (`llama-server`) con configuracion de capas en GPU (`-ngl`), ventana de contexto (`-c`) y paralelismo (`-np`).
-- Ejecucion en GPU NVIDIA (sm_80, sm_86, sm_89) y en CPU x86-64 con AVX2.
-- Empaquetado autocontenido de OpenSSL para reducir configuracion de entorno.
-- Verificacion de integridad mediante SHA-256 publicado para cada paquete.
-- No disponible en la informacion proporcionada: soporte de tool calling, agentes, vision o audio (dependen del modelo servido, no del runtime).
+- Ejecucion de modelos GGUF en formato propietario ternario comprimido que llama.cpp estandar, LM Studio y Ollama no pueden cargar.
+- Servidor HTTP local (`llama-server`) en `127.0.0.1:8080` por defecto, con flags compatibles con llama.cpp.
+- Inferencia en GPU NVIDIA via CUDA (cubins para sm_80, sm_86, sm_89, sm_90 y PTX sm_80).
+- Inferencia solo CPU en Linux x86-64 con AVX2, con ruta rapida de decodificacion activable mediante `VAACHAS_V2_Q8=1`.
+- Script de inicio rapido multiplataforma (`vaachas-quickstart.sh` y `vaachas-quickstart.ps1` para Windows con WSL2) que detecta hardware, descarga y verifica checksums.
+- Verificacion de integridad mediante SHA-256 publicado para ambos paquetes.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues propias: esas dependen del modelo que se cargue.
 
 ## Casos de uso
 
-- Despliegue de Ternary Vaachas 1.0 30B en un servidor Linux x86-64 con GPU NVIDIA: se extrae `vaachas-cuda-runtime.tar.gz` y se lanza `./llama-server -m vaachas-ternary-30b.gguf -ngl 99 -c 16384 -np 1 --host 127.0.0.1 --port 8080` para exponer una API HTTP local.
-- Evaluacion en entornos sin GPU: se utiliza `vaachas-cpu-runtime.tar.gz` con `vaachas-cpu-server` en maquinas x86-64 con AVX2 para inferencia de baja concurrencia o pruebas funcionales.
-- Contenedores CUDA: al no redistribuir CUDA, el runtime se integra en imagenes base de NVIDIA con CUDA 12.4 y toolkit presente, aprovechando el rpath autocontenido de OpenSSL.
-- Pipelines de validacion de releases: los SHA-256 publicados (`d4888944...` para CUDA y `f21344c2...` para CPU) permiten comprobar integridad antes de desplegar.
-- Investigacion sobre cuantizacion ternaria: el runtime es la via documentada para ejecutar el modelo ternario y observar su comportamiento real frente a alternativas GGUF estandar.
-- Automatizacion de pruebas de red y servidor: el endpoint HTTP 8080 permite integrarse en scripts de smoke testing con `curl` o clientes Python compatibles con OpenAI (compatibilidad no documentada explicitamente, a verificar).
+- Despliegue de Ternary Vaachas 1.0 30B en produccion: el runtime es el unico camino documentado para cargar el modelo en su formato GGUF comprimido; se lanzaria `llama-server` con el binario CUDA o CPU y se expondria la API HTTP en red interna.
+- Servidor de inferencia en A100 o H100: la build CUDA incluye cubins nativos para sm_80 y sm_90, por lo que el modelo se ejecutaria con `-ngl 99` y contexto de hasta 16384 tokens sin compilacion adicional.
+- Servidor de inferencia en RTX 3090, 4080 o 4090: los cubins sm_86 y sm_89 cubren estas arquitecturas directamente; el modelo de 30B ternario se carga totalmente en GPU.
+- Servidores sin GPU: la build CPU con AVX2 permite ejecutar el modelo en maquinas Linux x86-64 con al menos 24-32 GB de RAM, activando `VAACHAS_V2_Q8=1` para acelerar la decodificacion.
+- Entornos Windows mediante WSL2: el script `vaachas-quickstart.ps1` automatiza deteccion de hardware, descarga, verificacion de checksum y arranque del servidor dentro de WSL2.
+- Integracion en contenedores CUDA: como las librerias CUDA 12.4 (cudart, cuBLAS, NCCL) no se redistribuyen, el runtime encaja en imagenes de contenedor de NVIDIA que ya las incluyan, evitando instalar el toolkit completo en el host.
+- Validacion de integridad en pipelines de despliegue: los SHA-256 publicados de ambos paquetes permiten verificar descargas antes de lanzar el servidor en infraestructura automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se conocen cifras de latencia o throughput del runtime sobre el modelo Ternary Vaachas 1.0 30B.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA con compute capability 8.0 (A100), 8.6 (A10, RTX 30xx) u 8.9 (RTX 40xx); sm_80 dispone de fallback PTX.
-- CPU: Linux x86-64 con AVX2 o superior para `vaachas-cpu-runtime.tar.gz`.
-- Bibliotecas del sistema: CUDA runtime, cuBLAS y NCCL de la serie 12.4 para el paquete GPU; no se redistribuyen.
-- Sistema operativo: Ubuntu 22.04 o superior (segun la model card).
-- VRAM estimada para el modelo servido: no disponible (el runtime no publica pesos ni requisitos de memoria).
-- Opciones de despliegue: `llama-server` (GPU CUDA) y `vaachas-cpu-server` (CPU); llama.cpp estandar, Ollama y LM Studio no son compatibles segun el autor.
-- Latencia y throughput: no disponibles.
+- GPU: cubins CUDA para sm_80 (A100), sm_86 (RTX 30-series), sm_89 (RTX 40-series) y sm_90 (H100), mas PTX sm_80 como respaldo. Requiere librerias CUDA 12.4 (cudart, cuBLAS, NCCL) presentes en el sistema.
+- CPU: Linux x86-64 con AVX2; el runtime CPU reempaqueta pesos en carga y necesita 15-16 GB de RAM en ejecucion. Minimo practico de 24 GB de RAM total, 32 GB recomendados; 16 GB no es viable y swap no sustituye al reempaquetado porque la decodificacion recorre todos los pesos en cada token.
+- Cabe en GPU consumer (RTX 30-series y 40-series) merced a los cubins sm_86 y sm_89, aunque el requisito de VRAM real depende del modelo cargado (Ternary Vaachas 1.0 30B).
+- Despliegue: `llama-server` del paquete tar.gz, lanzado desde el directorio del paquete para resolver librerias por rpath relativo; scripts quickstart para automatizacion. No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp upstream.
+- Latencia y throughput: no disponibles. La flag `VAACHAS_V2_Q8=1` habilita la ruta rapida de decodificacion en AVX2, sin cifras concretas publicadas.
 
 ## Comparativa con modelos similares
 
-| Runtime | Licencia | Plataformas | Compatibilidad GGUF | Fuente de kernels |
-|---|---|---|---|---|
-| Vaachas Runtime | MIT | Linux x86-64 CUDA (sm_80/86/89) y CPU AVX2 | Solo layout comprimido propietario de Vaachas | github.com/VaachasLabs/vaachas-runtime |
-| llama.cpp | MIT | Multiplataforma (CPU, CUDA, Metal, Vulkan, etc.) | GGUF estandar | github.com/ggml-org/llama.cpp |
-| Ollama | MIT | Linux, macOS, Windows | GGUF estandar | basado en llama.cpp |
-| LM Studio | Propietaria (gratis para uso personal) | Windows, macOS, Linux | GGUF estandar | propietaria, basada en llama.cpp |
-
-La diferencia clave frente a las alternativas es la exclusividad del layout: Vaachas Runtime solo ejecuta el formato de Vaachas, mientras que llama.cpp, Ollama y LM Studio cubren la mayoria de modelos publicados pero no el formato comprimido de Vaachas.
+No disponible. El runtime no tiene equivalentes publicados que ejecuten el formato GGUF comprimido propietario; llama.cpp, LM Studio y Ollama son las herramientas de inferencia GGUF de referencia, pero la propia model card afirma que no pueden cargar este layout.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: el runtime no genera texto ni incluye capacidades de razonamiento o idioma; estas dependen del modelo servido.
-- Solo Linux x86-64: no hay paquetes para macOS, Windows ni ARM.
-- Requiere bibliotecas CUDA externas (cudart/cuBLAS/NCCL 12.4) en el paquete GPU; sin ellas `llama-server` falla con error de biblioteca.
-- El layout GGUF comprimido es propietario y no funciona con llama.cpp, LM Studio, Ollama ni otros runners GGUF genericos.
-- La version CPU depende de AVX2; CPUs sin AVX2 no son compatibles segun la documentacion.
-- Superficie de confianza: se ejecutan binarios externos con enlaces a CUDA propietario; conviene validar los SHA-256 publicados antes del despliegue.
-- No hay informacion sobre sesgos, alucinacion, idiomas soportados ni uso comercial del modelo asociado; las licencias del runtime (MIT, Apache 2.0 para OpenSSL) no cubren los pesos del modelo.
-- Popularidad nula en el momento de la ficha (0 descargas, 0 likes), lo que reduce la validacion comunitaria.
+- No es un modelo: las capacidades de lenguaje, razonamiento y codigo dependen exclusivamente del modelo Ternary Vaachas 1.0 30B que se le pase.
+- El formato GGUF es propietario; herramientas estandar de GGUF no lo cargan. Existe dependencia del proveedor y del binario publicado.
+- En CPU, el requisito de memoria es alto (24 GB minimo, 32 GB recomendado) y no se alivia con swap.
+- La build GPU necesita CUDA runtime, cuBLAS y NCCL 12.4 instalados en el sistema; no se redistribuyen.
+- Solo Linux x86-64 esta soportado directamente; Windows requiere WSL2 y no hay builds para ARM ni macOS.
+- Las librerias OpenSSL se resuelven via rpath `$ORIGIN`, por lo que el binario debe ejecutarse desde el directorio del paquete.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma, al no tratarse de un modelo.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: proyecto reciente sin validacion comunitaria publicada.
+- La licencia MIT aplica a los binarios y al codigo fuente de los kernels; las dependencias CUDA tienen licencia propietaria de NVIDIA.
 
 ## Enlaces
 
-- https://huggingface.co/VaachasLabs/vaachas-runtime
-- https://huggingface.co/VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF
-- https://github.com/VaachasLabs/vaachas-runtime
-- https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/VaachasLabs/vaachas-runtime
+- Modelo objetivo: https://huggingface.co/VaachasLabs/Ternary-Vaachas-1.0-30B-GGUF
+- Codigo fuente de kernels: https://github.com/VaachasLabs/vaachas-runtime
+- llama.cpp (proyecto base): https://github.com/ggml-org/llama.cpp

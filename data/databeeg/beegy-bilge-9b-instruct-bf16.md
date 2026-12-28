@@ -1,56 +1,46 @@
 # Databeeg/Beegy-Bilge-9B-Instruct-BF16
 
 ## Resumen
-
-Beegy-Bilge-9B-Instruct-BF16 es un modelo de lenguaje de 9.000 millones de parametros (etiqueta comercial, no verificado) desarrollado por Databeeg, obtenido mediante ajuste fino supervisado (SFT) y QLoRA sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo abierto turco impulsado por el ecosistema Bilge de TUBITAK BILGEM. Resuelve el problema concreto de obtener un asistente conversacional en turco y en ingles con capacidades de instruccion, tool calling, function calling y salida estructurada JSON sobre una base preentrenada predominantemente turca.
-
-Se publica en formato BF16 con safetensors y libreria transformers, con licencia comunitaria propia Bilge Community 1.0. Su relevancia inmediata radica en que combina dos tipos de capacidades muy demandadas en produccion, razonamiento y uso de herramientas, con una distribucion local de 9B que cabe en GPUs de consumo con cuantizacion, y en que eleva de forma notable la puntuacion macro en evaluaciones turcas respecto al modelo base (71,91 % frente a 59,29 %).
-
-La model card describe el modelo como instruido con datos sinteticos y orientado a tareas de chat, agente y JSON. No se publica informacion completa de arquitectura ni del dataset de entrenamiento mas alla de estos rasgos.
+Beegy-Bilge-9B-Instruct-BF16 es un ajuste de instrucciones (SFT) de 9B parámetros desarrollado por Databeeg sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo turco publicado por TÜBİTAK BİLGEM. Está orientado a generación de texto en turco e inglés, con especial atención a chat, seguimiento de instrucciones, tool calling, function calling, salida estructurada y flujos de agentes. Es relevante para la comunidad hispanohablante interesada en modelos no ingleses y para desarrolladores que necesitan un modelo de tamaño medio con buenas prestaciones en turco yendo más allá de los modelos genéricos multilingües. El repo contiene pesos en safetensors en BF16 (18,1 GB) y la librería de referencia es transformers, con compatibilidad con text-generation-inference y endpoints. La model card reporta una mejora sustancial sobre el modelo base: macro promedio del 71,91 % frente al 59,29 % del base en ARC-Challenge-TR, GSM8K-TR, HellaSwag-TR y PIQA-TR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3 (tag `qwen3`); detalles internos no disponibles |
-| Parametros totales | 9B (etiqueta del modelo; recuento sin verificar) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El repo entrega pesos BF16; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | Bilge Community 1.0 (license: other) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3, segun tag `qwen3`; detalles finos no disponibles) |
+| Parametros totales | 9B (nombre del modelo; recuento exacto no disponible) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 en el repo; otras cuantizaciones (GGUF, AWQ, GPTQ) no disponibles |
+| Idiomas soportados | Turco (`tr`) e ingles (`en`) |
+| Licencia | `bilge-community-1.0` (licencia personalizada "other") |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
-
-La informacion disponible indica que el modelo hereda la arquitectura del base BILGEM-AI/Bilge-9B-base, etiquetada como `qwen3`, es decir, una familia transformer decoder-only. No se proporcionan detalles sobre numero de capas, dimensiones ocultas, atencion (estandar o agregada) ni ventana de contexto.
-
-El ajuste se realizo con QLoRA y SFT sobre datos sinteticos, segun las etiquetas de la model card (`qlora`, `sft`, `synthetic-data`, `built-with-bilge`). No se documenta RLHF, DPO ni proceso de alineacion adicional. El modelo esta etiquetado como `base_model_relation: finetune` respecto de Bilge-9B-base, desarrollado por TUBITAK BILGEM.
+La información disponible indica que el modelo se basa en la familia Qwen3 (tag `qwen3`) con 9B parámetros totales, afinado por Databeeg a partir de BILGEM-AI/Bilge-9B-base. El ajuste se ha realizado mediante SFT con adaptadores QLoRA (tags `qlora`, `sft`) y posterior conversión a BF16. La model card menciona el uso de datos sintéticos (`synthetic-data`) y etiquetas orientadas a salida JSON y flujos de agentes. No se detalla la composición exacta del dataset de instrucciones, el número de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO. Tampoco se describen innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.) más allá del propio pipeline de ajuste.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno en turco e ingles.
-- Razonamiento y respuesta a preguntas en turco: la model card reporta 72,87 % en ARC-Challenge-TR y 75,41 % en PIQA-TR.
-- Aritmetica basica y problemas de matematicas de primaria en turco: 67,10 % en GSM8K-TR.
-- Seguimiento de instrucciones y formato de salida, con tag explicito `instruction-following` y `structured-output`.
-- Tool calling y function calling, con tag `function-calling`.
-- Salida JSON estructurada, orientada a integraciones cliente-servidor.
-- Uso como componente de agente (`agent`) y llamadas encadenadas.
-- Generacion de continuaciones de texto en turco (72,27 % en HellaSwag-TR).
+- Generación de texto y conversación multi-turno en turco e inglés.
+- Seguimiento de instrucciones orientado a chat (`instruct`, `chat`).
+- Tool calling y function calling.
+- Producción de salida estructurada tipo JSON (`structured-output`, `json`).
+- Soporte para flujos de agentes y razonamiento multi-paso (`agent`).
+- Razonamiento matemático elemental y de opción múltiple (evaluado en GSM8K-TR, ARC-Challenge-TR).
+- Comprensión lectora y cultura general (evaluado en HellaSwag-TR, PIQA-TR, XCOPA).
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
-
-- Atencion al cliente en turco: el modelo puede gestionar conversaciones multi-turno con tono de asistente gracias al ajuste SFT sobre un base turco; se usaria detras de una API con prompts de sistema y function calling hacia el CRM.
-- Generacion de JSON para pipelines de datos: las etiquetas `json` y `structured-output` permiten generar salidas parseables en tareas de extraccion de entidades o categorizacion de tickets, validando con un esquema JSON.
-- Automatizacion de agentes internos: mediante `tool-calling` y `agent` el modelo puede invocar APIs de reservas, calendarios o busqueda documental en entornos hispanohablantes con clientes turcos.
-- Educacion asistida: por su rendimiento en ARC-Challenge-TR y GSM8K-TR, es util como tutor de ciencias y matematicas en turco en aplicaciones de refuerzo escolar.
-- Prototipado local en portatil o estacion de trabajo: 9B en BF16 cabe con cuantizacion en GPUs de 24 GB, lo que permite experimentar sin servidores dedicados.
-- Traduccion asistida y parafraseo turco-ingles: util como capa de preprocesado o postprocesado en aplicaciones de soporte bilingue.
-- Clasificacion y moderacion de texto en turco: la salida estructurada y el contexto limitado permiten generar etiquetas y puntuaciones con el esquema definido.
+- Atención al cliente en turco: el modelo puede sostener conversaciones multi-turno con instrucciones conversacionales, ya que está afinado sobre datos de chat y responde con formato consistente. La longitud exacta de contexto no está declarada, por lo que conviene validar el máximo soportado antes de producción.
+- Asistentes con salida JSON: gracias al énfasis en `structured-output` y `json`, encaja en backend de agentes que necesitan respuestas parseables para orquestar APIs internas.
+- Integración con herramientas y function calling: puede utilizarse como planificador en pipelines que invocan APIs mediante tool calling, muy relevante para sistemas de automatización en turco.
+- Chatbots bilingües turco-inglés para e-commerce: cubre atención y clasificación de consultas en ambos idiomas con un único modelo.
+- Educación y refuerzo académico en turco: los resultados en ARC-Challenge-TR (72,87 %) y GSM8K-TR (67,10 %) lo hacen adecuado para tutores básicos de ciencias y matemáticas con respuestas guiadas.
+- Procesamiento documental en turco: extracción y estructuración de información desde texto libre hacia JSON para ERPs y back-offices.
+- Sistemas de razonamiento de opción múltiple: útil en generación de exámenes o clasificación de preguntas en turco, con prompts cortos y temperatura 0.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados propios en evaluaciones turcas comparando la version instruct con el modelo base:
+Resultados reportados por el autor en la model card (instruct BF16 evaluado con temperatura 0, sin ejemplos, cada pregunta como mensaje de usuario independiente; respuestas que no cumplan el formato se cuentan como incorrectas):
 
 | Test | Preguntas | Beegy-Bilge-9B-Instruct | Bilge-9B-base |
 |---|---|---|---|
@@ -58,48 +48,43 @@ La model card publica resultados propios en evaluaciones turcas comparando la ve
 | GSM8K-TR | 1.319 | 67,10 % | 51,48 % |
 | HellaSwag-TR | 1.554 | 72,27 % | 58,40 % |
 | PIQA-TR | 1.838 | 75,41 % | 72,91 % |
-| Macro media | 5.883 | 71,91 % | 59,29 % |
+| Macro promedio | 5.883 | 71,91 % | 59,29 % |
 
-Metodologia segun la model card: cada pregunta se lanzó como mensaje de usuario independiente, sin ejemplos, con temperatura 0; se evaluo la etiqueta de opcion o la ultima cifra de la solucion en GSM8K-TR; 13 respuestas mal formadas se contaron como incorrectas. Las puntuaciones del base proceden de la model card de BILGEM-AI y la metodologia puede diferir. No se han publicado en la informacion disponible resultados de benchmarks adicionales (XCOPA aparece en la tarjeta pero su valor no se muestra).
+Notas del autor: los puntajes del modelo base provienen de la model card de BILGEM-AI/Bilge-9B-base y pueden haberse medido con metodologías distintas. La model card también incluye resultados adicionales en XCOPA, pero el listado completo no está disponible en la información proporcionada. No se han publicado resultados comparativos frente a otros modelos de terceros.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: alrededor de 18 GB de pesos, por lo que la ejecucion completa requiere aproximadamente 20-24 GB de VRAM segun longitud de contexto y overhead.
-- GPU recomendadas en BF16: A100 40/80 GB, H100 80 GB, L40S 48 GB.
-- GPUs de consumo: en BF16 no cabe en RTX 4090 (24 GB) con margen amplio; con cuantizaciones no publicadas oficialmente, el requisito estimado se situaria en el rango de 10-12 GB para 8-bit y 6-8 GB para 4-bit, aunque no se distribuye GGUF.
-- Opciones de despliegue: transformers (safetensors) es la via oficial; tambien clasifica como compatible con Text Generation Inference y endpoints. No se publican pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion manual.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 18–20 GB para pesos y overhead, lo que excluye GPUs consumer de 16 GB en BF16 puro.
+- Cuantización a 8 bits (int8) o 4 bits (no oficialmente publicada en el repo): permitiría ejecución en GPUs de 12–16 GB como RTX 4080/4090, aunque no se ofrecen cuantizaciones en la información disponible.
+- GPUs recomendadas: A100 40 GB, H100 80 GB o L40S para BF16 en producción; RTX 4090 (24 GB) es viable para BF16 con gestión cuidadosa de la ventana de contexto.
+- Despliegue: transformers y text-generation-inference son oficialmente compatibles (tags `text-generation-inference`, `endpoints_compatible`). Opciones como vLLM, llama.cpp y Ollama no están indicadas explícitamente en la información proporcionada; dado el formato safetensors + transformers, vLLM suele ser compatible pero no está confirmado por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Relevancia turco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Beegy-Bilge-9B-Instruct-BF16 | 9B (etiqueta sin verificar) | No disponible | Alta (macro 71,91 % en evaluaciones turcas) | Bilge Community 1.0 | HF |
-| Qwen3-8B | 8B | No disponible | Depende del preentrenamiento | Apache 2.0 (segun la familia) | HF |
-| Llama 3.1 8B Instruct | 8B | 128k (segun el modelo original) | Moderada en turco | Llama Community License | HF |
-| Bilge-9B-base | 9B | No disponible | Base; macro 59,29 % | Segun BILGEM-AI | HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Beegy-Bilge-9B-Instruct-BF16 | 9B | no disponible | bilge-community-1.0 | Hugging Face (Databeeg) |
+| BILGEM-AI/Bilge-9B-base | 9B | no disponible | no disponible en la informacion proporcionada | Hugging Face (BILGEM-AI) |
+| Modelos 9B genericos (Qwen3-8B, Llama 3.1 8B) | 8B aprox. | no disponible | distintas | Hugging Face |
 
-La comparativa directa de benchmarks entre Beegy-Bilge-9B-Instruct y los modelos indicados no esta disponible en la informacion proporcionada. La ventaja clara de este modelo es el ajuste instruct con tool calling y JSON sobre un base especifico de turco, mientras que las alternativas generalistas ofrecen licencias mas estandar.
+La comparativa rigurosa frente a otros modelos de la misma categoría no está disponible en la información proporcionada. El referente más directo es el modelo base Bilge-9B-base, con el que se reporta una mejora de +12,6 puntos porcentuales en el promedio macro.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinacion: el modelo no documenta una evaluacion especifica de alucinacion; su base es predominantemente turca y los datos de ajuste son sinteticos.
-- Contexto desconocido: no se documenta la longitud de contexto maxima, lo que obliga a validar el caso de uso antes de produccion.
-- Idiomas: solo tr y en; no hay evaluacion en espanol.
-- Licencia: Bilge Community 1.0 (license: other) impone condiciones comunitarias adicionales; consultar el archivo LICENSE y el enlace a bilge.gov.tr/license antes de usar en produccion comercial.
-- Cuantizaciones no oficiales: el repo publica solo BF16, sin GGUF; cualquier cuantizacion para consumo sera conversion propia.
-- Parametros sin verificar: el recuento de 9B es etiqueta del modelo; no verificar a partir de los pesos.
-- Evaluacion metodologicamente imperfecta: la propia tarjeta advierte que algunos benchmark son propios y que el macro medio se construye sobre cuatro pruebas turcas, no es comparable con benchmarks internacionales.
-- Datos de entrenamiento no publicados: sin tamaño de dataset ni composicion, no se puede auditar el sesgo de los datos sinteticos.
+- Sesgos conocidos: no documentados explícitamente por el autor; el modelo se ha afinado con datos sintéticos, por lo que pueden aparecer sesgos derivados de los generadores usados.
+- Riesgo de alucinación: inherente a modelos de 9B en SFT; conviene validar salidas estructuradas antes de uso productivo.
+- Limitaciones de idioma: el ajuste y los benchmarks se orientan a turco e inglés; el rendimiento en castellano u otros idiomas no está medido ni garantizado.
+- Longitud de contexto: no declarada en la información disponible; en caso de cargas largas conviene experimentar antes de fijar el valor en producción.
+- Licencia: `bilge-community-1.0` es una licencia personalizada (`other`); conviene revisar el fichero LICENSE antes de uso comercial, dado que las condiciones específicas no están resumidas en la información proporcionada.
+- Modelo recién publicado (25/12/2026) con 171 descargas y 1 like en el momento del registro: conviene evaluarlo en tareas propias antes de sustituir modelos en producción.
+- Etiquetas think y modo de razonamiento: no se documentan en la información disponible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Databeeg/Beegy-Bilge-9B-Instruct-BF16
+- Hugging Face: https://huggingface.co/Databeeg/Beegy-Bilge-9B-Instruct-BF16
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Benchmark del modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base#benchmark-results
+- Benchmarks del base: https://huggingface.co/BILGEM-AI/Bilge-9B-base#benchmark-results
 - Licencia Bilge: https://bilge.gov.tr/license
 - Dataset ARC-Challenge-TR: https://huggingface.co/datasets/BILGEM-AI/ARC-Challenge-TR
 - Dataset GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
-- Dataset HellaSwag-TR: https://huggingface.co/datasets/BILGEM-AI/Hellaswag-TR
+- Dataset HellaSwag-TR: https://huggingface.co/datasets/BILGEM-AI/HellaSwag-TR
 - Dataset PIQA-TR: https://huggingface.co/datasets/BILGEM-AI/PIQA-TR
-- Dataset XCOPA: https://huggingface.co/datasets/cambridgeltl/xcopa
+- Dataset XCOPA (referenciado en la model card): https://huggingface.co/datasets/cambridgeltl/xcopa

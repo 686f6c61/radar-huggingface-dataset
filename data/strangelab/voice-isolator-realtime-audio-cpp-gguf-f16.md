@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Voice-Isolator-Realtime-audio.cpp-GGUF-F16 es una conversión a formato GGUF (FP16) del modelo Inworld Voice Isolator Realtime, orientada a la eliminación de ruido de fondo en voz en tiempo real mediante la librería audio.cpp. Lo publica el usuario strangelab bajo licencia Apache 2.0 y está pensado para aplicaciones de streaming de micrófono, donde el audio llega por bloques y no se dispone de contexto futuro. El checkpoint pesa 117,14 MB frente a los 232,81 MB del GGUF F32 original, lo que supone una reducción del 49,7 % en descarga sin pérdida apreciable de calidad.
+Voice-Isolator-Realtime-audio.cpp-GGUF-F16 es una conversión al formato GGUF del modelo Inworld Voice Isolator Realtime, empaquetada por el usuario strangelab para su uso con la librería audio.cpp. Se trata de un modelo de audio-a-audio especializado en aislamiento de voz y supresión de ruido en tiempo real, pensado para eliminar ruido de fondo de una señal de voz mientras se graba o se transmite en streaming de audio de micrófono.
 
-El modelo resuelve un problema concreto: la supresión de ruido y el aislamiento de voz en flujos continuos de audio con latencia baja. Con 58.178.056 parámetros, es un modelo pequeño que se ejecuta en Apple Silicon vía Metal con un factor de tiempo real (RTF) de 0,439 en FP16 y 0,456 en FP32, es decir, procesa más rápido de lo que se reproduce el audio. La relevancia actual radica en que permite integrar limpieza de voz en pipelines de grabación o comunicación sin depender de servicios en la nube ni de GPUs de gran tamaño.
+El modelo base es inworld/voice-isolator, un modelo de Inworld AI con 58.178.056 parámetros de pesos completos, distribuido aquí en precisión F16. El checkpoint ocupa 117.135.584 bytes (unas 111,7 MiB, repo de 0,1 GB), aproximadamente un 49,7 % menos que el archivo GGUF F32 de referencia (232.808.896 bytes), sin pérdida apreciable de calidad: el SI-SDR mediano frente a la referencia limpia es prácticamente idéntico (17,642120 dB en F16 frente a 17,642228 dB en F32) y el STOI mediano coincide (0,961415).
 
-La ficha se centra en el checkpoint de streaming; el autor publica además un checkpoint offline para ficheros completos con contexto futuro.
+Su relevancia actual es práctica: demuestra que un modelo de aislamiento de voz en streaming puede ejecutarse en hardware de consumo (Apple M4 con Metal) a una velocidad más rápida que el tiempo real (RTF de 0,439 en F16) usando bloques de 100 ms, lo que habilita aplicaciones de denoising de microfono en tiempo real sin depender de GPU de servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base inworld/voice-isolator) |
+| Arquitectura | No disponible (modelo base inworld/voice-isolator; tarea audio-to-audio) |
 | Parametros totales | 58.178.056 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por bloques de 100 ms en streaming) |
-| Tipos de cuantizacion | F16 y F32 (GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Pipeline | audio-to-audio |
-| Libreria | audio.cpp |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio en streaming; procesa bloques de 100 ms) |
+| Tipos de cuantizacion | F16 (checkpoint publicado); F32 disponible en el archivo stock de audio.cpp |
+| Idiomas soportados | No disponible (procesamiento de voz independiente del idioma) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (audio.cpp) |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
 | Tamano del repo | 0,1 GB |
+| Tamano del archivo F16 | 117.135.584 bytes (111,7 MiB) |
+| Tamano del archivo F32 stock | 232.808.896 bytes (222,0 MiB) |
+| Frecuencia de entrada de ejemplo | 48 kHz mono, PCM s16le |
+| Bloques de streaming de ejemplo | 100 ms (`voice_isolator.block_frames=10`) |
+| Modelo base | inworld/voice-isolator |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base `inworld/voice-isolator` en la documentación proporcionada. Se trata de un modelo de audio-to-audio de 58 millones de parámetros diseñado para supresión de ruido y aislamiento de voz en streaming. La model card menciona que el conjunto de entrenamiento upstream incluye VCTK, pero no se especifican el número de tokens, la composición completa del dataset ni si se emplearon técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base. Se conoce que es un modelo de tarea audio-to-audio para aislamiento de voz, con 58.178.056 parametros, y que el paquete publicado es una cuantizacion F16 del modelo original convertida al formato GGUF para audio.cpp. No se especifica en la informacion proporcionada si se trata de un transformer, una red convolucional o un modelo híbrido, ni el numero de tokens ni la composicion del dataset de entrenamiento.
 
-La innovación técnica destacable de esta conversión es el empaquetado en GGUF para audio.cpp con soporte de modo streaming por bloques de 100 ms (`voice_isolator.block_frames=10`). El autor verificó que la salida F16 reproduce la F32 con una fidelidad de 77,08 dB de SI-SDR mediana entre ambas salidas, y que no hay bloques F16 más de 20 dB por debajo de los activos en F32. También se comprobó que un flujo de 60,17 segundos enviado en incrementos de 100 ms se procesa en 60,55 segundos reproduciendo byte a byte la salida sin ritmo.
+Sobre los datos de entrenamiento, la model card indica que en el aviso de entrenamiento upstream aparece VCTK. La evaluacion del paquete se realizo sobre el split de test de VoiceBank-DEMAND (48 mezclas ruidosas), remuestreadas de 16 a 48 kHz. No se informa de procesos de RLHF, DPO ni de innovaciones tecnicas como decodificacion especulativa. La innovacion practica del paquete es la conversión a F16 sin perdida medible de calidad y la integración en el modo streaming de audio.cpp, que permite procesar audio en bloques de 100 ms y emitir salida de forma continua.
 
 ## Capacidades
 
-- Supresión de ruido de fondo en voz en tiempo real sobre flujos continuos de audio.
-- Aislamiento de voz (voice isolation) en grabaciones y streams de micrófono.
-- Procesamiento por bloques de 100 ms con latencia compatible con reproducción en directo.
-- Entrada de audio por tubería (stdin) en PCM s16le mono a 48 kHz.
-- Salida en fichero WAV.
-- Backend Metal en Apple Silicon y backend CPU (aunque el autor indica que en CPU de cuatro hilos el modelo se queda por detrás del tiempo real en el ejemplo de 14 segundos).
-- No dispone de capacidades de generación de texto, razonamiento, código, visión ni tool calling: es exclusivamente un modelo de audio-to-audio.
+- Aislamiento de voz: separa la voz hablada del ruido de fondo en una señal de audio.
+- Supresion de ruido y mejora del habla: reduce distorsion y ruido en grabaciones o en streams.
+- Procesamiento en streaming: modo `streaming` con bloques de 100 ms, adecuado para audio de micrófono continuo.
+- Procesamiento de audio a 48 kHz: entrada de ejemplo en 48 kHz mono PCM s16le (16 bits little-endian).
+- Entrada desde pipe: acepta audio PCM s16le por entrada estándar (`--audio -`).
+- Salida a fichero WAV.
+- Aceleracion por Metal (backend `metal`) en Apple Silicon; opcion de CPU con hilos.
+- No incluye generacion de texto, codigo, vision, tool calling ni capacidades de agentes: es exclusivamente un modelo de audio-a-audio.
 
 ## Casos de uso
 
-- Limpieza de voz en llamadas y videoconferencias: el modelo procesa bloques de 100 ms con RTF de 0,439 en Metal, por lo que puede aplicarse al flujo de micrófono antes de enviarlo al codificador de audio sin introducir retardo perceptible en reproducción.
-- Grabación de podcasts y locuciones: para grabaciones con ruido de fondo constante, el checkpoint de streaming permite limpiar la señal mientras se graba, evitando un paso posterior de postproducción.
-- Pipelines de transcripción automática (ASR): colocar el aislador antes de un motor de reconocimiento de voz reduce el ruido de entrada y mejora la inteligibilidad objetiva (STOI de 0,961 frente a 0,949 del audio ruidoso).
-- Integración en aplicaciones de escritorio en Apple Silicon: el binario audio.cpp con backend Metal y el GGUF F16 de 117 MB permiten distribuir una solución de limpieza de voz local sin depender de la nube.
-- Procesamiento de audio en directo desde tuberías: la entrada por stdin en PCM s16le a 48 kHz facilita encadenar el modelo con otras herramientas de audio en scripts de shell o servicios.
-- Sistemas de comunicación en entornos ruidosos: para aplicaciones de voz sobre IP o radios digitales donde el ruido ambiental degrada la señal, el modelo actúa como etapa de preprocesado.
-- Evaluación comparativa de modelos de denoising: el checkpoint sirve como referencia reproducible sobre VoiceBank-DEMAND para comparar F16, F32 y alternativas como DPDFNet2.
+- Limpieza de grabaciones de voz en entornos ruidosos: el modelo procesa un fichero WAV grabado con ruido de fondo y devuelve un WAV con la voz aislada; en la prueba con 48 clip de VoiceBank-DEMAND se obtiene un SI-SDR mediano de 17,64 dB frente a los 8,47 dB de la entrada ruidosa.
+- Aplicaciones de toma de notas y transcripcion en tiempo real: al ejecutarse en streaming con bloques de 100 ms y RTF por debajo de 1 en Metal (0,439 en F16), puede colocarse delante de un sistema ASR para mejorar la inteligibilidad del habla antes de transcribir.
+- Llamadas y videoconferencias: el modelo puede integrarse en un pipeline de audio de cliente que denoisa el microfono antes de enviar la señal, reduciendo ruido de fondo ambiental para los interlocutores.
+- Grabacion de podcast o locucion desde ubicaciones no aisladas: el modo streaming permite limpiar la voz mientras se graba, evitando post-procesado posterior.
+- Sistemas de atencion al cliente con audio entrante ruidoso: al procesar streams PCM s16le por standard input, puede insertarse en pipelines de telefonia o VoIP para mejorar la calidad de la señal antes del reconocimiento de voz.
+- Prototipado y despliegue en dispositivos Apple Silicon: el paquete F16 se ejecuta en Metal con el CLI de audio.cpp, lo que permite integrar denoising de voz en aplicaciones de escritorio macOS ARM64 sin GPU dedicada ni servidor.
+- Comparacion/evaluacion de modelos de aislamiento de voz: el paquete incluye resultados reproducibles sobre VoiceBank-DEMAND, util como referencia para comparar con alternativas como DPDFNet2.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor sobre 48 mezclas de VoiceBank-DEMAND (dos streams continuos, 119,73 s totales, remuestreados a 48 kHz; audio.cpp en Metal sobre Apple M4, DPDFNet2 en CPU):
+Resultados declarados por el autor del modelo (no verificados) sobre el split de test de VoiceBank-DEMAND (48 mezclas, dos streams continuos de 119,73 s, remuestreados a 48 kHz; audio.cpp sobre Metal en Apple M4; DPDFNet2 en CPU):
+
+| Modelo | Descarga | SI-SDR mediano (dB) | STOI mediano | Tiempo / duracion de audio (RTF) |
+|---|---:|---:|---:|---:|
+| Entrada ruidosa | — | 8,466105 | 0,948706 | — |
+| audio.cpp F32 (stock) en Metal | 232.808.896 B | 17,642228 | 0,961415 | 0,45627 |
+| audio.cpp F16 en Metal | 117.135.584 B | 17,642069 | 0,961415 | 0,43889 |
+| DPDFNet2 en CPU | 10,49 MB | 19,027261 | 0,938355 | 0,124 |
+
+Otras metricas declaradas:
 
 | Metrica | Valor |
 |---|---|
-| Tamano GGUF F16 (bytes) | 117.135.584 |
-| Tamano GGUF F32 stock (bytes) | 232.808.896 |
-| Reduccion de descarga (%) | 49,686 |
-| Mezclas de test VoiceBank-DEMAND | 48 |
-| SI-SDR mediana entrada ruidosa (dB) | 8,466 |
-| STOI mediana entrada ruidosa | 0,9487 |
-| SI-SDR mediana audio.cpp F32 (dB) | 17,642 |
-| STOI mediana audio.cpp F32 | 0,9614 |
-| SI-SDR mediana audio.cpp F16 (dB) | 17,642 |
-| STOI mediana audio.cpp F16 | 0,9614 |
-| SI-SDR mediana DPDFNet2 CPU (dB) | 19,027 |
-| STOI mediana DPDFNet2 CPU | 0,9384 |
-| Acuerdo F16 vs F32, SI-SDR mediana (dB) | 77,082 |
-| Duracion total de los dos streams (s) | 119,731 |
-| RTF F32 Metal | 0,456 |
-| RTF F16 Metal | 0,439 |
-| Bloques F16 >20 dB por debajo de F32 activo | 0 |
+| Reduccion de descarga F16 frente a F32 | 49,686 % |
+| Acuerdo F16 frente a F32 (SI-SDR mediano de salida) | 77,08183 dB |
+| Duracion total de los dos streams grabados | 119,73137 s |
+| Bloques F16 con mas de 20 dB de diferencia frente a F32 activo | 0 |
+| Pares de test VoiceBank-DEMAND | 48 |
+
+No hay datos de MMLU, HumanEval, GSM8K ni benchmarks de texto, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint F16 ocupa 117,14 MB en disco; el F32 original 232,81 MB. No se especifica VRAM adicional para buffers de inferencia.
-- GPU recomendadas: Apple Silicon con Metal (probado en Apple M4). No se han publicado pruebas en GPUs NVIDIA o AMD.
-- Cabe en cualquier GPU consumer y en CPU, aunque el autor advierte que en CPU de cuatro hilos el modelo no alcanza el tiempo real en el ejemplo de 14 segundos.
-- Opciones de despliegue: audio.cpp (CLI `audiocpp_cli` con `--task s2s --family voice_isolator --mode streaming`), backend Metal o CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,439 (F16) y 0,456 (F32) en Metal con bloques de 100 ms, es decir, más rápido que el tiempo real. Un flujo de 60,17 s procesado en incrementos de 100 ms tardó 60,55 s. La latencia con auriculares y la calidad con micrófono en directo no se han probado.
+- VRAM/almacenamiento: el checkpoint F16 ocupa unos 112 MiB en disco; el F32 stock ocupa unos 222 MiB. Son tamanos muy pequenos para memoria de GPU (inferiores a 1 GB).
+- GPU probada: Apple M4 con backend Metal, sin GPU dedicada, con throughput faster-than-realtime (RTF 0,439 en F16 con bloques de 100 ms).
+- CPU: el autor indica que la prueba en CPU con cuatro hilos se quedo por detras del tiempo real en el ejemplo de 14 segundos; la model card sugiere DPDFNet2 si el despliegue es en CPU.
+- Consumer GPU: no se dan datos de NVIDIA/AMD en la informacion disponible, pero el tamano del modelo sugiere que cabe en cualquier GPU de consumo; no hay resultados confirmados.
+- Despliegue: CLI de audio.cpp (version release v0.9.8-mr3-acemusic, binario macOS ARM64 con Metal). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a audio.cpp.
+- Latencia: headphone latency y calidad con microfono en vivo no probadas segun el autor. Se probo un envio de grabacion de 60,17 s en incrementos de 100 ms que termino en 60,55 s y reproduje la salida byte a byte (ello mide throughput, no latencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Descarga | SI-SDR mediana (dB) | STOI mediana | RTF | Backend |
-|---|---:|---:|---:|---:|---|
-| Entrada ruidosa | — | 8,47 | 0,949 | — | — |
-| audio.cpp F32 (este modelo, sin cuantizar) | 232,81 MB | 17,64 | 0,961 | 0,456 | Metal |
-| audio.cpp F16 (este checkpoint) | 117,14 MB | 17,64 | 0,961 | 0,439 | Metal |
-| DPDFNet2 | 10,49 MB | 19,03 | 0,938 | 0,124 | CPU |
+| Modelo | Parametros | Contexto | Rendimiento (VoiceBank-DEMAND) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Voice-Isolator-Realtime F16 (este modelo) | 58,18 M | Streaming, bloques de 100 ms | SI-SDR 17,64 dB / STOI 0,961 / RTF 0,439 (Metal) | Apache-2.0 | GGUF audio.cpp, Hugging Face |
+| Voice-Isolator (stock F32) | 58,18 M | Streaming, bloques de 100 ms | SI-SDR 17,64 dB / STOI 0,961 / RTF 0,456 (Metal) | Apache-2.0 (según base) | GGUF audio.cpp, 232,81 MB |
+| DPDFNet2 | No disponible | Streaming (API separada) | SI-SDR 19,03 dB / STOI 0,938 / RTF 0,124 (CPU) | No disponible | 10,49 MB, repo `Ceva-IP/DPDFNet` |
+| Voice-Isolator offline (`strangelab/Voice-Isolator-audio.cpp-GGUF-F16`) | No disponible | Archivo completo con contexto futuro | No disponible | Apache-2.0 | GGUF audio.cpp |
 
-DPDFNet2 es más pequeño (10,49 MB), más rápido en CPU (RTF 0,124) y obtiene mejor SI-SDR (19,03 dB frente a 17,64 dB), pero peor STOI (0,938 frente a 0,961). El autor indica que DPDFNet2 usa una API de streaming distinta. No se han publicado comparativas con otros modelos de denoising en la información disponible.
+Nota: la comparativa se limita a los modelos citados en la model card; no se dispone de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la documentación proporcionada.
-- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero el modelo puede introducir artefactos o distorsión en la señal de voz; el autor no documenta métricas subjetivas de calidad.
-- Limitaciones de contexto o idioma: el modelo no está condicionado por idioma; se desconoce su comportamiento en lenguas distintas de las del dataset de entrenamiento (VCTK es principalmente inglés).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios.
-- Caveats para producción: la latencia con auriculares y la calidad con micrófono en directo no se han probado; el rendimiento en CPU de cuatro hilos no alcanza el tiempo real en el ejemplo de 14 s; el modelo está orientado a streaming y para ficheros completos con contexto futuro el autor recomienda el checkpoint offline; el backend probado es exclusivamente Metal en Apple Silicon.
-- El checkpoint es una cuantización de `inworld/voice-isolator`; la licencia del modelo base debe verificarse por separado si se redistribuye.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/strangelab/Voice-Isolator-Realtime-audio.cpp-GGUF-F16
-- Checkpoint offline: https://huggingface.co/strangelab/Voice-Isolator-audio.cpp-GGUF-F16
-- Modelo base: https://huggingface.co/inworld/voice-isolator
-- Repositorio audio.cpp: https://github.com/0xShug0/audio.cpp
-- Release de audio.cpp v0.9.8-mr3-acemusic: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
-- Dataset VoiceBank-DEMAND-16k: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k
-- DPDFNet2: https://huggingface.co/Ceva-IP/DPDFNet
-- Repositorio inworld-ai/voice-isolator: https://github.com/inworld-ai/voice-isolator
-- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Modelo de audio-a-audio: no soporta texto, codigo, razonamiento ni tool calling; su unico proposito es el aislamiento de voz.
+- Calidad en CPU: la prueba con cuatro hilos en CPU fue mas lenta que el tiempo real en el ejemplo de 14 s; no es adecuado para despliegue en CPU con esos parametros frente al streaming.
+- Latencia en vivo no verificada: headphone latency y calidad con microfono en vivo quedan sin probar segun el autor.
+- Escala de evaluacion limitada: los resultados se basan en 48 mezclas de VoiceBank-DEMAND y no estan verificados (`verified: false`); no hay evaluacion perceptual ni en dominios fuera de VoiceBank-DEMAND.
+- Fuente de audio: el test usa remuestreo de 16 kHz a 48 kHz, por lo que el comportamiento real con microfonos a 48 kHz no se ha validado de forma directa fuera del ejemplo de 14,04 s.
+- Sesgos: no se dispone de analisis de sesgos por genero, acento o idioma; el aviso de entrenamiento upstream cita VCTK, un corpus predominantemente de habla en ingles.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base inworld/voice-isolator de forma independiente.
+- El paquete F16 es una conversion de terceros (strangelab), no oficial del autor original del modelo.

@@ -2,75 +2,96 @@
 
 ## Resumen
 
-`FFFLAX/real-estate-catboost-regressor` es un modelo de regresión especializado en datos inmobiliarios publicado en Hugging Face por el usuario FFFLAX. A diferencia de los modelos generativos basados en transformers, se distribuye como artefacto `joblib` (serialización de Python), lo que indica un modelo de machine learning tabular —presumiblemente un regresor entrenado con la librería CatBoost— orientado a predecir una variable continua relacionada con inmuebles (por ejemplo, precio o valoración).
+`real-estate-catboost-regressor` es un modelo de regresion tabular basado en CatBoost, publicado por el usuario FFFLAX en Hugging Face. Su proposito es predecir el precio de inmuebles (en rublos, RUB) en la region de Volgogrado (Rusia), a partir de variables tabulares como tipo de vivienda, superficie, planta, año de construccion y coordenadas geograficas. No es un modelo de lenguaje ni tiene arquitectura de red neuronal: se trata de un ensamblado de arboles de decision con gradient boosting, serializado con joblib y de tamano inferior a 2 MB.
 
-La ficha del repositorio es mínima: la model card apenas contiene la declaración de licencia MIT, sin documentación sobre el dataset de entrenamiento, las variables de entrada, la métrica objetivo ni el rendimiento. El repositorio ocupa 0.0 GB, cuenta con 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 25 de diciembre de 2026, lo que sugiere una publicación reciente y sin validación comunitaria.
+El interes practico del modelo reside en su reducido consumo de recursos y su baja latencia (~32,41 ms por inferencia), que lo hacen util para escenarios de tasacion inmobiliaria automatizada en entornos con recursos limitados. El autor reporta un R² en torno a 0,86-0,88 y un error porcentual medio ponderado (WMAPE) del 12,87 % sobre el conjunto de entrenamiento.
 
-Su relevancia es limitada dentro del ecosistema de IA open source: no es un modelo de lenguaje ni un modelo fundacional, sino un artefacto predictivo de nicho. Resulta útil únicamente para quien necesite un ejemplo de pipeline de regresión tabular aplicado a inmobiliaria y acepte la ausencia total de documentación sobre su entrenamiento.
+Se distribuye bajo licencia MIT, con el modelo entrenado sobre 2.729 muestras del dataset `FFFLAX/real-estate-price-dataset`. No dispone de informacion sobre soporte multilingue, ya que se trata de un modelo tabular.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto es un archivo `joblib`; los tags sugieren CatBoost, no confirmado en la model card) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantización | no disponible (los modelos tabulares no se cuantizan como los LLM) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Gradient boosting de arboles de decision (CatBoost) |
+| Parametros totales | No aplica (modelo tabular basado en arboles); tamano del repositorio inferior a 2 MB |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de secuencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo tabular) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` |
+| Formato de pesos | `model.joblib` (serializacion de joblib) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna. El tag `joblib` indica que el modelo se serializa con la librería `joblib` de Python, formato habitual para modelos de scikit-learn y compatibles. El nombre del repositorio, `real-estate-catboost-regressor`, apunta a un regresor de CatBoost (implementación de gradient boosting sobre árboles de decisión con soporte para variables categóricas), pero no se confirma en la documentación proporcionada.
+El modelo emplea el algoritmo CatBoost, un metodo de gradient boosting sobre arboles de decision especialmente disenado para datos tabulares con variables categoricas. La configuracion declarada en la model card es: `iterations=5000`, `depth=5`, `learning_rate=0.07`, `subsample=1.0` y `rsm=1.0`. Se trata, por tanto, de un ensamblado de 5.000 arboles de profundidad 5 entrenado sin submuestreo de filas ni de columnas.
 
-Tampoco se detallan el número de iteraciones, profundidad de árboles, función de pérdida, variables de entrada, número de filas del dataset, técnicas de validación ni si hubo ingeniería de características o búsqueda de hiperparámetros. No hay constancia de entrenamiento con refuerzo, ajuste fino supervisado ni de ningún proceso de evaluación publicado.
+El entrenamiento se realizo sobre el dataset `FFFLAX/real-estate-price-dataset`, con 2.729 muestras correspondientes a la region de Volgogrado (Rusia). Las variables de entrada incluyen tanto caracteristicas numericas (`rooms_count`, `total_area`, `kitchen_area`, `floor`, `floors_total`, `build_year`, `lat`, `lng`, `photos_count`, `area_per_room`, `floor_ratio`, `dist_to_center`) como categoricas (`flat_type`, `category`, `material_type`, `sale_type`, `account_type`) y booleanas (`is_complete`, `is_apartments`, `from_developer`, `has_3d_tour`, `is_premium`, `has_garage`, `is_first_floor`, `is_last_floor`). La model card incluye un grafico de valores SHAP con las variables mas influyentes, aunque no se detalla su ranking numerico.
 
 ## Capacidades
 
-- Predicción de una variable objetivo continua sobre datos tabulares de inmuebles (según el nombre del repositorio).
-- Procesamiento potencial de variables categóricas, si efectivamente emplea CatBoost.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling, function calling ni uso como agente.
-- No tiene capacidades multilingües: no procesa lenguaje natural como un LLM.
-- No dispone de modo de razonamiento, audio ni otras capacidades multimodales.
+- Regresion tabular para prediccion de precios de inmuebles en rublos (RUB).
+- Manejo nativo de variables categoricas de alta cardinalidad mediante CatBoost.
+- Inferencia de baja latencia (~32,41 ms).
+- Entrada basada en un DataFrame de pandas con 26 columnas documentadas (tipo de vivienda, superficies, plantas, año, coordenadas, etc.).
+- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision ni audio.
+- No dispone de soporte de tool calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues, al ser un modelo numerico/tabular.
+- No dispone de modo de razonamiento ni funcionalidades especiales adicionales.
 
 ## Casos de uso
 
-- Valoración automática de viviendas (AVM): el modelo podría recibir características de un inmueble (superficie, habitaciones, ubicación, antigüedad) y devolver un precio estimado, siempre que el usuario conozca el esquema de entrada del artefacto.
-- Tasación previa en portales inmobiliarios: integrado en un backend Python, serviría para mostrar una estimación orientativa al usuario antes del contacto con un agente.
-- Filtrado de anuncios anómalos: comparar el precio publicado con la predicción del modelo para detectar sobrevaloraciones o posibles errores de listado.
-- Análisis de cartera para inversores: aplicar el modelo en lote sobre un conjunto de propiedades para estimar rentabilidad potencial a partir del valor predicho.
-- Estudio de mercado por zonas: ejecutar el regresor sobre muestras de distintos barrios para generar curvas comparativas de precios.
-- Prototipado educativo de pipelines tabulares: el repositorio puede servir como ejemplo de referencia de un modelo CatBoost serializado en `joblib` dentro de un flujo de despliegue mínimo en Python.
+- Tasacion automatica de viviendas en Volgogrado: el modelo predice el precio en rublos a partir de las caracteristicas del inmueble, adecuado para portales inmobiliarios que necesitan una estimacion instantanea (latencia de ~32 ms) sin infraestructura GPU.
+- Validacion de anuncios en marketplaces: comparar el precio publicado por el vendedor frente a la prediccion del modelo para detectar anuncios sospechosos o fuera de mercado, gracias a su baja huella de memoria (<2 MB).
+- Integracion en APIs de valoracion: al estar serializado en `model.joblib` y cargarse con joblib, puede desplegarse en un microservicio de Python sin dependencias de CUDA ni de frameworks de inferencia pesados.
+- Analisis de sensibilidad para inversores: usar el esquema de entrada documentado (superficie, planta, distancia al centro, tipo de material) para evaluar como cambia el precio estimado al modificar variables clave.
+- Modelo base para comparativas en proyectos de AutoML: por su licencia MIT y su simplicidad, sirve como referencia de partida frente a modelos mas complejos en tareas de regresion inmobiliaria.
+- Prototipado y docencia: el ejemplo de uso de la model card permite reproducir un flujo completo de descarga, carga y prediccion con `pip install huggingface_hub joblib sklearn catboost pandas`, util para ensenar pipelines de ML tabular.
+- Filtrado previo en pipelines de datos: eliminar o priorizar registros atipicos antes de procesos costosos (por ejemplo, entrenamiento de modelos mayores) usando la prediccion como señal de plausibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos reportados por el autor en la model card:
+
+| Metrica | Valor |
+|---|---|
+| R² | ~0,86 - 0,88 |
+| WMAPE | ~12,87 % |
+| MAE | 914.024 RUB |
+| RMSE | 1.535.932 RUB |
+| Latencia de inferencia | ~32,41 ms |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los modelos tabulares de gradient boosting suelen ejecutarse en CPU sin GPU.
-- GPU recomendadas: no disponibles; no se requiere GPU en principio.
-- Compatibilidad con GPU de consumo: no aplicable, ya que el artefacto se ejecuta sobre CPU según el formato `joblib`.
-- Opciones de despliegue: carga directa con `joblib.load` en Python; también sería posible servirlo mediante FastAPI, MLflow, BentoML o cualquier framework que serialice objetos de scikit-learn/CatBoost, siempre que se instale la librería correspondiente.
-- Latencia y throughput estimados: no disponibles; sin datos del tamaño del modelo ni del número de árboles no es posible estimarlos.
+- VRAM estimada: 0 GB; el modelo es CPU-only y su tamano es inferior a 2 MB.
+- GPU recomendadas: no se requiere GPU; funciona en cualquier CPU.
+- Cabe en cualquier equipo, incluidos portatiles y entornos contenedorizados sin acelerador.
+- Opciones de despliegue: carga directa con `joblib.load` desde `huggingface_hub.hf_hub_download`; tambien puede servirse mediante un microservicio de Python (FastAPI, Flask) o integrarse en pipelines de scikit-learn. No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia: ~32,41 ms por inferencia segun el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos de referencia, y el repositorio carece de métricas para establecer una comparación rigurosa con otros regresores inmobiliarios.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FFFLAX/real-estate-catboost-regressor | CatBoost (arboles, boosting) | No aplica (<2 MB) | No aplica | R² ~0,86-0,88 | MIT | Hugging Face |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre modelos alternativos de regresion inmobiliaria comparables en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no se especifican las variables de entrada, el esquema esperado del dataframe, la unidad de la predicción ni el rango de valores válidos, lo que dificulta reutilizar el modelo sin ingeniería inversa.
-- Riesgo de sesgos geográficos y temporales: un regresor inmobiliario entrenado con datos de una región o periodo concretos puede generalizar mal fuera de ese contexto.
-- Riesgo de alucinación: no aplica como tal, pero sí existe riesgo de predicciones poco fiables en entradas fuera de la distribución de entrenamiento, especialmente sin métricas de validación publicadas.
-- Sin métricas de calidad: no hay MAE, RMSE, R² u otras métricas que permitan evaluar si el modelo es útil en producción.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero al no existir documentación del dataset de entrenamiento no se puede verificar la procedencia de los datos ni posibles derechos de terceros.
-- Cero tracción comunitaria (0 descargas, 0 likes): no hay evidencia de uso previo ni de validación por terceros.
-- Repositorio de 0.0 GB: el artefacto puede ser muy pequeño o haberse publicado sin pesos; conviene verificar el contenido real de los archivos antes de integrarlo.
+- Entrenado con solo 2.729 muestras y circunscrito a la region de Volgogrado (Rusia); la generalizacion a otras ciudades o paises no esta garantizada.
+- Predicciones en rublos (RUB): el modelo no incorpora informacion macroeconomica ni inflacion, por lo que su validez temporal puede degradarse.
+- Riesgo de sobreajuste con las 5.000 iteraciones y 2.729 muestras; las metricas reportadas corresponden segun la model card al conjunto de entrenamiento, sin validacion externa documentada.
+- Sensibilidad a valores atipicos o categorias no vistas durante el entrenamiento en las variables categoricas.
+- No es un modelo linguistico: no soporta prompts, texto libre, tool calling ni agentes.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero no incluye garantias ni soporte del autor.
+- El autor no documenta sesgos ni analisis de equidad; la model card solo menciona SHAP como apoyo interpretativo.
+- Sin informacion sobre el esquema de nulables o codificacion exacta de categorias mas alla del ejemplo publicado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FFFLAX/real-estate-catboost-regressor
+- Hugging Face: https://huggingface.co/FFFLAX/real-estate-catboost-regressor
+- Dataset referenciado: `FFFLAX/real-estate-price-dataset` (referencia mencionada en la model card; no se proporciona URL directa)
+- No se encontraron otros enlaces (papers, blogs, repositorios ni demos) en la informacion disponible.

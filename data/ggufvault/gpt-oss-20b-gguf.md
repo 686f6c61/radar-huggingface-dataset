@@ -2,99 +2,102 @@
 
 ## Resumen
 
-`ggufvault/gpt-oss-20b-GGUF` es una conversion a formato GGUF del modelo `openai/gpt-oss-20b`, realizada por el usuario ggufvault mediante `llama.cpp`. El repositorio ofrece pesos cuantizados estaticos en K-Quants (`Q8_0`, `Q6_K`, `Q5_K_M` y `Q4_K_M`) pensados para ejecutar el modelo en local con Ollama, llama.cpp, LM Studio, Jan y Open WebUI, sin necesidad de GPU de datacenter.
+`ggufvault/gpt-oss-20b-GGUF` es una coleccion de pesos en formato GGUF cuantizados a partir del modelo `openai/gpt-oss-20b`, publicado por el usuario ggufvault. El modelo original es un modelo de lenguaje de 20.914.757.184 parametros (~20,91 B) con arquitectura `GptOssForCausalLM` y uma ventana de contexto maxima de 131.072 tokens, distribuido bajo licencia Apache 2.0.
 
-El modelo base es un transformer causal de 20,91 mil millones de parametros (`GptOssForCausalLM`, arquitectura `gpt_oss`) con una ventana de contexto maxima de 131.072 tokens y plantilla de chat Harmony de OpenAI. La licencia Apache 2.0 del modelo base se mantiene en esta redistribucion, lo que permite uso comercial sin restricciones adicionales conocidas.
+El repositorio resuelve un problema de despliegue practico: ofrecer conversiones estaticas K-Quant (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) generadas con llama.cpp para ejecutar el modelo en entornos locales mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI, sin necesidad de cargar los pesos originales en precisión completa. El repo incluye la plantilla de chat Harmony de OpenAI/GPT-OSS embebida en la metadata del GGUF, lista para usar con `--jinja`.
 
-Su relevancia practica radica en que un modelo de ~21B con contexto de 128K cabe en GPU de consumo cuando se cuantiza a 4-5 bits, lo que lo convierte en una opcion viable para despliegues on-premise, agentes locales y pipelines con llamadas a herramientas. La cuantizacion se calibro con un corpus mixto orientado a chat multi-turno, tool calling, razonamiento matematico y codigo.
+Su relevancia actual radica en que permite ejecutar un modelo de aproximadamente 21 B de parametros con 128K de contexto en hardware de consumo, empleando cuantizacion de 8 a 4 bits, y con una calibracion orientada a chat multi-turno, llamadas a herramientas, razonamiento matematico y generacion de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GptOssForCausalLM (`gpt_oss`), transformer causal |
-| Parametros totales | 20.914.757.184 (20,91B) |
+| Arquitectura | GptOssForCausalLM (`gpt_oss`), transformer causal de decodificacion |
+| Parametros totales | 20.914.757.184 (~20,91 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iMatrix IQ en repositorio separado |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant via llama.cpp); la model card menciona tambien IQ4_NL, IQ4_XS, IQ3_M en el repo hermano `ggufvault/gpt-oss-20b-i1-GGUF` |
+| Idiomas soportados | no disponible (la metadata del Hub no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (calibracion `bartowski_v6`); metadatos de libreria `transformers` |
-
-Datos adicionales de publicacion: etiquetas del Hub que indican `mxfp4` y `8-bit` como referencia al formato original del modelo base; plantilla de chat Harmony embebida en `tokenizer.chat_template` (16.714 caracteres, compatible con `--jinja`); tamano del repositorio 67,4 GB; 885 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | GGUF (tambien compatible con `transformers` segun la libreria declarada) |
+| Tamano del repo | 67,4 GB |
+| Plantilla de chat | Harmony (OpenAI / GPT-OSS), 16.714 caracteres, compatible con `--jinja` |
+| Tokens de parada / EOS | `<|return|>`, `<|end|>` |
+| Calibracion | `bartowski_v6` — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal denso identificado en los metadatos como `GptOssForCausalLM` (familia `gpt_oss`) con 20,91B parametros totales y soporte de hasta 131.072 tokens de contexto. No se publica en este repositorio el numero de capas, dimensiones de atencion, ni si existen componentes MoE; la model card no aporta detalle de la arquitectura interna ni del proceso de entrenamiento del modelo base.
+La arquitectura del modelo base es `GptOssForCausalLM`, identificada en metadata como `gpt_oss`: un transformer causal de decodificacion con 20,91 B de parametros y una ventana de 131.072 tokens. La model card del repositorio cuantizado no detalla el numero de capas, dimensiones de atencion, tipo de normalizacion ni si el modelo emplea tecnicas hibridas de atencion; esa informacion no esta disponible en los datos proporcionados.
 
-Lo que si documenta la conversion es el proceso de cuantizacion: conversion estatica mediante `llama.cpp` a Q8_0, Q6_K, Q5_K_M y Q4_K_M, calibrada con el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La mezcla busca una distribucion estratificada entre chat multi-turno, function calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. Las variantes con cuantizacion ponderada mediante iMatrix (IQ4_NL, IQ4_XS, IQ3_M, entre otras) se publican en `ggufvault/gpt-oss-20b-i1-GGUF`.
+Sobre el entrenamiento del modelo base no se aporta informacion en este repositorio (numero de tokens, composicion del corpus, uso de RLHF, DPO o datos de instrucciones). Lo que si se documenta es el proceso de cuantizacion: conversion a GGUF con llama.cpp mediante K-Quant estaticos, calibrada con el corpus `bartowski_v6` (GGUFVault v6 Hybrid). Esta calibracion combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, una mezcla estratificada de chat multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo Python.
 
-La plantilla Harmony estructura los mensajes con bloques `<|start|>`, `<|message|>` y `<|end|>`, canales `final` y tokens de parada `<|return|>` y `<|end|>`. Acepta argumentos adicionales como `reasoning_effort`, `builtin_tools` (browser y python) y `model_identity`, lo que sugiere soporte nativo de razonamiento configurable y herramientas integradas.
+La plantilla de chat Harmony gestiona de forma explicita los canales de salida del modelo (por ejemplo, el canal `final` para la respuesta visible), define la renderizacion de esquemas de herramientas en formato tipo TypeScript y admite parametros adicionales como `builtin_tools` (browser, python), `model_identity` y `reasoning_effort`, lo que indica soporte para un modo de razonamiento configurable con etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla Harmony y canales de salida.
-- Razonamiento configurable mediante el parametro `reasoning_effort` (por defecto `medium`), con soporte de cadenas de pensamiento.
-- Soporte de tool calling y function calling, con renderizado de esquemas JSON a tipos TypeScript en la plantilla.
-- Uso de herramientas integradas declaradas en la plantilla: navegador y ejecucion de Python.
-- Generacion y asistencia de codigo, reforzada en la calibracion con instrucciones de Python.
-- Razonamiento matematico, con datos de GSM8K presentes en el corpus de calibracion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
-- Compatibilidad de despliegue con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, y etiqueta `vllm` y `endpoints_compatible` en el Hub.
+- Generacion de texto conversacional en formato multi-turno mediante la plantilla Harmony.
+- Soporte de function calling y tool calling con renderizacion de esquemas de parametros en la plantilla.
+- Ejecucion de agentes y razonamiento multi-paso, con canal de respuesta final diferenciado del razonamiento.
+- Modo de razonamiento configurable mediante el parametro `reasoning_effort` (valor por defecto `medium`).
+- Soporte declarado de herramientas integradas `browser` y `python` en la plantilla de chat.
+- Capacidades de razonamiento matematico y generacion de codigo, evidenciadas por la composicion del corpus de calibracion (gsm8k y Python code instructions).
+- Capacidades multilingues: no disponible (no se declaran idiomas en la metadata).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Agentes locales con herramientas: el modelo puede orquestar llamadas a funciones definidas por el desarrollador y encadenar varios pasos, aprovechando el soporte de `builtin_tools` (navegador, Python) y el canal de razonamiento configurable.
-- Asistente de atencion al cliente en on-premise: permite conversaciones multi-turno de gran longitud gracias a los 131.072 tokens de contexto, sin enviar datos a APIs externas, lo que es relevante para entornos con requisitos de privacidad.
-- Generacion asistida de codigo en entornos sin nube: con cuantizacion Q4_K_M o Q5_K_M se pueden ejecutar tareas de autocompletado, explicacion y refactorizacion de codigo en estaciones de trabajo con GPU de consumo.
-- Analisis de documentos largos: contratos, informes tecnicos o libros tecnicos completos pueden cargarse en la ventana de 128K para extraccion de informacion, resumen y preguntas y respuestas sobre el texto.
-- Automatizacion de pipelines internos con salida estructurada: el soporte de function calling y un esquema JSON definido permiten integrar el modelo en herramientas de automatizacion de flujos internos sin necesidad de adaptadores adicionales.
-- Investigacion academica y experimentacion: al estar en GGUF y bajo licencia Apache 2.0, permite reproducir experimentos de cuantizacion (comparar Q8_0 frente a Q4_K_M) y medir el impacto de la precision en tareas concretas.
-- Tutoria y resolucion de problemas matematicos: el modelo fue calibrado incluyendo GSM8K y admite razonamiento de esfuerzo variable, lo que facilita ajustar el compromiso entre latencia y calidad en tareas de razonamiento.
-- Desarrollo de prototipos con LM Studio u Open WebUI: la plantilla Harmony ya esta embebida y las instrucciones de uso con `--jinja` reducen la friccion para pruebas con interfaz grafica.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno de larga duracion gracias a una ventana de 131.072 tokens, lo que permite incluir historiales extensos y politicas de empresa sin truncar el contexto.
+- Asistentes de codigo en local: la calibracion incluye instrucciones de codigo Python y el modelo soporta tool calling, por lo que se puede integrar en editores con LM Studio u Open WebUI para generacion y explicacion de codigo sin salir de la maquina.
+- Agentes con acceso a herramientas: la plantilla Harmony renderiza planes JSON de funciones y declara herramientas integradas `browser` y `python`, lo que facilita construir agentes que consulten la web o ejecuten calculos.
+- Despliegue en estaciones de trabajo sin GPU de centro de datos: las variantes Q4_K_M y Q5_K_M reducen el peso a un rango que cabe en GPU de consumo y en memoria unificada de portatiles, lo que permite prototipar agentes en local.
+- Procesamiento de documentos largos en lotes: con 128K de contexto el modelo puede resumir, extraer entidades o responder preguntas sobre contratos, informes o transcripciones extensas usando llama.cpp en servidor.
+- Razonamiento matematico asistido: la presencia de `openai/gsm8k` en el corpus de calibracion y el parametro `reasoning_effort` lo hacen adecuado para tutoria o resolucion de problemas paso a paso con etiquetas think visibles o filtradas.
+- Backend compatible con API de OpenAI: el repo esta marcado como `endpoints_compatible`, por lo que puede servir de sustituto local tras un proxy compatible con la API de OpenAI en entornos de desarrollo y evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion proporcionada.
-
-La unica referencia a evaluacion encontrada es la etiqueta `eval-results` en el Hub y la mencion a GSM8K como parte del corpus de calibracion, pero la model card no incluye puntuaciones de MMLU, HumanEval, GSM8K u otros benchmarks, ni comparaciones cuantitativas entre cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero la model card proporcionada no contiene tablas de MMLU, HumanEval, GSM8K ni otras metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como medicion directa. Como referencia orientativa por tamano de archivo, Q4_K_M de un modelo de ~21B suele ocupar del orden de 11-13 GB, Q5_K_M del orden de 14-16 GB y Q8_0 del orden de 20-22 GB; estos valores no estan confirmados en la model card y deben verificarse descargando los archivos concretos del repositorio (67,4 GB en total).
-- Cabe en GPU de consumo: las cuantizaciones Q4_K_M y Q5_K_M son las candidatas habituales para tarjetas con 12-16 GB de VRAM; Q8_0 requiere tarjetas de mayor capacidad o descarga parcial en CPU.
-- GPUs recomendadas: no indicadas por el autor. El repositorio no aporta recomedaciones de hardware concretas; la compatibilidad declara es con runtimes (llama.cpp, Ollama, LM Studio, Jan, Open WebUI) y la etiqueta `vllm`.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el tag `vllm` sugiere compatibilidad con vLLM, aunque no se detalla configuracion. La plantilla Jinja requiere `--jinja` en llama.cpp.
-- Latencia y throughput: no disponibles.
-- Nota de contexto: con 131.072 tokens de contexto, la memoria KV cache puede dominar el consumo en sesiones muy largas; no se publican cifras especificas para cuantizaciones del cache.
+- VRAM estimada para inferencia a Q8_0: aproximadamente 22-24 GB (20,91 B parametros a ~8,5 bits por peso mas cache KV).
+- VRAM estimada a Q6_K: aproximadamente 17-19 GB.
+- VRAM estimada a Q5_K_M: aproximadamente 15-16 GB.
+- VRAM estimada a Q4_K_M: aproximadamente 12-14 GB.
+- GPU de centro de datos: A100 40 GB o H100 80 GB para Q8_0 con contexto largo; L40S 48 GB como alternativa.
+- GPU de consumo: RTX 4090 (24 GB) puede ejecutar Q8_0 o Q6_K con contexto moderado; RTX 4080/4070 Ti Super (16 GB) son adecuadas para Q4_K_M o Q5_K_M; tarjetas de 12 GB pueden ejecutar Q4_K_M con offload parcial a CPU.
+- Memoria unificada: Mac con 32 GB o mas (M2/M3/M4 Pro y Max) puede ejecutar las variantes Q5_K_M y Q4_K_M completas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (la etiqueta `vllm` aparece en el repo, aunque la compatibilidad de GGUF depende de la version del motor).
+- Latencia y throughput: no disponible; no se aportan mediciones de tokens por segundo ni de tiempo hasta el primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion GGUF | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/gpt-oss-20b-GGUF | 20,91B | 131.072 tokens | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face, 885 descargas |
-| openai/gpt-oss-20b | 20,91B (modelo base) | 131.072 tokens | Apache 2.0 | Pesos originales (mxfp4 / 8-bit segun etiquetas) | Hugging Face |
-| ggufvault/gpt-oss-20b-i1-GGUF | 20,91B | 131.072 tokens | Apache 2.0 | GGUF iMatrix (IQ4_NL, IQ4_XS, IQ3_M, ...) | Hugging Face |
-
-No se dispone en la informacion proporcionada de datos comparativos con otros modelos de la misma categoria (mismo tamano o misma tarea) en parametros, contexto, rendimiento ni licencia. Tampoco hay resultados de benchmarks que permitan comparar rendimiento frente a alternativas. Los unicos comparables documentados son el modelo base del que deriva y la variante iMatrix del mismo autor.
+| ggufvault/gpt-oss-20b-GGUF | 20,91 B | 131.072 | Q8_0, Q6_K, Q5_K_M, Q4_K_M | Apache 2.0 | Hugging Face, repo de 67,4 GB |
+| openai/gpt-oss-20b | 20,91 B | 131.072 | No es GGUF (pesos originales) | Apache 2.0 | Hugging Face, modelo base |
+| ggufvault/gpt-oss-20b-i1-GGUF | 20,91 B | 131.072 | iQuants (IQ4_NL, IQ4_XS, IQ3_M, ...) | Apache 2.0 | Hugging Face, repo hermano |
+| Otras alternativas de ~20 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; es un riesgo general en modelos de lenguaje y debe mitigarse con validacion en produccion.
-- Limitaciones de contexto o idioma: no se especifican los idiomas soportados; no hay datos de calidad multilingue. La ventana de 131.072 tokens es el limite maximo, pero no se documenta el comportamiento en longitudes extremas.
-- Restricciones de licencia: Apache 2.0 permisiva; permite uso comercial y modificaciones. El codigo y la documentacion de la conversacion pertenecen a ggufvault y el modelo base a OpenAI; conviene conservar avisos de licencia y atribucion.
-- Caveat de cuantizacion: los K-Quants estaticos introducen perdida de calidad frente a Q8_0 y frente a los pesos originales; no hay evaluaciones publicadas que cuantifiquen esa perdida en este repositorio.
-- Caveat de calibracion: el corpus es una mezcla de chat, tool calling, GSM8K y codigo; el rendimiento en dominios no representados (por ejemplo, idiomas distintos del ingles) puede degradarse de forma no documentada.
-- Caveat de formato: el repositorio no incluye archivos de cuantizacion con iMatrix; para IQ4_NL, IQ4_XS e IQ3_M hay que acudir a `ggufvault/gpt-oss-20b-i1-GGUF`.
-- Caveat de plantilla: la plantilla Harmony y los tokens de parada `<|return|>` y `<|end|>` deben configurarse correctamente; un cliente que no use `--jinja` o que no aplique la plantilla puede producir salidas mal formateadas.
-- Caveat de despliegue: no hay datos de rendimiento ni benchmarks que permitan estimar latencia o throughput en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo hereda los sesgos del entrenamiento de `openai/gpt-oss-20b`, no documentados en este repo.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo de este tamano; el corpus de calibracion incluye datos de codigo y matematicas, pero no garantiza fidelidad factual.
+- El repositorio no declara idiomas soportados, por lo que el rendimiento multilingue (incluido el castellano) no esta verificado.
+- La cuantizacion introduce perdida de precision frente a los pesos originales; las variantes Q4_K_M y Q5_K_M pueden degradar tareas sensibles a precision como matematicas o codigo.
+- El contexto maximo declarado es de 131.072 tokens, pero no se documenta el rendimiento efectivo en ventanas muy largas ni la memoria KV necesaria.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y conservacion del aviso de licencia; no hay clausulas adicionales en la informacion proporcionada.
+- El tamano del repo (67,4 GB) se debe a la suma de todas las variantes; para un despliegue concreto debe descargarse solo el archivo de la cuantizacion elegida.
+- La plantilla de chat depende de `--jinja` en llama.cpp; versiones antiguas pueden no interpretarla correctamente y romper el formato Harmony.
+- Los parametros `builtin_tools` (`browser`, `python`) son parte de la plantilla de chat; su ejecucion real depende del entorno anfitrion y no esta garantizada por el modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ggufvault/gpt-oss-20b-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/gpt-oss-20b-GGUF
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Variante iMatrix (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/gpt-oss-20b-i1-GGUF
+- Repo de iQuants: https://huggingface.co/ggufvault/gpt-oss-20b-i1-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de calibracion: https://huggingface.co/teknium/OpenHermes-2.5
+- Dataset de calibracion: https://huggingface.co/datasets/openai/gsm8k
+- Dataset de calibracion: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

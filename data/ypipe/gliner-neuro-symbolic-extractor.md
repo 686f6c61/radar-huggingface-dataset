@@ -2,110 +2,116 @@
 
 ## Resumen
 
-`ypipe/gliner-neuro-symbolic-extractor` es un prototipo de investigación publicado por iunera que implementa extracción conjunta de entidades y relaciones (NER + RelEx) en un único paso de codificación, orientado a pipelines neuro-simbólicos. Se construye mediante fine-tuning sobre los checkpoints Apache-2.0 `knowledgator/gliner-relex-base-v1.0` y `knowledgator/gliner-relex-large-v1.0`, que a su vez derivan de la arquitectura GLiNER de Urchade Zaratiana et al. sobre un backbone DeBERTa-v3. El modelo está pensado para ejecutarse en CPU y NPUs de borde con grafos ONNX INT8, sin necesidad de PyTorch en tiempo de inferencia.
+`ypipe/gliner-neuro-symbolic-extractor` es un extractor neuro-simbólico de entidades y relaciones publicado por iunera (bajo el namespace `ypipe`) como prototipo de investigación con pesos abiertos. Se construye como un fine-tuning de los checkpoints Apache-2.0 de GLiNER-RelEx de Knowledgator, que a su vez extienden la arquitectura GLiNER de Urchade Zaratiana et al. basada en DeBERTa-v3. El modelo realiza reconocimiento de entidades nombradas (NER) y extracción de relaciones (RelEx) en una única pasada forward, devolviendo spans tipados con offsets exactos de caracteres, unidades numéricas y relaciones direccionales.
 
-La propuesta diferencial es el rendimiento en extracción estructurada: un solo forward pass del encoder produce spans de entidad tipados, offsets de caracteres exactos, unidades numéricas y relaciones direccionales, incluyendo grafos Schema.org y JSON-LD, así como valores estructurados de fichas clínicas. Frente a LLMs generativos compactos, el autor reporta en sus micro-benchmarks preliminares latencias de decenas de milisegundos por documento frente a varios segundos en `llama.cpp` con modelos de 0,8B y 2B.
+Se distribuye en dos variantes: `base` (~225 M de parámetros, 283 MB en INT8) y `large` (~459 M de parámetros, 655 MB en INT8). Cada carpeta incluye pesos PyTorch, grafos ONNX en FP32 y grafos ONNX cuantizados a INT8 pensados para inferencia en CPU y NPU sin dependencia de PyTorch, ejecutables tanto en Python como en Java 17+ en proceso. Su relevancia actual radica en el enfoque de extracción estructurada de esquemas Schema.org/JSON-LD y valores clínicos con coste computacional O(1) frente a la decodificación autorregresiva de LLM compactos.
 
-El repositorio incluye pesos PyTorch, ONNX FP32 y ONNX INT8 cuantizado, con dos variantes: `base` (~225M parámetros, 283 MB INT8) y `large` (~459M parámetros, 655 MB INT8). El ámbito lingüístico validado es exclusivamente inglés; el comportamiento en otros idiomas es experimental. Se distribuye bajo licencia Apache-2.0 y está etiquetado como prototipo de investigación sin garantías.
+El modelo está orientado a investigación neuro-simbólica, evaluación arquitectónica y prototipado; el autor declara explícitamente que no es un dispositivo médico certificado ni un producto diagnóstico autónomo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3) con cabecera GLiNER-RelEx para NER y extracción de relaciones en un solo paso |
-| Parámetros totales | ~225M (`base`) / ~459M (`large`) |
+| Arquitectura | Transformer encoder DeBERTa-v3 (GLiNER / GLiNER-RelEx), extracción conjunta de spans y relaciones en una pasada |
+| Parámetros totales | ~225 M (`base`) / ~459 M (`large`) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 (ONNX cuantizado), FP32 (ONNX), pesos PyTorch nativos |
-| Idiomas soportados | Inglés (`en`) validado; otros idiomas experimentales y no validados |
+| Tipos de cuantización | FP32 (ONNX) e INT8 (ONNX cuantizado) |
+| Idiomas soportados | Inglés (`en`); comportamiento en alemán u otros idiomas declarado experimental y no validado |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (PyTorch), ONNX FP32, ONNX INT8 |
+| Formato de pesos | PyTorch (safetensors), ONNX FP32, ONNX INT8 |
+| Tarea | Token classification / zero-shot classification, NER + RelEx |
+| Librería | `gliner` |
+| Tamaño del repositorio | 6.5 GB |
+| Modelos base | `knowledgator/gliner-relex-base-v1.0`, `knowledgator/gliner-relex-large-v1.0` |
+| Versión de pesos base cuantizados | También referenciados `base-v1.0` y `large-v1.0` en INT8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GLiNER-RelEx: un encoder DeBERTa-v3 que procesa el texto y, en un único forward pass, alimenta cabeceras de clasificación de spans para entidades y de relaciones direccionales. La extracción es de vocabulario abierto (zero-shot): las clases de entidad y los tipos de relación se especifican en tiempo de inferencia, lo que permite adaptar el esquema sin reentrenar. La salida incluye offsets de caracteres exactos, lo que habilita el slicing directo del texto original en lugar de la síntesis generativa de tokens.
+El modelo sigue la arquitectura GLiNER-RelEx: un encoder DeBERTa-v3 que, en un único forward pass, proyecta representaciones de tokens contra representaciones de etiquetas de entidad y de tipos de relación, permitiendo clasificación zero-shot de tipos definidos en tiempo de inferencia. Esta formulación conjunta evita las dos pasadas separadas típicas de los pipelines NER + RelEx y evita la generación autorregresiva de esquemas estructurados.
 
-Según la model card, el fine-tuning se realizó sobre clases y propiedades de Schema.org, dosificaciones y unidades clínicas, parámetros técnicos y negativos duros interrogativos, con el objetivo de demostrar transferibilidad a esquemas de finanzas, logística, IoT y legal. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es la ejecución sin PyTorch mediante grafos ONNX INT8 estáticos, aptos para NPUs (AMD XDNA, Intel AI Boost, Apple ANE, Qualcomm Hexagon) y para streaming in-process en Java 17+.
+El fine-tuning se realizó sobre checkpoints Apache-2.0 de GLiNER-RelEx e incorpora datos de clases y propiedades de Schema.org, dosis y unidades clínicas, parámetros técnicos y negativos duros interrogativos. El autor indica que el entrenamiento demuestra transferibilidad potencial a dominios como finanzas, logística, IoT y legal, aunque los detalles exactos de composición del dataset, número de tokens y si hubo RLHF o DPO no están especificados en la información disponible. La cuantización INT8 se distribuye como grafos ONNX estáticos, lo que habilita ejecución en NPUs con grafos densos estáticos (AMD XDNA, Intel AI Boost, Apple ANE, Qualcomm Hexagon).
 
 ## Capacidades
 
-- Extracción conjunta de entidades nombradas y relaciones en un solo paso de inferencia, con tipado zero-shot definido en tiempo de ejecución.
-- Extracción de spans con offsets de caracteres exactos y unidades numéricas (dosificaciones, parámetros técnicos).
-- Generación de grafos Schema.org y JSON-LD a partir de texto no estructurado.
-- Extracción de valores estructurados de fichas clínicas (dosificación, unidades, relaciones entre entidades clínicas).
-- Clasificación zero-shot de entidades y relaciones mediante esquemas declarativos.
-- Inferencia en CPU y NPUs de borde con grafos ONNX INT8, sin dependencia de PyTorch.
-- Integración en streaming de big data sobre JVM (Java 17+) mediante ONNX Runtime in-process.
-- Exposición como servidor MCP (Model Context Protocol) para conectar con Claude, ChatGPT, Cursor o VS Code a través de la plataforma YPipe.
-- Capacidades multilingües: no validadas; solo inglés está entrenado y evaluado.
+- Extracción conjunta de entidades nombradas y relaciones direccionales en una única pasada forward.
+- Generación de spans tipados con offsets exactos de caracteres (`text[startChar:endChar]`).
+- Extracción de unidades numéricas y dosis clínicas con fidelidad de subcadena (sin síntesis de tokens).
+- Extracción zero-shot de entidades y relaciones definidas mediante esquemas Schema.org / W3C JSON-LD.
+- Clasificación zero-shot de tipos de entidad y relación sin reentrenamiento.
+- Ejecución sin PyTorch mediante grafos ONNX FP32 o INT8.
+- Inferencia en CPU, NPU y JVM (Java 17+ en proceso) sin IPC.
+- Integración con Model Context Protocol (MCP) a través del servidor neuro-simbólico de YPipe.
+- Soporte para procesamiento de streams en big data Java.
 
 ## Casos de uso
 
-- Extracción de datos estructurados de páginas web y documentos: el modelo puede generar grafos Schema.org/JSON-LD directamente desde texto, con offsets exactos, para alimentar índices de búsqueda o motores de recomendación sin un LLM generativo.
-- Procesamiento de fichas clínicas: extracción de dosificaciones, unidades y relaciones entre fármacos y pacientes en un solo paso, adecuado para pipelines de normalización de datos clínicos siempre que se trate como prototipo y no como dispositivo médico.
-- Enriquecimiento de knowledge graphs en streaming: integración in-process en Java 17+ para procesar flujos de big data con ONNX Runtime, evitando la serialización a Python y reduciendo la latencia por documento.
-- Procesamiento en el borde (edge AI): despliegue en NPUs de portátiles y dispositivos con grafos INT8 de 283 MB (`base`) o 655 MB (`large`), sin GPU dedicada.
-- Extracción de parámetros técnicos en dominios de industria e IoT: definición de esquemas zero-shot para entidades como medidas, componentes y relaciones de dependencia, sin reentrenamiento.
-- Automatización de pipelines de información financiera o legal: extracción de entidades y relaciones tipadas (contrapartes, importes, obligaciones) mediante esquemas declarativos adaptados por el usuario.
-- Servidor de herramientas para agentes: exposición vía MCP para que asistentes como Claude o ChatGPT invoquen la extracción estructurada como herramienta externa en flujos multi-paso.
+- Extracción de grafos de conocimiento desde documentos técnicos: el modelo devuelve entidades y relaciones direccionales con offsets exactos, lo que permite construir grafos con trazabilidad a la fuente sin postprocesado adicional.
+- Generación de JSON-LD Schema.org en pipelines de publicación web: clasificación zero-shot contra clases y propiedades de Schema.org directamente sobre texto de producto o artículo.
+- Procesamiento de expedientes clínicos para valores estructurados: extracción de dosis, unidades y relaciones con fidelidad de subcadena, lo que evita errores introducidos por síntesis de tokens en valores numéricos críticos.
+- Ingesta en streams big data Java: los grafos ONNX INT8 corren en proceso dentro de JVM 17+ vía onnxruntime, con lo que se evita IPC y se alcanza un throughput ×5,8 según el autor.
+- Extracción sobre documentos masivos en CPU: el coste O(1) de una pasada forward (6,1 horas-CPU por 1 M de documentos según el autor) habría que contrastarlo frente a la decodificación serial de un LLM.
+- Prototipado de asistentes con MCP: conectar un servidor MCP a Claude, ChatGPT, Cursor o VS Code para consultar extracción simbólica de entidades y relaciones sobre fuentes documentales.
+- Evaluación arquitectónica de atención neuro-simbólica: el par de variantes base/large permite estudiar el compromiso precisión/coste en distintos entornos (CPU de borde, NPU, servidor).
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son micro-benchmarks preliminares publicados por el autor, no evaluaciones estándar sobre conjuntos como MMLU o HumanEval.
+El autor publica micro-benchmarks preliminares (no son evaluaciones estandarizadas ni comparaciones controladas):
 
-| Estudio | Métrica | Resultado reportado |
+| Estudio | Configuración | Resultado |
 |---|---|---|
-| Estudio 1 (Schema.org JSON-LD, N=8) | Latencia `base` INT8 | 22,0 ms/doc |
-| Estudio 1 (Schema.org JSON-LD, N=8) | Relation F1 `large` INT8 | 82,1 % |
-| Estudio 1 (comparativa) | Latencia `llama.cpp` 0,8B–2B | 3,21–8,75 s/doc |
-| Estudio 2 (dosificación, N=20) | Mutación por substring | 0 % |
-| Estudio 3 | Cómputo por 1M docs (encoder) | 6,1 CPU-horas (1 pass paralelo) |
-| Estudio 3 | Cómputo por 1M docs (decodificación) | ~101,2 CPU-días (~130 passes seriales) |
-| Estudio 4 | Throughput Java in-process | 5,8x frente a sidecar Python |
+| Estudio 1 — Schema.org JSON-LD (N=8 pasajes multi-entidad) | `base` INT8 | 22,0 ms/doc |
+| Estudio 1 — Schema.org JSON-LD (N=8 pasajes) | `large` INT8 | 82,1% Relation F1 |
+| Estudio 1 — referencia `llama.cpp` (0,8B / 2B) | C++ nativo | 3,21–8,75 s/doc (×398 más lento) |
+| Estudio 2 — Dosage & numeric fidelity (N=20 frases) | INT8 | 0% de mutación de subcadena (slicing directo frente a síntesis de tokens) |
+| Estudio 3 — Escalado computacional | 1M docs | 6,1 horas-CPU (1 pasada paralela) frente a 101,2 días-CPU (~130 pasadas seriales) |
+| Estudio 4 — Streaming Java/Big Data | En proceso JVM | ×5,8 throughput, sin IPC |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son micro-benchmarks del autor y deben interpretarse como indicativas, no como evaluación independiente.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 283 MB para `base` INT8 y 655 MB para `large` INT8 en memoria; los grafos FP32 y los pesos PyTorch requieren más espacio (tamaño total del repo: 6,5 GB).
-- GPU: no es necesaria; el diseño está optimizado para CPU y NPU. Puede ejecutarse en cualquier GPU con ONNX Runtime o PyTorch, pero no se publican cifras de rendimiento en GPU.
-- Consumer GPU: cabe holgadamente en cualquier GPU de consumo, aunque el caso de uso previsto es CPU/NPU.
-- NPUs soportadas según la model card: AMD XDNA, Intel AI Boost, Apple ANE, Qualcomm Hexagon.
-- Opciones de despliegue: ONNX Runtime (Python y Java 17+ in-process), pesos PyTorch con la librería `gliner`, plataforma YPipe y servidor MCP.
-- Latencia y throughput: 22,0 ms/doc para `base` INT8 en el micro-benchmark del Estudio 1; 5,8x de throughput en Java in-process frente a sidecar Python (Estudio 4). No se publican cifras absolutas de throughput por hardware.
+- `base` INT8 (283 MB): inferencia viable en CPU doméstica y NPUs de borde.
+- `large` INT8 (655 MB): requiere al menos ~1–2 GB de RAM/VRAM disponibles; viable en CPU moderna y en GPU consumer con holgura.
+- `base` FP32 ONNX (~900 MB) y `large` FP32 ONNX (~1,8 GB, estimado a partir del tamaño de parámetros): caben en cualquier GPU consumer con 8 GB o más.
+- GPU recomendadas: cualquiera con 4–8 GB de VRAM para FP32; A100/H100 no son necesarias para este tamaño de modelo.
+- Despliegue: `gliner` (PyTorch), `onnxruntime` (CPU/NPU), ejecución en proceso en Java 17+; opciones de servidor con Triton/ONNX Runtime si se estandariza el grafo.
+- Latencia y throughput declarados por el autor para INT8: 22,0 ms/doc (`base`) en micro-benchmark N=8; no hay cifras de `large` fuera de relación F1.
+- El modelo no está pensado para servicio con GGUF/llama.cpp ni Ollama, al ser encoder discriminativo y no generativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ypipe/gliner-neuro-symbolic-extractor` | ~225M / ~459M | No disponible | NER + RelEx zero-shot en un paso, ONNX INT8 | Apache-2.0 | Hugging Face, demo en Spaces, plataforma YPipe |
-| `knowledgator/gliner-relex-base-v1.0` | ~225M | No disponible | NER + RelEx zero-shot (modelo base del fine-tuning) | Apache-2.0 | Hugging Face |
-| `knowledgator/gliner-relex-large-v1.0` | ~459M | No disponible | NER + RelEx zero-shot (modelo base del fine-tuning) | Apache-2.0 | Hugging Face |
-| LLMs generativos compactos (p. ej. 0,8B–2B vía `llama.cpp`) | 0,8B–2B | No disponible | Extracción mediante generación de tokens | Variable | Hugging Face, `llama.cpp` |
+| `ypipe/gliner-neuro-symbolic-extractor` (base) | ~225 M | No disponible | NER + RelEx zero-shot, ONNX INT8 | Apache-2.0 | Hugging Face, ONNX, JVM |
+| `ypipe/gliner-neuro-symbolic-extractor` (large) | ~459 M | No disponible | NER + RelEx zero-shot, ONNX INT8 | Apache-2.0 | Hugging Face, ONNX, JVM |
+| `knowledgator/gliner-relex-base-v1.0` | ~225 M | No disponible | NER + RelEx zero-shot (upstream) | Apache-2.0 | Hugging Face, PyTorch |
+| `knowledgator/gliner-relex-large-v1.0` | ~459 M | No disponible | NER + RelEx zero-shot (upstream) | Apache-2.0 | Hugging Face, PyTorch |
+| LLM compactos vía `llama.cpp` (0,8B–2B) | 0,8–2 B | No disponible | Generación estructurada de esquemas | Variable | C++ nativo, GGUF |
 
-La comparativa se limita a los modelos citados en la información disponible; no se dispone de datos de benchmarks comunes que permitan una comparación cuantitativa homogénea más allá de los micro-benchmarks del autor.
+La diferencia clave frente a los checkpoints de GLiNER-RelEx originales es la distribución con grafos ONNX cuantizados a INT8 y la orientación explícita a extracción de esquemas Schema.org y datos clínicos. Frente a LLM compactos, el compromiso es latencia muy baja (según el autor, ×398 en el micro-benchmark) frente a menor recall en casos difíciles, tal como reconoce el autor.
 
 ## Limitaciones y advertencias
 
-- Prototipo de investigación sin garantías: el autor lo declara explícitamente como prueba de concepto, no como producto certificado ni dispositivo médico.
-- Ámbito lingüístico limitado al inglés; el comportamiento en alemán u otros idiomas es experimental y no validado.
-- Riesgo de alucinación estructural: al ser un extractor de spans, puede producir entidades o relaciones espurias si el esquema de entrada es ambiguo o el texto es ruidoso; no se publican tasas de error sistemáticas.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; el entrenamiento sobre esquemas Schema.org y clínicos puede introducir sesgos de dominio.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el estado de prototipo y la ausencia de garantías desaconsejan su uso en producción sin validación propia.
-- Contexto máximo no documentado: se desconoce la longitud máxima de entrada soportada, lo que limita la planificación de pipelines con documentos largos.
-- Dependencia de esquemas: la calidad de extracción depende de la definición de clases y relaciones proporcionada en tiempo de inferencia; esquemas mal diseñados degradan el resultado.
-- Cifras de rendimiento procedentes de micro-benchmarks del autor con muestras pequeñas (N=8, N=20), no de evaluaciones independientes.
+- Prototipo de investigación sin garantías; el autor indica uso bajo responsabilidad del usuario.
+- No es un dispositivo médico certificado ni un producto diagnóstico autónomo; no usarlo como sustituto de validación clínica.
+- Alcance lingüístico: entrenado y evaluado principalmente en inglés; comportamiento en alemán y otros idiomas declarado experimental y no validado.
+- Los benchmarks publicados son micro-benchmarks preliminares con N=8 y N=20; no sustituyen una evaluación estandarizada.
+- El autor reconoce que LLM más grandes (2B–70B+) son claramente superiores en recall bruto, con el coste computacional que ello implica.
+- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo discriminativo, los errores se manifiestan como spans o relaciones espurias más que como texto generado.
+- No se especifican sesgos conocidos, composición del dataset ni distribución de dominios de entrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero el aviso de prototipo de investigación debe considerarse al integrar el modelo en producción.
+- No se especifican longitudes máximas de secuencia; textos largos deberán fragmentarse y reconstruir las relaciones entre chunks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ypipe/gliner-neuro-symbolic-extractor
-- Demo en Spaces: https://huggingface.co/spaces/ypipe/gliner-neuro-symbolic-space
-- Estudio técnico y benchmarks (iunera): https://www.iunera.com/kraken/machine-learning-ai/gliner-neuro-symbolic-extractor-int8-onnx-schema-org-json-ld-java-python/
-- Plataforma YPipe (descarga): https://ypipe.com/download
-- KnowledgeModules y razonamiento: https://ypipe.com/reasoning/
-- Repositorio open-medical-reasoning: https://github.com/neurosymbolic-ai/open-medical-reasoning
-- Servidor MCP de YPipe: https://ypipe.com/mcp/
-- GLiNER (arquitectura original): https://github.com/urchade/GLiNER
-- Schema.org: https://schema.org/
-- W3C JSON-LD 1.1: https://www.w3.org/TR/json-ld11/
-- iunera: https://www.iunera.com
+- Repositorio Hugging Face: https://huggingface.co/ypipe/gliner-neuro-symbolic-extractor
+- Space de demostración en el navegador: https://huggingface.co/spaces/ypipe/gliner-neuro-symbolic-space
+- Estudio de ingeniería y benchmarks (iunera): https://www.iunera.com/kraken/machine-learning-ai/gliner-neuro-symbolic-extractor-int8-onnx-schema-org-json-ld-java-python/
+- Plataforma YPipe: https://ypipe.com
+- Descarga de YPipe: https://ypipe.com/download
+- Servidor MCP neuro-simbólico: https://ypipe.com/mcp/
+- Knowledge modules de razonamiento: https://ypipe.com/reasoning/
+- Repositorio `neurosymbolic-ai/open-medical-reasoning`: https://github.com/neurosymbolic-ai/open-medical-reasoning
+- Repositorio GLiNER (arquitectura base): https://github.com/urchade/GLiNER
+- Referencia arXiv indicada en tags: arxiv:2612.11826

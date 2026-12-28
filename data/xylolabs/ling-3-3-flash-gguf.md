@@ -1,112 +1,126 @@
 # Xylolabs/Ling-3.3-flash-GGUF
 
 ## Resumen
+Ling-3.3-flash-GGUF es la versión cuantizada en formato GGUF para llama.cpp del modelo multimodal inclusionAI/Ling-3.3-flash, publicada por Xylolabs. El modelo base es un mixto de expertos (MoE) multimodal nativo con 560.000 millones de parámetros totales y 25.000 millones activos por token, capaz de procesar texto, imagen y vídeo con una ventana de contexto de hasta 1 millón de tokens.
 
-Ling-3.3-flash-GGUF es la versión cuantizada en formato GGUF de Ling-3.3-flash, un modelo de mezcla de expertos (MoE) multimodal nativo desarrollado por inclusionAI. El modelo original cuenta con 560.000 millones de parámetros totales y 25.000 millones de parámetros activos por token, y está diseñado para procesar texto, imágenes y vídeo dentro de una ventana de contexto de 1 millón de tokens.
+La relevancia de esta publicación está en que permite ejecutar en local un modelo de 560B en un único nodo con GPUs de gran memoria o Mac Studio de 512 GB, usando cuantizaciones que van de 139 GB (IQ1_M) a 406 GB (Q5_K_M), con métricas de divergencia KL frente a los pesos FP8 originales y soporte de decodificación especulativa con un modelo draft de 4,0 GB.
 
-Esta ficha cubre la conversión a GGUF publicada por Xylolabs, pensada para ejecutarse con llama.cpp. La cuantización disponible, Q4_K_M, ocupa 336,9 GB y mantiene una divergencia KL de 0,0575 frente a los pesos FP8 originales en chat, con un 93,1% de coincidencia top-1 en la selección de token.
+La ficha recoge las especificaciones declaradas en la model card de la versión GGUF y en la del modelo base, incluyendo la tabla de precisión por cuantización, los requisitos de memoria recomendados y las limitaciones de compilación (requiere la rama ling-3.3 del fork de llama.cpp de Xylolabs, ya que el llama.cpp oficial rechaza los archivos).
 
-Su relevancia radica en que combina razonamiento, multimodalidad y contexto muy largo en una arquitectura MoE eficiente, con una licencia MIT que permite uso comercial. Eso sí, el tamaño del fichero exige infraestructura de servidor y una bifurcación específica de llama.cpp para funcionar.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal nativa con atención dispersa (sparse attention) |
-| Parámetros totales | 564.013.730.368 (560B en la model card) |
-| Parámetros activos | 25B por token |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantización | Q4_K_M (único publicado; repo de 337,8 GB) |
-| Idiomas soportados | Inglés y chino (en, zh) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado desde pesos FP8 con imatrix) |
+| Arquitectura | Mixto de expertos (MoE) multimodal nativo; procesa texto, imagen y vídeo |
+| Parametros totales | 564.013.730.368 (≈560B), según metadatos del Hub |
+| Parametros activos | 25B por token |
+| Longitud de contexto | Hasta 1M de tokens en el modelo base; las configuraciones GGUF publicadas usan 32K por defecto y hasta 256K en los ajustes de hardware recomendados |
+| Tipos de cuantizacion | GGUF: Q5_K_M, Q4_K_M, Q3_K_M, IQ3_M, IQ2_M, IQ2_S, IQ1_M (todas con imatrix) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | MIT (igual que el modelo original) |
+| Formato de pesos | GGUF (safetensors en el modelo base inclusionAI/Ling-3.3-flash) |
 
 ## Arquitectura y entrenamiento
+Ling-3.3-flash es un transformer multimodal con arquitectura mixta de expertos (MoE) de 560B parámetros totales y 25B activos por token. Acepta entradas de texto, imagen y vídeo y mantiene una ventana de contexto de hasta 1M de tokens, según la model card de inclusionAI. La cuantización GGUF publicada por Xylolabs está generada con imatrix y mantiene la fidelidad frente a los pesos FP8 originales medida con divergencia KL y coincidencia top-1 sobre chat, WikiText-2 y una muestra held-out, con ventanas de 32K tokens.
 
-Ling-3.3-flash es un modelo MoE multimodal nativo que entiende entradas de texto, imagen y vídeo. La model card menciona atención dispersa (sparse attention) como mecanismo clave para soportar el contexto de 1 millón de tokens; la versión oficial de llama.cpp no reconoce todavía esa atención y rechaza los ficheros con un error de "wrong number of tensors" (probado con b13710). Por eso la ejecución requiere compilar la bifurcación `ling-3.3` del repositorio de Xylolabs.
-
-La cuantización a Q4_K_M se realizó desde los pesos FP8 originales usando imatrix. Según la model card del cuantizador, el fichero Q4_K_M presenta una divergencia KL de 0,0575 en chat, 0,0278 en WikiText-2 y 0,0248 en conjunto held-out, con top-1 del 93,1% en chat y KL de 0,0238 a 32.768 tokens de contexto. No se dispone de detalle sobre el número de tokens de entrenamiento, composición del dataset ni si hubo etapas de RLHF o DPO.
-
-Respecto a mejoras frente a Ling-3.2-flash (mismo número de parámetros), la model card destaca incrementos en: Artificial Analysis Intelligence Index v5.1.1 de 30 a 41; Terminal-Bench-Science 0.1 de 19,1% a 39,0%; HLE Diamond de 18,5 a 37,1; AutomationBench-AA de 64,4 a 78,7; GDP.pdf (tareas totalmente resueltas) de 24,8% a 38,0%; y AA-Omniscience con reducción de alucinación del 34,7% al 20,8% y mejora de precisión del 31,8% al 34,0%.
+En la información disponible no se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon fases de RLHF o DPO. Sí se documenta en la model card de Xylolabs el uso opcional de un modelo draft (drafter) para decodificación especulativa mediante `--spec-type draft-dspark --spec-draft-n-max 5`, que eleva el rendimiento de IQ2_S en dos H200 de 63 a 125 tokens/s en matemáticas y 84 tokens/s en chat. También se documenta el interruptor `--chat-template-kwargs '{"enable_thinking": false}'` para desactivar el modo de razonamiento (etiquetas think).
 
 ## Capacidades
-
-- Generación de texto en inglés y chino con razonamiento en modo think (las etiquetas think pueden desactivarse con `--chat-template-kwargs '{"enable_thinking": false}'`).
-- Comprensión de imágenes y vídeo (pipeline image-text-to-text).
-- Contexto de hasta 1 millón de tokens en el modelo original (en la práctica, el despliegue en llama.cpp se limita a lo que quepa en memoria; el ejemplo de la model card usa `-c 32768`).
-- Razonamiento científico y resolución de problemas complejos (referidos en resultados de Terminal-Bench-Science y HLE Diamond).
-- Automatización de flujos multi-paso (AutomationBench-AA).
-- Comprensión de documentos profesionales y fiabilidad factual (GDP.pdf, AA-Omniscience).
-- Evaluaciones de agente y uso de herramientas reportadas en la model card (Toolathlon, SkillsBench, BrowseComp, entre otras), aunque no se detalla en la información disponible el soporte nativo de function calling o tool calling en la sintaxis del modelo.
+- Generación de texto y razonamiento de múltiples pasos, con modo de razonamiento activable o desactivable mediante `enable_thinking`.
+- Comprensión multimodal: entrada de imagen (pipeline image-text-to-text) y de vídeo según la model card del modelo base.
+- Comprensión de documentos profesionales complejos: en GDP.pdf, el modelo satisface todos los requisitos en el 38,0% de las tareas frente al 24,8% de Ling-3.2-flash.
+- Automatización de flujos de trabajo multietapa: puntuación de 78,7 en AutomationBench-AA (frente a 64,4 de Ling-3.2-flash).
+- Razonamiento científico y resolución de problemas complejos: 39,0% en Terminal-Bench-Science 0.1 y 37,1 en HLE Diamond.
+- Reducción de alucinaciones: tasa de alucinación del 20,8% en AA-Omniscience (frente al 34,7% de la versión anterior), con precisión del 34,0%.
+- Integración con llama.cpp mediante `llama-server` y `--jinja` para plantillas de chat y compatibilidad con puntos de conexión.
+- Uso como backend de agentes de programación (la model card propone un prompt de inicio rápido para agentes).
+- Multilingüismo limitado a inglés y chino.
 
 ## Casos de uso
-
-- Análisis de documentos extensos con imágenes integradas: el contexto de 1M tokens y la multimodalidad permiten procesar informes, PDFs y presentaciones completas; el cuantizador reporta mejoras en GDP.pdf, lo que lo hace adecuado para verificación de requisitos documentales.
-- Razonamiento científico y técnico asistido: los resultados en Terminal-Bench-Science y HLE Diamond indican utilidad para pipelines de apoyo a investigación donde el modelo debe operar sobre problemáticas de varios pasos.
-- Automatización de flujos de agente: las puntuaciones en AutomationBench-AA y Toolathlon sugieren uso como planificador en tareas multi-paso con herramientas, siempre que se valide el soporte de tool calling en el stack.
-- Asistentes bilingües inglés-chino: para atención al cliente o documentación interna en contextos donde el chino sea idioma primario o secundario, limitando el uso a esos dos idiomas.
-- Revisión de código y proyectos a gran escala: con la ventana extendida y perfiles de agente reportados (ProgramBench, FrontierCode, SWE-Marathon), puede integrarse en pipelines de CI/CD para tareas de resolución de bugs con contexto de repositorio amplio.
-- Investigación sobre cuantización de MoE grandes: el repositorio sirve como material de estudio de imatrix y de cuantización Q4_K_M sobre un MoE de 560B, con datos de KL reproducibles.
-- Experimentos de refinamiento con etiquetas think: la activación y desactivación del modo razonamiento permite comparar calidad y coste de latencia en tareas concretas.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 256K tokens en los ajustes GGUF recomendados (32K por defecto), útil para historiales largos yadjuntos adjuntos con imágenes; el modo de pensamiento puede desactivarse para reducir latencia.
+- Comprensión de documentos profesionales: análisis de PDF y documentos técnicos con imágenes y tablas, con la puntuación de GDP.pdf como referencia de fiabilidad en tareas de requisitos completos.
+- Automatización de flujos de trabajo multietapa: su puntuación de 78,7 en AutomationBench-AA lo hace candidato para pipelines de agentes con decisiones intermedias y uso de herramientas.
+- Razonamiento científico y depuración de entornos: uso en tareas de Terminal-Bench-Science y de resolución de problemas complejos, integrado en agentes de programación que operan en entornos aislados.
+- Análisis de vídeo e imagen en local: al ser multimodal nativo y publicarse en GGUF, pueden procesarse imágenes y vídeo en infraestructura propia con llama.cpp, sin enviar datos a servicios externos.
+- Despliegue en estación de trabajo con Mac Studio: con Q4_K_M (336,9 GB) y un Mac Studio de 512 GB se mantiene un contexto de 256K, lo que permite trabajo interactivo de un solo usuario con privacidad de datos.
+- Inferencia acelerada con decodificación especulativa: en configuraciones IQ2_S sobre dos H200 se alcanzan 125 tokens/s en matemáticas y 84 tokens/s en chat usando el drafter de 4 GB, adecuado para agentes de código con many tool calls.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base reportados en la model card (ft), sin comparativa numérica directa con modelos competidores en la información disponible:
+Resultados del modelo base incluidos en la model card de inclusionAI (Ling-3.3-flash frente a Ling-3.2-flash):
 
 | Benchmark | Ling-3.2-flash | Ling-3.3-flash |
 |---|---:|---:|
-| Artificial Analysis Intelligence Index v5.1.1 | 30 | 41 |
+| Artificial Analysis Intelligence Index v5.1.1 | 30 | 41 (+11) |
 | Terminal-Bench-Science 0.1 | 19,1% | 39,0% |
 | HLE Diamond | 18,5 | 37,1 |
 | AutomationBench-AA | 64,4 | 78,7 |
-| GDP.pdf (tareas completas) | 24,8% | 38,0% |
+| GDP.pdf (tareas con todos los requisitos cumplidos) | 24,8% | 38,0% |
 | AA-Omniscience (tasa de alucinación) | 34,7% | 20,8% |
 | AA-Omniscience (precisión) | 31,8% | 34,0% |
 
-Métricas de fidelidad de la cuantización publicadas por Xylolabs:
+Precisión de las cuantizaciones GGUF de Xylolabs frente a los pesos FP8 de inclusionAI (divergencia KL, menor es mejor):
 
-| Cuantización | Tamaño | KL chat | KL WikiText-2 | KL held-out | Top-1 | KL a 32K tokens |
+| Cuantización | Tamaño | KL chat | KL WikiText-2 | KL held-out | KL 32K tokens | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Q4_K_M | 336,9 GB | 0,0575 | 0,0278 | 0,0248 | 93,1% | 0,0238 |
+| Q5_K_M | 406,0 GB | 0,0406 | 0,0144 | 0,0156 | 0,0123 | 94,2% |
+| Q4_K_M | 336,9 GB | 0,0564 | 0,0278 | 0,0248 | 0,0238 | 93,1% |
+| Q3_K_M | 277,7 GB | 0,0950 | 0,0670 | 0,0460 | 0,0608 | 90,8% |
+| IQ3_M | 255,2 GB | 0,1247 | 0,0903 | 0,0639 | 0,0991 | 89,5% |
+| IQ2_M | 194,4 GB | 0,2112 | 0,2223 | 0,1361 | 0,1899 | 85,7% |
+| IQ2_S | 171,0 GB | 0,2637 | 0,3267 | 0,1743 | 0,2592 | 84,1% |
+| IQ1_M | 139,1 GB | 0,4246 | 0,6822 | 0,3596 | 0,5224 | 78,8% |
 
-No se han publicado resultados de benchmarks adicionales de MMLU, HumanEval, GSM8K o similares en la información disponible.
+Las cuantizaciones por debajo de 4,5 bpw están marcadas en la model card como destinadas a entornos con memoria limitada. La model card también menciona resultados de FrontierCode-AA 2.0 y ProgramBench v1.2.5 (200 tareas, puntuando solo los casos de prueba superados por el oráculo oficial), pero los valores numéricos no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
-
-- El fichero Q4_K_M ocupa 336,9 GB (repo de 337,8 GB), fuera del alcance de cualquier GPU de consumo individual y de configuraciones de escritorio típicas.
-- La ejecución requiere un conjunto de GPUs de datacenter o de gran VRAM sumada; el ejemplo de la model card pasa `-fitt 4096` para reservar 4 GB libres en cada GPU y desviar a RAM lo que no quepa, así que la capacidad conjunta debe cubrir el fichero y la caché KV.
-- GPU recomendadas: no se ofrecen modelos concretos en la información disponible; resulta necesaria la suma de VRAM de varias GPU profesionales o de datacenter para alojar 337 GB (por ejemplo, configuraciones de varios aceleradores de gama H100/A100).
-- Opciones de despliegue: rama `ling-3.3` de llama.cpp (bifurcación de Xylolabs), compilando `llama-server` con soporte CUDA (`-DGGML_CUDA=ON`). Otros motores (vLLM, TGI, Ollama) no están confirmados como compatibles.
-- Latencia y throughput: no disponible. Los cálculos de activación (25B por token) y el coste de la cuantización Q4_K_M no permiten inferir valores fiables sin datos de ejecución reales.
+- Cuantizaciones y tamaños: IQ1_M 139,1 GB; IQ2_S 171,0 GB; IQ2_M 194,4 GB; IQ3_M 255,2 GB; Q3_K_M 277,7 GB; Q4_K_M 336,9 GB; Q5_K_M 406,0 GB.
+- Configuraciones recomendadas por la model card:
+  - 180 GB (B200) o Mac Studio de 256 GB: `IQ2_S` (171,0 GB), contexto de 256K.
+  - 288 GB (B300): `Q3_K_M` (277,7 GB), contexto de 256K.
+  - 512 GB (Mac Studio): `Q4_K_M` (336,9 GB), contexto de 256K.
+- Cada archivo recomendado es el de menor KL medio que cabe junto con la caché KV, el proyector de imágenes y 1 GB de buffers.
+- Ajuste de memoria: `-fitt 4096` reserva 4 GB libres por GPU y el resto usa RAM del sistema.
+- Modelo draft para decodificación especulativa: 4,0 GB; sobre dos H200, IQ2_S pasa de 63 a 125 tokens/s en matemáticas y alcanza 84 tokens/s en chat.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB): incluso la cuantización más pequeña (139,1 GB) supera ampliamente esa memoria. Solo es viable en GPUs de centro de datos (B200, B300, H200) o en Mac Studio de 256 GB o 512 GB.
+- Despliegue: requiere la rama `ling-3.3` del fork https://github.com/XylolabsInc/llama.cpp (el llama.cpp oficial rechaza estos archivos), compilada con `-DGGML_CUDA=ON`, y `llama-server` con `--jinja`.
+- Existe una variante alternativa para una sola GPU: IQ1_M en formato Strata (https://huggingface.co/Xylolabs/Ling-3.3-flash-Strata), que según la model card es más rápida que en llama.cpp.
+- Latencia y throughput: los únicos datos disponibles son los de decodificación especulativa con IQ2_S en dos H200 (125 tokens/s en matemáticas y 84 tokens/s en chat).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Uso de la licencia | Disponibilidad | Peculiaridad |
-|---|---|---|---|---|---|
-| Ling-3.3-flash (original inclusionAI) | 560B / 25B | 1M | MIT | Hugging Face, ModelScope | Pesos FP8, no GGUF |
-| Ling-3.2-flash | 560B / 25B | no disponible | no disponible | Hugging Face | Puntuaciones inferiores en AA Intelligence Index v5.1.1 (30 frente a 41) |
-| Esta cuantización (Xylolabs) | 564.013.730.368 | 1M (cortado por configuración) | MIT | Hugging Face | Q4_K_M, 336,9 GB, requiere bifurcación de llama.cpp |
+| Modelo | Parámetros | Activos | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ling-3.3-flash-GGUF | ≈560B | 25B | Hasta 1M (base); 256K en GGUF | Texto, imagen, vídeo | MIT | GGUF en Hugging Face (llama.cpp fork) |
+| Ling-3.2-flash | Misma escala | No disponible | No disponible | No disponible | MIT | Modelo base en todo previo; usado como referencia de benchmarks |
+| Ling-3.3-flash (original inclusionAI) | ≈560B | 25B | Hasta 1M | Texto, imagen, vídeo | MIT | Pesos no cuantizados (FP8) en Hugging Face y ModelScope |
+| Ling-3.3-flash-Strata (Xylolabs) | ≈560B | 25B | No disponible | Texto e imagen | MIT | Formato alternativo para una sola GPU (IQ1_M) |
 
-Las alternativas en otros formatos cuantizados y en la misma gama de tamaño no se detallan en la información disponible.
+La comparación de rendimiento frente a Ling-3.2-flash está en la tabla de benchmarks (41 frente a 30 en el Intelligence Index v5.1.1). No se dispone de datos detallados de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El formato GGUF solo está listado como Q4_K_M en el repositorio; no hay cuantizaciones menores que reduzcan su huella de 337 GB.
-- llama.cpp oficial no es compatible: hace falta la bifurcación `ling-3.3` de Xylolabs, lo que implica mantener y actualizar un código no oficial.
-- Solo inglés y chino están declarados; no se garantiza el rendimiento en castellano ni en otros idiomas.
-- El despliegue aconseja `-c 32768`, muy lejos del contexto máximo de 1M tokens del modelo original; en la práctica se reduce la ventana según el hardware.
-- El modo think incrementa latencia y consumo de tokens; debe desactivarse explícitamente en aplicaciones sensibles a tiempos de respuesta.
-- Riesgo de alucinación: incluso con la mejora reportada (20,8% en AA-Omniscience), persiste.
-- Licencia MIT en modelo y cuantización, sin restricciones comerciales conocidas; conviene consultar NOTICE y las condiciones del autor original.
-- Repositorio muy reciente (creado y actualizado el 2026-12-25) y sin descargas ni likes; no hay evidencia de un historial maduro de mantenimiento.
-- La evaluación de agentes (BrowseComp, ProgramBench, SWE-Marathon, entre otros) viene del autor del modelo base y con protocolos propios; los números no son directamente comparables con evaluaciones independientes.
+- Idiomas: solo soporta inglés y chino; el rendimiento en castellano u otros idiomas no está documentado y será probablemente inferior.
+- Riesgo de alucinación: la model card reporta una tasa del 20,8% en AA-Omniscience, cuantificada y considerable, y no hay métricas de alucinación desagregadas por idioma.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia MIT: permite uso comercial y modificación, con la obligación de mantener el aviso de licencia. La licencia del autor original es también MIT según la model card, aunque conviene revisar el archivo NOTICE del repositorio.
+- Compatibilidad: el llama.cpp oficial rechaza estos archivos; es necesario compilar la rama `ling-3.3` del fork de Xylolabs, lo que introduce una dependencia de un fork de mantenimiento externo.
+- Actualizaciones: el modelo draft se reemplazó el 2026-12-27; los usuarios con descargas anteriores deben volver a descargarlo (tokens por ronda: 4,20→4,12 en matemáticas, 4,08→3,99 en código, 3,21→3,27 en chat).
+- Consumo de memoria: el repositorio ocupa 1787,8 GB y las cuantizaciones de alta calidad exigen hardware de centro de datos o Mac Studio de 512 GB; no es desplegable en equipos convencionales.
+- Las cuantizaciones por debajo de 4,5 bpw (IQ1_M, IQ2_S, IQ2_M, IQ3_M) degradan notablemente la fidelidad: IQ1_M llega a 0,6822 de KL en WikiText-2 y 78,8% de top-1, suficiente solo para usos tolerantes a error.
+- El pipeline declarado es image-text-to-text; las capacidades de vídeo del modelo base pueden no estar expuestas o verificadas en la versión GGUF.
+- No se han verificado en la información disponible los datos de entrenamiento (tokens, dataset, RLHF/DPO), lo que impide evaluar riesgos de contaminación de benchmarks.
 
 ## Enlaces
-
-- Hugging Face del cuantizador: https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- ModelScope del modelo base: https://modelscope.cn/models/inclusionAI/Ling-3.3-flash
-- Hugging Face del autor inclusionAI: https://huggingface.co/inclusionAI
-- Bifurcación de llama.cpp: https://github.com/XylolabsInc/llama.cpp (rama `ling-3.3`)
-- Referencia Ling-3.2-flash: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- Benchmarks y CSV referenciados en la model card: `./BENCHMARKS.md` y `./accuracy-by-size.csv` del repositorio de Xylolabs
+- Modelo base en ModelScope: https://modelscope.cn/models/inclusionAI/Ling-3.3-flash
+- Organización inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
+- Fork de llama.cpp con la rama ling-3.3: https://github.com/XylolabsInc/llama.cpp
+- llama.cpp original: https://github.com/ggml-org/llama.cpp
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.3-flash-gguf/
+- Variante Strata: https://huggingface.co/Xylolabs/Ling-3.3-flash-Strata
+- Benchmarks del autor: https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF/blob/main/NOTICE
+
+Nota: los resultados de la búsqueda web proporcionada no contienen información relevante sobre este modelo (solo un artículo sobre los archivos de McDonald's), por lo que no se han utilizado.

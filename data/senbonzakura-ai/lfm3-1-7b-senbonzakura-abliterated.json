@@ -73,7 +73,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 347,
+  "downloads_30d": 363,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",
@@ -118,31 +118,5 @@
       "value": 0.7051
     }
   ],
-  "sources": [
-    {
-      "title": "Senbonzakura (song) - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Senbonzakura_(song)",
-      "snippet": "\"Senbonzakura\" (Japanese: 千本桜; lit. 'a thousand blossom cherry trees') is a 2011 song written by Japanese music producer …"
-    },
-    {
-      "title": "[1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry ... - YouTube",
-      "url": "https://m.youtube.com/watch?v=Mqps4anhz0Q",
-      "snippet": "Apr 11, 2015 · [1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry Trees\"- 初音ミク Hatsune Miku DIVA English Romaji …"
-    },
-    {
-      "title": "千本桜 (Senbonzakura) | Vocaloid Wiki | Fandom",
-      "url": "https://vocaloid.fandom.com/wiki/%E5%8D%83%E6%9C%AC%E6%A1%9C_(Senbonzakura)",
-      "snippet": "\"Senbonzakura\" is a hard oriental styled J-pop folk rock song composed and written by Kurousa-P, featuring Hatsune Miku. It has …"
-    },
-    {
-      "title": "Senbonzakura - YouTube",
-      "url": "https://m.youtube.com/watch?v=SiULHyA2Z9c",
-      "snippet": "Dec 28, 2021 · Provided to YouTube by Universal Music Group Senbonzakura · Ado Senbonzakura ℗ 2021 UNIVERSAL MUSIC …"
-    },
-    {
-      "title": "Senbonzakura (Esprit Zanpakutō) | Bleach Wiki | Fandom",
-      "url": "https://bleach.fandom.com/fr/wiki/Senbonzakura_(Esprit_Zanpakut%C5%8D)",
-      "snippet": "Senbonzakura (千本桜) est l'esprit manifesté du Zanpakutō de Byakuya Kuchiki. La manifestation physique de Senbonzakura prend …"
-    }
-  ]
+  "sources": []
 }

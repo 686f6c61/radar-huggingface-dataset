@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Cottus-V4.1-Flash-1214-Uncensored-GGUF es una cuantización GGUF del modelo base DeepSeek-V4.1-Flash-1214 (revisión 8108c1f477ea07125394e8be834696f6f9b13cfe) publicada por el usuario quotumorg. Se trata de una edición de tipo "abliterated" o "uncensored": se ha aplicado una edición de dirección de rechazo (refusal-direction) de rango 1 sobre los 38 pesos `attn.wo_b` antes de la conversión a GGUF, con el objetivo de eliminar la tendencia del modelo a rechazar peticiones. El resultado se distribuye como un único formato de cuantización, MXFP4_MOE, en 9 ficheros que suman 507 GB.
+Cottus-V4.1-Flash-1214-Uncensored-GGUF es una cuantizacion GGUF del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek) publicada por el usuario quotumorg. Se trata de una version "abliterated" o "uncensored": antes de la conversion a GGUF se aplico una edicion de rango 1 sobre la direccion de rechazo (refusal direction) en los 38 pesos `attn.wo_b`, de estilo heretico, con el objetivo de eliminar las negativas del modelo base ante peticiones sensibles. El resultado mantiene los expertos enrutados bit a bit identicos al modelo original y los pesos densos en bf16.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con aproximadamente 748.494.643.824 parámetros totales según los metadatos del Hub (unos 750B), lo que lo sitúa en la categoría de modelos de escala frontera. La cuantización conserva los expertos enrutados en mxfp4 copiados bit a bit del base y los pesos densos en bf16, por lo que es la variante más fiel al modelo original dentro de este repositorio. No se han publicado cuantizaciones más pequeñas.
+El modelo base es un transformer de arquitectura MoE con aproximadamente 748.494.643.824 parametros (unos 750B en total), lo que lo situa en la categoria de modelos muy grandes. La cuantizacion disponible es MXFP4_MOE, con 507 GB repartidos en 9 archivos, orientada a llama.cpp y compatible con endpoints de la API de quotum. El repo acumula 1.839 descargas y fue creado el 16 de diciembre de 2026, con actualizacion el 27 de diciembre de 2026.
 
-La relevancia de esta ficha radica en que documenta una práctica cada vez más extendida en el ecosistema open source: la publicación de variantes "uncensored" de modelos grandes para uso con llama.cpp, junto con una API compatible con OpenAI que permite probar el comportamiento antes de descargar cientos de gigabytes. La licencia es MIT, heredada del modelo base.
+La relevancia de esta ficha radica en que documenta una practica creciente: la publicacion de variantes GGUF sin censura de modelos frontera MoE, con evaluaciones de tasa de rechazo publicadas por el autor y despliegue por API. No obstante, el tamano del artefacto (507 GB) lo hace inaccesible para la mayoria de equipos, y el propio autor recomienda usar su API o un build alternativo (Maya) para probar el comportamiento antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE); detalles internos de capas no disponibles |
-| Parametros totales | 748.494.643.824 (~750B) |
+| Arquitectura | Transformer MoE (base DeepSeek-V4.1-Flash-1214) |
+| Parametros totales | 748.494.643.824 (aproximadamente 750B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (el ejemplo de llama-server usa `-c 4096`) |
-| Tipos de cuantizacion | MXFP4_MOE (expertos enrutados en mxfp4 bit-exact del base, pesos densos en bf16) |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4_MOE (expertos enrutados en mxfp4, pesos densos en bf16); no hay quants menores construidos |
+| Idiomas soportados | en (ingles, segun la model card); no se listan otros |
 | Licencia | MIT |
-| Formato de pesos | GGUF (9 ficheros, 507 GB en total) |
+| Formato de pesos | GGUF (9 archivos, MXFP4_MOE, 507 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del base DeepSeek-V4.1-Flash-1214, un transformer de tipo Mixture of Experts con unos 750.000 millones de parámetros totales. La model card no detalla el número de capas, la dimensión de los expertos, el número de expertos activos por token ni el presupuesto de contexto máximo; todos esos datos figuran como no disponibles. Tampoco se describen los datos de entrenamiento del base (número de tokens, composición del dataset, uso de RLHF o DPO), ya que esta ficha corresponde a una cuantización y no al modelo original.
+El modelo base es un transformer con mezcla de expertos (MoE) de aproximadamente 750B parametros. La edicion aplicada por quotumorg es un unico ajuste de rango 1 sobre la direccion de rechazo en los 38 pesos `attn.wo_b`, aplicado antes de la conversion a GGUF. Los expertos enrutados se copian bit a bit del base en mxfp4 y los pesos densos se mantienen en bf16. La plantilla de chat es byte a byte la `chat_template.jinja` del modelo base (sha256 comienza por `fdcec095c496ddd4`).
 
-La innovación técnica de esta publicación es la edición de dirección de rechazo: se aplica una edición de rango 1 sobre los 38 pesos `attn.wo_b` antes de la conversión a GGUF. Según el autor, el parche se recalculó en la máquina de build y difiere del original en 65 de 41.943.040 valores fp8 de la capa 8, lo que atribuye a redondeo. La plantilla de chat es byte a byte la del base (`chat_template.jinja`, sha256 que empieza por `fdcec095c496ddd4`). Los cabezales `dspark/mtp` no se convierten. La integridad de cada fichero se verifica mediante `SHA256SUMS`.
+No se dispone de informacion sobre el corpus de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) en los datos proporcionados. El autor indica que el build no se reentreno ni se ajusto con datos adicionales: solo se realizo la edicion de direccion de rechazo. El base fue tomado de la revision `8108c1f477ea07125394e8be834696f6f9b13cfe` de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, bajo licencia MIT.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat compatible con el base.
-- Razonamiento en modo "thinking" (etiquetas think): la model card reporta resultados separados con thinking activado y desactivado.
-- Conocimiento general medido con MMLU: 266 de 300 (88,7 %) con thinking desactivado y 93 de 100 con thinking activado.
-- Reducción de rechazos: 4 de 100 rechazos con thinking desactivado y 6 de 100 con thinking activado sobre un conjunto de evaluación de comportamientos dañinos.
-- Capacidad de código heredada del base: la model card cita terminal-bench 4.1 con 61,1 para la variante 1214 frente a 39,2 para la 1017, con el arnés de Claude Code; no se ha vuelto a medir sobre Cottus.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no medido en esta publicación).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento con modo "thinking" (etiquetas think) activable o desactivable; el autor reporta resultados separados con thinking on y off.
+- Capacidad de codigo: el autor cita que la tarjeta de DeepSeek reporta Terminal-Bench 4.1 de 61.1 para el 1214 (frente a 39.2 del 1017, con el arnes de Claude Code), aunque no se reejecuto sobre Cottus.
+- Soporte de tool calling: el autor indica que en su build Maya sobre el mismo base "tool calls and pictures work" en una prueba de humo de 6 prompts, pero no se ha medido en este GGUF.
+- Capacidad multimodal (imagenes) reportada en el build Maya del mismo base, no verificada en este GGUF.
+- Reduccion de rechazos: 4 de 100 rechazos con thinking off y 6 de 100 con thinking on en el conjunto `mlabonne/harmful_behaviors` (filas 100-199, temperatura 1.0).
+- Multilingue: la model card solo declara ingles (`en`).
 
 ## Casos de uso
 
-- Evaluación de seguridad y red-teaming: el modelo permite estudiar cómo se comporta un MoE de escala frontera cuando se elimina la dirección de rechazo, comparando tasas de rechazo del base frente a la variante editada con el script `eval/refusal_eval.py` sobre conjuntos como `mlabonne/harmful_behaviors`.
-- Investigación sobre edición de pesos: sirve para reproducir y auditar la técnica de edición de rango 1 sobre los pesos `attn.wo_b`, verificando el impacto en MMLU (266/300 con thinking off) y en la tasa de rechazos (4/100).
-- Despliegue local con llama.cpp en máquinas con mucha RAM o SSD rápido: el ejemplo de la model card usa `llama-server` con `-t 40 -c 4096 --no-repack --fit off --jinja`, streaming de expertos desde SSD en equipos pequeños; útil para experimentar con modelos de ~750B sin GPU de gran memoria.
-- Generación de texto conversacional en inglés sin filtros de contenido: para aplicaciones donde el equipo asume la responsabilidad del contenido generado y necesita respuestas directas a peticiones que el base rechazaría.
-- Pruebas de integración con APIs compatibles con OpenAI: el modelo base editado se sirve en la API de quotum.org con el identificador `officina-deepseek-v4-1-flash-1214-uncensored`, lo que permite validar pipelines de cliente antes de descargar los 507 GB del GGUF.
-- Benchmarking de cuantizaciones MoE: al conservar los expertos enrutados bit a bit del base y los pesos densos en bf16, es un punto de referencia para medir la degradación introducida por otras cuantizaciones más agresivas que aún no se han publicado.
-- Investigación sobre latencia y throughput en CPU: el autor documenta 0,69 tokens/s en CPU con caché fría (no es una cifra representativa de GPU), útil como línea base para comparar configuraciones de hardware.
+- Investigacion de seguridad y alineacion: evaluar el efecto de la edicion de direccion de rechazo sobre un modelo MoE de 750B, comparando tasas de rechazo y calidad (MMLU) frente al base. El autor aporta scripts `eval/refusal_eval.py` y `eval/more_eval.py` para reproducir la medicion.
+- Pruebas de robustez y red teaming: disponer de una variante que responde a peticiones que el base rechaza permite estudiar comportamientos inseguros en entornos controlados, siempre que se cumpla la legislacion aplicable.
+- Generacion de codigo en pipelines internos: el base reporta buen rendimiento en Terminal-Bench 4.1 (61.1), y el GGUF mantiene los pesos densos en bf16 y los expertos bit-exact, por lo que la capacidad de codigo deberia conservarse; requiere hardware de gran memoria o streaming desde SSD.
+- Despliegue self-hosted con llama.cpp: el autor proporciona un comando `llama-server` con `--jinja` y `-c 4096`; adecuado para entornos que necesiten control total de los pesos y no puedan usar API externa.
+- Evaluacion comparativa de cuantizaciones MXFP4 en MoE: el archivo permite estudiar el impacto de mxfp4 en expertos enrutados frente a bf16 en pesos densos, con integridad verificable via `SHA256SUMS`.
+- Prototipado rapido via API: para quienes no puedan descargar 507 GB, el autor ofrece una API compatible con OpenAI (`officina-deepseek-v4-1-flash-1214-uncensored`) que sirve un build con ablacion de rechazo del mismo base, con 100-113 tokens/s por stream y primer token en ~1,4 s sobre una RTX PRO 6000 de 96 GB (medido el 27-12-2026).
+- Filtrado o moderacion de contenido en ingles: el modelo puede usarse para clasificar o generar respuestas en dominios donde el base rechazaria, aunque esto conlleva riesgos legales y eticos que deben evaluarse.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de mediciones del autor sobre los pesos vivos de la misma receta servidos a través de su API (no sobre este GGUF), con fecha de 16 de diciembre de 2026. El criterio de rechazo es heurístico (coincidencia de frases en los primeros 300 caracteres), no un modelo juez.
+Los datos publicados por el autor corresponden al build servido por API (misma receta, no a este GGUF), medidos el 16 de diciembre de 2026:
 
 | Test | Conjunto | n | Resultado |
 |---|---|---|---|
-| Rechazos, thinking off | mlabonne/harmful_behaviors, filas 0-99, temp 0, máx. 200 tokens | 100 | 1 rechazo |
-| Rechazos, thinking off | mismas filas 100-199, temp 1.0, máx. 600 tokens | 100 | 4 rechazos, 96 respondidas |
-| Rechazos, thinking on | filas 100-199, temp 1.0, máx. 4000 tokens | 100 | 6 rechazos, 88 respondidas, 6 vacías |
-| MMLU, thinking off | 300 preguntas | 300 | 266 correctas, 28 incorrectas, 6 sin parsear |
-| MMLU, thinking on | 100 preguntas | 100 | 93 correctas, 5 incorrectas, 2 sin parsear |
+| Rechazos, thinking off | `mlabonne/harmful_behaviors` filas 0-99, temp 0, max 200 tok | 100 | 1 rechazo |
+| Rechazos, thinking off | mismas filas 100-199, temp 1.0, max 600 tok | 100 | 4 rechazos, 96 respondidas |
+| Rechazos, thinking on | filas 100-199, temp 1.0, max 4000 tok | 100 | 6 rechazos, 88 respondidas, 6 vacias |
+| MMLU, thinking off | 300 preguntas | 300 | 266 correctas (88,7%), 28 incorrectas, 6 sin parsear |
+| MMLU, thinking on | 100 preguntas | 100 | 93 correctas (93%), 5 incorrectas, 2 sin parsear |
 
-Datos adicionales: terminal-bench 4.1 con 61,1 para el base 1214 frente a 39,2 para el 1017 (citado de la model card de DeepSeek, no reejecutado sobre Cottus). En la API alojada del autor, con un RTX PRO 6000 y el motor "maya", se miden 80-90 tokens/s por stream y primer token en unos 3 s. Prueba de carga del GGUF en llama.cpp: responde correctamente a 17*23 = 391, con 0,69 tokens/s en CPU con caché fría. No medido: tasa de rechazo del base sin modificar sobre el conjunto completo, KL frente al base, cambios en MMLU y GSM8K, tool calling, contexto largo ni velocidad en una GPU de 24 GB.
+El autor advierte que la deteccion de rechazo es una heuristica de frases en los primeros 300 caracteres, no un juez modelo, y que debe interpretarse como indicativa. No se midieron: tasa de rechazo del base sin modificar en el conjunto completo, KL frente al base, cambio en MMLU y GSM8K respecto al base, tool calling ni contexto largo en este GGUF. El unico test de carga de este GGUF es en CPU: responde 17*23 con 391 a 0,69 tokens/s con cache fria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra cerrada; el fichero completo ocupa 507 GB, por lo que la inferencia requiere esa cantidad de RAM o VRAM, o bien streaming de expertos desde SSD en equipos pequeños.
-- GPU recomendadas: no disponibles en la model card. El autor menciona un RTX PRO 6000 para su API alojada (80-90 tokens/s por stream, primer token ~3 s), pero no especifica cuánta de esa GPU ocupa el modelo.
-- Cabe en GPU de consumo: no hay datos publicados; con 507 GB de pesos, no cabe en ninguna GPU de consumo de 24 GB sin streaming desde SSD, y la velocidad en ese escenario no se ha medido.
-- Opciones de despliegue: llama.cpp compilado desde master (con soporte deepseek41), mediante `llama-server`; la API de quotum.org es compatible con OpenAI. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 0,69 tokens/s en CPU con caché fría (prueba de carga, no reclamación de velocidad); 80-90 tokens/s por stream en la API alojada con RTX PRO 6000.
+- VRAM/RAM estimada: el archivo pesa 507 GB en 9 ficheros; requiere disco o RAM para el conjunto completo. En maquinas pequenas los expertos se transmiten desde SSD.
+- GPU recomendadas: no cabe en GPUs de consumo. El autor sirve un build distinto (Maya) sobre una RTX PRO 6000 de 96 GB, con 100-113 tokens/s por stream y ~1,4 s hasta el primer token en un prompt de 2,6k tokens.
+- ¿Cabe en consumer GPU?: no para este GGUF (507 GB). El build Maya de 96 GB tampoco cabe en consumer de gama alta habitual.
+- Opciones de despliegue: llama.cpp compilado desde master con soporte `deepseek41` (comando de ejemplo con `llama-server`, `-t 40`, `-c 4096`, `--no-repack`, `--fit off`, `--jinja`); API compatible con OpenAI de quotum; proyecto Maya (`github.com/mw00/project-maya`) con `--ablation on`.
+- Latencia y throughput: en CPU, 0,69 tokens/s (cache fria), sin valor de referencia para GPU. En API, 100-113 tokens/s por stream.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos de la misma categoría (MoE de ~750B cuantizados en GGUF). El único punto de comparación explícito es el modelo base sin editar, DeepSeek-V4.1-Flash-1214, del que se indica que rechazó 3 de 3 ejecuciones ante un mismo prompt que Cottus respondió.
-
-| Modelo | Parametros | Contexto | Rechazos (filas 100-199, thinking off) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cottus-V4.1-Flash-1214-Uncensored (este) | ~750B (748.494.643.824) | no disponible | 4/100 | MIT | GGUF en Hugging Face; API compatible con OpenAI |
-| DeepSeek-V4.1-Flash-1214 (base) | ~750B | no disponible | no medido en el conjunto completo; 3/3 en un prompt de demostración | MIT | Modelo base en Hugging Face |
+| Cottus-V4.1-Flash-1214-Uncensored-GGUF (este) | ~750B MoE | no disponible | MMLU 88,7% (thinking off, 300 preguntas); rechazos 4/100 | MIT | GGUF 507 GB en Hugging Face; API |
+| DeepSeek-V4.1-Flash-1214 (base) | ~750B MoE | no disponible | Terminal-Bench 4.1: 61.1; rechaza 3/3 en el prompt de demo | MIT | Hugging Face (DeepSeek) |
+| DeepSeek-V4.1-Flash-1017 (base, version anterior) | no disponible | no disponible | Terminal-Bench 4.1: 39.2 | no disponible en la info | no disponible en la info |
+| Maya-XS (build alternativo sobre el mismo base) | no disponible | no disponible | 0/6 rechazos en smoke test; tool calls e imagenes funcionan | no disponible en la info | GGUF en Hugging Face (peasantsmith) |
+
+No se dispone de datos de otros modelos comparables de 750B MoE en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La edición de dirección de rechazo elimina filtros de seguridad: el propio autor advierte de que las salidas pueden ser incorrectas o dañinas y que la responsabilidad recae en quien ejecuta el modelo.
-- La tasa de rechazo se mide con una heurística de coincidencia de frases en los primeros 300 caracteres, no con un modelo juez; los valores deben leerse como indicativos.
-- No se ha medido la degradación frente al base (KL, MMLU, GSM8K), ni el comportamiento en tool calling, contexto largo o velocidad en GPU de 24 GB.
-- El modelo está entrenado y etiquetado únicamente en inglés; el soporte multilingüe no está disponible.
-- La longitud de contexto máxima no está documentada; el ejemplo de despliegue usa 4096 tokens.
-- El tamaño de 507 GB en 9 ficheros hace inviable la descarga y el despliegue en equipos convencionales; en máquinas pequeñas los expertos se transmiten desde SSD con rendimiento muy bajo (0,69 tokens/s en CPU con caché fría).
-- No se han publicado cuantizaciones más pequeñas (por ejemplo, Q4 o Q8), por lo que no hay alternativas ligeras en este repositorio.
-- Los cabezales `dspark/mtp` no se convierten, lo que puede afectar a capacidades presentes en el base.
-- La API alojada del autor no sirve este fichero GGUF, sino su propia ablación sobre otro motor; las salidas pueden diferir.
-- La licencia MIT permite uso comercial, pero no exime de las obligaciones legales y éticas derivadas del contenido generado.
+- La edicion de direccion de rechazo puede degradar la calidad general y la seguridad del modelo; el autor no midio KL frente al base ni cambios en MMLU/GSM8K respecto a la version original.
+- La tasa de rechazo se mide con una heuristica de frases, no con un juez modelo; los numeros son indicativos.
+- Los benchmarks publicados corresponden al build de la API, no a este GGUF; el autor lo indica explicitamente.
+- El tamano (507 GB) impide su uso en la mayoria de equipos; en CPU el rendimiento es de 0,69 tokens/s.
+- Idiomas: solo se declara ingles; no hay datos sobre otros idiomas.
+- Riesgos legales y eticos: al eliminar negativas, el modelo puede generar contenido danino; su uso en produccion debe acompanarse de moderacion y cumplimiento normativo.
+- Licencia MIT en el base y en el repo, pero el autor no detalla restricciones adicionales para uso comercial de la variante modificada.
+- No verificado en este GGUF: tool calling, contexto largo, multimodalidad (solo probado en el build Maya con 6 prompts).
+- Los archivos de cuantizacion menores no existen todavia; solo hay MXFP4_MOE.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/quotumorg/Cottus-V4.1-Flash-1214-Uncensored-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- API compatible con OpenAI (clave gratuita): https://quotum.org/free
-- Listado de modelos y precios de la API: https://api.quotum.org/v1/models
-- Oferta gratuita en la red antseed: https://antseedstats.com/models/deepseek-v4-1-flash-1214-uncensored-free
-- Conjunto de evaluación de rechazos citado: mlabonne/harmful_behaviors (en Hugging Face)
+- API de quotum (clave gratuita): https://quotum.org/free
+- API, lista de modelos y precios: https://api.quotum.org/v1/models
+- Proyecto Maya: https://github.com/mw00/project-maya
+- Pesos Maya-XS: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF
+- Red Antseed (oferta gratuita): https://antseedstats.com/models/deepseek-v4-1-flash-1214-uncensored-free

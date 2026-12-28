@@ -2,104 +2,96 @@
 
 ## Resumen
 
-IBM-granite-4.1-8b-heretic-GGUF es la version cuantizada en formato GGUF del modelo heretic-org/IBM-granite-4.1-8b-heretic, una variante "abliterated" o sin censura del modelo base ibm-granite/granite-4.1-8b de IBM. La cuantizacion la ha realizado ggufvault, un tercero especializado en publicar conversiones GGUF para inferencia local. El modelo tiene 8.380.551.168 parametros (8,38B) y una ventana de contexto maxima de 131.072 tokens (128K), con arquitectura GraniteForCausalLM.
+`ggufvault/IBM-granite-4.1-8b-heretic-GGUF` es la conversion a formato GGUF de la familia de cuantizaciones estaticas K-Quant (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) del modelo `heretic-org/IBM-granite-4.1-8b-heretic`, una variante "abliterated" o decensored de `ibm-granite/granite-4.1-8b` de IBM. La publica el usuario `ggufvault` el 21 de diciembre de 2026 y esta pensada para despliegue local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo original de IBM es un transformer causal denso (sin Mixture of Experts) orientado a generacion de texto y conversacion. La variante heretic reduce drasticamente las negativas del modelo (5 de 416 frente a 409 de 416 del original segun la model card) a costa de una divergencia KL de 0,0285. Es relevante ahora porque permite ejecutar localmente en GPUs de consumo un modelo de 8,38B con contexto de 128K, tool calling via plantilla Jinja y funcionamiento en Ollama, llama.cpp y LM Studio.
+El modelo tiene 8.380.551.168 parametros (8,38B) con arquitectura `GraniteForCausalLM` y una ventana de contexto maxima de 131.072 tokens (128K). La transformacion heretic reduce drasticamente los rechazos del modelo original: segun los datos copiados del modelo base, pasa de 409/416 rechazos en `ibm-granite/granite-4.1-8b` a 5/416, con una divergencia KL de 0,0285 respecto al original.
 
-El repositorio ofrece cuantizaciones estaticas K-Quant en cuatro niveles (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y ocupa 27,3 GB en total. La licencia es Apache 2.0, lo que permite uso comercial. No hay informacion disponible sobre los idiomas soportados en los metadatos del repositorio.
+Su relevancia practica radica en que ofrece un modelo de 8B con contexto de 128K, plantilla de chat Jinja2 preparada para tool calling y documentos, y cuantizaciones listas para consumo en hardware de consumo, todo bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteForCausalLM (transformer causal denso) |
+| Arquitectura | GraniteForCausalLM (transformer decoder-only) |
 | Parametros totales | 8.380.551.168 (8,38B) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant via llama.cpp); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); iQuants ponderados IQ4_NL, IQ4_XS, IQ3_M en repo separado |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (generado con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es GraniteForCausalLM, un transformer causal denso con 8,38B parametros y ventana de contexto de 131.072 tokens. El modelo es una conversion GGUF mediante K-Quant estatico de llama.cpp del modelo heretic-org/IBM-granite-4.1-8b-heretic, que a su vez deriva de ibm-granite/granite-4.1-8b. La variante heretic es un modelo "abliterated" o decensored, una tecnica que interviene las direcciones de rechazo en los pesos para eliminar respuestas negativas. La model card del modelo base indica 5 negativas de 416 frente a 409 de 416 del original, y una divergencia KL de 0,0285 respecto al modelo de IBM.
+El modelo es un transformer decoder-only de la familia Granite (`GraniteForCausalLM`) con 8,38B de parametros densos y soporte de contexto de 128K tokens. La variante heretic se obtiene modificando el modelo `ibm-granite/granite-4.1-8b` mediante tecnicas de "abliteration" o decensoring, que reducen los comportamientos de rechazo (refusals) manteniendo la capacidad generativa; los datos del modelo base indican una divergencia KL de 0,0285 respecto al modelo original. No se dispone de informacion detallada sobre el corpus de entrenamiento original de Granite 4.1 8B ni sobre el proceso de RLHF/DPO en la informacion proporcionada.
 
-El proceso de cuantizacion usa un corpus de calibracion denominado bartowski_v6 (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. La mezcla es estratificada y combina conversacion multi-turno, llamadas a funciones, razonamiento matematico de cadena de pensamiento y codigo. No se han publicado en la informacion disponible detalles sobre el dataset de entrenamiento del modelo original, si hubo RLHF o DPO, ni innovaciones tecnicas adicionales.
+La cuantizacion se realiza con llama.cpp en modalidad estatica K-Quant. El autor indica que la calibracion usa el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico y codigo.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en modelos de chat.
-- Tool calling y function calling mediante plantilla Jinja2 con etiquetas XML `<tools>` y `<tool_call>`.
-- Uso de documentos proporcionados en contexto con etiquetas `<documents>`.
-- Razonamiento matematico de cadena de pensamiento (el corpus de calibracion incluye gsm8k).
-- Generacion de codigo (el corpus de calibracion incluye instrucciones de Python).
-- Contexto largo de 131.072 tokens para resumen y analisis de documentos extensos.
-- Respuestas sin negativas excesivas por la tecnica abliterated (5/416 negativas frente a 409/416).
-- Compatible con endpoints, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Capacidades de vision, audio o modo thinking: no disponibles.
+- Generacion de texto conversacional multi-turno con plantilla de chat Jinja2 embebida en el GGUF (`--jinja`).
+- Tool calling / function calling: la plantilla admite listas de herramientas en XML `<tools>...</tools>` y respuestas en `<tool_call>...</tool_call>` con JSON de nombre y argumentos.
+- Uso de documentos: soporte de documentos proporcionados en `<documents>...</documents>` con instruccion de alineacion estricta a los hechos.
+- Contexto largo de hasta 131.072 tokens, adecuado para tareas de recuperacion y analisis sobre documentos extensos.
+- Capacidades de razonamiento y matematicas inferidas del corpus de calibracion (GSM8K), aunque no hay benchmarks especificos del modelo quantizado.
+- Comportamiento "uncensored" / "abliterated": reduce los rechazos frente al modelo original (5/416 vs. 409/416 segun el modelo base).
+- No se indica soporte de vision, audio ni thinking mode explicito en la informacion disponible.
 
 ## Casos de uso
 
-- **Asistente conversacional local sin restricciones de censura**: el modelo permite desplegar en Ollama o LM Studio un asistente que no rechaza peticiones legitimas que otros modelos censurados suelen bloquear; util para evaluacion de seguridad y red team.
-- **Analisis de documentos extensos**: con 131.072 tokens de contexto se pueden resumir contratos, informes o codebases completos sin trocear, pasando los documentos en la plantilla `<documents>`.
-- **Agentes con function calling**: la plantilla Jinja embebida define el protocolo `<tool_call>` con JSON, lo que permite integrar el modelo en pipelines de agentes que llaman a APIs externas.
-- **Generacion de codigo en local**: el corpus de calibracion incluye instrucciones de Python; apropiado para autocompletado y generacion de scripts en entornos sin acceso a la nube.
-- **Chatbot interno para empresas**: la licencia Apache 2.0 permite uso comercial sin restricciones, y la ejecucion en una GPU consumer evita costes de API.
-- **Razonamiento matematico y resolucion de problemas paso a paso**: el modelo fue calibrado con gsm8k, lo que favorece respuestas con cadena de pensamiento para problemas aritmeticos.
-- **Generacion de datos sinteticos**: al eliminar gran parte de los rechazos, se puede usar el modelo para producir datasets de conversacion sin filtros.
-- **Prototipado de aplicaciones RAG**: la ventana de 128K y el soporte de `<documents>` facilitan pruebas de retrieval augmented generation antes de pasar a produccion.
+- Asistente local en estaciones de trabajo: despliegue en Ollama o llama.cpp con cuantizacion Q4_K_M para un chatbot personal con contexto de 128K y sin dependencia de la nube.
+- Atencion al cliente automatizada: la ventana de 131.072 tokens permite mantener historiales largos de conversacion y documentacion de producto en una sola sesion.
+- Agentes de automatizacion con tool calling: la plantilla Jinja2 documenta el formato exacto de llamadas a herramientas, facilitando la integracion con frameworks de agentes que consuman el template embebido.
+- Analisis de documentos extensos: aprovechando el bloque `<documents>`, el modelo puede responder preguntas sobre contratos, manuales tecnicos o informes largos sin trocear el contenido.
+- Generacion de codigo asistida en editores locales (LM Studio, Jan, Open WebUI): el modelo puede instalarse como backend de completado y chat en el IDE.
+- Investigacion sobre decensoring y seguridad: util para estudiar el efecto de tecnicas de abliteration comparando el comportamiento del modelo heretic frente al Granite original bajo la misma plantilla.
+- Servicios on-premise con requisitos de privacidad: la licencia Apache 2.0 y el formato GGUF permiten ejecutar el modelo en infraestructura propia sin envio de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-La model card solo recoge dos metricas del modelo base before quantization, comparadas con el modelo original de IBM:
+Los unicos datos disponibles corresponden a las cifras del modelo base (pre-cuantizacion), copiadas de la model card:
 
-| Metrica | Este modelo (heretic) | Original (ibm-granite/granite-4.1-8b) |
+| Metrica | Este modelo (heretic) | Modelo original (ibm-granite/granite-4.1-8b) |
 |---|---|---|
 | Divergencia KL | 0,0285 | 0 (por definicion) |
-| Negativas | 5/416 | 409/416 |
+| Rechazos | 5/416 | 409/416 |
 
-No se han publicado resultados de benchmarks sobre MMLU, HumanEval, GSM8K ni otros en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) del modelo cuantizado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Q8_0**: aproximadamente 8,9 GB de VRAM estimada (8,38B x 8 bits x 1,06).
-- **Q6_K**: aproximadamente 6,7 GB de VRAM estimada.
-- **Q5_K_M**: aproximadamente 5,7 GB de VRAM estimada.
-- **Q4_K_M**: aproximadamente 4,9 GB de VRAM estimada.
-- **GPUs recomendadas**: para Q8_0, una RTX 3090/4090 (24 GB) o A/H100 para contexto completo; para Q4_K_M cabe en GPUs de 8 GB como RTX 3060 Ti, RTX 4060 o incluso Apple Silicon de 16 GB de memoria unificada.
-- **Contexto completo de 128K**: requiere KV cache adicional; con 128K tokens en un modelo denso de 8,38B la memoria asociada al KV cache es significativa y puede exigir GPUs de 24 GB o mas segun la cuantizacion.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y endpoints compatibles.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada (orientativa, segun tamano de pesos): Q8_0 aproximadamente 9 GB, Q6_K cerca de 6,8 GB, Q5_K_M alrededor de 5,7 GB, Q4_K_M en torno a 4,9 GB, mas KV cache proporcional a la longitud de contexto usada.
+- GPU recomendadas para Q8_0: A100 40GB, H100, RTX 4090 24GB o RTX A6000.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 24GB para todas las cuantizaciones; las variantes Q4_K_M y Q5_K_M pueden caber en GPUs de 8-12 GB si se limita el contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo no menciona vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Variante sin censura | Disponibilidad |
-|---|---|---|---|---|---|
-| ggufvault/IBM-granite-4.1-8b-heretic-GGUF | 8,38B | 128K | Apache 2.0 | Si (heretic) | GGUF, 772 descargas |
-| ibm-granite/granite-4.1-8b | ~8B | 128K (segun modelo base) | Apache 2.0 | No | safetensors |
-| heretic-org/IBM-granite-4.1-8b-heretic | 8,38B | 128K | Apache 2.0 | Si | safetensors, no cuantizado |
-| ggufvault/IBM-granite-4.1-8b-heretic-i1-GGUF | 8,38B | 128K | Apache 2.0 | Si | GGUF con iQuants (IQ4_NL, IQ4_XS, IQ3_M) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| ggufvault/IBM-granite-4.1-8b-heretic-GGUF | 8,38B | 131.072 | apache-2.0 | Variante heretic cuantizada en GGUF |
+| heretic-org/IBM-granite-4.1-8b-heretic | 8,38B | 131.072 | apache-2.0 (segun modelo base) | Modelo base sin cuantizar |
+| ibm-granite/granite-4.1-8b | 8,38B | 131.072 | apache-2.0 | Modelo original de IBM, con politicas de rechazo activas |
+| ggufvault/IBM-granite-4.1-8b-heretic-i1-GGUF | 8,38B | 131.072 | apache-2.0 | Variante con iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M) |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparative (MMLU, HumanEval) frente a otros modelos de 8B como Llama 3.1 8B o Qwen 2.5 7B, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+El rendimiento comparativo no esta medido con benchmarks publicos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La variante heretic es un modelo abliterated: eliminar los rechazos puede producir respuestas inapropiadas o poco seguras en dominios sensibles; no se recomienda en produccion sin filtros adicionales.
-- La divergencia KL de 0,0285 respecto al original indica cambios en la distribucion de salida; puede haber degradacion en tareas especificas no evaluadas.
-- No hay datos publicados de sesgos conocidos, idiomas soportados ni benchmarking tecnico (MMLU, HumanEval, GSM8K) en la informacion disponible.
-- Riesgo de alucinacion no cuantificado; el modelo es de generacion de texto y no dispone de mecanismo de verificacion.
-- Al ser una cuantizacion K-Quant, los niveles Q4_K_M y Q5_K_M pueden introducir perdidas de precision frente a Q8_0; conviene validar en la tarea concreta.
-- La ventana de 131.072 tokens es la maxima declarada, pero el rendimiento efectivo con el contexto saturado no esta medido.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base heretic debe cumplir ademas las condiciones de su autor original.
-- La plantilla de chat requiere `--jinja` en llama.cpp; sin esta bandera el formato de tool calling no funciona correctamente.
-- El modelo lo ha cuantizado ggufvault (tercero) y no IBM; la responsabilidad sobre la calidad de la conversion recae en el cuantizador.
+- El modelo es una variante "abliterated"/"uncensored"; puede generar contenido que el Granite original rechazaria, con implicaciones de seguridad y cumplimiento normativo en produccion.
+- La reduccion de rechazos (5/416) no garantiza ausencia total de filtros ni elimina riesgos de contenido inapropiado.
+- No hay datos de benchmarks del modelo cuantizado; el comportamiento bajo cuantizaciones agresivas (Q4_K_M) puede degradar respecto al modelo en precision completa.
+- Los idiomas soportados no estan declarados; aunque Granite suele ser multilingue, no se confirma en esta ficha.
+- Posible riesgo de alucinacion inherente a modelos de 8B y a respuestas en contextos largos; se recomienda evaluacion especifica antes de uso en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base (`ibm-granite/granite-4.1-8b`) para asegurar cumplimiento.
+- La calidad final depende del runtime (llama.cpp, Ollama, LM Studio) y de la cuantizacion elegida; conviene validar el prompt format con la plantilla Jinja2 embebida.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/IBM-granite-4.1-8b-heretic-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/IBM-granite-4.1-8b-heretic-GGUF
 - Modelo base heretic: https://huggingface.co/heretic-org/IBM-granite-4.1-8b-heretic
-- Modelo original de IBM: https://huggingface.co/ibm-granite/granite-4.1-8b
-- Repositorio i1-GGUF con iQuants: https://huggingface.co/ggufvault/IBM-granite-4.1-8b-heretic-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linea original: https://huggingface.co/ibm-granite/granite-4.1-8b
+- Repositorio con iQuants: https://huggingface.co/ggufvault/IBM-granite-4.1-8b-heretic-i1-GGUF
+- Organizacion ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

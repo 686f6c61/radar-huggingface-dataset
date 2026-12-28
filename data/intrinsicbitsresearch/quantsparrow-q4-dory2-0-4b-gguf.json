@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF",
+  "slug": "intrinsicbitsresearch-quantsparrow-q4-dory2-0-4b-gguf",
+  "author": "IntrinsicBitsResearch",
+  "url": "https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF",
+  "created_at": "2026-12-28T12:54:21.000Z",
+  "updated_at": "2026-12-28T12:56:49.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quantsparrow",
+    "quantized",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 7471347776,
+  "storage_human": "7.5 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Euphon VAD-R es un modelo compacto de detección de actividad de voz (VAD) y gestión de turnos (turn-taking) para agentes de voz, desarrollado por TetiAI (Italia, UE). Con 6,5 millones de parámetros, procesa audio cada 20 ms y decide si el usuario está hablando, si ha terminado su turno, si una superposición de habla es una interrupción real o solo una reacción breve de escucha ("sí", "mm-hm", una risa), y dónde encajaría una reacción corta del agente.
+Euphon VAD-R es un modelo compacto de detección de actividad vocal (VAD) orientado a la gestión de turnos y reacciones del oyente en agentes de voz, desarrollado por TetiAI (Italia, Unión Europea). Con 6.519.132 parámetros, emite decisiones cada 20 ms indicando si el usuario está hablando, si ha terminado su turno, si una superposición de voz es una interrupción real (barge-in) o una respuesta breve de escucha (backchannel), y dónde encajaría una reacción corta del agente. Procesa simultáneamente el micrófono del usuario y el audio del propio agente, sin depender de ningún idioma de entrada o salida.
 
-Es relevante ahora porque los agentes de voz full-duplex necesitan distinguir ruido, pausas y backchannels sin latencias altas ni modelos pesados; Euphon VAD-R lo resuelve con un modelo que cabe en el navegador (demo en Hugging Face Spaces) y se integra en pipelines de streaming. La versión 1.1 reduce a la mitad las interrupciones erróneas (9,5 % de pausas cortadas frente a 17,3 %) y habilita el evento `backchannel` en uso en vivo.
-
-Admite 30 idiomas (entre ellos español, inglés, alemán, francés, portugués, árabe, hindi, chino, japonés, coreano, ruso, suajili y zulú) sin recibir ni emitir el idioma como entrada o salida. Su compañero Euphon Backchannel-R decide qué reacción encaja a partir de la transcripción; VAD-R decide cuándo.
+Es relevante porque resuelve un problema crítico en agentes de voz full-duplex: distinguir pausas de fin de turno frente a vacilaciones, y diferenciar interrupciones legítimas de muletillas de escucha como "sí", "mm-hm" o una risa. La versión 1.1 reduce las interrupciones erróneas del 17,3 % al 9,5 % de las pausas del usuario (decidiendo tras 0,6 s de silencio en lugar de 0,2 s) manteniendo una espera media de 0,86 s, y mejora la colocación de backchannels del 1,0 % al 12,1 % dentro del segundo de una reacción real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 6.519.132 (6,5 M) |
+| Parametros totales | 6.519.132 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento en streaming por tramas de 20 ms) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 30: ar, bn, da, de, en, es, fi, fr, he, hi, id, it, ja, ka, kk, ko, mr, nl, no, pl, pt, ru, sw, tr, uk, vi, xh, zh, zu |
+| Longitud de contexto | no disponible (procesamiento en streaming con decisiones cada 20 ms) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX y safetensors) |
+| Idiomas soportados | 30 idiomas: ar, bn, da, de, en, es, fi, fr, he, hi, id, it, ja, ka, kk, ko, mr, nl, no, pl, pt, ru, sw, tr, uk, vi, xh, zh, zu |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna (tipo de red, capas o mecanismo de atención); solo indica que es un modelo compacto orientado a streaming con tramas de 20 ms y que la librería asociada es `euphon-vad-r`. No se especifica el número de tokens de audio ni la composición exacta de los datos de entrenamiento.
+La información disponible no detalla la arquitectura interna del modelo (no se especifica si es un transformer, CNN, SSM o híbrido). Sí se conoce que es un modelo de streaming capaz de emitir eventos cada 20 ms y que consume dos flujos de audio simultáneos: el micrófono del usuario y el audio del agente. El repositorio ocupa 0,2 GB e incluye pesos en ONNX y safetensors, lo que permite inferencia tanto en navegador como en servidor.
 
-Los datasets citados en la model card incluyen `google/fleurs`, `pipecat-ai/smart-turn-data-v3.2-train`, `basis-ai/basis-conversations-1500`, `basis-ai/basis-global-emotions`, varias muestras de conversaciones de `datahiveai` (inglés, inglés de EE. UU., italiano, árabe, ruso, hindi, indonesio, vietnamita y multilingüe) y `TheAgenticDataCompany/open-yap-1k`. No se indica si hubo RLHF, DPO ni otra fase de alineación.
-
-La innovación destacable documentada es la gestión conjunta de eventos de turno y reacciones: en la versión 1.1 se emite un único evento `backchannel` en lugar de siete tipos de reacción, dejando que la aplicación elija las palabras. Respecto a 1.0, el modelo decide tras 0,6 s de silencio (antes 0,2 s) con umbral más bajo, lo que reduce las interrupciones erróneas de 17,3 % a 9,5 % con una espera media de 0,86 s (antes 0,89 s); con tantas reacciones como hacen oyentes reales, el 12,1 % cae a menos de un segundo de una reacción real (frente al 1,0 % en 1.0 y 6,5 % al azar).
+El entrenamiento emplea un conjunto de datasets multilingües: google/fleurs, pipecat-ai/smart-turn-data-v3.2-train, basis-ai/basis-conversations-1500, basis-ai/basis-global-emotions, open-yap-1k de TheAgenticDataCompany y múltiples muestras de conversaciones de datahiveai (inglés, en-us, italiano, árabe, ruso, hindi, indonesio, vietnamita y multilingüe). No se dispone de datos sobre el número de tokens, la composición porcentual ni si se aplicó RLHF o DPO. Como innovación destacable de la versión 1.1, el modelo emite un único evento de posición de reacción en lugar de siete tipos de reacción, delegando la elección de las palabras a la aplicación; el modelo complementario Euphon Backchannel-R se encarga de seleccionar la reacción concreta en 98 idiomas.
 
 ## Capacidades
 
-- Detección de actividad de voz (VAD) en tramas de 20 ms.
-- Detección de fin de turno (end-of-turn) con decisión tras 0,6 s de silencio por defecto.
-- Detección de barge-in: distingue interrupciones reales de reacciones breves de escucha ("sí", "mm-hm", risas).
-- Señalización de `backchannel`: indica dónde encaja una reacción corta del agente; la aplicación decide el contenido.
-- Procesamiento de full-duplex: lee simultáneamente el micrófono del usuario y el audio del propio agente.
-- Streaming en tiempo real con eventos discretos cada 20 ms.
-- Multilingüe en 30 idiomas sin pasar el idioma como entrada ni como salida.
-- Ejecución en navegador (demo en Hugging Face Spaces) sin que el audio salga del dispositivo.
-- Integración con Euphon Backchannel-R para elegir la reacción concreta a partir de la transcripción en 98 idiomas.
+- Detección de actividad vocal (VAD) en streaming con resolución de 20 ms.
+- Detección de fin de turno (end-of-turn) con umbral de silencio configurable (por defecto 0,6 s en v1.1).
+- Discriminación de barge-in: distingue una interrupción real de una respuesta breve de escucha.
+- Detección de backchannel: identifica "sí", "mm-hm", risas y otras reacciones del oyente.
+- Señalización de dónde encajaría una reacción corta del agente.
+- Procesamiento dual: lee simultáneamente el micrófono del usuario y el audio del propio agente.
+- Multilingüe sin recibir ni emitir información de idioma (30 idiomas).
+- Uso en modo full-duplex para agentes de voz.
 
 ## Casos de uso
 
-- Agentes de voz full-duplex en atención al cliente: VAD-R decide cuándo el usuario ha terminado para disparar la respuesta del agente, reduciendo cortes en pausas naturales (9,5 % de pausas cortadas frente a 17,3 % en la versión anterior).
-- Detección de barge-in en asistentes de voz: separa interrupciones reales de respuestas de escucha ("sí", "mm-hm"), evitando que el agente se detenga ante reacciones breves.
-- Backchanneling natural en agentes conversacionales: la señal `backchannel` indica el instante en que encaja una reacción; la aplicación (o Backchannel-R) elige el contenido, lo que mejora la sensación de escucha activa.
-- Pipelines de telefonía y centros de contacto: al procesar tramas de 20 ms y 6,5 M de parámetros, puede ejecutarse en el borde o en servidores modestos para segmentar llamadas y detectar turnos de habla.
-- Aplicaciones web en navegador: la demo oficial ejecuta el modelo en el cliente sin enviar audio al servidor, útil para interfaces de voz con requisitos de privacidad.
-- Transcripción y diarización previa a ASR: VAD-R segmenta el audio en turnos de habla antes de pasar fragmentos a un modelo de reconocimiento, reduciendo audio silencioso y falsos inicios.
-- Sistemas de subtitulado o grabación de reuniones: detección de actividad de voz multilingüe (30 idiomas) para marcar segmentos activos y pausas en grabaciones largas.
-- Integración con agentes conversacionales sobre Pipecat y datos de smart-turn: los datasets de entrenamiento incluyen `pipecat-ai/smart-turn-data-v3.2-train`, lo que facilita su uso en pipelines de agentes de voz basados en Pipecat.
+- Agentes de voz full-duplex en atención al cliente: el modelo decide cada 20 ms si el usuario sigue hablando o ha terminado, con un umbral de silencio de 0,6 s que reduce los cortes erróneos al 9,5 % de las pausas, permitiendo conversaciones multi-turno fluidas.
+- Gestión de barge-in en asistentes telefónicos: cuando el usuario interrumpe al agente, VAD-R distingue si es una interrupción legítima o una muletilla de escucha, evitando que el agente se detenga ante un "mm-hm".
+- Reacciones naturales del agente (backchanneling): el modelo indica dónde encajaría una reacción breve; combinado con Euphon Backchannel-R, la aplicación selecciona las palabras ("ya veo", "oh no...") en el idioma correspondiente.
+- Integración en navegador para demos y prototipos: con pesos ONNX y 6,5 M de parámetros, el modelo se ejecuta íntegramente en el cliente sin enviar audio a servidores, como demuestra el Space oficial.
+- Pipelines de agentes de voz con Pipecat u orquestadores similares: al estar entrenado con smart-turn-data-v3.2-train de pipecat-ai, encaja en arquitecturas de turn-taking ya existentes.
+- Sistemas de transcripción con segmentación de hablantes: los eventos de actividad vocal permiten trocear el audio en turnos limpios antes de pasarlo a un ASR, reduciendo transcripciones partidas.
+- Call centers multilingües: cubre 30 idiomas (entre ellos español, catalán no incluido, árabe, hindi, japonés o zulú) sin necesidad de configurar el idioma por llamada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados por el autor son métricas internas de la versión 1.1:
 
-Los únicos datos de rendimiento documentados son las métricas de la versión 1.1 frente a 1.0: pausas del usuario cortadas (9,5 % frente a 17,3 %), espera media de 0,86 s (antes 0,89 s), y aciertos de backchannel en menos de un segundo del 12,1 % (frente a 1,0 % en 1.0 y 6,5 % al azar).
+| Metrica | Version 1.0 | Version 1.1 |
+|---|---|---|
+| Pausas del usuario cortadas | 17,3 % | 9,5 % |
+| Espera media | 0,89 s | 0,86 s |
+| Backchannels dentro de 1 s de una reacción real | 1,0 % | 12,1 % (6,5 % al azar) |
+| Umbral de silencio para decidir | 0,2 s | 0,6 s |
+
+Estas cifras se midieron en 14 idiomas y no se comparan con modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 6,5 M de parámetros el modelo es muy pequeño y el tamaño del repositorio es 0,2 GB (incluye pesos ONNX y safetensors).
-- GPU recomendadas: no disponible; por tamaño, el modelo no requiere GPU dedicada de gama alta.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo (6,5 M); no se detallan modelos concretos.
-- Opciones de despliegue: ejecución en navegador mediante la demo oficial en Hugging Face Spaces; formato ONNX para inferencia; los demás motores (vLLM, llama.cpp, Ollama, TGI) no están documentados para este modelo.
-- Latencia y throughput estimados: no disponibles; sí se documenta la cadencia de decisión en streaming (tramas de 20 ms y decisión de fin de turno tras 0,6 s de silencio por defecto).
+- VRAM estimada: inferior a 1 GB en cualquier cuantización razonable, dado que el modelo tiene 6,5 M de parámetros y el repositorio completo ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100, H100 ni RTX 4090. Una GPU integrada o incluso CPU es suficiente.
+- Compatible con GPU de consumo: sí, en todas las gamas, incluidas GPU integradas y dispositivos móviles.
+- Opciones de despliegue: inferencia en navegador vía ONNX (la demo oficial funciona en el cliente), servidores con safetensors, y cualquier runtime que soporte ONNX. No se mencionan integraciones específicas con vLLM, llama.cpp u Ollama, que están orientados a modelos de lenguaje.
+- Latencia y throughput: decisiones cada 20 ms; el autor no publica cifras de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks comparativos en la información proporcionada. El único modelo relacionado documentado es su compañero Euphon Backchannel-R (de TetiAI), que se complementa con VAD-R para elegir la reacción concreta en 98 idiomas. No se dispone de comparaciones con otros VAD o modelos de turn-taking (Silero VAD, por ejemplo) en la información disponible.
+No se dispone de comparativas publicadas con otros detectores de actividad vocal o modelos de turn-taking en la información proporcionada. Como referencia cualitativa, la mayoría de VAD populares (por ejemplo, Silero VAD) se limitan a detectar voz y no cubren barge-in, backchannel ni señalización de reacciones; Euphon VAD-R añade estas capacidades y cobertura de 30 idiomas. No obstante, no hay datos de benchmarks que permitan una comparación numérica rigurosa.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Euphon VAD-R | 6,5 M | no disponible (streaming 20 ms) | no disponible (solo métricas de 1.1 frente a 1.0) | Apache 2.0 | Hugging Face (tetiai/euphon-vad-r) y demo en Space |
-| Euphon Backchannel-R (compañero) | no disponible | no disponible | no disponible | no disponible | Hugging Face (tetiai/euphon-backchannel-r) |
-| Alternativas (otros VAD/turn-taking) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Euphon VAD-R | 6,5 M | no disponible | Apache 2.0 | Hugging Face (ONNX y safetensors) |
+| Alternativas de VAD | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí hay riesgo de clasificación errónea (interrupciones falsas, cortes de pausas o backchannels mal ubicados); las métricas de 1.1 indican un 9,5 % de pausas cortadas y un 12,1 % de aciertos de backchannel a menos de un segundo.
-- Limitación de latencia: en la configuración por defecto de 1.1 no se responde antes de 0,6 s, ya que la decisión de fin de turno espera ese silencio; aplicaciones que requieran respuestas más rápidas deben ajustar umbrales y asumir más interrupciones erróneas.
-- Idiomas: cubre 30 idiomas, pero las métricas de reducción de interrupciones solo se documentan para 14 idiomas medidos; el rendimiento en el resto no está detallado.
-- Licencia: Apache 2.0, sin restricciones de uso comercial indicadas en la model card.
-- Caveats de producción: el modelo no recibe ni emite el idioma; el contenido de las reacciones lo elige la aplicación (o Backchannel-R); no se documentan la arquitectura interna, la cuantización ni los requisitos de hardware, por lo que el despliegue exige validación propia.
+- No se publican sesgos conocidos ni evaluaciones de robustez por acento, ruido o calidad de canal en la información disponible.
+- El modelo no genera texto; su salida son eventos. Cualquier riesgo de alucinación se traslada a la capa de aplicación que interpreta esos eventos.
+- La ventana de contexto no está documentada; el modelo opera en streaming y su memoria efectiva no se especifica.
+- La versión 1.1 introduce un retardo mínimo de 0,6 s antes de cualquier respuesta del agente, lo que puede ser inaceptable en casos de uso que requieran reacción inmediata.
+- Aunque cubre 30 idiomas, no se detalla el rendimiento por idioma; los 14 idiomas medidos en las métricas de 1.1 no se enumeran.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los datasets de entrenamiento (por ejemplo, google/fleurs y los conjuntos de datahiveai) si redistribuye derivados.
+- No se especifica la arquitectura interna, lo que dificulta auditorías técnicas detalladas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tetiai/euphon-vad-r
-- Demo en vivo (Hugging Face Space): https://huggingface.co/spaces/tetiai/euphon-vad-r
+- Hugging Face: https://huggingface.co/tetiai/euphon-vad-r
+- Demo en vivo (Space): https://huggingface.co/spaces/tetiai/euphon-vad-r
 - Informe técnico (Zenodo): https://doi.org/10.5281/zenodo.25344354
-- Modelo compañero Euphon Backchannel-R: https://huggingface.co/tetiai/euphon-backchannel-r
+- Modelo complementario Euphon Backchannel-R: https://huggingface.co/tetiai/euphon-backchannel-r
 - Licencia: https://huggingface.co/tetiai/euphon-vad-r/blob/main/LICENSE

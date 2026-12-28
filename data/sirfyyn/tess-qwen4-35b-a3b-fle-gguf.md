@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Tess-Qwen4-35B-A3B-FLE-GGUF es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B realizada por el usuario sirfyyn. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.896.231.808 parametros totales, pensado para ejecutarse en tarjetas graficas de 32, 24 o 16 GB mediante la engine FLE (FastLocalExperts), desarrollada por el propio autor.
+Tess-Qwen4-35B-A3B-FLE-GGUF es una cuantización en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario sirfyyn. El modelo base es un transformer Mixture-of-Experts (MoE) de 35.896.231.808 parámetros totales con capacidades multimodales (pipeline image-text-to-text) y vision activada en todas las tallas. Esta versión ha sido sometida a "abliteration", es decir, se ha eliminado la dirección de rechazo en los pesos antes de cuantizarlos, de modo que el modelo deja de negarse a peticiones por motivos de seguridad.
 
-La caracteristica principal del modelo es que esta "abliterated": la direccion de rechazo se elimina de los pesos antes de cuantizar, con lo que el modelo deja de rechazar peticiones que el original rechazaba por motivos de seguridad. Ademas, incluye una cabeza MTP (Multi-Token Prediction) propia entrenada sobre las salidas de Tess, que acelera la decodificacion especulativa entre un 15% y un 26% respecto a la MTP original de Qwen. Soporta vision en todos los tamanos y se distribuye bajo licencia Apache-2.0.
+La relevancia práctica reside en su diseño para inferencia local en GPU de consumo: se ofrecen cuantizaciones de 22,9 GiB (para tarjetas de 32 GB) y 19,6 GiB (para tarjetas de 24 y 16 GB), junto con una tabla n-gram (PLE) en BF16 de 38,1 GiB que se lee desde disco vía mmap en lugar de residir en VRAM, y cabezas MTP (Multi-Token Prediction) propias que aceleran la decodificación especulativa. El autor reporta 239,5 tok/s en una tarjeta de 32 GB, 244,0 tok/s en 24 GB y 76,1 tok/s en 16 GB en tareas de agente, con métricas publicadas de divergencia KL frente al modelo original en BF16.
 
-Su relevancia actual radica en que demuestra una via de cuantizacion ajustada a hardware de consumo (hasta 16 GB de VRAM con cache de expertos) manteniendo una divergencia KL de 0,0370 frente al modelo original en BF16, cifra ligeramente mejor que la del quant de unsloth del mismo tamano en la GPU (0,0439).
+La model card está vinculada a una versión posterior denominada Tess v2 (`sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp`), y los ficheros de esta versión v1 se mantienen disponibles para su seguimiento con FLE Link 0.1.x. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre base Qwen4; soporte MTP y vision; cuantizacion llama.cpp |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con tabla n-gram (PLE) y cabeza MTP |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 64k (configuracion medida en 32 GB y 24 GB); 40k en 16 GB |
-| Tipos de cuantizacion | `mix-ramp-g23-hc16` (22.9 GiB, para 32 GB), `mix-iq4xs-hc16` (19.6 GiB, para 24/16 GB), MTP Q8_0, tabla PLE BF16, proyector vision BF16 |
-| Idiomas soportados | no disponibles (el autor menciona aleman e ingles en los textos de evaluacion) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con ficheros auxiliares mmproj y MTP |
+| Parametros activos | no disponible (el nombre indica A3B, sin cifra oficial en la ficha) |
+| Longitud de contexto | 64k en las mediciones de 32 GB y 24 GB; 40k medido en 16 GB |
+| Tipos de cuantizacion | `mix-ramp-g23-hc16` (32 GB, 22,9 GiB), `mix-iq4xs-hc16` (24/16 GB, 19,6 GiB), Q8_0 (cabezas MTP), BF16 (tabla PLE y proyector de visión) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts con 35.896.231.808 parametros totales. Incluye una tabla de n-gramas PLE (Probabilistic Language Expert / Phrase-Level Expert, segun la terminologia del autor) de gran tamano: 38,1 GiB en BF16 que se cargan desde disco via mmap y no se mantienen en la tarjeta. El soporte de Qwen4 en llama.cpp proviene de los PR upstream #33380 y #33626, y los interruptores de optimizacion estan en la engine FLE del autor (release v1.5.0).
+El modelo base Qwen/Qwen4-35B-A3B es un transformer Mixture-of-Experts de aproximadamente 35.900 millones de parámetros totales, con una gran tabla n-gram (PLE) que en esta publicación se distribuye sin cambios en BF16 (38,1 GiB) para ser leída desde disco mediante mmap con el flag `--ple`. El proyector de visión (`mmproj-Qwen4-35B-A3B-BF16.gguf`, 0,8 GiB) procede de bartowski/Qwen4-35B-A3B-GGUF y está bajo Apache-2.0. El soporte de Qwen4 en llama.cpp proviene de upstream (PRs #33380 y #33626), y los conmutadores de aceleración residen en el motor FLE v1.5.0.
 
-El proceso de creacion tiene dos etapas: primero se aplica abliteration (eliminacion de la direccion de rechazo en los pesos), y despues se cuantizan los pesos. La cabeza MTP propia (MTP v2, Q8_0, 1,9 GiB) se entreno sobre las propias salidas de Tess y se usa para decodificacion especulativa con tres tokens draft. Existe tambien una MTP v3 pensada para Tess v2 con FLE 2.1.0 o superior, no compatible con Tess v1. No se dispone de informacion sobre el volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El proceso de construcción consta de tres pasos documentados: eliminación de la dirección de rechazo (abliteration), cuantización con imatrix y mezclas de precisión variables (`mix-ramp-g23-hc16` y `mix-iq4xs-hc16`), y entrenamiento de una cabeza MTP (Multi-Token Prediction) propia sobre las salidas del propio Tess, que se emplea para decodificación especulativa con tres tokens de borrador. El autor indica que esta cabeza MTP rinde entre un 15 % y un 26 % por encima de la cabeza MTP original de Qwen. No se especifican datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y tareas de agente con prompts largos (8k a 33k tokens medidos en las pruebas de velocidad).
-- Vision: pipeline `image-text-to-text`, con proyector BF16 (mmproj) funcional en todos los tamanos.
-- Decodificacion especulativa mediante cabeza MTP propia (MTP v2 para Tess v1, MTP v3 para Tess v2).
-- Comportamiento sin rechazos por seguridad (modelo abliterated).
-- Capacidades multilingues: el autor evalua sobre documentacion en aleman e ingles; el conjunto completo de idiomas no esta disponible.
-- Compatibilidad con endpoints (`endpoints_compatible`) y libreria GGUF/llama.cpp.
+- Generación de texto conversacional en el pipeline image-text-to-text.
+- Razonamiento multimodal: visión activada en todas las tallas de cuantización, con el proyector en BF16.
+- Razonamiento y matemáticas: el modelo base Qwen4-35B-A3B es de tipo conversacional; no hay datos de evaluación detallados.
+- Codificación: el autor referencia cuatro tipos de texto para la medición KL, entre ellos documentación de Python y de Kubernetes; se infiere capacidad de texto técnico y código sin métricas específicas publicadas.
+- Soporte de tool calling y función: heredado del modelo base Qwen4, según el pipeline y los tags de la ficha.
+- Soporte de agentes y razonamiento multi-paso: explícitamente probado en las mediciones con "24 real agent tasks con prompts de 8k a 33k tokens".
+- Capacidades multilingües: no disponibles en la ficha; los tipos de texto usados para KL incluyen alemán (Wikipedia y documentación de Kubernetes), lo que sugiere cobertura de al menos inglés y alemán.
+- Modo "sin rechazo": abliterated, no se niega a peticiones que el original rechazaría por seguridad.
+- Decodificación especulativa con cabeza MTP propia (MTP v2 para Tess v1; MTP v3 para Tess v2 con FLE 2.1.0 o superior).
 
 ## Casos de uso
 
-- Despliegue local en workstation con RTX PRO 4500 (32 GB): ejecucion de agentes con contexto de 64k a 239,5 tok/s de decodificacion, adecuado para pipelines de automatizacion donde la latencia importa.
-- Inferencia en GPUs de consumo de 24 GB (RTX 4090 y equivalentes): la variante `24GB-16GB` cabe con el proyector de vision en CPU y rinde 244,0 tok/s en tareas de agente.
-- Equipos con 16 GB de VRAM (RTX PRO 2000 u similares): la variante de 16 GB con expertos en memoria del sistema y cache de 9,5 GB en GPU alcanza 76,1 tok/s, suficiente para asistentes interactivos locales.
-- Analisis de documentos e imagenes: el soporte image-text-to-text permite extraer informacion de capturas y diagramas combinado con contexto largo para procesar documentos extensos.
-- Generacion y refactorizacion de codigo en entornos sin restricciones de contenido: el modelo abliterated no aplica filtros de rechazo que puedan bloquear tareas tecnicas legitimas.
-- Investigacion sobre cuantizacion y decodificacion especulativa: el conjunto de ficheros (MTP propia, tabla PLE BF16, proyector) sirve para reproducir los experimentos de divergencia KL y velocidad del autor sobre hardware acotado.
+- Atención al cliente automatizada: el modelo mantiene conversaciones multi-turno con ventanas de hasta 64k tokens, lo que permite arrastrar el historial completo de la sesión sin truncado agresivo, y su cabeza MTP acelera la respuesta en tiempo real.
+- Generación de código en producción: el soporte de tool calling y el tamaño de 35B MoE lo hacen adecuado para integrarse en pipelines de CI/CD que generen, revisen y parcheen código, con la ventaja de ejecutarse íntegramente en una tarjeta de 24 o 32 GB sin depender de APIs externas.
+- Asistentes de agente autónomo local: las mediciones del autor se han realizado sobre 24 tareas de agente reales con prompts largos (8k-33k tokens), por lo que el modelo está calibrado para flujos de tool use encadenados y razonamiento multi-paso.
+- Análisis de documentos e imágenes en local: gracias al proyector de visión en BF16 y al contexto de 64k, puede procesar capturas de pantalla, diagramas o documentos escaneados con texto asociado en tareas de extracción y resumen.
+- Inferencia en tarjetas de 16 GB con offload parcial: la cuantización de 19,6 GiB permite, con expertos enrutados en memoria del sistema y una caché de 9,5 GB en la tarjeta, ejecutar el modelo a 76 tok/s en un escenario de escritorio de gama alta.
+- Servidores de chat y asistencia de código sobre un único acelerador: con 239-244 tok/s de decodificación en tarjetas de 24-32 GB, es viable atender varios usuarios concurrentes con una latencia por token muy baja.
+- Investigación de alineación y seguridad: la versión abliterated permite estudiar el comportamiento del modelo sin refusals, útil para auditorías de sesgos o experimentos de robustez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de calidad (divergencia KL) y velocidad de decodificacion:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas propias de calidad (divergencia KL frente al modelo en BF16) y velocidad de decodificación:
 
-| Metrica | Resultado |
-|---|---|
-| KL divergence Tess 32 GB (de los pesos, sin abliteration) | 0,0370 |
-| KL divergence Tess 32 GB con tabla PLE de unsloth | 0,0433 |
-| KL divergence unsloth UD-Q4_K_XL | 0,0439 |
-| Decodificacion, 32 GB (RTX PRO 4500, 64k) | 239,5 tok/s (+26,4% frente a MTP de Qwen) |
-| Decodificacion, 24 GB simulados (64k) | 244,0 tok/s (+25,4%) |
-| Decodificacion, 16 GB (RTX PRO 2000, 40k, expertos en RAM) | 76,1 tok/s (+15,4%) |
+| Cuantizacion | Pesos en tarjeta | Tabla n-gram | KL divergence |
+|---|---|---|---|
+| Tess 32 GB (`mix-ramp-g23-hc16`), tal cual | 22,9 GiB | BF16, 38 GiB | 0,0370 |
+| Tess 32 GB con tabla de unsloth | 22,9 GiB | ~4-bit, 10,7 GiB | 0,0433 |
+| unsloth UD-Q4_K_XL | 23,0 GiB | ~4-bit, 10,7 GiB | 0,0439 |
 
-Las pruebas se hicieron con 24 tareas de agente reales, prompt de 8k a 33k tokens, temperatura 1.0 y ejecuciones pareadas A-B-B-A.
+| Tarjeta | Modo | Decode | Frente a MTP de Qwen |
+|---|---|---|---|
+| 32 GB, RTX PRO 4500 | todo en la tarjeta, 64k | 239,5 tok/s | 189,5 → 239,5 (+26,4 %) |
+| 24 GB (simulada en la de 32) | 64k, proyector en CPU | 244,0 tok/s | 194,5 → 244,0 (+25,4 %) |
+| 16 GB, RTX PRO 2000 | expertos en RAM, caché 9,5 GB, 40k | 76,1 tok/s | 66,0 → 76,1 (+15,4 %) |
+
+Las mediciones se realizaron con FLE v1.5.0 sobre temperatura 1.0, ejecuciones pareadas A-B-B-A y tres tokens de borrador.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 22,9 GiB de pesos en tarjeta (variante 32 GB) o 19,6 GiB (variante 24/16 GB); la tabla PLE BF16 (38,1 GiB) se lee desde disco NVMe, no ocupa VRAM.
-- GPUs recomendadas: RTX PRO 4500 (32 GB) para la variante completa; RTX 4090 (24 GB) o equivalentes para la variante `24GB-16GB` (medido con pico de 23,7 GB); RTX PRO 2000 (16 GB) con expertos en memoria del sistema.
-- Cabe en consumer GPU de 24 GB y 16 GB con las cuantizaciones correspondientes; no disponible el detalle de GPUs de 8-12 GB.
-- Opciones de despliegue: engine FLE (recomendada por el autor, release v1.5.0), FLE Link (instalador y servidor), llama.cpp upstream compatible con Qwen4. Requiere disco rapido (NVMe) por la tabla PLE.
-- Latencia y throughput medidos: 239,5 tok/s (32 GB), 244,0 tok/s (24 GB simulados), 76,1 tok/s (16 GB) en tareas de agente; cuatro tokens draft solo dan una mejora del 1,4% no significativa, por lo que se recomienda configurar tres.
+- VRAM estimada: 22,9 GiB para el fichero de 32 GB y 19,6 GiB para el de 24/16 GB, más el proyector de visión (0,8 GiB si se carga en tarjeta) y la cabeza MTP (1,9 GiB). La tabla PLE (38,1 GiB en BF16) se lee desde disco vía mmap, no ocupa VRAM pero exige NVMe rápido.
+- GPU recomendadas: RTX PRO 4500 (validada para 32 GB), RTX 4090 para la talla de 24 GB (validada en simulación con un pico de 23,7 GB), RTX PRO 2000 para 16 GB; cualquier GPU con ≥ 32 / 24 / 16 GB de VRAM es un candidato.
+- ¿Cabe en consumer GPU? Sí: la talla de 24 GB cabe en una RTX 4090 y la de 16 GB en tarjetas de 16 GB con offload de expertos en RAM del sistema.
+- Opciones de despliegue: llama.cpp (con soporte upstream de Qwen4), FLE v1.5.0 (motor propio, liberado en GitHub) y FLE Link (instalador que verifica la máquina y descarga los ficheros); el tag `endpoints_compatible` indica compatibilidad con endpoints.
+- Latencia y throughput: 239,5 tok/s en 32 GB y 244,0 tok/s en 24 GB sobre tareas de agente (prompts de 8k a 33k tokens); 76,1 tok/s en 16 GB con expertos offloaded. No se publican latencias de primer token ni P99.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL vs BF16) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tess-Qwen4-35B-A3B-FLE (32 GB) | 35,9B | 64k | 0,0370 | Apache-2.0 | GGUF |
-| unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | 35,9B | no disponible | 0,0439 | Apache-2.0 (base) | GGUF |
-| bartowski Qwen4-35B-A3B-GGUF | 35,9B | no disponible | no disponible | Apache-2.0 (base) | GGUF |
-| Tess v2 SpedUp (32/24/16 GB) | 35,9B | no disponible | no disponible | Apache-2.0 | GGUF + FLE 2.0 |
-
-Tess se diferencia de unsloth y bartowski por la abliteration opcional, la MTP propia y la tabla PLE sin cuantizar; Tess v2 SpedUp es la evolucion del propio autor orientada a agentes.
+| Tess-Qwen4-35B-A3B-FLE-GGUF | 35,9B MoE | 64k (32/24 GB), 40k (16 GB) | KL 0,0370; 239-244 tok/s en 24-32 GB; 76 tok/s en 16 GB | Apache-2.0 | Hugging Face (GGUF) |
+| unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | 35,9B MoE | no disponible | KL 0,0439 | Apache-2.0 | Hugging Face |
+| bartowski/Qwen4-35B-A3B-GGUF | 35,9B MoE | no disponible | no disponible | Apache-2.0 | Hugging Face (proyector de visión reutilizado) |
+| Qwen/Qwen4-35B-A3B (BF16 original) | 35,9B MoE | no disponible | referencia (BF16) | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion con perdida y abliteration: el modelo no es el BF16 original; la direccion de rechazo se elimino antes de cuantizar, con la divergencia KL indicada en las tablas.
-- Sin rechazos por seguridad: el modelo responde a peticiones que el original rechazaba; la responsabilidad de uso recae en quien lo despliega.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser una cuantizacion agresiva a 4 bits, la degradacion en tareas fuera del dominio evaluado (Python docs, Wikipedia alemana, Kubernetes, transcripciones de agente) no esta medida.
-- La tabla PLE en BF16 ocupa 38,1 GiB en disco y requiere almacenamiento rapido; sin ella la ventaja de calidad frente a unsloth desaparece (0,0433 frente a 0,0439).
-- MTP v3 solo es compatible con Tess v2 y FLE 2.1.0 o superior; Tess v1 usa MTP v2.
-- El proyector de vision no es obra del autor: proviene de bartowski (Apache-2.0).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la eliminacion de filtros de seguridad puede incumplir politicas de plataforma o requisitos regulatorios en entornos de produccion.
-- El proyecto se describe como "privado, publicado tal cual"; conviene validar compatibilidad de la engine FLE antes de adoptarlo en produccion.
+- Cuantización con pérdida: no es el modelo BF16 original; la divergencia KL frente al original es de 0,037 en la variante de 32 GB.
+- Abliterated: la dirección de rechazo se elimina antes de cuantizar, por lo que el modelo no se negará a peticiones que el original rechazaría por seguridad. El autor declara explícitamente que la responsabilidad del uso recae sobre el usuario.
+- Sesgos conocidos: no se documentan, pero hereda los sesgos del modelo base y no se han publicado evaluaciones de sesgo de la versión abliterated.
+- Riesgo de alucinación: no hay datos cuantificados; el entorno conversacional y la ventana de 64k pueden amplificar afirmaciones no verificadas en dominios abiertos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la eliminación de la dirección de rechazo puede chocar con políticas internas de seguridad o con los términos de uso del modelo base; conviene revisar las condiciones del modelo original.
+- Dependencia de disco: la tabla PLE BF16 (38,1 GiB) se lee mediante mmap y requiere almacenamiento NVMe rápido; en discos lentos el rendimiento se degrada.
+- Requisito de motor: las ventajas de rendimiento (hasta +26 %) dependen de FLE v1.5.0 y de la cabeza MTP entrenada, no disponibles en llama.cpp estándar sin conmutadores adicionales.
+- MTP v3 no es compatible con Tess v1: los ficheros v1 usan MTP v2; la versión v2 del modelo (`Tess-Qwen4-35B-A3B-GGUF-SpedUp`) requiere FLE 2.1.0 o superior.
+- Idiomas: la ficha no declara lista de idiomas soportados; la evidencia de las pruebas KL solo cubre inglés y alemán.
+- Medición de 24 GB simulada: el dato de 24 GB se obtuvo limitando una tarjeta de 32 GB, no sobre una RTX 4090 real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tess v2 SpedUp: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp
-- Tess v2 SpedUp Abliterated: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated
-- Proyector de vision (bartowski): https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF
-- Engine FLE: https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.0.0
+- Tess v2: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp
+- Tess v2 Abliterated: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated
+- Repositorio FLE: https://github.com/sirfyyn/FastLocalExperts
+- Release FLE v2.0.0: https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.0.0
 - FLE Link: https://flelink.run
-- Video explicativo: https://youtu.be/ebNRToIBq8o
+- Vídeo sobre construcción y comparativa: https://youtu.be/ebNRToIBq8o
+- Proyector de visión (bartowski): https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF

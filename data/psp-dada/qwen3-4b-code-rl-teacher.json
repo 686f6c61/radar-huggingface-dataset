@@ -5,7 +5,7 @@
   "author": "psp-dada",
   "url": "https://huggingface.co/psp-dada/Qwen3-4B-Code-RL-Teacher",
   "created_at": "2026-12-26T09:15:20.000Z",
-  "updated_at": "2026-12-26T09:32:36.000Z",
+  "updated_at": "2026-12-27T17:13:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 4411424256,
   "parameters_human": "4.41B",

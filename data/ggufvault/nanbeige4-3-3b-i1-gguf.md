@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-i1-GGUF es la cuantizacion en formato GGUF de Nanbeige4.3-3B, un modelo de lenguaje causal de 4,17 mil millones de parametros publicado por Nanbeige y cuantizado por ggufvault mediante el metodo iMatrix. El modelo base emplea la arquitectura NanbeigeForCausalLM con una ventana de contexto maxima declarada de 524.288 tokens, lo que lo situa entre las opciones de contexto largo dentro de la categoria de modelos de unos 3-4B parametros.
+Nanbeige4.3-3B-i1-GGUF es la distribucion cuantizada en formato GGUF del modelo Nanbeige4.3-3B, publicada por ggufvault y construida con llama.cpp. El modelo base lo desarrolla el proyecto Nanbeige y emplea la arquitectura NanbeigeForCausalLM, con 4.169.800.704 parametros segun los metadatos del Hub (etiquetada como 3B/4,17B por el autor). Su ventana de contexto maxima declarada es de 524.288 tokens, lo que la situa en la liga de los modelos pequenos de contexto ultralargo.
 
-Esta variante i1-GGUF se distribuye en tres niveles de cuantizacion compactos y no lineales (IQ4_NL, IQ4_XS e IQ3_M), generados con llama.cpp y calibrados con un corpus mixto de chat, tool calling, codigo y razonamiento (bartowski_v6), con proteccion en Q8_0 de las tensores de salida y de embeddings. El repositorio ocupa 8,2 GB e incluye la plantilla de chat ChatML compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+La relevancia de esta publicacion es practica: ofrece cuantizaciones no lineales IQ (IQ4_NL, IQ4_XS, IQ3_M) generadas con calibracion imatrix sobre un corpus hibrido de chat, tool calling, codigo y chain-of-thought, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El modelo esta orientado a conversacion y uso como agente, con plantilla ChatML de Qwen lista para razonamiento y function calling, y se distribuye bajo licencia Apache 2.0 con soporte de ingles y chino.
 
-Su relevancia practica reside en que permite ejecutar un modelo de 4,17B con contexto muy largo en hardware de consumo, manteniendo soporte de tool calling y de modo conversacional en ingles y chino, bajo licencia Apache 2.0.
+Al tratarse de una cuantizacion, esta ficha describe tanto el artefacto GGUF (metodo de cuantizacion, calibracion, ficheros y requisitos de ejecucion) como las capacidades heredadas del modelo base, marcando explicitamente "no disponible" en todo aquello que la informacion proporcionada no cubre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NanbeigeForCausalLM (transformer causal) |
-| Parametros totales | 4.169.800.704 (4,17B) |
-| Parametros activos | no disponible (no MoE) |
-| Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo iMatrix, proteccion Q8_0 en salida/embeddings) |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | NanbeigeForCausalLM (transformer causal, segun etiqueta de la model card) |
+| Parametros totales | 4.169.800.704 (4,17B, metadatos Hub) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 524.288 tokens (512K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo imatrix; proteccion de tensores de salida/embedding en Q8_0). Variantes K-quant estaticas Q8_0, Q6_K, Q5_K_M y Q4_K_M publicadas en repo separado |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo base en safetensors, no disponible en detalle) |
+| Formato de pesos | GGUF (repo cuantizado); modelo base en formato transformers con custom_code |
+
+Otros datos de interes: tamano del repositorio 8,2 GB, plantilla de chat ChatML (Qwen / thinking-ready) copiada del modelo base, tokens de parada `<|im_end|>` y `<|im_start|>`, y valores por defecto de muestreo del modelo base: temperature=0.6, top_p=0.95, top_k=20.
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Nanbeige4.3-3B, es un transformer causal decoder-only de 4,17B parametros de tipo denso (no se indica que sea MoE), identificado en los metadatos con la arquitectura NanbeigeForCausalLM y que hereda linaje de Nanbeige4.2-3B. La ventana de contexto declarada es de 524.288 tokens. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion.
+La arquitectura del modelo base es NanbeigeForCausalLM, un modelo de lenguaje causal de tipo transformer con 4,17B de parametros y soporte de contexto de 512K tokens. La model card del repositorio cuantizado no detalla la composicion interna de capas, mecanismo de atencion ni si emplea tecnicas de atencion lineal o decodificacion especulativa; esos datos figuran como no disponibles en la informacion proporcionada. El modelo base declara `custom_code` en sus etiquetas, por lo que la conversion a GGUF ha requerido soporte especifico en llama.cpp.
 
-Las innovaciones documentadas corresponden a la cuantizacion, no al modelo base: ggufvault aplica cuantizacion iMatrix no lineal con corpus de calibracion bartowski_v6 (composicion: Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca), programado con 40 chunks de 512 tokens (aprox. 20.480 tokens de calibracion), y proteccion de los tensores de salida y de embeddings en Q8_0. Se indica tambien que el modelo base soporta un modo de razonamiento compatible con la plantilla ChatML ("thinking-ready"), con los tokens de parada `<|im_end|>` y `<|im_start|>`.
+El entrenamiento del modelo base no esta descrito en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO o destilacion). Lo que si se documenta es el proceso de cuantizacion: ggufvault aplico cuantizacion iMatrix con el perfil de proteccion de tensores `sota_protect` y el corpus de referencia `bartowski_v6`, una mezcla hibrida de chat multi-turno, function/tool calling, razonamiento matematico (gsm8k) y codigo Python (python_code_instructions_18k_alpaca), todo pasado con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). Las cuantizaciones IQ son esquemas no lineales que asignan mas bits a los tensores sensibles y protegen las capas de embedding y salida en Q8_0.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento encadenado y resolucion de problemas matematicos (se menciona gsm8k en el corpus de calibracion).
-- Generacion de codigo, con datos de codigo Python en el corpus de calibracion.
-- Tool calling / function calling con formato XML `<tool_call>` y variante JSON, segun la plantilla Jinja2 incrustada.
-- Uso agente y multi-paso mediante la plantilla con seccion `# Tools` y llamadas encadenadas.
-- Instrucciones de sistema con prompt ChatML.
-- Modo de razonamiento ("thinking-ready") indicado en la cabecera de la model card.
-- No multimodal: la plantilla muestra un recordatorio explicito de que el modelo no puede procesar imagen, video ni audio.
-- Contexto largo de hasta 524.288 tokens declarados.
+- Generacion de texto conversacional multi-turno con plantilla ChatML y soporte de rol de sistema.
+- Razonamiento con modo thinking: la plantilla se declara "thinking-ready", aunque la model card no detalla el formato exacto de las etiquetas think.
+- Function calling y tool calling: la plantilla incluye bloques `<tools>` y `<tool_call>` en formato XML, con variante JSON configurable mediante la variable `tool_call_format`.
+- Uso como agente: la plantilla de sistema en chino describe explicitamente la resolucion de tareas mediante una o varias llamadas a funciones, con gestion de parametros faltantes y resumen de resultados.
+- Multilingue limitado a ingles y chino.
+- Capacidad multimodal: no. La plantilla emite un recordatorio de que el modelo no tiene entrada multimodal cuando recibe referencias a imagen, video o audio.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la infraestructura de inferencia compatible del Hub.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 524.288 tokens de contexto, el modelo puede mantener conversaciones largas o ingerir historiales y documentacion extensa en el prompt sin trocear, al ser desplegable en Ollama o llama.cpp.
-- Asistentes de codigo locales: el modelo puede integrarse en editores o pipelines porque tolera prompts de proyecto completos y soporta llamadas a funciones via `<tool_call>`.
-- Agentes de automatizacion de tareas: la plantilla ChatML con `# Tools` permite encadenar llamadas a funciones (busqueda, APIs internas) en flujos multi-paso.
-- Resumen y analisis de documentos extensos: la ventana de 512K permite procesar informes, manuales tecnicos o logs de gran tamano sin recuperacion por chunks.
-- Procesamiento de documentacion en chino e ingles: para equipos que trabajan con contenido bilingue, el modelo cubre ambos idiomas en un unico binario GGUF.
-- Despliegue en portatiles y equipos sin GPU dedicada: las cuantizaciones IQ3_M e IQ4_XS reducen la huella para inferencia en CPU mediante llama.cpp.
-- Prototipado y evaluacion offline: el repo incluye etiquetas eval-results y la plantilla compilada en el GGUF, lo que facilita pruebas locales en LM Studio o Jan sin infraestructura adicional.
+- Atencion al cliente automatizada: conversaciones multi-turno en ingles o chino con historial muy largo, aprovechando la ventana de 512K tokens para mantener el contexto de la sesion sin truncar.
+- Agentes locales con tool calling: integracion con funciones propias mediante la plantilla XML de `<tool_call>`, ejecutable en un portatil con GPU consumer gracias a las cuantizaciones IQ4/IQ3.
+- Asistente de codigo en el editor: puede cargarse en LM Studio o Jan y usarse con la plantilla ChatML para generacion y explicacion de fragmentos, dado que la calibracion incluyo codigo Python.
+- Razonamiento matematico paso a paso: el modo thinking y la calibracion con gsm8k lo hacen apto para problemas escolares o de logica encadenada en local.
+- Servidor interno de bajo coste: con llama.cpp o Ollama se puede exponer una API compatible con OpenAI para equipos pequenos, sin depender de proveedores externos.
+- Documentos tecnicos extensos en ingles o chino: el contexto de 512K permite pegar manuales o codigos completos y hacer preguntas sobre ellos, aunque la latencia crecera con la longitud del prompt.
+- Prototipado rapido de pipelines agenticos: al soportar `--jinja` y plantilla de herramientas, se puede validar un flujo multi-paso antes de migrar a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se aportan cifras de MMLU, HumanEval, GSM8K u otras pruebas en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La etiqueta `eval-results` aparece en los metadatos del repositorio, pero la model card proporcionada no incluye tablas ni cifras de MMLU, HumanEval, GSM8K u otros benchmarks del modelo base ni de las cuantizaciones.
 
-## Requisitos de hardware
+## Requisos de hardware
 
-- VRAM estimada: para un modelo de 4,17B, un GGUF IQ4 (~2,3-2,5 GB) e IQ3_M (~2,0 GB) caben en GPU de consumo; IQ4_XS ronda tambien unos 2,3 GB. El repo completo ocupa 8,2 GB, pero corresponde a todas las cuantizaciones, no a una sola.
-- GPU recomendadas: cualquiera con al menos 4-6 GB de VRAM para las cuantizaciones IQ3_M/IQ4_NL con contexto reducido; para contexto largo se requiere ampliar la memoria segun la ventana KV (no disponible el coste KV por token).
-- Compatibilidad con GPU de consumo: si, cabe en GPUs consumer como RTX 3060 12 GB, RTX 4070 o superiores; en equipos con 6-8 GB puede requerir reducir la ventana de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (mencionados en la model card); libreria `transformers` indicada en el Hub, aunque los pesos GGUF se usan tipicamente con llama.cpp/Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en inferencia: aproximadamente 2,0-2,5 GB con IQ3_M, 2,5-3,0 GB con IQ4_XS y 3,0-3,5 GB con IQ4_NL (cifras estimadas a partir de 4,17B parametros y el tamano del repo; la model card no publica cifras exactas).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070/4090) para las cuantizaciones IQ. Para contextos muy largos conviene GPU con 16 GB o mas (RTX 4080/4090, A10, L40S) porque la cache KV crece con los 512K tokens.
+- Cabe en GPU consumer: si, en RTX 3060/4060/4070/4090 y equivalentes AMD con soporte ROCm, ejecutando en llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun los tags del repositorio. vLLM y TGI no estan mencionados en la informacion disponible para este artefacto GGUF.
+- Latencia y throughput: no disponibles; la model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Nanbeige4.3-3B (esta variante) | Nanbeige4.2-3B | Modelos ~3-4B generales |
-|---|---|---|---|
-| Parametros | 4,17B | no disponible | no disponible |
-| Contexto | 524.288 tokens | no disponible | no disponible |
-| Idiomas | en, zh | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-| Cuantizacion iMatrix | IQ4_NL, IQ4_XS, IQ3_M | no disponible | no disponible |
-| Rendimiento (benchmarks) | no disponible | no disponible | no disponible |
+No hay datos de benchmarks publicados en la informacion proporcionada para comparar el rendimiento. La comparativa se limita a parametros, contexto, licencia y disponibilidad:
 
-No se detalla en la informacion proporcionada el rendimiento numerico ni las caracteristicas de otros modelos comparables; la unica referencia directa es Nanbeige4.2-3B como predecesor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nanbeige4.3-3B (base) | 4,17B | 524.288 tokens | Apache 2.0 | Hugging Face, formato transformers con custom_code |
+| Nanbeige4.2-3B (linea anterior) | no disponible | no disponible | no disponible | Hugging Face (referenciado como linaje) |
+| Nanbeige4.3-3B-i1-GGUF (este repo) | 4,17B | 524.288 tokens | Apache 2.0 | GGUF IQ3_M, IQ4_XS, IQ4_NL para llama.cpp/Ollama |
+| Nanbeige4.3-3B-GGUF (K-quants) | 4,17B | 524.288 tokens | Apache 2.0 | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+
+No se dispone de informacion sobre modelos de terceros comparables (datos de benchmarks, parametros y contexto no facilitados), por lo que no se incluyen en la tabla.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no hay informacion disponible sobre sesgos; se recomienda asumir sesgos tipicos de datos web en ingles y chino.
-- Riesgo de alucinacion: no se aporta evaluacion; como cualquier modelo de 4B, puede inventar hechos y funciones inexistentes en tool calling.
-- Limitacion de idiomas: solo se declaran inglés y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- Multimodalidad: explicitamente no soporta imagen, video ni audio; la plantilla emite un recordatorio en ese caso.
-- Cuantizacion: IQ3_M e IQ4_XS introducen perdida adicional frente al modelo base; las tareas sensibles (matematicas, codigo) pueden degradarse mas que con Q4_K_M o superiores (disponibles en ggufvault/Nanbeige4.3-3B-GGUF).
-- Contexto largo: no se documenta el coste de memoria KV por token ni degradacion por la longitud efectiva; el limite de 524.288 tokens debe verificarse en practica.
-- Licencia: Apache 2.0 permite uso comercial, pero las condiciones del modelo base y del linaje conviene revisarlas en el repositorio original.
-- Tool calling: el formato depende de la plantilla ChatML y del uso de `--jinja`; sin ese flag puede degradarse el comportamiento de llamadas a herramientas.
+- Solo soporta ingles y chino; el rendimiento en castellano u otros idiomas no esta documentado y es previsiblemente inferior.
+- No es multimodal: las entradas de imagen, video o audio son rechazadas por la plantilla con un recordatorio.
+- Riesgo de alulcinacion propio de modelos pequenos de 4,17B; sin benchmarks publicados no hay evidencia cuantitativa de su fiabilidad.
+- La cuantizacion IQ3_M introduce perdida adicional de precision frente al modelo base en FP/BF16; para tareas sensibles conviene IQ4_NL o las K-quants del repo separado.
+- El modelo base requiere `custom_code` para cargarse en transformers; un despliegue estandar fuera de llama.cpp puede necesitar `trust_remote_code`.
+- Contexto efectivo: aunque la ventana declarada es de 512K tokens, no hay datos sobre la degradacion de calidad ni el consumo de VRAM de la cache KV a longitudes extremas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft reseñables; no obstante, la model card no incluye avisos legales adicionales y debe verificarse el cumplimiento de la licencia del modelo base.
+- Etiquetas de razonamiento: la plantilla se declara "thinking-ready", pero la model card no documenta como activar o desactivar el modo thinking ni el formato exacto esperado.
+- Los valores de muestreo recomendados (temperature 0.6, top_p 0.95, top_k 20) provienen de la generacion_config del modelo base y pueden no ser optimos para las cuantizaciones IQ3/IQ4.
 
 ## Enlaces
 
-- Repositorio GGUF (esta variante): https://huggingface.co/ggufvault/Nanbeige4.3-3B-i1-GGUF
+- Repositorio GGUF i1 (este): https://huggingface.co/ggufvault/Nanbeige4.3-3B-i1-GGUF
+- Repositorio GGUF con K-quants: https://huggingface.co/ggufvault/Nanbeige4.3-3B-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo previo en la linea: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Cuantizaciones K-Quants estandar: https://huggingface.co/ggufvault/Nanbeige4.3-3B-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linaje Nanbeige4.2-3B: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Perfil de ggufvault: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Recursos de calibracion citados: `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca` (sin URL directa en la informacion proporcionada)

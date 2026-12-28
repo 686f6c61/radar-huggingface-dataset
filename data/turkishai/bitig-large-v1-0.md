@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Bitig Large 1.0 es un modelo de reconocimiento automático del habla (ASR) especializado en turco, desarrollado por Çağan Oflazoğlu y distribuido a través de la organización turkish-sa-asr (con un espejo comunitario en turkishai). Se trata de un fine-tuning de openai/whisper-large-v3 entrenado exclusivamente con audio en turco cuyas licencias permiten uso comercial, y produce texto con mayúsculas y puntuación.
+Bitig Large 1.0 es un modelo de reconocimiento automático del habla (ASR) especializado en turco, desarrollado por Çağan Oflazoğlu y distribuido bajo el espacio `turkishai`. Se trata de un fine-tuning de `openai/whisper-large-v3` (1.543.490.560 parámetros, codificador y decodificador de 32+32 capas) entrenado exclusivamente con datos de voz en turco cuyas licencias permiten uso comercial.
 
-El modelo mantiene la arquitectura encoder-decoder de Whisper large-v3 (32 capas de encoder y 32 de decoder, 1.543.490.560 parámetros) y se publica bajo licencia Apache-2.0, lo que lo hace apto para integración en productos. Su relevancia radica en que reduce el WER respecto al modelo base en los conjuntos de evaluación principales (FLEURS, Common Voice 17, discurso parlamentario y MediaSpeech) manteniendo una licencia permisiva, algo poco habitual en modelos ASR de alta calidad para turco.
+El modelo resuelve la transcripción de turco para casos de producción (llamadas, reuniones y medios), devolviendo texto con mayúsculas correctas y puntuación inferida, algo poco habitual en fine-tunes de Whisper. Su relevancia actual reside en que ofrece una alternativa Apache-2.0 de alta precisión para ASR en turco, con formatos tanto de `transformers` como de CTranslate2 para `faster-whisper`.
 
-La versión 1.0 (tag `c1.0`, noviembre de 2026) se distribuye en formato `transformers` (float16) y en CTranslate2 para su uso con faster-whisper. Existe un hermano de investigación, Kashgari Large 1.0, entrenado con más datos pero restringido a uso de investigación.
+El repositorio `turkishai/bitig-large-v1.0` es una copia de `turkish-sa-asr/bitig-large-v1.0` que conserva los pesos originales y añade materiales de ejemplo y gráficos. Fecha de creación: 2026-12-24; 38 descargas registradas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper encoder-decoder, 32 capas de encoder + 32 de decoder |
-| Parametros totales | 1.543.490.560 (1,54 mil millones) |
-| Parametros activos | No aplica (arquitectura densa) |
-| Longitud de contexto | No disponible (ventana de audio estándar de Whisper large-v3: 30 s por segmento, según el modelo base) |
-| Tipos de cuantizacion | float16 (transformers); CTranslate2 (faster-whisper) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Whisper encoder-decoder (codificador de 32 capas + decodificador de 32 capas) |
+| Parametros totales | 1.543.490.560 (1,54 B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (ventana de audio típica de Whisper large-v3: 30 s) |
+| Tipos de cuantizacion | float16 (formato transformers); CTranslate2 para faster-whisper (cuantización concreta no disponible) |
+| Idiomas soportados | Turco (`tr`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) y CTranslate2 |
+| Formato de pesos | safetensors (`transformers`) y CTranslate2 |
+| Modelo base | openai/whisper-large-v3 |
+| Pipeline | automatic-speech-recognition |
+| Libreria | transformers |
+| Tamano del repositorio | 8.9 GB |
+| Version | 1.0 (tag `c1.0`, noviembre de 2026) |
 
 ## Arquitectura y entrenamiento
 
-Bitig Large 1.0 parte de openai/whisper-large-v3 y conserva su arquitectura encoder-decoder completa: 32 capas en el encoder y 32 en el decoder, con 1.543.490.560 parámetros en total. El fine-tuning se realizó únicamente sobre habla en turco con licencias que permiten uso comercial, según indica la model card. El modelo genera transcripciones con mayúsculas y puntuación, a diferencia de muchas variantes ASR que devuelven texto normalizado.
+El modelo hereda la arquitectura estándar de Whisper large-v3: un codificador y un decodificador de tipo transformer con 32 capas cada uno y 1,54 mil millones de parámetros en total. Al ser un fine-tuning, la arquitectura base no se modifica; los cambios se concentran en el ajuste de los pesos sobre datos en turco.
 
-Los datos de entrenamiento citados en la model card incluyen google/fleurs y mozilla-foundation/common_voice_17_0, además de audio de otras fuentes (la model card menciona Voice of America y el corpus ISSAI en la comprobación de huellas de audio). El número total de tokens o de horas de audio de entrenamiento no está disponible en la información proporcionada, ni tampoco el detalle de si se aplicó RLHF/DPO (no aplica típicamente a ASR, pero no se confirma). El autor publica un informe completo con el protocolo, las comparaciones y las salidas del modelo por cada puntuación en el repositorio github.com/Coflazo/turkish-sa-asr.
-
-Una innovación destacable en la presentación del modelo es la metodología rigurosa de evaluación: normalizador `tr-norm-v1` (minúsculas, sin puntuación, números escritos como palabras), decodificación con CTranslate2 en float16, beam 5 y sin timestamps, con intervalos de confianza del 95 % obtenidos por bootstrap bloqueado emparejado (10 000 remuestreos). También se realizó una comprobación de huellas de audio entre el conjunto de entrenamiento y los de test.
+El autor indica que el fine-tuning se realizó únicamente sobre voz turca con licencias que permiten uso comercial. Menciona el uso de `google/fleurs` y `mozilla-foundation/common_voice_17_0` como fuentes de evaluación y datasets asociados; no se detalla el número de tokens ni la composición completa del conjunto de entrenamiento, ni si hubo etapas de RLHF o DPO (no disponible en la información proporcionada). Una innovación destacable es que el modelo produce texto con mayúsculas y puntuación explícitas (por ejemplo, distinguir la «I» sin punto turca de la «İ» con punto y añadir el signo de interrogación), lo que se orienta directamente a la salida de producto. Existe también un modelo hermano de investigación, `kashgari-large-v1.0`, entrenado con más datos y restringido a uso de investigación.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en turco con salida de texto con mayúsculas y puntuación.
-- Fine-tuned desde whisper-large-v3, por lo que hereda la ventana de audio de 30 segundos por segmento del modelo base (contexto no indicado explícitamente en la información disponible).
-- Compatible con el pipeline `automatic-speech-recognition` de transformers.
-- Compatible con CTranslate2 y faster-whisper para despliegue optimizado.
-- Evaluado en dominios de llamadas, reuniones y medios (el modelo se describe como orientado a productos: "calls, meetings and media").
-- No se indican capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático del habla en turco (ASR), tarea principal del modelo.
+- Transcripción con mayúsculas correctas y puntuación inferida (puntuación, signos de interrogación y distinción de caracteres turcos como «I»/«İ»).
+- Evaluación y uso notable en grabaciones de reuniones, llamadas y medios.
+- Compatible con `transformers` (float16) y con `faster-whisper`/CTranslate2, lo que permite despliegues en producción con menor latencia.
+- Evaluado sobre múltiples dominios: FLEURS, Common Voice 17.0, WorldSpeech (sesiones parlamentarias) y MediaSpeech.
+- Capacidades de traducción, visión, audio aparte del ASR, tool calling o razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción de llamadas de atención al cliente: el modelo produce texto con mayúsculas y puntuación, lo que reduce el postprocesado necesario para almacenar y analizar transcripciones en un CRM o sistema de calidad.
-- Actas automáticas de reuniones: al estar entrenado con audio de habla real y licencias comerciales, puede integrarse en herramientas de videoconferencia para generar transcripciones de reuniones en turco.
-- Subtitulado y transcripción de medios: el modelo se ha evaluado en MediaSpeech tr y en sesiones parlamentarias, por lo que es adecuado para transcribir programas de radio, televisión o archivos audiovisuales en turco.
-- Accesibilidad y dictado: integración con faster-whisper para aplicaciones de dictado o subtítulos en tiempo real en turco, aprovechando la licencia Apache-2.0 para distribución comercial.
-- Análisis de discurso público e institucional: evaluación específica en sesiones parlamentarias (WorldSpeech) lo hace útil para proyectos de análisis de debates o transcripción de archivos institucionales.
-- Pipelines de datos para entrenamiento de otros modelos: transcripción masiva de audio turco con fines de anotación, uso permitido por la licencia Apache-2.0.
+- **Transcripción de reuniones corporativas:** el modelo genera actas de reuniones en turco con puntuación y mayúsculas ya resueltas, lo que reduce el postprocesado respecto a fine-tunes que devuelven texto sin formato. Es adecuado porque su WER en dominios de conversación evaluados (idiomas comunes) ronda el 5–6 %.
+- **Atención al cliente y llamadas telefónicas:** ofrece una transcripción comercialmente usable bajo Apache-2.0, permitiendo integrar el ASR en plataformas de voz sin restricciones de licencia. El formato CTranslate2 facilita el despliegue junto a `faster-whisper`.
+- **Indexación y búsqueda de medios en turco:** transcripciones de podcasts, noticias y vídeos con puntuación mejoran la segmentación en frases y la búsqueda semántica posterior. El WER evaluado en MediaSpeech (10,16 %) da una referencia para contenido mediático.
+- **Subtitulado y accesibilidad:** la inferencia de puntuación y mayúsculas reduce el trabajo manual en la creación de subtítulos en turco para vídeo.
+- **Análisis de sesiones parlamentarias o legales:** evaluado en WorldSpeech con sesiones parlamentarias (WER de 8,57 % en dev y 9,48 % en test), sirve para transcribir discursos formales con vocabulario específico.
+- **Pipelines de ASR en investigación lingüística:** al estar basado en Whisper large-v3 y mantener el formato `transformers`, es fácilmente comparable con otros modelos y reutilizable en scripts existentes de evaluación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER %, normalizador `tr-norm-v1`, CTranslate2 float16, beam 5, sin timestamps; `verified: false` en el model-index):
+Resultados declarados por el autor (métricas con el normalizador `tr-norm-v1`: minúsculas, sin puntuación y números escritos en palabras). Todos los valores figuran como no verificados (`verified: false`) en el model-index.
 
-| Conjunto de evaluación | Bitig Large 1.0 | whisper-large-v3 | Diferencia (Bitig − base) |
-|---|---:|---:|---:|
-| FLEURS tr test (743 clips) | 4.69 | 6.05 | −1.37 [−1.85, −0.91] |
-| Common Voice 17 tr test (2000) | 6.09 | 7.90 | −1.81 [−2.35, −1.30] |
-| Parlamento, 10 sesiones (1000) | 9.48 | 9.59 | −0.12 [−0.42, +0.11] |
-| MediaSpeech tr (1000) | 10.16 | 11.21 | −1.05 [−1.63, −0.43] |
+| Dataset | Config / split | Métrica | Valor |
+|---|---|---|---|
+| google/fleurs | tr_tr / validation | WER (tr-norm-v1) | 5,94 % |
+| google/fleurs | tr_tr / test | WER (tr-norm-v1) | 4,69 % |
+| mozilla-foundation/common_voice_17_0 | tr / validation | WER (tr-norm-v1) | 5,15 % |
+| mozilla-foundation/common_voice_17_0 | tr / test | WER (tr-norm-v1) | 6,09 % |
+| disco-eth/WorldSpeech (5 sesiones parlamentarias held-out) | tr_tr / dev | WER (tr-norm-v1) | 8,57 % |
+| disco-eth/WorldSpeech (10 sesiones parlamentarias held-out) | tr_tr / test | WER (tr-norm-v1) | 9,48 % |
+| ymoslem/MediaSpeech | tr / train | WER (tr-norm-v1) | 10,16 % |
 
-Resultados adicionales en validación/dev declarados en el model-index:
-
-| Conjunto de evaluación | WER (%) |
-|---|---:|
-| FLEURS tr validation | 5.94 |
-| Common Voice 17 tr validation | 5.15 |
-| WorldSpeech, 5 sesiones parlamentarias (dev) | 8.57 |
-
-La model card indica que el informe compara Bitig con once modelos abiertos y dos APIs comerciales en los mismos conjuntos, y que 38 de sus 52 comparaciones se mantienen tras la corrección de Holm. En MediaSpeech es más preciso que el otro modelo del proyecto, Kashgari (10.16 frente a 11.28). La comprobación de huellas de audio encontró 4 de los 1000 clips de test de MediaSpeech dentro del audio de entrenamiento (3 en emisiones de Voice of America y 1 en el corpus ISSAI); sin ellos, Bitig obtiene 10.18 y whisper-large-v3 11.23. La propia model card advierte que la comprobación detecta aproximadamente 6 de cada 10 copias degradadas y que el audio de entrenamiento de Common Voice 17 y FLEURS aún no se ha comprobado.
+No se han publicado en la información proporcionada resultados comparativos con otros modelos (el informe completo se remite al repositorio de GitHub del autor).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 1,54 mil millones de parámetros, en float16 los pesos ocupan aproximadamente 3,1 GB, a lo que hay que sumar memoria para activaciones y el estado del decoder.
-- GPU recomendadas: no se indican en la información disponible. Por tamaño, el modelo es desplegable en GPU de consumo, aunque no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada explícitamente en la información proporcionada.
-- Opciones de despliegue: transformers (float16) y CTranslate2 para faster-whisper; otros motores (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia:** en float16, el peso del modelo ocupa aproximadamente 3,1 GB (1,54 B parámetros), por lo que se recomienda un mínimo de ~4–6 GB de VRAM para inferencia con margen de caché y procesamiento de audio. Las versiones CTranslate2/cuantizadas pueden reducir este requisito, aunque los tamaños concretos no están disponibles.
+- **GPU recomendadas:** para producción de alto throughput, tarjetas con 16 GB o más (A10G, L4, A100 o H100). Para uso puntual, cualquier RTX con 6 GB o más puede ejecutarlo en float16.
+- **¿Cabe en consumer GPU?:** sí; en tarjetas como RTX 3060 (6 GB), RTX 4080 o RTX 4090, habitualmente en float16. Los requisitos exactos según cuantización no se especifican.
+- **Opciones de despliegue:** `transformers` (float16) y CTranslate2 / `faster-whisper`, según indican los tags del modelo. vLLM, Ollama o TGI no se mencionan para este modelo (al ser ASR, es habitual usar scripts de Whisper o faster-whisper).
+- **Latencia y throughput estimados:** no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | WER FLEURS tr test | Disponibilidad |
-|---|---|---|---:|---:|---|
-| Bitig Large 1.0 | 1,54 B | Turco | Apache-2.0 | 4.69 | Hugging Face (turkish-sa-asr y espejo turkishai) |
-| whisper-large-v3 | 1,54 B | Multilingüe | MIT | 6.05 | Hugging Face (openai) |
-| Kashgari Large 1.0 | No disponible | Turco | Solo investigación | No disponible | Hugging Face (turkish-sa-asr) |
+| Modelo | Parametros | Contexto de audio | Rendimiento turco (WER) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bitig Large 1.0 | 1,54 B | 30 s (estándar Whisper) | 4,69–10,16 % según dataset (tr-norm-v1) | Apache-2.0 | Hugging Face (turkishai y turkish-sa-asr) |
+| openai/whisper-large-v3 | 1,55 B | 30 s | no disponible para turco en esta ficha | Apache-2.0 | Hugging Face |
+| Kashgari Large 1.0 | no disponible | no disponible | no disponible (modelo hermano de investigación, más datos) | no disponible (uso solo de investigación) | Hugging Face (turkish-sa-asr) |
 
-Los datos de WER de whisper-large-v3 y Kashgari proceden del informe del autor citado en la model card. No se dispone en la información proporcionada de los resultados de los once modelos abiertos y dos APIs comerciales con los que se compara Bitig en el informe completo.
+No hay más comparaciones publicadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alucinación: propio de los modelos ASR basados en Whisper; la model card no lo cuantifica. En discurso parlamentario el modelo queda a la par con whisper-large-v3 (diferencia no significativa, intervalo que cruza cero).
-- Limitaciones de idioma: el modelo está entrenado y evaluado solo en turco; no se garantiza su comportamiento en otros idiomas.
-- Contaminación de datos: la comprobación de huellas de audio detectó 4 clips de test de MediaSpeech dentro del audio de entrenamiento; la comprobación solo detecta aproximadamente 6 de cada 10 copias degradadas y no se ha aplicado aún al audio de entrenamiento de Common Voice 17 y FLEURS.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el repositorio es un espejo comunitario y la model card pide citar el trabajo original; conviene conservar los ficheros LICENSE y NOTICE.
-- Caveat para producción: los valores de benchmark son declarados por el autor y figuran como no verificados (`verified: false`) en el model-index; el autor publica el protocolo y las salidas en el informe para su reproducción.
-- El hermano de investigación Kashgari Large 1.0 tiene restricción de uso no comercial; no debe confundirse con Bitig.
+- **Solo turco:** el modelo está entrenado y evaluado únicamente en `tr`; no se han documentado capacidades multilingües.
+- **Métricas no verificadas:** todos los resultados del model-index tienen `verified: false`; deben tratarse como declaraciones del autor.
+- **Riesgo de alucinación y errores en dominios:** aunque mejora en mayúsculas y puntuación, el WER en medios (10,16 %) y sesiones parlamentarias (8,57–9,48 %) es mayor que en corpus limpios; en audio ruidoso o vocabulario muy específico pueden aparecer sustituciones y puntuación incorrecta.
+- **Licencia Apache-2.0 con atribución:** el repositorio de `turkishai` es una copia; el autor indica que para citación debe usarse la versión original `turkish-sa-asr/bitig-large-v1.0` y conservar `LICENSE` y `NOTICE`.
+- **Modelo hermano no comercial:** `kashgari-large-v1.0` es solo para investigación; no debe confundirse con Bitig para uso en producción.
+- **Uso en producción:** precisión y latencia dependen del motor de despliegue; los requisitos de cuantización y rendimiento exactos no están documentados.
+- **Sesgos:** no se proporciona información sobre sesgos demográficos o dialectales del modelo.
 
 ## Enlaces
 
-- Hugging Face (espejo comunitario): https://huggingface.co/turkishai/bitig-large-v1.0
-- Hugging Face (repositorio original): https://huggingface.co/turkish-sa-asr/bitig-large-v1.0
-- Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Hugging Face: https://huggingface.co/turkishai/bitig-large-v1.0
+- Versión original del modelo: https://huggingface.co/turkish-sa-asr/bitig-large-v1.0
+- Informe y código en GitHub: https://github.com/Coflazo/turkish-sa-asr
 - Modelo hermano de investigación: https://huggingface.co/turkish-sa-asr/kashgari-large-v1.0
-- Informe completo y protocolo: https://github.com/Coflazo/turkish-sa-asr
+- Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
+- Tarjeta de demostración: https://turkishai-blog.static.hf.space/kartlar/bitig-large-v1-0.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Otros modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

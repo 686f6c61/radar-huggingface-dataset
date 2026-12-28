@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Voxtral-Mini-4B-Realtime-2602-ANE-pal4 es una conversión comunitaria del modelo de reconocimiento automático del habla (ASR) mistralai/Voxtral-Mini-4B-Realtime-2602, adaptada para ejecutarse en la Apple Neural Engine (ANE) mediante Apple Core AI. El autor, wittgensteinien, ha convertido el decodificador a un formato palettizado de 4 bits (LUT con grupos de 32) y ha mantenido los codificadores de audio y la cabeza de lenguaje (`lm_head`) en FP16 sobre la ANE, con el objetivo de permitir transcripción offline en hardware Apple sin depender de la GPU ni de la nube.
+Voxtral-Mini-4B-Realtime-2602-ANE-pal4 es una conversión comunitaria de los pesos de Voxtral Mini 4B Realtime de Mistral AI al formato Apple Core AI (`.aimodel`), empaquetados para ejecutarse sobre la Apple Neural Engine (ANE) en Apple Silicon. El objetivo es doble: transcripción de voz en tiempo real desde micrófono y transcripción offline rápida, sin dependencia de la nube y con una carga de GPU inferior al 0,2 %. Lo publica el usuario `wittgensteinien` con licencia Apache-2.0 y está etiquetado como `automatic-speech-recognition`, `streaming`, `apple-neural-engine` y `palettization`.
 
-El modelo hereda la arquitectura Voxtral Realtime de Mistral AI (un transformer de audio a texto de aproximadamente 4.000 millones de parámetros) y la reorganiza en cinco paquetes `.aimodel`: dos chunks de decodificador palettizados (capas 0–12 y 13–25), una `lm_head` FP16 y dos codificadores de audio FP16 (`encoder1600` para clips cortos y VAD, `encoder3000` para modo directo más largo). El reconocimiento corre completamente offline en un MacBook Pro M1 Pro.
+La base es Voxtral Mini 4B Realtime, un modelo de Mistral AI de aproximadamente 4.000 millones de parámetros y arquitectura encoder-decodificador orientada a audio y ASR en streaming, con 13 idiomas declarados. La conversión aplica palettización de 4 bits (pal4) y cuantización mixta de 4/6 bits en el decoder, con un tamaño total de repositorio de 10,4 GB repartido en dos perfiles: `streaming` (3,04 GiB) y `offline` (6,63 GiB). Es relevante ahora porque permite ejecutar localmente un modelo de ASR multilingüe de 4B en un portátil con chip Apple M, abriendo casos de privacidad y baja latencia que antes exigían GPU o servicio cloud.
 
-Su relevancia radica en la eficiencia: según el autor, en tres clips de benchmark alcanza hasta 4,56 veces más velocidad de transcripción y hasta un 93,13 % menos de energía estimada por ejecución frente a la pipeline oficial de Hugging Face en PyTorch con MPS FP16 sobre un M1 Pro. Es un proyecto de vista previa de investigación (v0.1.1), no afiliado a Mistral AI ni a Apple, con licencia Apache-2.0.
+El proyecto es independiente, no está afiliado a Mistral AI ni a Apple, y sus benchmarks se han validado en un MacBook Pro con M1 Pro y macOS 27.2.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de audio a texto (Voxtral Realtime) con decodificador palettizado de 4 bits y codificadores/`lm_head` en FP16 sobre Apple Neural Engine |
-| Parametros totales | No disponible de forma desglosada; el modelo base es Voxtral Mini 4B (aproximadamente 4.000 millones de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Palettizacion 4 bits LUT group32 en el decodificador; FP16 en codificadores de audio y `lm_head` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (componentes Apple bajo BSD-3-Clause; codigo kmeans1d adaptado bajo MIT) |
-| Formato de pesos | Paquetes `.aimodel` (directorios con `metadata.json`, `main.mlirb` y `main.hash`) para Apple Core AI; incluye `tekken.json`, `config.json`, `processor_config.json`, `generation_config.json` y `manifest.json` |
+| Arquitectura | Voxtral Mini 4B Realtime (encoder-decodificador para audio/ASR en streaming), exportada al formato Apple Core AI (`.aimodel`) |
+| Parametros totales | ~4B (segun el nombre del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | no disponible (no es un MoE segun la informacion disponible) |
+| Longitud de contexto | Ventana de atencion deslizante de ~41 s en modo streaming; en offline se recomienda VAD para ficheros largos |
+| Tipos de cuantizacion | Palettizacion 4-bit (pal4) y cuantizacion mixta 4/6-bit en el decoder (`streaming/decoder/chunk{0,1}`) |
+| Idiomas soportados | 13: ingles, frances, espanol, aleman, italiano, portugues, neerlandes, arabe, hindi, ruso, chino, japones y coreano |
+| Licencia | Apache-2.0 (pesos derivados de Mistral AI); avisos BSD-3-Clause (Apple Core AI) y MIT (`kmeans1d`) en `licenses/` |
+| Formato de pesos | `.aimodel` (Apple Core AI), `embed_tokens.fp16.npy`, configs y tokenizer; libreria `coreai` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación de inferencia del Voxtral Realtime de Mistral AI, con revision congelada `8160ae27f7475eb76809dc4ac296817a05fc60e8`. La estructura de ejecución se divide en cinco bundles `.aimodel`: `pal4/chunk0/decoder.aimodel` (capas 0–12), `pal4/chunk1/decoder.aimodel` (capas 13–25), `lmhead/lmhead.aimodel` (FP16), `encoder1600/encoder.aimodel` (FP16, para clips cortos y segmentos VAD) y `encoder3000/encoder.aimodel` (FP16, para modo directo más largo). El decodificador de aproximadamente 4.000 millones de parámetros se almacena con cuantización por palettización de 4 bits con tablas de búsqueda agrupadas de 32 elementos.
+El modelo es una exportación de Voxtral Mini 4B Realtime de Mistral AI, orientada a reconocimiento automatico del habla con soporte de streaming. La arquitectura es de tipo encoder-decodificador adaptada a audio: un encoder de audio y un decoder de lenguaje, repartidos en la release en varios bundles `.aimodel` (`encoder`, `decoder`, `lmhead`). La versión publicada aquí aplica una palettización agresiva (4 bits) con cuantización mixta 4/6 bits en el decoder, más `embed_tokens.fp16.npy` en semi-precisión para la tabla de embeddings. El modo offline incorpora dos encoders (`encoder1600`, `encoder3000`) que probablemente corresponden a distintos tamaños de chunk de audio, aunque no se detalla su funcionamiento interno.
 
-No se dispone de información sobre los datos de entrenamiento originales (tokens, composición del dataset ni uso de RLHF/DPO), que corresponden al modelo base de Mistral AI. La innovación técnica de esta conversión es la integración nativa con Apple Core AI para ejecutar la inferencia offline en la Apple Neural Engine, con verificación de integridad del manifiesto mediante SHA256 y descarga estricta de archivos declarados. El sistema incluye un modo de decodificación especulativa (referenciado como `spec32` en los benchmarks) y decodificación greedy como alternativas. El stack validado usa `coreai-core==1.0.0b3`, `coreai-torch==0.4.3`, `coreai-opt==0.5.0`, `torch==2.9.0`, `transformers==5.12.1` y `mistral-common==1.13.1`.
+No se proporcionan datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO. Lo que sí se documenta es la ingeniería de la conversión a ANE: la build `v0.2.0` se apoya en un `manifest.json` con SHA256 fijado (`8728cb0dbd32cad6c8bb86aef8594bb12dd840cc3d3c215f87f3bb27e46f84af`), 32 ficheros verificados en 9 bundles `.aimodel`, proveniencia exacta del commit del modelo base (`8160ae27...`) y una ventana de atencion en streaming de ~41 s de rolling attention.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) offline sobre audio en formato WAV a 16 kHz.
-- Transcripción en tiempo real o cuasi real (el modelo base es de la línea Realtime de Voxtral).
-- Dos modos de codificador de audio: `encoder1600` para clips cortos y segmentación por VAD, y `encoder3000` para modo directo con audio más largo.
-- Decodificación greedy y decodificación especulativa (`spec32`) para acelerar la generación.
-- Integración mediante el framework Apple Core AI y la librería `coreai`.
-- Tokenizador Mistral `tekken.json` incluido para el procesamiento de texto.
-- No se documentan capacidades de visión, tool calling, agentes ni razonamiento multi-paso en la información disponible.
+- Reconocimiento automatico del habla (ASR) multilingüe en 13 idiomas: inglés, francés, español, alemán, italiano, portugués, neerlandés, árabe, hindi, ruso, chino, japonés y coreano.
+- Transcripción en streaming de audio procedente de micrófono en tiempo real, con pasos de 80 ms de audio.
+- Transcripción offline por lotes (batch) con soporte de detección de actividad de voz (VAD) para ficheros largos.
+- Ejecución local en Apple Silicon sobre la Apple Neural Engine, sin cloud y con carga de GPU inferior al 0,2 %.
+- Transcodificación y soporte de WAV para streaming, según la documentación del repositorio GitHub.
+- Exportación reproducible desde el modelo base de Mistral (scripts de re-exportación mencionados en el README).
+- No consta soporte de tool calling, agentes, visión ni audio-output en la información disponible.
 
 ## Casos de uso
 
-- Transcripción offline en Mac: ejecutar ASR de reuniones o entrevistas en un MacBook Pro sin enviar audio a servicios en la nube, usando el decodificador palettizado sobre la ANE y los codificadores FP16 locales.
-- Subtitulado de vídeo en local: procesar clips de audio en 16 kHz con segmentación VAD (`encoder1600`) para generar subtítulos, aprovechando el modo offline y la reducción de energía estimada del 93,13 % frente a MPS FP16.
-- Aplicaciones accesibles sin conexión: dictado por voz en herramientas de escritorio para usuarios sin conectividad, descargando el bundle de 6,6 GiB y ejecutando todo en hardware Apple.
-- Procesamiento por lotes de grabaciones: transcribir archivos de audio largos en modo directo con `encoder3000` en un equipo Apple para flujos de archivo o periodismo.
-- Prototipado de pipelines ASR con decodificación especulativa: comparar decodificación greedy y `spec32` para evaluar latencia y energía antes de integrar en producción.
-- Investigación en cuantización y ANE: usar esta conversión como referencia reproducible (con manifiesto y SHA256) para estudiar el impacto de la palettización 4 bits en ASR sobre Apple Neural Engine.
+- Dictado en tiempo real en macOS: usar `runtime/streaming_micro.py` para transcribir dictado libre en 13 idiomas sobre el micrófono del Mac, con latencia de 76 ms por paso de 80 ms de audio (0,95× tiempo real).
+- Transcripción offline de reuniones: ejecutar el perfil `offline` con VAD sobre grabaciones largas, aprovechando la mejora de 3,51× a 4,56× en velocidad frente a PyTorch MPS FP16 y el ahorro energético del 91–93 %.
+- Subtitulado local de contenido en varios idiomas: transcribir vídeos o podcasts en franja horaria sin subir datos a servicios cloud, usando la ventana de streaming de ~41 s para segmentar la salida.
+- Sistemas de notas y toma de actas privadas: integrar el perfil streaming en apps de gestión de conocimiento en un entorno corporativo donde la privacidad del audio es requisito, dado que no sale tráfico a la red.
+- Automatización de transcripción en BG en estudios de edición: procesar lotes de ficheros WAV de forma programática con el modo offline y VAD, dejando libre la GPU del sistema.
+- Investigación y evaluación de ASR multilingüe: usar los bundles `encoder1600`/`encoder3000` y los scripts de re-exportación para comparar configuraciones de chunk y cuantización sobre FLEURS o corpus propios.
 
 ## Benchmarks y rendimiento
 
-La información disponible proporciona métricas parciales del autor (comparativa HF MPS FP16 frente a ANE greedy y ANE spec32 en tres clips de benchmark sobre M1 Pro), pero no incluye resultados en benchmarks estándar de ASR como WER en LibriSpeech, Common Voice o FLEURS.
+Los datos publicados provienen de la build `v0.2.0` en un MacBook Pro M1 Pro con macOS 27.2.1. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
-| Dato | Valor |
+| Metrica | Resultado |
 |---|---|
-| Mejora de velocidad | Hasta 4,56× más rápida que la pipeline oficial HF PyTorch MPS FP16 |
-| Reducción de energía estimada | Hasta 93,13 % menos energía por ejecución |
-| Base de la medición | M1 Pro, 32 GB, macOS 27.2.1, tres clips de benchmark (schema `bench-gpu-vs-ane/5`) |
-| WER u otros benchmarks ASR | No disponible |
+| Streaming realtime | 76 ms/paso por paso de 80 ms (0,95× tiempo real) frente a 162 ms/paso (2,03× más lento que tiempo real) con PyTorch MPS FP16 |
+| WER en micrófono bilingüe | 1,3 % |
+| WER mediana en FLEURS | 5,8 % en 40 clips (32/40 igualan o superan FP16) |
+| Offline frente a PyTorch MPS FP16 | 3,51× a 4,56× más rápido |
+| Energía estimada del sistema | ~2 W y <0,2 % de GPU frente a ~7 W y ~60 % de GPU con FP16; ahorro del 91–93 % |
 
-No se han publicado resultados de benchmarks estándar de ASR en la información disponible.
+Los benchmarks cubren inglés y francés; el resto de idiomas declarados no tiene resultados publicados en esta build.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: los bundles ocupan aproximadamente 6,6 GiB, más espacio para el entorno virtual, la caché de compilación de Core AI y archivos temporales de MPSGraph.
-- Hardware validado: MacBook Pro M1 Pro con 32 GB de RAM y macOS 27.2.1. Otros Mac y versiones de macOS no están garantizados por el autor.
-- No está pensado para GPU NVIDIA (A100, H100, RTX 4090) ni para despliegue con vLLM, llama.cpp, Ollama o TGI; usa el framework Apple Core AI sobre Apple Neural Engine.
-- Primera compilación en ANE: puede tardar varios minutos; la caché compilada no se publica.
-- Latencia y throughput: no disponibles de forma absoluta en la información proporcionada; solo se reportan ganancias relativas de hasta 4,56× frente a MPS FP16.
-- Requiere `ninja==1.13.2` en `PATH` para ciertos pasos de exportación/JIT, Python 3.11.14 y la variable de entorno `USE_OS_COREAI=1`.
+- Apple Silicon obligatorio, con macOS 27 o superior y Python 3.11 (el proyecto usa `uv` y requiere `ffmpeg` para microphone live).
+- Tamaño de descarga: 3,04 GiB para el perfil `streaming` y 6,63 GiB para el perfil `offline`. El repositorio completo ocupa 10,4 GB.
+- Memoria y almacenamiento: está diseñado para ejecutarse en la Apple Neural Engine; no se han publicado cifras de VRAM/RAM mínima ni de configuración concreta más allá del M1 Pro validado.
+- GPU dedicadas (NVIDIA, AMD) no aplican: el artefacto es específico de ANE.
+- Opciones de despliegue: solo Core AI (`coreai`), con los scripts del repositorio `wittgensteinien/voxtral-ane`. No consta empaquetado GGUF, Ollama, vLLM, llama.cpp ni TGI.
+- Latencia y throughput medidos (M1 Pro): 76 ms por paso de 80 ms en streaming y speedup de 3,51–4,56× frente a PyTorch MPS FP16 en offline. No hay datos de throughput en palabras por segundo.
+- Nota de uso: evitar ejecuciones concurrentes en la ANE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Ejecucion | Licencia |
-|---|---|---|---|---|---|
-| Voxtral-Mini-4B-Realtime-2602-ANE-pal4 | ASR Voxtral adaptado a ANE | Base ~4B | No disponible | Apple Neural Engine, offline | Apache-2.0 |
-| mistralai/Voxtral-Mini-4B-Realtime-2602 | Modelo base ASR | ~4B | No disponible | PyTorch/MPS/GPU | Apache-2.0 |
-| Otras alternativas ASR de ~4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han publicado en la información disponible comparaciones cuantitativas con modelos alternativos de ASR de tamaño similar (por ejemplo, Whisper de Open AI, Parakeet u otros modelos de la familia Voxtral). A nivel estructural puede señalarse:
 
-En la información disponible no se identifican otros modelos comparables en la misma categoría disco. Frente a su modelo base, esta conversión no cambia la arquitectura pero sustituye el decodificador por pesos palettizados 4 bits y ejecuta sobre ANE, con la ganancia de velocidad y energía reportada por el autor.
+| Criterio | Voxtral-Mini-4B-Realtime-2602-ANE-pal4 | Voxtral Mini 4B Realtime (base, FP16) |
+|---|---|---|
+| Parametros | ~4B | ~4B |
+| Formato | `.aimodel` con palettización 4-bit y mixta 4/6-bit | pesos PyTorch originales |
+| Hardware objetivo | Apple Neural Engine (macOS 27+) | GPU/MPS PyTorch |
+| Streaming | 76 ms/paso (0,95× tiempo real) | 162 ms/paso (2,03× tiempo real) en M1 Pro |
+| Licencia | Apache-2.0 | Apache-2.0 (modelo base) |
+
+No consta disponibilidad de comparaciones con otros modelos de ASR en la documentación ofrecida.
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación v0.1.1: validado solo en MacBook Pro M1 Pro, 32 GB, macOS 27.2.1; no se garantiza funcionamiento en otros Mac ni versiones de macOS.
-- Proyecto comunitario independiente, sin afiliación, respaldo ni patrocinio de Mistral AI ni de Apple.
-- La palettización 4 bits del decodificador puede degradar la precisión de transcripción (WER) frente a FP16; no se publican cifras de WER para cuantificarlo.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe del modelo base ni de la conversión.
-- Riesgo de alucinación inherente a los modelos de transcripción de audio a texto; no se documentan mitigaciones específicas.
-- Requiere entorno con bracket de dependencias muy concretas (coreai, coreai-torch, coreai-opt, torch 2.9.0, transformers 5.12.1); cambios de versión pueden romper la ejecución.
-- La licencia Apache-2.0 permite uso comercial, pero los componentes Apple quedan bajo BSD-3-Clause y el código kmeans1d adaptado bajo MIT, con obligaciones de atribución.
-- Espacio en disco no trivial: ~6,6 GiB de bundles más caché de compilación y archivos temporales; la primera compilación puede tardar varios minutos.
-- El nombre Voxtral se usa solo para identificar el modelo base; las marcas pertenecen a sus titulares.
-- No es adecuado para despliegue en servidores con GPU NVIDIA ni con stacks estándar de inferencia (vLLM, llama.cpp, Ollama, TGI).
+- Solo funciona en Apple Silicon con macOS 27+ y la librería `coreai`; no es portable a GPU NVIDIA ni a Linux/Windows.
+- La ventana de atencion en streaming es de ~41 s; para ficheros largos debe usarse el modo offline con VAD. Sin esa segmentación, el rendimiento fuera de ventana no está garantizado.
+- No se recomienda ejecutar varias instancias concurrentes sobre la ANE; el comportamiento bajo concurrencia no está documentado.
+- Los benchmarks publicados solo cubren inglés y francés; aunque el modelo declara 13 idiomas, no hay evaluación local del resto (español, árabe, hindi, ruso, chino, etc.).
+- La cuantización pal4 y la mixta 4/6-bit pueden introducir degradaciones frente a FP16; según el autor, 32/40 clips de FLEURS igualan o superan FP16, lo que implica que 8/40 no lo hacen. En 1,3 % de WER en micrófono, el margen absoluto es pequeño y conviene validar en el dominio propio.
+- La latencia medida (76 ms/paso) está cerca del límite real-time (80 ms); cualquier carga concurrente en el chip puede desencadenar caídas por debajo de tiempo real.
+- Cualquier redistribución debe mantener los avisos de Apache-2.0 (Mistral AI), BSD-3-Clause (Apple Core AI) y MIT (`kmeans1d`).
+- Es un proyecto comunitario independiente: no cuenta con soporte oficial de Mistral AI ni de Apple, y la build `v0.2.0` está validada únicamente en un M1 Pro con macOS 27.2.1.
+- Aunque la licencia Apache-2.0 permite uso comercial, la responsabilidad del cumplimiento de las condiciones del modelo base de Mistral recae en quien despliegue el artefacto.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/wittgensteinien/Voxtral-Mini-4B-Realtime-2602-ANE-pal4
+- Modelo en Hugging Face: https://huggingface.co/wittgensteinien/Voxtral-Mini-4B-Realtime-2602-ANE-pal4
 - Modelo base: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
-- Código y uso: https://github.com/wittgensteinien/voxtral-ane
-- Informe de benchmarks: https://github.com/wittgensteinien/voxtral-ane/blob/v0.1.1/benchmarks/release/gpu-vs-ane-v5/summary.md
-- Gráfico de benchmark: https://huggingface.co/wittgensteinien/Voxtral-Mini-4B-Realtime-2602-ANE-pal4/resolve/v0.1.1/assets/benchmark-wall-time.png
+- Repositorio GitHub (codigo y documentacion): https://github.com/wittgensteinien/voxtral-ane
+- Guia de streaming (v0.2.0): https://github.com/wittgensteinien/voxtral-ane/blob/v0.2.0/docs/current/STREAMING.md
+- Benchmarks GPU vs ANE (v0.2.0): https://github.com/wittgensteinien/voxtral-ane/blob/v0.2.0/benchmarks/release/gpu-vs-ane-v5/summary.md

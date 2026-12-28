@@ -2,101 +2,119 @@
 
 ## Resumen
 
-dots.scribe-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo dots.scribe, desarrollado por dots studio y redistribuido por Xylolabs para Apple Silicon. El modelo base es un sistema de reconocimiento automatico del habla (ASR) y diarizacion de hablantes disenado para escenarios de "cocktail party", es decir, reuniones con multiples hablantes que se solapan en el tiempo. Su propuesta diferencial es la deteccion de habla solapada con alta exhaustividad: segun la model card del modelo base, alcanza un 91,9 % de recall sostenido en solapamientos y un 5,4 % de DER (Diarization Error Rate) en el benchmark ciego CHiME-8 NOTSOFAR-1.
+dots.scribe es un modelo de reconocimiento automatico del habla (ASR) y diarizacion de hablantes desarrollado por dots Studio (dots-studio), disenado especificamente para resolver el problema de la "fiesta cocktail": transcribir audio con multiples hablantes que se solapan en el tiempo. Su arquitectura combina un codificador de audio de 32 capas con un modelo de lenguaje de tipo Mixture of Experts (MoE, qwen3_omni_moe) que procesa la salida del codificador, permitiendo no solo transcribir sino tambien etiquetar quien habla en cada segmento.
 
-La arquitectura subyacente es `qwen3_omni_moe`, un transformer con mezcla de expertos (MoE) que integra un encoder de audio de 32 capas y un encoder de vision, ademas de proyecciones del modelo de lenguaje, expertos MoE, embeddings y `lm_head`. La cuantizacion aplicada por Xylolabs es afin de 6 bits con `group_size=64` sobre esas componentes, manteniendo en BF16 el encoder de audio, el encoder de vision, las normalizaciones y los tensores 1D; las puertas del router quedan en 8 bits. El repositorio ocupa 27,2 GB.
+La ficha que nos ocupa, `Xylolabs/dots.scribe-MLX-6bit`, es una cuantizacion de 6 bits en formato MLX (grupo de 64) del checkpoint BF16 `dots-studio/dots.scribe` (revision `bb1f044bdc`), publicada por Xylolabs para ejecucion en Apple Silicon. El autor reporta 27,185 GB de pesos, un KL medio de 0,008701 frente al BF16 y un acuerdo top-1 del 95,75 %, con el codificador de audio y el codificador de vision mantenidos en BF16.
 
-Es relevante ahora porque ofrece una via practica de ejecutar un modelo ASR multimodal de gran tamano en hardware Apple Silicon mediante MLX, con una perdida de fidelidad medida y documentada frente al checkpoint BF16 (KL medio de 0,008701 y 95,75 % de acuerdo top-1). La licencia Apache 2.0 del modelo base facilita su uso comercial.
+Es relevante ahora porque el modelo base declara un 5,4 % de DER (Diarization Error Rate) y un 91,9 % de recall sostenido en solapamientos sobre el benchmark ciego CHiME-8 NOTSOFAR-1, cifras que lo sitúan como alternativa para transcripcion de reuniones y audio con multiples hablantes, y porque esta variante permite desplegarlo localmente en equipos con Silicon de Apple sin depender de GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`qwen3_omni_moe`), con encoder de audio de 32 capas y encoder de vision |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits afin con `group_size=64` (MLX); router gates en 8 bits; encoder de audio, encoder de vision, normas y tensores 1D en BF16 |
-| Idiomas soportados | no disponible (la model card del modelo base indica ingles) |
+| Arquitectura | Transformer multimodal con codificador de audio de 32 capas + modelo de lenguaje MoE (`qwen3_omni_moe`), segun los tags del repositorio; incluye tambien codificador de vision |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 6 bits afines con `group_size=64` en formato MLX; routers en 8 bits; codificadores de audio y vision, normalizaciones y tensores 1D en BF16 |
+| Idiomas soportados | No disponibles en la ficha (la model card del modelo base esta en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
+
+Datos adicionales: tamano del repositorio 27,2 GB; pipeline `automatic-speech-recognition`; descargas registradas 99; creado el 2026-12-22 y actualizado el 2026-12-28.
 
 ## Arquitectura y entrenamiento
 
-El modelo base dots.scribe emplea una arquitectura `qwen3_omni_moe`: un transformer con mezcla de expertos que combina un encoder de audio de 32 capas con un encoder de vision y un modelo de lenguaje MoE. La model card del modelo base menciona un mecanismo denominado TM2S ("How TM2S Works"), pero no se detallan en la informacion disponible los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base `dots.scribe` emplea una arquitectura multimodal de tipo omni: un codificador de audio de 32 capas que extrae representaciones de la senal, un codificador de vision y un modelo de lenguaje de tipo Mixture of Experts (`qwen3_omni_moe`) que genera la transcripcion y las etiquetas de hablante. La model card del modelo base hace referencia a un mecanismo propio denominado TM2S ("How TM2S Works"), pero no detalla su formulacion en la informacion disponible, por lo que no se describe aqui. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La innovacion destacable de esta version concreta es la cuantizacion realizada por Xylolabs: cuantizacion afin de 6 bits con `group_size=64` aplicada a las proyecciones del modelo de lenguaje, los expertos MoE, los embeddings y el `lm_head`, con puertas del router en 8 bits y componentes sensibles (encoders, normas, tensores 1D) preservados en BF16. La model card reporta metricas de fidelidad frente al BF16 medidas en PyTorch sobre NVIDIA H200, con TF32 desactivado y respuestas en BF16 (6 de 7 correctas).
+La variante `MLX-6bit` es una cuantizacion post-entrenamiento realizada por Xylolabs: las proyecciones del modelo de lenguaje, los expertos MoE, los embeddings y la `lm_head` se cuantizan a 6 bits, las puertas del router se mantienen a 8 bits, y el codificador de audio, el codificador de vision, las normalizaciones y los tensores unidimensionales permanecen en BF16. Segun la card, la evaluacion de fidelidad se midio en una NVIDIA H200 con PyTorch frente al modelo BF16 sobre WikiText-2, chat y texto reservado, con TF32 desactivado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) con transcripcion de audio.
-- Diarizacion de hablantes: identificacion de quien habla en cada segmento.
-- Deteccion de habla solapada con alta exhaustividad (recall sostenido del 91,9 % segun el modelo base).
-- Procesamiento multimodal: incluye encoder de vision, aunque la model card no detalla las tareas de vision soportadas.
-- Formatos de salida estructurados: JSON, RTTM, SRT y VTT.
-- Ejecucion en Apple Silicon mediante MLX y la libreria `mlx-vlm`.
-- Soporte de prompts en lenguaje natural para transcribir y diarizar audio.
-- Capacidades de tool calling, agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Reconocimiento automatico del habla (ASR) sobre audio en bruto.
+- Diarizacion de hablantes: atribucion de cada segmento de transcripcion a un hablante.
+- Deteccion de habla solapada de alta recall (el modelo base declara un 91,9 % de recall sostenido en solapamientos).
+- Generacion de transcripciones en multiples formatos de salida: JSON, RTTM, SRT y VTT (segun los distintivos de la model card del modelo base).
+- Procesamiento de entrada de audio y de entrada visual (codificador de vision presente en el repositorio).
+- Cuantizacion en MLX de 6 bits optimizada para Apple Silicon.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, modo de razonamiento explicito ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Transcripcion de reuniones multiparticipe: el modelo puede transcribir y diarizar sesiones con varios hablantes que se solapan, generando salida RTTM o SRT apta para actas automaticas. Su recall de solapamiento del 91,9 % lo hace adecuado para reuniones reales donde las intervenciones se pisan.
-- Generacion de subtitulos para video: la salida en SRT y VTT permite producir subtitulos con identificacion de hablante directamente desde el audio, sin postprocesado de diarizacion.
-- Analisis forense o de compliance de grabaciones: la combinacion de transcripcion y diarizacion con salida JSON estructurada facilita indexar conversaciones y atribuir intervenciones a cada participante.
-- Asistentes de notas en local para Apple Silicon: al estar cuantizado en MLX, puede ejecutarse en un Mac con chip Apple sin depender de la nube, lo que resulta util para datos sensibles de reuniones internas.
-- Investigacion en ASR y diarizacion: sirve como checkpoint de referencia cuantizado para reproducir experimentos sobre CHiME-8 NOTSOFAR-1 y comparar el impacto de la cuantizacion de 6 bits frente a BF16.
-- Pipelines de atencion al cliente con grabaciones: permite transcribir llamadas, separar al agente del cliente y exportar el resultado en JSON para su analisis posterior.
+- Transcripcion y actas de reuniones con varios participantes: el modelo produce texto con etiquetas de hablante en un solo pase, lo que evita encadenar un ASR generico con un diarizador externo y reduce errores de asociacion en turnos solapados.
+- Subtitulado de videos y podcasts: la salida en SRT o VTT y las marcas de hablante permiten generar subtitulos listos para publicacion; la cuantizacion de 6 bits facilita procesar lotes en un Mac con Apple Silicon.
+- Analisis de llamadas de atencion al cliente: la diarizacion permite separar al agente del cliente y calcular tiempos de habla, interrupciones y solapamientos a partir de la salida RTTM.
+- Investigacion en diarizacion y ASR sobre conjuntos como CHiME-8 NOTSOFAR-1: el checkpoint cuantizado sirve para reproducir experimentos en local antes de escalar a GPU, dado que el autor publica KL y acuerdo top-1 frente al BF16.
+- Sistemas de transcripcion de sala (conferencias, juzgados, sesiones clinicas) donde varias personas hablan a la vez: el sesgo del modelo base hacia la deteccion de solapamientos es el principal motivo para elegirlo.
+- Prototipado en portatiles Apple: el formato MLX y el comando de ejemplo con `mlx-vlm` permiten validar un flujo de transcripcion y diarizacion sin infraestructura GPU.
+- Archivado de audio historico con separacion de voces: generar transcripcion JSON y RTTM para busqueda posterior sobre el contenido y sobre quien hablo en cada momento.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de la cuantizacion frente al modelo BF16 (medidas en PyTorch sobre NVIDIA H200), no benchmarks de tarea ASR para esta version cuantizada:
+Datos declarados para el modelo base `dots.scribe` sobre CHiME-8 NOTSOFAR-1 (conjunto ciego):
 
-| Build | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | Answers |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 34,815 GB | 0,005419 | 0,003567 | 0,003540 | 0,004175 | 96,95 % | 6/7 |
-| Xylolabs MLX 6-bit | 27,185 GB | 0,011045 | 0,007710 | 0,007347 | 0,008701 | 95,75 % | 6/7 |
+| Metrica | Valor |
+|---|---|
+| DER (Diarization Error Rate) | 5,4 % |
+| Recall sostenido en solapamientos | 91,9 % |
 
-Para el modelo base dots.scribe, la model card cita un 91,9 % de recall sostenido en solapamientos y un 5,4 % de DER en el benchmark ciego CHiME-8 NOTSOFAR-1 (160 sesiones, canal unico). No se han publicado en la informacion disponible resultados de benchmarks de tarea (WER, MMLU, HumanEval, GSM8K) para esta version cuantizada.
+Fidelidad de la cuantizacion MLX frente al BF16, medida en una NVIDIA H200 con PyTorch (8 bits en FP16, resto en BF16, TF32 desactivado):
+
+| Variante | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| MLX 8-bit | 34,815 GB | 0,005419 | 0,003567 | 0,003540 | 0,004175 | 96,95 % |
+| MLX 6-bit | 27,185 GB | 0,011045 | 0,007710 | 0,007347 | 0,008701 | 95,75 % |
+
+No se han publicado resultados de benchmarks de ASR (WER) ni de DER para la variante cuantizada en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repositorio ocupa 27,2 GB, por lo que la inferencia requiere al menos ese espacio de pesos en memoria unificada o VRAM, mas el overhead de activaciones y del encoder de audio en BF16.
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente (la model card esta orientada a MLX y Apple Silicon).
-- GPU NVIDIA: no es el objetivo de esta build; las metricas de fidelidad se midieron en H200 en PyTorch, pero la inferencia de esta cuantizacion MLX esta pensada para Apple Silicon.
-- Opciones de despliegue: `mlx-vlm` (comando `python -m mlx_vlm.generate`), con soporte de entrada de audio y prompt de transcripcion y diarizacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/peso en memoria estimado: el repositorio ocupa 27,2 GB; en MLX la ejecucion requiere memoria unificada del orden del tamano de los pesos mas el overhead de activaciones, por lo que se recomienda un equipo con al menos 32 GB de memoria unificada, y 64 GB para margen comodo.
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (familias M-series Pro, Max y Ultra); no es una build de CUDA. La card indica que la medicion de precision se hizo en una NVIDIA H200, pero la ejecucion de este checkpoint es con MLX.
+- Cabe en GPU de consumo: si, en Mac con 32 GB o mas de memoria unificada. No esta pensado para GPU de consumo NVIDIA con esa cantidad de VRAM.
+- Opciones de despliegue: `mlx-vlm` (libreria indicada por la card); el modelo base menciona soporte de vLLM v0.32.0 y Python 3.10-3.14, pero esa ruta aplica al formato original, no necesariamente a esta cuantizacion MLX. Existe tambien una variante para Tenstorrent Tensix.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/dots.scribe-MLX-6bit | 27,2 GB (6 bits) | no disponible | Mean KL 0,008701; Top-1 95,75 % frente a BF16 | Apache 2.0 | Hugging Face (MLX) |
-| Xylolabs/dots.scribe-MLX-8bit | 34,8 GB (8 bits) | no disponible | Mean KL 0,004175; Top-1 96,95 % frente a BF16 | Apache 2.0 | Hugging Face (MLX) |
-| dots-studio/dots.scribe (BF16) | no disponible | no disponible | 91,9 % recall de solapamiento; 5,4 % DER en CHiME-8 NOTSOFAR-1 | Apache 2.0 | Hugging Face |
-| dots-studio/dots.scribe-fp8 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Formato | Tamano | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---:|---|---|---|---|
+| Xylolabs/dots.scribe-MLX-6bit | MLX 6-bit | 27,185 GB | No disponible | Apache 2.0 | Hugging Face | KL medio 0,008701, top-1 95,75 % frente a BF16 |
+| Xylolabs/dots.scribe-MLX-8bit | MLX 8-bit | 34,815 GB | No disponible | Apache 2.0 | Hugging Face | Mas fiel (KL 0,004175, top-1 96,95 %), exige mas memoria |
+| dots-studio/dots.scribe (BF16) | BF16 | No disponible | No disponible | Apache 2.0 | Hugging Face | Referencia de precision; 5,4 % DER y 91,9 % de recall en solapamientos sobre NOTSOFAR-1 |
+| dots-studio/dots.scribe-fp8 | FP8 | No disponible | No disponible | Apache 2.0 | Hugging Face | Checkpoint FP8 del mismo modelo base |
+| Xylolabs/dots.scribe-Tenstorrent-Tensix | Tenstorrent | No disponible | No disponible | Apache 2.0 | Hugging Face | Formato para aceleradores Tensix |
+
+No se dispone en la informacion proporcionada de datos de modelos de terceros (por ejemplo, sistemas ASCP o de diarizacion de Whiper/NeMo) para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni de la cuantizacion.
-- Riesgo de alucinacion: no se reporta informacion especifica; en tareas ASR el riesgo se manifiesta como transcripciones incorrectas en audio ruidoso o con solapamiento extremo.
-- La cuantizacion de 6 bits introduce una perdida medible frente a BF16 (Mean KL 0,008701 frente a 0,004175 del 8-bit), por lo que en aplicaciones sensibles conviene validar con datos propios o usar la build de 8 bits.
-- Idiomas: la model card del modelo base indica ingles; no hay informacion sobre soporte multilingue en esta ficha.
-- La longitud de contexto no esta disponible, lo que limita planificar audios muy largos sin troceado previo.
-- Requiere hardware Apple Silicon y la libreria MLX; no es directamente desplegable en GPUs NVIDIA con vLLM en esta build.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben conservarse los avisos de licencia y NOTICE; el proyecto es una iniciativa comunitaria independiente y no esta afiliado a Tenstorrent Inc.
-- El alcance del recuento de parametros no esta verificado en la metadata de Hugging Face; no debe inferirse el tamano del modelo a partir de ese dato.
+- Riesgo de alucinacion: como modelo de lenguaje que genera la transcripcion, puede insertar texto no presente en el audio; no hay evaluacion publicada de WER para esta variante cuantizada.
+- Cuantizacion: la variante de 6 bits introduce una degradacion medible frente al BF16 (KL medio 0,008701 y acuerdo top-1 del 95,75 %); para entornos donde la fidelidad sea critica, la variante de 8 bits es mas adecuada.
+- Idiomas: la ficha no declara idiomas soportados y la documentacion del modelo base esta en ingles; el comportamiento multilingue no esta verificado.
+- Hardware: el formato MLX esta restringido a Apple Silicon; no se ejecuta directamente en GPU NVIDIA con las herramientas habituales de PyTorch/CUDA.
+- Licencia: Apache 2.0 permite uso comercial, pero al tratarse de una obra modificada conviene conservar los ficheros LICENSE y NOTICE del repositorio.
+- Alcance del recuento de parametros sin verificar: no se deben inferir parametros totales ni requisitos de VRAM a partir de los metadatos del repositorio.
+- Marcas: proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Pestana de estado: el repositorio es reciente (creado el 2026-12-22) y con menos de 100 descargas, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit
+- Ficha en Hugging Face: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit
 - Modelo base: https://huggingface.co/dots-studio/dots.scribe
-- Revision upstream: https://huggingface.co/dots-studio/dots.scribe/tree/bb1f044bdc562e2738e748abdb571dc9ceb57008
-- Checkpoint FP8: https://huggingface.co/dots-studio/dots.scribe-fp8
-- Build MLX 8-bit: https://huggingface.co/Xylolabs/dots.scribe-MLX-8bit
-- Build Tenstorrent Tensix: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix
-- Repositorio GitHub: https://github.com/studio-dots-ai/dots.scribe
+- Revision upstream `bb1f044bdc`: https://huggingface.co/dots-studio/dots.scribe/tree/bb1f044bdc562e2738e748abdb571dc9ceb57008
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/dots.scribe-MLX-8bit
+- Variante Tenstorrent Tensix: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix
+- Variante FP8 del modelo base: https://huggingface.co/dots-studio/dots.scribe-fp8
+- Coleccion dots.scribe: https://huggingface.co/collections/dots-studio/dotsscribe
+- Repositorio `mlx-vlm`: https://github.com/Neywa-Labs/mlx-vlm
+- Repositorio `dots.scribe`: https://github.com/studio-dots-ai/dots.scribe
 - Documentacion de uso: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/USAGE.md
 - Demo interactiva: https://studio-dots-ai.github.io/dots.scribe/
-- Coleccion en Hugging Face: https://huggingface.co/collections/dots-studio/dotsscribe
-- Sitio de dots studio: https://studio.dots.ai/
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/dots.scribe-mlx-6bit/
+- Web de dots Studio: https://studio.dots.ai/
+- Detalles de benchmarks: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit/blob/main/BENCHMARKS.md
+- CSV de precision: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit/blob/main/accuracy-by-size.csv
+- Manifiesto: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit/blob/main/MANIFEST
+- Licencia: https://huggingface.co/Xylolabs/dots.scribe-MLX-6bit/blob/main/LICENSE
+- Informe tecnico del modelo base: anunciado como "coming soon", sin enlace disponible

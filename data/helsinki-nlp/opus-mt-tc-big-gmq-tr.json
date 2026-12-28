@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-gmq-tr",
+  "slug": "helsinki-nlp-opus-mt-tc-big-gmq-tr",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmq-tr",
+  "created_at": "2022-08-12T15:06:04.000Z",
+  "updated_at": "2026-12-28T18:07:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "da",
+    "nb",
+    "sv",
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "da",
+    "nb",
+    "sv",
+    "tr",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 58,
+  "trending_score": 0,
+  "parameters": 234963801,
+  "parameters_human": "235.0M",
+  "storage_bytes": 3065547632,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation dan-tur",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23.4
+    },
+    {
+      "task": "Translation dan-tur",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.56363
+    },
+    {
+      "task": "Translation nob-tur",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 19
+    },
+    {
+      "task": "Translation nob-tur",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.52696
+    },
+    {
+      "task": "Translation swe-tur",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.2
+    },
+    {
+      "task": "Translation swe-tur",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54996
+    },
+    {
+      "task": "Translation dan-tur",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 43
+    },
+    {
+      "task": "Translation dan-tur",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.6783
+    },
+    {
+      "task": "Translation swe-tur",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 34.2
+    },
+    {
+      "task": "Translation swe-tur",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.63653
+    }
+  ],
+  "sources": []
+}

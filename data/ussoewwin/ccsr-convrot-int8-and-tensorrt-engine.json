@@ -5,7 +5,7 @@
   "author": "ussoewwin",
   "url": "https://huggingface.co/ussoewwin/CCSR-ConvRot-INT8-and-TensorRT-Engine",
   "created_at": "2026-09-04T14:39:17.000Z",
-  "updated_at": "2026-09-04T16:22:07.000Z",
+  "updated_at": "2026-12-21T22:10:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4932906690,
-  "storage_human": "4.9 GB",
+  "storage_bytes": 7417818854,
+  "storage_human": "7.4 GB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -42,31 +42,5 @@
   "renamed_to": "ussoewwin/CCSR-TensorRT-Engine",
   "renamed_at": "2026-11-16T09:31:57.315Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login | Raisin Deutschland",
-      "url": "https://www.raisin.com/de-de/login/",
-      "snippet": "Melden Sie sich in Ihrem Raisin-Konto in Deutschland an, um Ihre Geldanlagen zu verwalten, Informationen einzusehen und Ihr …"
-    },
-    {
-      "title": "ussoewwin/SAM3.1-ConvRot-INT8 · Hugging Face",
-      "url": "https://huggingface.co/ussoewwin/SAM3.1-ConvRot-INT8",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Raisin account login",
-      "url": "https://www.raisin.com/en/login/",
-      "snippet": "Log in to your Raisin account."
-    },
-    {
-      "title": "ussoewwin - GitHub",
-      "url": "https://github.com/ussoewwin",
-      "snippet": "ussoewwin has 22 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Raisin | Die Plattform für Geldanlage in Europa | Raisin",
-      "url": "https://www.raisin.com/de-de/",
-      "snippet": "Über die Raisin-App können Sie Ihre Einlagenkonten und Investments ganz einfach auf Ihrem Smartphone oder Tablet eröffnen und …"
-    }
-  ]
+  "sources": []
 }

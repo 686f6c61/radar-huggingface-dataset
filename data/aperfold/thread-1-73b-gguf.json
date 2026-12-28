@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "Aperfold/Thread-1-73B-GGUF",
+  "slug": "aperfold-thread-1-73b-gguf",
+  "author": "Aperfold",
+  "url": "https://huggingface.co/Aperfold/Thread-1-73B-GGUF",
+  "created_at": "2026-12-15T15:38:11.000Z",
+  "updated_at": "2026-12-28T13:28:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "ru",
+    "de",
+    "es",
+    "fr",
+    "zh",
+    "ja",
+    "ko"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "local-llm",
+    "moe",
+    "mixture-of-architectures",
+    "1m-context",
+    "coding",
+    "cybersecurity",
+    "aperfold",
+    "text-generation",
+    "en",
+    "ru",
+    "de",
+    "es",
+    "fr",
+    "zh",
+    "ja",
+    "ko",
+    "dataset:Aperfold/MoA-Reasoning-Bench",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 537,
+  "trending_score": 0,
+  "parameters": 72896219008,
+  "parameters_human": "72.90B",
+  "storage_bytes": 73782700471,
+  "storage_human": "73.8 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164/164)",
+      "metric": "HumanEval Base (%)",
+      "value": 98.17
+    },
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164/164)",
+      "metric": "HumanEval+ 80x Strict (%)",
+      "value": 92.68
+    },
+    {
+      "task": "Long-Context Needle Recall (1M Native)",
+      "dataset": "Aperfold MoA 7-Axis Adversarial Benchmark",
+      "metric": "DeltaNet Long-Context Recall (%)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

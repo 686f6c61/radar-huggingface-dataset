@@ -2,100 +2,102 @@
 
 ## Resumen
 
-SakThai Context 1.5B Merged es un modelo de generacion de texto de 1.543.714.304 parametros (~1,5B) publicado por el usuario Nanthasit (House of Sak) y obtenido al fusionar un ajuste fino tipo LoRA sobre Qwen/Qwen2.5-1.5B-Instruct. Su proposito principal es el tool calling y function calling fiable en formato JSON, orientado a asistentes conversacionales y agentes ligeros.
+SakThai Context 1.5B Merged es un modelo de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) desarrollado por el usuario Nanthasit dentro de la familia SakThai. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen2.5-1.5B-Instruct, especializado en tool calling y function calling, y distribuido como pesos completos ya fusionados (merged), listo para inferencia directa sin necesidad de aplicar adaptadores LoRA. El modelo está orientado a tareas de asistente conversacional y agentes.
 
-El modelo hereda la arquitectura Qwen2.5 (transformer decoder-only con atencion de tipo GQA y contexto nativo de 32.768 tokens en el modelo base) y se distribuye en safetensors y GGUF, con licencia Apache 2.0. La relevance actual radica en que ofrece una ventana de contexto amplia para su tamano y un formato de salida de llamadas a herramientas bien definido, lo que permite desplegarlo en entornos de borde o en GPU de consumo con un coste de memoria bajo.
+Su relevancia actual radica en que ofrece capacidades de invocación de herramientas en un tamaño de 1,5B parámetros, lo que permite ejecutarlo en hardware modesto, incluso en GPU de consumo, con formatos compatibles con llama.cpp y Ollama. La familia SakThai publica resultados de evaluación en su propio conjunto de pruebas (SakThai Bench v2) y en el benchmark externo BFCL v3, lo que facilita la comparación dentro de la familia.
 
-Segun los datos declarados por el autor, el modelo obtiene un 100% de acierto en una prueba interna de tool calling de cinco casos (SakThai Bench v2) y una velocidad media de generacion de 5,23 tokens por segundo en ese entorno de evaluacion. Estos resultados no estan verificados de forma independiente.
+El modelo se distribuye bajo licencia Apache 2.0, está etiquetado únicamente para inglés y su repositorio ocupa 4,1 GB en formato safetensors. Cuenta con 5.203 descargas en el Hub en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 (~1,54B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct declara 32.768 tokens) |
-| Tipos de cuantizacion | GGUF (los niveles concretos no estan detallados) |
-| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Arquitectura | Transformer (Qwen2, según etiquetas del Hub) |
+| Parámetros totales | 1.543.714.304 (aproximadamente 1,5B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible en la información proporcionada (el modelo se distribuye en safetensors; se menciona compatibilidad con llama.cpp y Ollama) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | Safetensors (repositorio de 4,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso con normalizacion RMSNorm, atencion de tipo grouped-query y embeddings atados. SakThai Context 1.5B Merged es el resultado de fusionar (merge) un adaptador LoRA ajustado sobre esa base, por lo que conserva la arquitectura, la tokenizacion y la ventana de contexto del modelo original.
+El modelo se basa en la arquitectura Qwen2, según las etiquetas del Hub, y parte de Qwen/Qwen2.5-1.5B-Instruct como modelo base. El autor lo distribuye como modelo "merged", es decir, los pesos completos resultantes de fusionar un adaptador LoRA sobre el modelo base, lo que permite cargarlo directamente con la librería transformers sin pasos adicionales. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de RLHF o DPO.
 
-El ajuste se realizo sobre tres conjuntos de datos publicados por el autor: Nanthasit/sakthai-combined-v6, Nanthasit/sakthai-combined-v7 y Nanthasit/sakthai-irrelevance-supplement. Este ultimo es un suplemento de casos irrelevantes que busca reducir las llamadas a herramientas innecesarias cuando la consulta no requiere ninguna. No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales. La salida de tool calling se envuelve en etiquetas tool_call con un objeto JSON de campos name y arguments, como se muestra en el ejemplo de la model card.
+El ajuste fino se realizó con tres conjuntos de datos publicados por el mismo autor: Nanthasit/sakthai-combined-v6, Nanthasit/sakthai-combined-v7 y Nanthasit/sakthai-irrelevance-supplement. Este último sugiere un enfoque específico para mejorar la detección de preguntas irrelevantes o fuera de dominio, un aspecto crítico en sistemas de tool calling donde el modelo debe abstenerse de invocar herramientas cuando no procede. La model card incluye además resultados de evaluación propios (SakThai Bench v2) y referencias al benchmark externo BFCL v3.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con rol de asistente.
-- Tool calling y function calling con salida JSON estructurada, con etiquetas tool_call.
-- Manejo de casos sin herramienta aplicable (suplemento de irrelevancia), evitando llamadas espurias.
-- Uso como base para agentes de varios pasos, al heredar las capacidades de instrucciones del modelo Qwen2.5 base.
-- Compatibilidad con transformers, llama.cpp y Ollama, ademas de endpoints de text-generation-inference.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Generación de texto conversacional en inglés orientada a asistencia.
+- Tool calling y function calling: el modelo puede emitir llamadas a herramientas con formato JSON estructurado, como demuestra el ejemplo de la model card con la función get_weather.
+- Soporte para agentes y razonamiento multi-paso, según las etiquetas del Hub (agent).
+- Formato de llamada a herramientas mediante etiquetas de tipo tool_call con carga JSON.
+- Capacidad de manejar preguntas irrelevantes o fuera de dominio sin invocar herramientas, reforzada mediante el dataset de suplemento de irrelevancia.
+- Compatibilidad con llama.cpp y Ollama para despliegue local.
+- No se mencionan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Asistentes de voz o chat con integracion de herramientas: el modelo emite llamadas estructuradas a funciones como get_weather o set_reminder, lo que simplifica la orquestacion en un backend que ejecute las funciones y devuelva el resultado.
-- Automatizacion de agendas y recordatorios: con la ventana de contexto del modelo base (32.768 tokens en Qwen2.5-1.5B-Instruct), se pueden mantener conversaciones multi-turno con historial, fechas y preferencias del usuario antes de invocar set_reminder.
-- Bots de soporte interno que consultan APIs corporativas: el formato JSON name/arguments se mapea directamente contra endpoints REST o funciones internas, y el suplemento de irrelevancia reduce llamadas innecesarias en conversaciones sociales.
-- Agentes de bajo coste en entornos de borde: al pesar 1,5B y ofrecerse en GGUF, puede ejecutarse en portatiles, mini-PC y dispositivos con CPU o GPU integrada para clasificar intenciones y disparar acciones locales.
-- Prototipado rapido de pipelines de function calling: el modelo sirve para validar prompts, esquemas de herramientas y flujos de agente antes de migrar a un modelo mayor, con coste de inferencia minimo.
-- Servicios de enrutamiento de intenciones: dada una consulta del usuario y un catalogo de funciones, el modelo selecciona la funcion adecuada o responde que ninguna aplica, util como primera etapa de un router de agentes.
+- Asistentes de atención al cliente con integración de herramientas: el modelo puede interpretar consultas del usuario y emitir llamadas a funciones como consulta de pedidos o gestión de recordatorios, manteniendo el formato JSON estructurado necesario para integrarse en un backend de servicios.
+- Automatización de tareas de calendario y recordatorios: el benchmark incluido evalúa específicamente la función set_reminder, por lo que el modelo es adecuado para asistentes personales que crean recordatorios mediante llamadas a API.
+- Agentes de consulta de información en tiempo real: mediante tool calling, el modelo puede invocar APIs de clima, búsqueda u otras fuentes externas y responder al usuario con los resultados, como se muestra en el ejemplo de la model card con get_weather.
+- Despliegue en entornos de borde o locales: al tener 1,5B parámetros y ser compatible con llama.cpp y Ollama, puede ejecutarse en portátiles o dispositivos con recursos limitados para asistentes offline.
+- Prototipado rápido de pipelines de agentes: los pesos fusionados permiten cargar el modelo directamente en transformers sin gestionar adaptadores LoRA, lo que agiliza la experimentación en investigación.
+- Filtrado de consultas fuera de dominio: gracias al suplemento de irrelevancia, el modelo puede usarse como primera capa en un sistema de enrutamiento para decidir si una consulta requiere una herramienta o debe responderse directamente.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (conjunto SakThai Bench v2, tipo Nanthasit/sakthai-bench-v2). No son resultados verificados de forma independiente.
+Los resultados siguientes son los declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente salvo donde se indica).
 
-| Tarea | Metrica | Valor | Verificado |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| Tool calling (Verified) | Tool Calling Accuracy | 1,00 (5/5) | No |
-| Tool calling (set_reminder spot-check) | Tool Call Rate | 1,00 (3/3 semillas) | No |
-| Tool calling (set_reminder spot-check) | JSON Validity Rate | 1,00 (3/3) | No |
-| Tool calling (set_reminder spot-check) | Correct Answer Rate | 1,00 (3/3) | No |
-| Tool calling (set_reminder spot-check) | Velocidad media de generacion | 5,23 tok/s | No |
+| Tool Calling (verified) | SakThai Bench v2 | Tool Calling Accuracy (5/5) | 1,0 (100%) |
+| Tool Calling (set_reminder spot-check) | SakThai Bench v2 | Tool Call Rate (3/3 seeds) | 1,0 (100%) |
+| Tool Calling (set_reminder spot-check) | SakThai Bench v2 | JSON Validity Rate (3/3) | 1,0 (100%) |
+| Tool Calling (set_reminder spot-check) | SakThai Bench v2 | Correct Answer Rate (3/3) | 1,0 (100%) |
+| Tool Calling (set_reminder spot-check) | SakThai Bench v2 | Avg Generation Speed | 5,23 tok/s |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de BFCL v3 para esta fusion concreta. La model card indica que los modelos fusionados comparten la puntuacion del adaptador del que provienen; no obstante, la puntuacion BFCL v3 del adaptador de origen de esta fusion no aparece en la tabla visible de la informacion proporcionada.
+En la tabla comparativa de la familia que aparece en la model card, este modelo (1.5b-merged) no figura con una puntuación BFCL v3 propia; los modelos 1.5B de la familia con puntuación publicada son variantes de adaptadores LoRA (por ejemplo, 1.5b-tools-sft-v7 con 65,6% en BFCL v3 AST y 90,6% en bench-v2 selection). La model card indica que los modelos fusionados comparten la puntuación del adaptador del que se fusionaron. No se han publicado resultados de benchmarks externos adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16/FP16: alrededor de 3,1 GB solo de pesos, mas overhead de activaciones y KV cache, por lo que se recomienda un minimo de 4 GB de VRAM.
-- En cuantizacion GGUF de 4 bits: aproximadamente 1,0-1,2 GB de memoria, lo que permite ejecucion en CPU y en GPU integradas.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores para despliegues con concurrencia; A100 y H100 son innecesarias dado el tamano, aunque pueden usarse en lotes grandes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada con 4 GB o mas en FP16 y en GPU integradas o CPU con GGUF.
-- Opciones de despliegue: transformers, vLLM, text-generation-inference, llama.cpp y Ollama (los tres ultimos via los pesos GGUF publicados).
-- Latencia y throughput: el autor reporta 5,23 tok/s en su entorno de evaluacion del spot-check; no se especifican las condiciones de hardware ni el throughput en lote.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 1,5B parámetros en FP16 se requieren aproximadamente 3 GB de VRAM (más overhead de contexto); en cuantización de 4 bits podría reducirse a alrededor de 1 GB, aunque el modelo no publica tablas de cuantización específicas.
+- GPU recomendadas: no disponibles de forma explícita en la información. Por tamaño, el modelo cabe en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, y también en GPU de datacenter (A100, H100) aunque no las aprovecharía plenamente.
+- Cabe en GPU de consumo: sí, por su tamaño de 1,5B parámetros.
+- Opciones de despliegue: transformers, llama.cpp, Ollama y text-generation-inference (según las etiquetas del Hub).
+- Latencia y throughput estimados: el autor reporta una velocidad media de generación de 5,23 tokens por segundo en la prueba spot-check de set_reminder, aunque no se especifica el hardware utilizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SakThai Context 1.5B Merged (este) | ~1,54B | 32.768 (heredado de Qwen2.5-1.5B-Instruct) | Si, formato tool_call JSON | Apache 2.0 | Hugging Face, GGUF, Ollama |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 | Si (formato Qwen) | Apache 2.0 | Hugging Face |
-| SakThai Context 1.5B Tools SFT v7 | ~1,5B | 32.768 (heredado) | Si | Apache 2.0 | Adaptador LoRA en Hugging Face |
-| SakThai Context 0.5B Merged v8 | ~0,5B | No disponible | Si | Apache 2.0 | Hugging Face, GGUF |
+| Modelo | Parámetros | Tipo | BFCL v3 AST | bench-v2 selection | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SakThai Context 1.5B Merged (este modelo) | 1,5B | Pesos completos fusionados | No figura puntuación propia (comparte la del adaptador de origen) | No disponible | Apache 2.0 | Hugging Face |
+| SakThai Context 1.5B Tools SFT v7 | 1,5B | Adaptador LoRA | 65,6% | 90,6% | Apache 2.0 | Hugging Face |
+| SakThai Context 3B Merged v8.1 | 3B | Pesos completos fusionados | 86,5% | 86,0% | Apache 2.0 | Hugging Face (flagship) |
+| SakThai Context 0.5B Merged v8 | 0,5B | Pesos completos fusionados | 47,6% | 84,4% | Apache 2.0 | Hugging Face (borde) |
 
-Frente al Qwen2.5-1.5B-Instruct original, este modelo esta especializado en el formato de llamada a herramientas JSON y en la supresion de llamadas irrelevantes, a costa de un ajuste adicional sobre el modelo base. Frente al adaptador sakthai-context-1.5b-tools-sft-v7, esta version se distribuye como pesos fusionados, lo que simplifica el despliegue sin requerir la carga del adaptador.
+La comparativa se limita a la propia familia SakThai, ya que la información disponible no incluye comparaciones con modelos de otros desarrolladores. Dentro de la familia, el modelo de 1,5B fusionado se sitúa entre el 0,5B (borde) y el 3B (flagship), y su principal ventaja frente al adaptador 1.5b-tools-sft-v7 es la disponibilidad de pesos completos ya fusionados.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; aunque hereda el multilingue de Qwen2.5, el ajuste puede degradar el rendimiento en otros idiomas.
-- Las evaluaciones publicadas corresponden a un conjunto interno pequeno (5 casos y 3 semillas) declarado por el autor y no verificado; no sustituyen a BFCL v3 ni a pruebas de produccion.
-- Riesgo de alucinacion de argumentos y nombres de funcion ante esquemas complejos o conversaciones largas, comun en modelos de 1,5B.
-- El suplemento de irrelevancia puede aumentar los rechazos en casos limite donde si seria adecuado invocar una herramienta.
-- La longitud de contexto efectiva en tool calling puede ser menor que la ventana nativa de 32.768 tokens, dado el tamano del modelo.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el modelo se ofrece sin garantias.
-- El autor mantiene una jerarquia de modelos mas recientes (3B y 1.5B v7) con mejores puntuaciones BFCL v3; verificar la idoneidad de esta fusion para nuevos despliegues.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen2.5-1.5B-Instruct, hereda los sesgos del modelo base.
+- Riesgo de alucinación: no se cuantifica; en tareas de tool calling, un modelo de 1,5B puede generar argumentos JSON incorrectos o invocar herramientas innecesarias, aunque el autor reporta mitigación mediante el dataset de irrelevancia.
+- Limitaciones de idioma: el modelo está etiquetado únicamente para inglés; no se garantiza su rendimiento en otros idiomas, incluido el español.
+- Longitud de contexto: no disponible en la información proporcionada, lo que impide confirmar el soporte para conversaciones largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
+- Caveats para producción: los resultados de benchmarks son declarados por el autor y en su mayoría no están verificados de forma independiente (verified: false en el model-index); la velocidad reportada de 5,23 tok/s es baja y depende del hardware no especificado; el modelo no dispone de GGUF publicado en este repositorio, aunque se menciona compatibilidad con llama.cpp y Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-1.5b-merged
+- Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-1.5b-merged
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115
+- Paper de referencia (arxiv:2412.15115): https://arxiv.org/abs/2412.15115
 - Dataset Nanthasit/sakthai-combined-v6: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
 - Dataset Nanthasit/sakthai-combined-v7: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
 - Dataset Nanthasit/sakthai-irrelevance-supplement: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
-- Conjunto de evaluacion Nanthasit/sakthai-bench-v2: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
-- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Benchmark SakThai Bench v2: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
+- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Modelo flagship de la familia: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Mejor adaptador 1.5B de la familia: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
+- Mejor modelo 0.5B de la familia: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8

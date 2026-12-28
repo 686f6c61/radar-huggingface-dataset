@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-fa-gmq",
+  "slug": "helsinki-nlp-opus-mt-tc-big-fa-gmq",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-fa-gmq",
+  "created_at": "2022-08-12T17:17:15.000Z",
+  "updated_at": "2026-12-28T18:08:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "da",
+    "fa"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "da",
+    "fa",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 55,
+  "trending_score": 0,
+  "parameters": 236580226,
+  "parameters_human": "236.6M",
+  "storage_bytes": 3090792163,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation fas-dan",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.7
+    },
+    {
+      "task": "Translation fas-dan",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.50857
+    }
+  ],
+  "sources": []
+}

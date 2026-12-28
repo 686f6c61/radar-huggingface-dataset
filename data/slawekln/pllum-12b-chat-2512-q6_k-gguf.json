@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SlawekLn/PLLuM-12B-chat-2512-Q6_K-GGUF",
+  "slug": "slawekln-pllum-12b-chat-2512-q6_k-gguf",
+  "author": "SlawekLn",
+  "url": "https://huggingface.co/SlawekLn/PLLuM-12B-chat-2512-Q6_K-GGUF",
+  "created_at": "2026-12-28T19:22:01.000Z",
+  "updated_at": "2026-12-28T19:22:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "gguf-my-repo",
+    "text-generation",
+    "pl",
+    "base_model:CYFRAGOVPL/PLLuM-12B-chat-2512",
+    "base_model:quantized:CYFRAGOVPL/PLLuM-12B-chat-2512",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 10056209056,
+  "storage_human": "10.1 GB",
+  "context_length": 131072,
+  "base_model": "CYFRAGOVPL/PLLuM-12B-chat-2512",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

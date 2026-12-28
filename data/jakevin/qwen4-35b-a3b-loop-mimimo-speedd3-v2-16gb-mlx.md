@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX es un empaquetado en formato MLX de un modelo Qwen4 MoE de 35.000 millones de parametros totales con 3.000 millones activos (A3B), modificado con una arquitectura de bucle de 8 capas Expert-Tied (L16..23) denominada MiMiMo (opcion B). Lo publica el usuario Jakevin en Hugging Face y deriva del checkpoint BF16 Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16.
+Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX es una variante optimizada para Apple Silicon (mediante la librería MLX) del modelo Qwen4-35B-A3B en su versión "looped" MiMiMo, publicada por el usuario Jakevin. El modelo parte del checkpoint de Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16 y aplica una cuantización mixta 4/3/2 bits con rotación Hadamard block-128 y streaming BF16 del módulo PLE sin uso de RAM, con el objetivo de reducir el repositorio a 16,9 GB y permitir la inferencia en equipos Apple Silicon de gama alta.
 
-El problema que aborda es la ejecucion en Apple Silicon con un presupuesto de memoria de hasta 16 GB: el tronco cuantizado Speed-D3 v2 combina cuantizacion mixta de 4/3/2 bits con rotacion Hadamard por bloques de 128 (Block-128 RHT) en las capas L10..29, y la segunda pasada del bucle reutiliza los expertos enrutados congelados en 2 bits mientras ejecuta copias independientes en BF16 de router, experto compartido, gate, GDN/QSA, Hyper-Connections y RMSNorms. El repositorio ocupa 16,1 GB y la licencia es Apache 2.0.
+La propuesta técnica se apoya en un "looped LLM" MoE de la familia Qwen4 con arquitectura híbrida denominada "GDN+QSA+4-HC", en el que se ejecutan pasadas adicionales por un tramo de capas (loop span) para mejorar el razonamiento. El autor incluye un sidecar BF16 de parámetros completos con puerta fija g=1 y un router dinámico de profundidad basado en bandits contextuales (RL-1), que activa la segunda pasada solo en una fracción de los tokens.
 
-Es relevante para desarrolladores que quieran prototipar modelos MoE de gran tamano en Mac con MLX, aunque se trata de un experimento de autor individual, con cero descargas y cero likes en el momento de la consulta, sin idiomas declarados y sin datos de entrenamiento publicados.
+El modelo resulta relevante para desarrolladores que quieran experimentar en local con inferencia de un MoE de aproximadamente 35B parámetros totales y unos 3B activos en hardware de consumo Apple, sacrificando parte de la calidad por cuantización a cambio de velocidad, memoria acotada y la posibilidad de extender la ventana a 128K mediante paginación KV en NVMe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con bucle de 8 capas Expert-Tied (L16..23), GDN/QSA y Hyper-Connections |
-| Parametros totales | 35B segun la denominacion del modelo (recuento no verificado por el autor) |
-| Parametros activos | 3B segun la denominacion del modelo (A3B); recuento no verificado |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta 4/3/2 bits con Block-128 Hadamard RHT (tronco, L10..29) y BF16 en el adaptador de segunda pasada; tabla PLE en BF16 con streaming |
-| Idiomas soportados | No disponibles |
+| Arquitectura | MoE híbrida "GDN+QSA+4-HC" con bloques "looped"; tag `qwen4_moe`; nombres de tag `expert-tied` y `looped-llm`; tipo `qwen4` |
+| Parametros totales | 35B (según el identificador del modelo; recuento no verificado) |
+| Parametros activos | 3B (según el identificador del modelo) |
+| Longitud de contexto | 128K indicado en la documentación del soporte Loop-HKV (paginación KV en NVMe) |
+| Tipos de cuantizacion | Cuantización mixta 4/3/2 bits en MLX con Block-128 Hadamard RHT; sidecar BF16 de 713,22 MB (parámetros completos con puerta fija g=1) |
+| Idiomas soportados | no disponible (la model card no los detalla) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un trunk Qwen4 MoE con expertos enrutados (`switch_mlp`), experto compartido, gate, GDN/QSA, Hyper-Connections y RMSNorms. Sobre esa base se aplica un bucle Expert-Tied de 8 capas (L16..23) en el que la segunda pasada reutiliza de forma estricta los expertos enrutados congelados en 2 bits con RHT, pero ejecuta copias independientes de todos los demas parametros en BF16 (`mimimo_optB_mlx_bf16.safetensors`, 713,48 MB). Ademas, se aplica una cuantizacion mixta de 4/3/2 bits con rotacion Hadamard por bloques de 128 en las capas L10..29 para comprimir el tronco a 15,41 GB.
+La arquitectura declarada en la model card es una MoE híbrida de tipo "GDN+QSA+4-HC" con atención y residuales propios, sobre la que se aplica un esquema "looped": el modelo de 40 capas base extiende su profundidad a 48 capas ejecutando dos veces el tramo de capas L16..L23. Este tipo de diseño permite aumentar la capacidad efectiva de cómputo sin incrementar el número de parámetros, a coste de latencia.
 
-La inferencia requiere la tabla PLE (Parallel Layer Experts) en BF16 `Qwen4-35B-A3B-BF16-PLE`, transmitida mediante `ple_stream.py` con consumo cero de RAM adicional, de forma coherente con el esquema Speed-D3 v2. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El proceso de adaptación combina varios componentes publicados por el autor. Por un lado, un sidecar BF16 (`mimimo_optB_mlx_bf16.safetensors`, 713,22 MB) que contiene pesos de segunda pasada con puerta fija g=1 y que, según la model card, mejora PPL, precisión y velocidad de decodificación frente a la variante anterior con puerta dinámica. Por otro, la cuantización Speed-D3 v2 con mezcla 4/3/2 bits, rotación Hadamard block-128 y streaming sin RAM del módulo PLE en BF16, para mantener el espacio en disco y en memoria acotado. La model card también menciona un router RL-1 de "contextual bandit" (exact policy gradient, 5-fold OOF) que decide dinámicamente si aplicar la pasada 2 token a token, con un script adjunto `adaptive_loop_router.py` y pesos `rl_bandit_router_weights.json` implementados solo con la librería estándar `math`.
+
+Los detalles completos de datos de entrenamiento originales (número de tokens, composición del dataset, procedimiento de RLHF/DPO) no aparecen en la información proporcionada; el modelo es un fine-tune publicado por Jakevin sobre el checkpoint base BF16 del mismo autor.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con arquitectura MoE de 35B totales y 3B activos.
-- Razonamiento y conocimiento cientifico-tecnico: el autor reporta 71,00% en MMLU-STEM-200 y 89,00% en ARC-C-200.
-- Multiples pasadas sobre un subconjunto de capas (bucle L16..23), lo que incrementa la profundidad efectiva sin anadir parametros al tronco cuantizado.
-- Ejecucion nativa en Apple Silicon mediante MLX, con runtime autonomo incluido (`mimimo_full_mlx.py`, `load_v2.py`).
-- Comparticion de expertos entre pasadas (Expert-Tied) para mantener el presupuesto de memoria.
-- No hay informacion sobre soporte de tool calling, function calling, agentes, capacidades multilingues, vision, audio ni modo de razonamiento explicito.
+- Generación de texto autoregresiva en formato MoE con 3B parámetros activos por token.
+- Razonamiento extendido mediante la "segunda pasada" sobre las capas L16..L23 activada por el sidecar BF16 de puerta fija.
+- Enrutado dinámico de profundidad mediante el router RL-1 de bandit contextual (script `adaptive_loop_router.py`).
+- Soporte de contexto largo hasta 128K mediante el componente Loop-HKV v0.1.1 (paginación KV en NVMe con capa 12 de HorizonKV, caché QSA sin cifrar de 61,41 MiB a 128K).
+- Posibilidad de reanudación cifrada AES-256-GCM de una sesión de 32K, con 0,074 s de carga + 0,488 s de respuesta frente a 78,7 s en frío.
+- Ejecución en Apple Silicon vía MLX, con opción de cuantización mixta 2/3/4 bits.
+- Capacidades evaluadas en benchmarks: conocimiento STEM, razonamiento común y de opción múltiple (MMLU-STEM, ARC-C, MC-400).
+- Lo que no se menciona en la información proporcionada: tool calling, function calling, agentes multi-paso, visión, audio, ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Prototipado de modelos MoE en Mac con memoria limitada: el empaquetado Speed-D3 v2 cabe en un presupuesto de 16 GB en Apple Silicon M4 Pro de 64 GB y permite ejecutar un MoE de 35B en local para experimentar con arquitecturas de bucle Expert-Tied.
-- Investigacion sobre bucle de capas (looped LLM): el modelo mantiene expertos congelados en 2 bits entre pasadas y adaptadores BF16 independientes, lo que facilita estudiar el efecto de la segunda pasada frente a una unica pasada (PPL de 8,7787 con `stock_t1` frente a 7,7289 con `optB`, T=2).
-- Evaluacion de cuantizacion mixta 4/3/2 bits con rotacion Hadamard: el autor compara calidad (MMLU-STEM-200: 70,50% frente a 71,00%; ARC-C-200: 87,00% frente a 89,00%) y rendimiento (decodificacion de 43,75 tok/s frente a 34,23 tok/s) para validar la tecnica Block-128 RHT en capas L10..29.
-- Generacion offline en portatiles Apple: con el runtime MLX incluido y streaming de la tabla PLE en BF16 se puede lanzar inferencia local sin cargar el modelo completo en RAM.
-- Benchmarking reproductible en hardware de consumo: el autor reporta metricas medibles (PPL WT-2 20c, MMLU-STEM-200, ARC-C-200, prefill y decode) que sirven como referencia para comparar configuraciones de cuantizacion.
-- Base para fine-tuning experimental: al derivar de un checkpoint BF16, el reparto de pesos (trunk cuantizado + adaptador BF16) permite aislar los parametros de segunda pasada y adaptarlos por separado.
+- **Inferencia local en Mac de gama alta**: el modelo cabe en ~16 GB con cuantización Speed-D3 v2, lo que permite usarlo en un M4 Pro de 64 GB y, presumiblemente, en Mac Studio o portátiles con 24-32 GB, sin GPU dedicada.
+- **Prototipado de routers dinámicos de profundidad**: el script `adaptive_loop_router.py` permite experimentar con enrutamiento RL-1 a nivel token para equilibrar calidad y velocidad (con cifras de la model card, 82,15% de precisión a un 3,1% de activación de pasada 2 y 1,539× de aceleración).
+- **Sesiones de contexto largo en local**: la extensión Loop-HKV permite mantener conversaciones de 128K con coste cero de disco aparente en memoria de GPU gracias a la paginación NVMe (61,41 MiB de caché QSA en GPU).
+- **Reanudación rápida de conversaciones**: la reanudación cifrada de un contexto de 32K en menos de 0,6 s es útil para asistentes que retoman hilos muy largos sin recomputar todo el prompt.
+- **Investigación en arquitecturas "looped" sobre MoE**: útil para reproducir y comparar los estudios 3-seed entre OLMoE-1B-7B, Qwen1.5-MoE-A2.7B y Qwen4-35B-A3B documentados por el autor.
+- **Evaluación de estrategias de cuantización mixta**: el paquete Speed-D3 v2 sirve como caso de estudio reproducible de cuantización 2/3/4 bits con rotación Hadamard para modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en Apple Silicon M4 Pro 64 GB:
+Resultados declarados en la model card (hardware Apple Silicon M4 Pro de 64 GB):
 
-| Modelo | WT-2 20c PPL | MMLU-STEM-200 | ARC-C-200 | Prefill | Decode |
+| Modelo | WT-2 20c PPL | MMLU-STEM-200 | ARC-C-200 | MC-400 | Decode |
+|---|---|---|---|---|
+| Speed-D3 v2 (`40L stock`) | 8,7787 | 70,50% | 87,00% | 78,75% | 43,75 tok/s |
+| Old Std MLX (`OptB` dyn.) | 7,7289 | 71,00% | 89,00% | 80,00% | 34,20 tok/s |
+| **New Std MLX (`v2 g=1`)** | **7,6895** | **73,00%** | **90,50%** | **81,75%** | **35,75 tok/s** |
+
+Estudio cruzado 3-seed y router RL-1 (extracto de la model card):
+
+| Arquitectura | Loop span | Stock | Full-Tied | Untied (MiMiMo) | RL-1 Bandit (5-fold OOF) |
 |---|---|---|---|---|---|
-| Speed-D3 v2 (`stock_t1`) | 8,7787 | 70,50% (141/200) | 87,00% (174/200) | 503,9 tok/s | 43,75 tok/s |
-| Speed-D3 v2 16GB MLX (`optB`, T=2) | 7,7289 | 71,00% (142/200) | 89,00% (178/200) | 427,68 tok/s | 34,23 tok/s |
+| OLMoE-1B-7B | L6..9 (16→20L) | 50,75% | 50,75±3,03% | 51,08±0,63% | 55,29% @ 43,0% |
+| Qwen1.5-MoE-A2.7B | L8..13 (24→30L) | 57,75% | 58,83±0,80% | 58,25±1,75% | 64,00% @ 18,6% |
+| Qwen4-35B-A3B (GGUF) | L16..23 (40→48L) | 82,15% | 82,52% | 86,17% (MC-1070) | 85,51% @ 19,9% (60,59 tok/s) |
+| Qwen4-35B-A3B (MLX) | L16..23 (40→48L) | 81,31% | — | 82,62% (MC-1070) | 82,15% @ 3,1% (1,539× speedup) |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU completo, HumanEval o GSM8K) en la informacion disponible.
+Datos como MMLU completo, HumanEval, GSM8K o MT-Bench no se han publicado en la información disponible.
 
 ## Requisitos de hardware
 
-- Presupuesto de memoria objetivo del empaquetado: hasta 16 GB para el tronco cuantizado (15,41 GB en safetensors), mas 713,48 MB del adaptador BF16 y la tabla PLE en BF16 transmitida con consumo cero de RAM adicional.
-- Hardware de referencia medido: Apple Silicon M4 Pro con 64 GB de memoria unificada; no hay datos de otros chips Apple ni de GPU NVIDIA/AMD.
-- Inferencia en GPU de consumo (RTX 4090, etc.): no disponible, ya que el formato publicado es MLX y el runtime no cubre CUDA.
-- Opciones de despliegue: runtime MLX autonomo incluido (`mimimo_full_mlx.py`, `load_v2.py`, `ple_stream.py`, `abliteration_gate.py`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput en el hardware de referencia: prefill de 427,68 tok/s y decode de 34,23 tok/s en configuracion `optB` con T=2; 503,9 tok/s de prefill y 43,75 tok/s de decode en `stock_t1`.
+- **VRAM/unified memory estimada**: aproximadamente 16 GB según la nomenclatura y el tamaño del repo (16,9 GB), compatible con cuantización mixta Speed-D3 v2; la segunda pasada BF16 añade 713,22 MB de sidecar.
+- **GPU recomendadas**: hardware Apple Silicon; los benchmarks se midieron en un M4 Pro de 64 GB. No se han publicado resultados para GPUs NVIDIA.
+- **Compatibilidad con GPU de consumo**: está pensado para macOS con Apple Silicon; no se declara compatibilidad con GPUs de consumo x86 (RTX 4090 etc.) en los archivos distribuidos.
+- **Opciones de despliegue**: MLX (`mlx`), `mimimo_full_mlx.py` para inferencia con sidecar BF16, `adaptive_loop_router.py` para el router RL-1, Loop-HKV v0.1.1 para contexto largo con paginación KV en NVMe. No se distribuyen pesos GGUF en este repo.
+- **Latencia y throughput**: 43,75 tok/s con Speed-D3 v2 (40 capas base); 35,75 tok/s con la variante v2 g=1 BF16. El router RL-1 reporta hasta 1,539× de aceleración con 3,1% de activación de pasada 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX | 35B totales / 3B activos (no verificado) | No disponible | MMLU-STEM-200 71,00%; ARC-C-200 89,00%; decode 34,23 tok/s en M4 Pro | Apache 2.0 | Hugging Face, 0 descargas |
-| Speed-D3 v2 (`stock_t1`) | Base del mismo tronco | No disponible | MMLU-STEM-200 70,50%; ARC-C-200 87,00%; decode 43,75 tok/s | Apache 2.0 segun la ficha | Repositorio del autor |
-| Qwen4-35B-A3B-loop-MiMiMo-BF16 | 35B totales / 3B activos (no verificado) | No disponible | No disponible | Apache 2.0 segun la ficha | Checkpoint base en Hugging Face con el mismo autor |
+| **Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX** | 35B / 3B activos | 128K (Loop-HKV) | 82,15% MC-1070 (MLX stock) / 81,75% MC-400 v2 g=1 | Apache 2.0 | HF (MLX safetensors) |
+| Qwen4-35B-A3B GGUF (referencia del estudio) | 35B / 3B activos | 128K | 82,15% stock, 86,17% untied MC-1070 | Apache 2.0 | Repo del autor / Qwen |
+| OLMoE-1B-7B | ~6,9B / 1,3B activos | 4K nativo | 50,75% stock en la metodología del autor | Apache 2.0 | HF / AllenAI |
+| Qwen1.5-MoE-A2.7B | 14,3B / 2,7B activos | 32K | 57,75% stock en la metodología del autor | Apache 2.0 (según el procedimiento estándar de Qwen) | HF |
 
-No hay datos disponibles de otros modelos comparables de terceros en la informacion proporcionada.
+Los números de OLMoE y Qwen1.5-MoE provienen del mismo estudio del autor y usan el mismo protocolo (WT-2 PPL, MC-400, etc.), por lo que no son comparables directamente con leaderboards públicos.
 
 ## Limitaciones y advertencias
 
-- El autor indica que el recuento de parametros no esta verificado; no debe inferirse el tamano de los pesos ni la VRAM a partir de la denominacion 35B-A3B.
-- Modelo experimental de autor individual: cero descargas y cero likes en el momento de la ficha, sin validacion independiente.
-- Requiere un archivo PLE externo (`Qwen4-35B-A3B-BF16-PLE`) transmitido con `ple_stream.py`; sin el la inferencia no funciona correctamente.
-- Restriccion de plataforma: el formato y el runtime son exclusivamente MLX, por lo que no hay ruta de despliegue documentada en CUDA ni en CPU.
-- Cuantizacion agresiva (2 bits con RHT en expertos enrutados, mixta 4/3/2 en el tronco): riesgo de degradacion en tareas fuera de los benchmarks reportados (solo 200 muestras en MMLU-STEM y ARC-C).
-- Papers, blogs y demos no disponibles.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
-- Idiomas soportados no declarados; el rendimiento multilingue no esta documentado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los checkpoints derivados deben verificarse individualmente.
-- Longitud de contexto no disponible, lo que impide garantizar escenarios de conversacion o documentos largos.
+- Es un **fine-tune comunitario** sobre Qwen4-35B-A3B; no existe validación independiente de los resultados y las cifras provienen del autor en una única máquina (M4 Pro de 64 GB).
+- El recuento de parámetros (35B totales / 3B activos) no está verificado; solo proviene del identificador y los tags.
+- La cuantización mixta 4/3/2 bits degrada la calidad (PPL 8,78 en Speed-D3 v2 frente a 7,69 con la variante v2 g=1), por lo que Tokens de baja precisión pueden producir respuestas menos fiables.
+- **Riesgo de alucinación** típico de los MoE de ~35B sin validación específica publicada; la model card no documenta mitigaciones de seguridad.
+- La ventana de 128K depende de **Loop-HKV v0.1.1** (paginación KV en NVMe), un componente externo con cifrado propio; sin él, el contexto efectivo queda limitado a lo que quepa en memoria.
+- La reanudación AES-256-GCM de 32K se anuncia como "end-to-end encrypted", pero no se ha publicado auditoría externa del esquema.
+- La compatibilidad práctica está restringida a **Apple Silicon con MLX**; no se distribuyen pesos GGUF ni versiones para CUDA.
+- Los modelos base de Qwen suelen tener restricciones de uso en algunas jurisdicciones; Apache 2.0 permite uso comercial, pero el autor no detalla condiciones adicionales.
+- Los números de "contexto" (loop span) y de "profundidad dinámica" se refieren a un esquema propio del autor, no a un mecanismo estándar; reproducciones independientes pueden diferir.
+- No se especifican idiomas soportados ni evaluación multilingüe, por lo que su uso en tareas en castellano está sin verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX
-- Modelo base: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16
-- Tabla PLE BF16 requerida `Qwen4-35B-A3B-BF16-PLE`: enlace no disponible
-- Papers, blogs y demos: no disponibles
+- Modelo base BF16: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16
+- Colección (5 releases): https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-loop-mimimo-6b2e8c01ddc4d4b8846c6757
+- Preprint Zenodo v8: https://zenodo.org/records/25677659 (DOI: https://doi.org/10.5281/zenodo.25677659; Concept DOI: 10.5281/zenodo.25646608)
+- Repositorio Loop-HKV: https://github.com/Jakevin/loop-hkv

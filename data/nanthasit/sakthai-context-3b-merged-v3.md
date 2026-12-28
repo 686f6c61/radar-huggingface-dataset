@@ -2,103 +2,113 @@
 
 ## Resumen
 
-SakThai Context 3B — Merged v3 es un modelo de generación de texto especializado en *tool calling* y *function calling*, desarrollado por Nanthasit (House of Sak). Se obtiene mediante la fusión de pesos completos de Qwen/Qwen2.5-3B-Instruct con el adaptador QLoRA `sakthai-context-3b-tools-sft-v3` (rango 16, 3 épocas), lo que da lugar a un modelo de aproximadamente 3.000 millones de parámetros orientado a agentes y llamadas a funciones en inglés.
+SakThai Context 3B — Merged v3 es un modelo de generacion de texto obtenido por fusion (merge) de pesos completos de Qwen/Qwen2.5-3B-Instruct con el adaptador QLoRA r16 Nanthasit/sakthai-context-3b-tools-sft-v3, entrenado durante 3 epocas sobre el dataset Nanthasit/sakthai-cycle-suite-v1 (v1.4.0, solo ingles y con comprobacion de fugas). Lo desarrolla el usuario Nanthasit (House of Sak) y esta especializado en tool calling y function calling para agentes.
 
-El modelo se entrenó sobre el dataset `Nanthasit/sakthai-cycle-suite-v1` v1.4.0, exclusivamente en inglés y con un diseño *zero-leak* para evitar contaminación entre particiones. Su relevancia radica en que ofrece pesos completos y cuantizaciones GGUF listas para usar en Ollama y llama.cpp, lo que facilita su despliegue en entornos con recursos limitados.
+El modelo tiene 3B de parametros sobre arquitectura Qwen2 e ingles como unico idioma declarado. Es relevante porque ofrece un tamano pequeno (3B) con soporte explicito para invocacion de funciones y flujos de agente, pero el propio autor lo marca como obsoleto y desaconseja su uso: la version v8.1 de la misma familia obtiene 86,5 % en BFCL v3 AST frente al 74,3 % de esta v3, y ademas el autor reconocio el 25 de diciembre de 2026 que el modelo base sin ajuste (Qwen2.5-3B-Instruct con su plantilla nativa) alcanza 84,1 % AST en BFCL v3.
 
-No obstante, la propia model card advierte de que esta versión está **obsoleta**: ha sido sustituida por `sakthai-context-3b-merged-v8.1`, y una corrección del 25 de diciembre de 2026 señala que este modelo **no supera a su modelo base** en BFCL v3 cuando el base se evalúa con su propia plantilla de chat (84,1 % AST frente a 74,3 %). Además, la licencia Qwen Research es solo para uso no comercial.
+La licencia es la Qwen Research License (no comercial para uso comercial); la model card corrige una indicacion previa erronea que mencionaba Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2, decodificador autoregresivo) |
-| Parametros totales | no disponible (el autor declara tamaño 3B; el recuento de parámetros no está verificado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (incluye Q4_K_M: `sakthai-3b-v3-Q4_K_M.gguf`); pesos fp16 en safetensors |
-| Idiomas soportados | en |
-| Licencia | Qwen Research License (solo uso no comercial) |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer denso Qwen2 (base: Qwen/Qwen2.5-3B-Instruct) |
+| Parametros totales | 3B (según denominacion del autor; recuento de parametros sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | GGUF Q4_K_M (repositorio separado sakthai-context-3b-merged-v3-GGUF); pesos completos en fp16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Qwen Research License (uso no comercial) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-3B-Instruct, un transformer de tipo decodificador con arquitectura Qwen2. Sobre él se entrenó un adaptador QLoRA de rango 16 durante 3 épocas (en una GPU Kaggle T4), que posteriormente se fusionó con los pesos base en fp16 en CPU de Colab, generando pesos completos. El conjunto de datos de entrenamiento es `Nanthasit/sakthai-cycle-suite-v1` v1.4.0, exclusivamente en inglés y con diseño *zero-leak*.
+El modelo es una fusion de pesos completos realizado en CPU (Colab) a fp16: se parte de Qwen/Qwen2.5-3B-Instruct y se le aplica un adaptador QLoRA de rango 16 entrenado durante 3 epocas sobre el dataset Nanthasit/sakthai-cycle-suite-v1 v1.4.0, solo en ingles y con verificacion de fugas. El entrenamiento del adaptador se realizo en una GPU Kaggle T4 durante 3 epocas.
 
-No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni la existencia de fases de RLHF o DPO. La innovación principal del proyecto es el enfoque en *tool calling* con aislamiento de datos y la publicación simultánea de pesos completos y cuantizaciones GGUF para despliegue local.
+No se detallan en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento ni el uso de tecnicas como RLHF o DPO. Tampoco se documentan innovaciones de arquitectura propias: las capacidades de tool calling provienen del ajuste supervisado sobre el modelo base. El modelo esta marcado como "PREV" y "Deprecated / Superseded" por el autor, que recomienda la version sakthai-context-3b-merged-v8.1.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- *Tool calling* y *function calling* con selección de herramientas y generación de argumentos.
-- Soporte para flujos de agente y razonamiento en varios pasos (según las etiquetas del autor: `agent`, `multi-step`).
-- Evaluado específicamente en BFCL v3 (Berkeley Function Calling Leaderboard) y en el benchmark propio SakThai Bench v2.
-- Capacidades multilingües: no disponibles; solo inglés según la model card.
-- Modo de razonamiento extendido, visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling, con evaluacion especifica en BFCL v3 y en el banco interno SakThai Bench v2.
+- Soporte para casos de agente, reflejado en las etiquetas agent, tool-calling y function-calling del repositorio.
+- Capacidad de seleccion de herramientas: 94,44 % en BFCL v3 Non-Live Selection y 88,6 % en SakThai Bench v2 Overall Selection.
+- Generacion de llamadas en formato AST (argumentos correctos): 74,31 % en BFCL v3 Non-Live AST y 73,39 % en BFCL v3 Overall AST.
+- Generalizacion a herramientas no vistas en entrenamiento: 78,0 % en Held-Out Tools (n=41) segun el banco interno.
+- No se declaran capacidades de vision, audio, razonamiento extendido ni modo think.
 
 ## Casos de uso
 
-- **Agentes de automatización de tareas**: el modelo puede recibir un esquema de herramientas en JSON y emitir llamadas con argumentos estructurados, integrándose en orquestadores tipo LangChain o LlamaIndex para ejecutar acciones sobre APIs.
-- **Asistentes de atención al cliente con acciones**: gestiona conversaciones en inglés y decide cuándo invocar herramientas (consultar pedidos, tickets, bases de datos) mediante *function calling*.
-- **Despliegue local en edge con Ollama**: gracias a la cuantización Q4_K_M incluida en el repositorio, puede ejecutarse con `ollama run hf.co/Nanthasit/sakthai-context-3b-merged-v3` en equipos de consumo sin GPU dedicada.
-- **Prototipado de pipelines de herramientas en investigación**: permite evaluar estrategias de selección de herramientas (los resultados de selección en BFCL, 94,44 %, son altos) antes de migrar a modelos mayores.
-- **Generación de llamadas a API en scripts internos**: integrable en pipelines que traduzcan lenguaje natural a invocaciones REST con parámetros validados.
-- **Evaluación comparativa de modelos pequeños**: sirve como referencia de línea base en estudios sobre *tool calling* con modelos de 3B parámetros, dado que publica métricas detalladas y reproducibles en Kaggle T4.
+- Automatizacion de atencion al cliente con agentes: el modelo puede decidir que funcion del catalogo invocar y con que argumentos en conversaciones en ingles, gracias a su evaluacion en BFCL v3 (94,44 % de seleccion de funcion), aunque con fiabilidad limitada en la generacion exacta de argumentos (74,31 % AST).
+- Orquestacion de herramientas en pipelines internos: util como capa de enrutamiento entre APIs en prototipos de agentes de 3B de parametros, donde el coste y el tamano importan.
+- Generacion asistida de llamadas a API en entornos de desarrollo: proporciona borradores de llamadas con argumentos JSON que el desarrollador puede validar antes de ejecutarlas.
+- Enrutamiento de intenciones y seleccion de herramientas: con un 88,6 % en seleccion sobre SakThai Bench v2, sirve para decidir que herramienta o endpoint aplicar antes de delegar en un modelo mayor.
+- Prototipado en entornos de recursos limitados: al ser 3B y contar con GGUF Q4_K_M, puede ejecutarse en portatiles o GPUs de consumo para validar flujos de agente antes de pasar a produccion con un modelo superior.
+- Evaluacion comparativa de referencia en investigacion sobre tool calling: es un punto de comparacion dentro de la familia SakThai, con metricas publicas en BFCL v3 y SakThai Bench v2.
+- Experimentos academicos con licencia de investigacion: al estar bajo Qwen Research License, encaja en entornos academicos no comerciales.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Resultados declarados por el autor (no verificados, verified: false en el model-index):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| SakThai Bench v2 | Overall Selection | 88,6 |
-| SakThai Bench v2 | Overall Strict | 34,7 |
-| SakThai Bench v2 | Held-Out Tools (n=41) | 78,0 |
-| BFCL v3 Non-Live (n=1240) | Non-Live Selection | 94,44 |
-| BFCL v3 Non-Live (n=1240) | Non-Live AST | 74,31 |
-| BFCL v3 (n=1240) | Overall AST | 73,39 |
+| SakThai Bench v2 (500) | Overall Selection | 88,6 % |
+| SakThai Bench v2 (500) | Overall Strict | 34,7 % |
+| SakThai Bench v2 (500) | Held-Out Tools (n=41) | 78,0 % |
+| BFCL v3 (n=1240) | Non-Live Selection (macro) | 94,44 % |
+| BFCL v3 (n=1240) | Non-Live AST (macro) | 74,31 % |
+| BFCL v3 (n=1240) | Overall AST (micro) | 73,39 % |
 
-Advertencia del autor (25 de diciembre de 2026): el modelo base Qwen2.5-3B-Instruct, evaluado con su propia plantilla de chat, obtiene 84,1 % AST en BFCL v3, frente al 74,3 % de este modelo. Es decir, este modelo **no supera a su base** en la métrica principal de *tool calling*.
+La model card menciona ademas 50,0 % partial y 1 caso degenerado en bench-v2, y 88,47 % overall en BFCL v3. El propio autor corrige el 25 de diciembre de 2026 que este modelo no supera a su base en tool calling sobre BFCL v3: Qwen2.5-3B-Instruct con su plantilla nativa obtiene 84,1 % AST frente al 74,3 % de esta v3. Los resultados de BFCL se midieron en una GPU Kaggle T4.
+
+Comparacion interna de la familia (según el autor, tabla de recomendacion de la model card):
+
+| Modelo | Tamano y tipo | BFCL v3 AST | bench-v2 selection |
+|---|---|---|---|
+| sakthai-context-3b-merged-v8.1 | 3B, pesos completos | 86,5 % | 86,0 % |
+| sakthai-context-3b-merged-v3 (este) | 3B, pesos completos | 74,3 % | 88,6 % |
+| sakthai-context-1.5b-tools-sft-v7 | 1.5B, adaptador LoRA | 65,6 % | 90,6 % |
+| sakthai-context-0.5b-merged-v8 | 0.5B, pesos completos | 47,6 % | 84,4 % |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma verificada; el recuento de parámetros no está confirmado y el tamaño del repositorio (11,4 GB) corresponde a pesos fp16 más cuantizaciones GGUF. Para un modelo de 3B en fp16 se situaría típicamente en torno a 6-8 GB, pero el autor no publica cifras.
-- **GPU recomendadas**: el autor entrenó y evaluó en Kaggle T4; no publica recomendaciones de inferencia.
-- **Consumer GPU**: con la cuantización Q4_K_M incluida (Ollama/llama.cpp) el modelo está pensado para ejecutarse en hardware de consumo, aunque no se publican requisitos exactos.
-- **Opciones de despliegue**: transformers (`AutoModelForCausalLM`), llama.cpp, Ollama, text-generation-inference y endpoints compatibles (según las etiquetas del repositorio).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no se proporcionan cifras exactas; en fp16 un modelo de 3B requiere aproximadamente 6-8 GB de VRAM (estimacion basada en el tamano declarado, sin dato oficial).
+- Con GGUF Q4_K_M el consumo baja a unos 2-3 GB de VRAM (estimacion, no confirmada en la informacion).
+- GPU recomendadas: no disponible en la fuente; el entrenamiento del adaptador se realizo en Kaggle T4.
+- Cabe en GPU de consumo por su tamano de 3B, especialmente con cuantizacion Q4_K_M; no se especifican modelos concretos de GPU.
+- Opciones de despliegue: transformers (codigo de ejemplo incluido con AutoModelForCausalLM y device_map="auto"), Ollama (ollama run hf.co/Nanthasit/sakthai-context-3b-merged-v3-GGUF) y llama.cpp mediante el repositorio GGUF; tambien aparece la etiqueta text-generation-inference.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño · tipo | BFCL v3 AST | Bench v2 selection | Estado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sakthai-context-3b-merged-v3` (este) | 3B · pesos completos | 74,3 % | 88,6 % | Obsoleto (PREV) | Qwen Research (no comercial) |
-| `sakthai-context-3b-merged-v8.1` | 3B · pesos completos | 86,5 % | no ejecutado | Flagship recomendado | Qwen Research (no comercial) |
-| `sakthai-context-1.5b-tools-sft-v7` | 1,5B · adaptador LoRA | 65,6 % | 90,6 % | Balanced | Qwen Research (no comercial) |
-| `sakthai-context-0.5b-merged-v8` | 0,5B · pesos completos | 47,6 % | 84,4 % | Edge | Qwen Research (no comercial) |
-
-La propia model card recomienda migrar a `sakthai-context-3b-merged-v8.1`, con 86,5 % AST frente al 74,3 % de esta versión y 78,8 % en preguntas sin llamada.
+| Qwen/Qwen2.5-3B-Instruct (base) | 3B | no disponible | 84,1 % BFCL v3 AST con su plantilla nativa (dato del autor) | Qwen Research License | Hugging Face |
+| Nanthasit/sakthai-context-3b-merged-v8.1 | 3B | no disponible | 86,5 % BFCL v3 AST; 78,8 % en BFCL sin llamada; 86,0 % bench-v2 selection | Qwen Research License (no comercial) | Hugging Face (pesos completos y GGUF) |
+| Nanthasit/sakthai-context-1.5b-tools-sft-v7 | 1.5B (adaptador LoRA) | no disponible | 65,6 % BFCL v3 AST; 90,6 % bench-v2 selection | no disponible en la fuente | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **Obsoleto y sustituido**: la model card marca explícitamente esta versión como *deprecated / superseded*. No se recomienda su uso en nuevos proyectos.
-- **Rendimiento inferior a su base**: con la plantilla de chat propia de Qwen2.5-3B-Instruct, el base obtiene 84,1 % AST frente a 74,3 % de este modelo. La ventaja declarada dependía de un prompt específico que penaliza al base.
-- **Métricas no verificadas**: todos los resultados del `model-index` figuran con `verified: false`.
-- **Idioma**: solo inglés; no hay capacidades multilingües documentadas.
-- **Licencia**: Qwen Research License, restringida a uso no comercial. Una versión anterior de la model card indicaba Apache 2.0 por error; el propio autor lo corrige.
-- **Riesgo de alucinación**: como modelo de 3B sin datos de alineación posteriores documentados, es probable la generación de argumentos plausibles pero incorrectos en llamadas a herramientas; el dato de *Overall Strict* (34,7 %) en SakThai Bench v2 es notablemente bajo.
-- **Sin datos verificados de contexto**: la longitud de contexto no está publicada, por lo que no debe asumirse el contexto nativo de Qwen2.5.
+- Modelo marcado por su propio autor como obsoleto y sustituido: recomienda sakthai-context-3b-merged-v8.1.
+- El autor reconoce que no supera a su modelo base en BFCL v3: 74,3 % AST frente a 84,1 % de Qwen2.5-3B-Instruct con su plantilla nativa. Parte del aparente rendimiento del base en comparaciones anteriores se debio a que se midio con el prompt SakThai, que penaliza a Qwen unos 16 puntos.
+- Licencia Qwen Research License: uso no comercial. La model card indica que una version anterior mencionaba Apache 2.0 por error.
+- Unico idioma declarado: ingles. No hay soporte multilingue declarado.
+- Fuerte caida entre seleccion y generacion estricta de argumentos: 88,6 % selection frente a 34,7 % strict en SakThai Bench v2; se menciona 1 caso degenerado.
+- Riesgo de alucinacion en argumentos: al ser un modelo de 3B ajustado con SFT, la precision en argumentos es baja (74,31 % AST), lo que puede producir llamadas a herramientas con parametros incorrectos en produccion.
+- Los resultados del model-index estan marcados como no verificados (verified: false).
+- Longitud de contexto no documentada en la informacion disponible.
+- No apto para uso comercial sin permiso/licencia adicional de Alibaba Cloud.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia Qwen Research: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Licencia Qwen: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
 - Adaptador de origen: https://huggingface.co/Nanthasit/sakthai-context-3b-tools-sft-v3
-- Versión recomendada (v8.1): https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Modelo hermano 1.5B: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
-- Modelo hermano 0.5B: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Repositorio GGUF: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v3-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1
+- Resultados de evaluacion (calibracion BFCL): https://huggingface.co/datasets/Nanthasit/eval_results/tree/main/bfcl-calibration-3b
 - Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Dataset de entrenamiento: Nanthasit/sakthai-cycle-suite-v1 (referenciado en la model card; sin URL directa)
-- Resultados de calibración BFCL: https://huggingface.co/datasets/Nanthasit/eval_results/tree/main/bfcl-calibration-3b
-- Perfil del autor: https://huggingface.co/Nanthasit
+- Version recomendada de la familia: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- BFCL v3 (dataset externo): https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard

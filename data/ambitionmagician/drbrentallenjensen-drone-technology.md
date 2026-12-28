@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Drone Technology Specialist es un modelo de lenguaje especializado en tecnología de drones, derivado de SmolLM3-3B-Base de HuggingFaceTB mediante el ajuste con un adaptador propio que después se fusionó con la base y se cuantizó a GGUF Q4_K_M. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-drone-technology` en Hugging Face, con una única temática por modelo y un tamaño de pesos completo de 3.075.098.624 parámetros (unos 3,1 mil millones).
+Drone Technology Specialist es un ajuste fino del modelo base SmolLM3-3B-Base de Hugging Face, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se distribuye como GGUF Q4_K_M (1,9 GB) y está especializado en consultas técnicas sobre tecnología de drones: multirrotores y ala fija, motores, ESCs, hélices, controladoras de vuelo, lazos PID, fusión GPS, autonomía de baterías y cámaras de carga útil. Es un modelo pequeño de 3.075.098.624 parámetros, orientado a generación de texto en inglés y a ejecución completamente local, sin dependencia de la nube.
 
-El objetivo es ofrecer un asistente offline de bolsillo para consultas sobre aeronaves multirrotor y de ala fija, motores, ESC, hélices, controladoras de vuelo, estabilización PID, fusión sensorial, baterías, gimbals, enlaces de radio y FPV, además de modos de vuelo autónomo, mapeo, inspección y normativa básica. Su relevancia actual radica en que cabe en un repositorio de 1,9 GB, se ejecuta sin conexión a internet ni cuentas de usuario mediante llama.cpp u Ollama, y está pensado para uso en campo, cursos o preparación de preguntas para un operador certificado.
+El modelo resuelve un caso de uso concreto: servir como asistente de estudio y consulta técnica offline para aficionados, estudiantes y operadores que preparan exámenes o preguntas para un piloto certificado. Su relevancia radica en que demuestra una metodología completa y verificable de especialización de un modelo pequeño, con partición de entrenamiento/validación, examen sellado antes del entrenamiento y métrica de fuga de datos.
 
-Es, según el propio autor, un modelo demostrativo gratuito: la versión Pro combina un especialista de mayor tamaño con una biblioteca de referencias consultable y ejemplos resueltos. La licencia es Apache-2.0, el idioma declarado es únicamente inglés y el contexto disponible no está especificado en los metadatos.
+La ficha se apoya únicamente en la información publicada en Hugging Face; los datos no disponibles se indican explícitamente como tales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de SmolLM3-3B-Base (no se detallan más datos de arquitectura en la información disponible) |
-| Parametros totales | 3.075.098.624 (aproximadamente 3,1 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada en el repositorio) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer (heredada de SmolLM3-3B-Base); detalles internos no disponibles en la información proporcionada |
+| Parámetros totales | 3.075.098.624 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (única variante publicada) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
-Datos adicionales del repositorio: tamaño total del repositorio 1,9 GB, librería `gguf`, pipeline `text-generation`, relación con el modelo base `quantized`, etiquetas de compatibilidad con endpoints y región `us`. Descargas registradas: 5; likes: 0; creado el 2026-12-25T03:23:40Z y actualizado el 2026-12-25T03:37:52Z.
+Datos adicionales del Hub: biblioteca `gguf`, pipeline `text-generation`, tamaño del repositorio 1,9 GB, etiquetas `specialist`, `drone-technology`, `llama.cpp`, `quantized`, `offline`, `uav`, `quadcopter`, `flight-controller`, `fpv`, `endpoints_compatible`.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B-Base, una base de aproximadamente 3,1 mil millones de parámetros. Sobre ella se aplicó un adaptador especializado en tecnología de drones que se fusionó con la base y, posteriormente, se cuantizó con el método Q4_K_M para producir un GGUF de aproximadamente 1,9 GB. No se han publicado en la información disponible detalles sobre la arquitectura interna, el número de capas, el tipo de atención ni la longitud máxima de contexto de la base.
+El modelo parte de SmolLM3-3B-Base y se obtiene mediante un adaptador específico de dominio («Drone Technology»), fusionado posteriormente en los pesos base y convertido a GGUF Q4_K_M. La model card no describe innovaciones arquitectónicas propias; el trabajo se centra en la especialización del dominio y no en cambios estructurales del transformer.
 
-El entrenamiento se realizó con 6.000 pares de preguntas y respuestas de entrenamiento y 320 pares de validación, en un plan de 750 pasos de entrenamiento sobre 750 pasos, con una temática por modelo y una pérdida final de entrenamiento de 0,311. Los pares son sintéticos y variados, no plantillas repetitivas, según declara el autor. Como verificación, se congeló antes del entrenamiento un examen de 160 preguntas de tecnología de drones: el modelo base obtuvo un F1 de 0,2417 y el ajustado 0,3369, una mejora de +0,0952 en F1 medio por conjuntos de tokens (umbral predefinido de +0,05), con fuga verbatim 0/0 y una Jaccard máxima de 4-gramas de prompt de 0,12. Esta mejora prueba el aprendizaje sobre la distribución sintética, no el dominio real de la materia.
+El entrenamiento utilizó 6.000 pares de preguntas y respuestas de entrenamiento más 320 pares de validación, con 750/750 pasos y una pérdida final de entrenamiento de 0,311. Los datos son Q&A sintéticos variados (no plantillas de ejercicios repetitivas), con fuga verbatim 0/0 y un máximo de Jaccard de 4-gramas de prompt de 0,12. La evaluación se realizó sobre un examen held-out de 160 preguntas de tecnología de drones, sellado y congelado antes del entrenamiento: el F1 de base fue 0,2417 y el F1 ajustado 0,3369, con un delta de +0,0952 en F1 medio por conjuntos de tokens (criterio de aceptación: delta ≥ +0,05; resultado PASS). El autor advierte que ese delta demuestra aprendizaje sobre esa distribución sintética, no dominio real de la materia. No se documenta el uso de RLHF, DPO ni otros métodos de alineamiento.
 
 ## Capacidades
 
-- Generación de texto técnico en inglés sobre aeronaves multirrotor y de ala fija, motores, ESC, hélices, controladoras de vuelo, estabilización PID, GPS y fusión sensorial.
-- Explicaciones didácticas: simplificar conceptos, comparar dos componentes u opciones y recorrer ejemplos paso a paso.
-- Resolución de problemas de estimación práctica, como el cálculo del tiempo de vuelo a partir de capacidad de batería, peso y consumo de motores.
-- Elaboración de preguntas y simulacros tipo examen para cursos o certificaciones de operador de drones.
-- Redacción de borradores de preguntas mejor formuladas para dirigir a un operador certificado.
-- Uso sin conexión a internet y sin cuenta, apto para trabajo de campo o entornos sin conectividad.
-- Formato de prompt declarado: etiquetas `### Instruction:` y `### Response:`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso nativo, visión, audio ni etiquetas think.
+- Generación de texto técnico en inglés sobre tecnología de drones: diseños de multirrotores y ala fija, selección de motores, ESCs, hélices, controladoras de vuelo y lazos PID.
+- Explicaciones de conceptos de navegación y estabilidad: fusión GPS, retención de posición, estabilización por flujo óptico en interiores y comportamiento del controlador ante viento.
+- Cálculos y estimaciones de autonomía y resistencia: estimación de tiempo de vuelo a partir de capacidad de batería, peso y consumo del motor.
+- Comparación de opciones de componentes y diseño («compara dos opciones»).
+- Elaboración de ejemplos trabajados paso a paso y generación de preguntas tipo test para preparación de exámenes.
+- Operación 100 % offline, sin cuentas de usuario ni dependencia de la nube.
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio, ni modo de razonamiento extendido o etiquetas think.
 
 ## Casos de uso
 
-- Estudio y repaso de fundamentos de drones: el modelo puede explicar por qué un controlador de vuelo de cuadricóptero mantiene la estabilidad con viento o qué hace un lazo PID, lo que encaja con su ajuste específico sobre 6.000 pares de ese temario.
-- Selección de componentes: comparar motores, ESC, hélices o baterías según criterios técnicos en una conversación guiada, usando el modelo como interlocutor de consulta en inglés.
-- Planificación conceptual de misiones de mapeo o inspección: el modelo puede describir en qué pasos consiste una planificación de vuelo de forma general, siempre que el usuario valide la normativa vigente.
-- Preparación de exámenes y certificaciones: generar preguntas tipo test y corregir razonamientos sobre materias regladas de aviación no tripulada.
-- Uso en campo sin conectividad: al ejecutarse con Ollama o llama.cpp sobre un GGUF de 1,9 GB, puede desplegarse en un portátil o dispositivo sin internet para consultas rápidas durante una operación.
-- Filtro previo de preguntas para un operador certificado: redactar y afinar las consultas técnicas antes de contactar con un profesional, de modo que la conversación sea más eficiente.
-- Formación y documentación interna: apoyo a instructores que necesitan borradores de explicaciones o guiones de clase en inglés sobre hardware y estabilidad de drones.
+- Preparación de exámenes de piloto o curso de drones: el modelo puede generar preguntas tipo test y explicar respuestas, actuando como compañero de estudio offline en cualquier ubicación sin conexión.
+- Consulta técnica durante el diseño de un cuadricóptero: el usuario pregunta por el dimensionamiento de ESC y motor en función del peso y la hélice, y recibe explicaciones concisas en inglés.
+- Estimación de autonomía de batería: el modelo calcula tiempo de vuelo aproximado a partir de capacidad, peso y consumo del motor, útil para comparar combinaciones de paquetes de baterías.
+- Comparación de estrategias de estabilización: ayuda a entender cuándo conviene retención por GPS frente a flujo óptico en interior, antes de consultar a un operador certificado.
+- Formación de aficionados en FPV y controladoras de vuelo: explicación de lazos PID y efectos de ganancias en la respuesta del cuadricóptero.
+- Redacción de preguntas para un operador certificado o instructor: el modelo ayuda a articular dudas técnicas con terminología correcta, acelerando la consulta con profesionales.
+- Uso en campo sin cobertura: por ser un GGUF pequeño y local, se puede desplegar en un portátil para consultas rápidas lejos de la red.
+- Asistencia de estudio en curso académico: repaso de conceptos de fusión sensorial y diseño de UAV antes de exámenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. El autor sí reporta una evaluación interna propia:
-
-| Evaluacion | Modelo base | Modelo ajustado | Delta |
+| Benchmark | Base SmolLM3-3B | Ajuste Drone Technology | Delta |
 |---|---|---|---|
-| Examen de 160 preguntas de tecnología de drones (F1 medio por conjuntos de tokens) | 0,2417 | 0,3369 | +0,0952 |
+| Examen propio de 160 preguntas (F1 medio por conjuntos de tokens) | 0,2417 | 0,3369 | +0,0952 |
 
-Condiciones declaradas: examen sellado y congelado antes del entrenamiento, umbral de aprobación delta >= +0,05, fuga verbatim 0/0 y Jaccard máxima de 4-gramas de prompt 0,12. Pérdida final de entrenamiento: 0,311 sobre 750/750 pasos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única métrica publicada es el examen interno sellado antes del entrenamiento descrito por el autor. No se dispone de comparaciones con otros modelos en ese examen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF Q4_K_M ocupa aproximadamente 1,9 GB; para cargar el modelo en memoria se puede estimar un consumo del orden de 2 a 3 GB, aunque no se publican cifras oficiales de VRAM en la información disponible.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño de pesos, cualquier GPU con al menos 4 GB de VRAM debería poder cargarlo en Q4_K_M, pero esta estimación no está confirmada por el autor.
-- ¿Cabe en GPU de consumo? Por tamaño (cuantización de 1,9 GB) es compatible con tarjetas de consumo y con ejecución en CPU, aunque no hay una lista oficial de modelos de GPU validados en la información disponible.
-- Opciones de despliegue: llama.cpp (por ejemplo, `llama-cli -m drone-technology-Q4_K_M.gguf -p "### Instruction:\nTu pregunta\n\n### Response:\n" -n 256 --temp 0.7`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-drone-technology`) y cualquier runner compatible con GGUF. No se mencionan vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- Peso del archivo GGUF Q4_K_M: 1,9 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño, el archivo cabe holgadamente en GPUs de consumo, pero la cifra exacta no está publicada.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- GPU de consumo: cabe en tarjetas con al menos unos 4 GB de VRAM libres (estimación basada en el tamaño del archivo Q4_K_M, no confirmada por el autor).
+- Despliegue: llama.cpp (`llama-cli -m drone-technology-Q4_K_M.gguf ...`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-drone-technology`) y cualquier runner compatible con llama.cpp.
+- Latencia y throughput: no disponibles.
+
+Formato de prompt indicado: `### Instruction:` / `### Response:`. Parámetros de ejemplo aportados por el autor: `--n 256 --temp 0.7`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-drone-technology | ~3,1 mil millones, GGUF Q4_K_M (1,9 GB) | no disponible | Examen interno F1 0,3369 | Apache-2.0 | Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B-Base (modelo base) | ~3,1 mil millones | no disponible en la información proporcionada | Examen interno F1 0,2417 | Apache-2.0 (según el repositorio padre, no detallado aquí) | Hugging Face |
-| Otras especializaciones derivadas de SmolLM3-3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Drone Technology Specialist (este modelo) | 3,075 M | No disponible | Tecnología de drones en inglés | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
+| SmolLM3-3B-Base (base) | Similar | No disponible | Generalista | No disponible | Hugging Face |
+| Alternativas de 3B para dominio específico | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Más allá de la comparación con su modelo base, no se dispone en la información proporcionada de datos sobre otros modelos especializados en tecnología de drones que permitan una comparativa cuantitativa fiable.
+La única comparación directa disponible es frente a su propio modelo base: el ajuste mejora el F1 en el examen interno de 0,2417 a 0,3369. No hay datos publicados que permitan comparar con otros modelos especializados en tecnología de drones o con otros GGUF de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que es un modelo pequeño y de demostración: puede ser fluido y estar equivocado a la vez. Recomienda verificar cualquier dato crítico contra fuentes primarias.
-- Riesgo de alucinación elevado en cifras de componentes, normativa de vuelo y procedimientos de seguridad, dado el tamaño y el origen sintético de los datos de entrenamiento.
-- La mejora medida en el examen interno demuestra aprendizaje sobre una distribución sintética creada por el autor, no dominio del mundo real de la materia.
-- Idioma: únicamente inglés según los metadatos; el rendimiento en castellano u otros idiomas no está verificado en la información disponible.
-- Longitud de contexto: no documentada en los metadatos, lo que dificulta planificar conversaciones largas o documentos extensos.
-- Uso previsto educativo y como ayuda de estudio: no es instrucción de vuelo ni asesoramiento legal. El usuario debe seguir las normas vigentes de la FAA, los manuales del fabricante y obtener las autorizaciones necesarias antes de volar.
-- Aunque la licencia es Apache-2.0 (permite uso comercial), no hay garantía de idoneidad técnica; conviene validar cualquier salida antes de integrarla en procesos reales.
-- Advertencias de la model card: el modelo entrenó con una temática por modelo, lo que reduce su cobertura ante preguntas fuera del tema de drones.
+- El autor lo describe como un modelo de demostración pequeño: «puede ser fluido y estar equivocado». Riesgo de alucinación relevante en cualquier dato técnico o cifra de vuelo.
+- Solo entrenado y evaluado en inglés; no se documenta soporte multilingüe.
+- El delta de aprendizaje se ha demostrado sobre una distribución sintética (6.000 pares Q&A); no prueba dominio real de la materia.
+- No es instrucción de vuelo ni asesoramiento legal: el propio autor indica que hay que seguir las normas FAA vigentes, los manuales del fabricante y obtener las autorizaciones necesarias antes de volar.
+- Licencia Apache-2.0, permisiva para uso comercial; no obstante, el contenido generado requiere verificación frente a fuentes primarias.
+- La model card menciona una versión Pro de pago con un especialista mayor, biblioteca de referencia consultable y ejemplos trabajados; la versión gratuita es la aquí descrita y sus capacidades son limitadas.
+- Longitud de contexto no documentada; no debe asumirse ventana larga para conversaciones multi-turno extensas.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-drone-technology
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-drone-technology
-- Modelo base SmolLM3-3B-Base: HuggingFaceTB/SmolLM3-3B-Base (referenciado en los metadatos)
-- Página del autor (versiones Pro): https://drbrentallenjensen.gumroad.com
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-drone-technology
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-drone-technology
+- Página del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base

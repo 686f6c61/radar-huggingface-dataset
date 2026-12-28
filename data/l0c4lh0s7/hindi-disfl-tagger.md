@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Hindi-disfl-tagger es un etiquetador de disfluencias a nivel de palabra para hindi, desarrollado por el usuario l0c4lh0s7 como componente del pipeline de datos de Syrinx-3B (Inter IIT Tech Meet 15.0, patrocinado por Sarvam). El modelo recibe una transcripción o texto en hindi y predice, para cada palabra, cinco etiquetas independientes en una sola pasada: `FILLER` (muletillas), `REP` (repeticiones), `COR` (correcciones), `FS` (falsos arranques) y `EDIT` (términos de edición). Resuelve un problema concreto de los pipelines de ASR: detectar y filtrar disfluencias del habla espontánea antes de construir corpus de entrenamiento o de generar texto limpio.
+Hindi-disfl-tagger es un etiquetador de disfluencias a nivel de palabra para hindi, desarrollado por el usuario l0c4lh0s7. Se trata de un ajuste fino de google/muril-base-cased (un encoder estilo BERT-base con 237,6 millones de parametros) que predice cinco etiquetas independientes por palabra en una sola pasada: FILLER, REP, COR, FS y EDIT. El modelo esta disenado para integrarse en el pipeline de datos de Syrinx-3B, un modelo de 3B parametros del mismo autor.
 
-Se trata de un ajuste fino de `google/muril-base-cased` (un encoder BERT-base multilingüe para lenguas índicas), con 237,6 millones de parámetros y una única cabeza lineal multi-etiqueta con activación sigmoide. Su salida es a nivel de palabra y se lee de la primera subpalabra, sin necesidad de decodificación de spans. El modelo usa como máximo 160 subpalabras de entrada.
+La relevancia del modelo radica en su enfoque multi-etiqueta a nivel de palabra para el hindi, un idioma con relativamente pocos recursos para el procesamiento de disfluencias. El autor reporta un F1 de 0,84 en un benchmark real de hindi, cercano al mejor publicado (0,85), y un F1 de 0,93 en un benchmark sintetico. Ademas, el modelo se ha utilizado para analizar nueve fuentes de audio en hindi (55.892 clips, 194,5 horas), demostrando que las fuentes de habla conversacional contienen entre 5,5 y 11,1 veces mas disfluencias que otras fuentes.
 
-Es relevante ahora porque demuestra que un modelo pequeño y ajustado específicamente puede alcanzar un F1 de detección de disfluencia de 0,84 en un benchmark de hindi real, muy cerca del mejor resultado publicado (0,85), con un coste de inferencia muy bajo. No obstante, hay que advertir de un dato crítico: **los pesos no están publicados en el repositorio**; solo se distribuye código de entrenamiento y la model card.
+Es importante senalar que el repositorio contiene unicamente codigo y model card; los pesos del modelo no estan publicados en Hugging Face. Esto limita la reproducibilidad y el uso directo del modelo por terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder MuRIL (BERT-base) con una cabeza lineal multi-etiqueta |
+| Arquitectura | MuRIL encoder (BERT-base) con una cabeza lineal multi-etiqueta |
 | Parametros totales | 237.560.069 (encoder 237.556.224, cabeza 3.845) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 160 subpalabras |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; el autor no documenta otras precisiones) |
-| Idiomas soportados | hindi (hi) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (950 MB en float32) y head.pt; no obstante, los pesos no están publicados |
-| Tarea (pipeline) | token-classification |
-| Cabeza de salida | 5 sigmoide scores por palabra (FILLER, REP, COR, FS, EDIT) |
-| Modelo base | google/muril-base-cased |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Maximo 160 sub-palabras |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Hindi (hi) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | float32 (model.safetensors de 950 MB) y head.pt; pesos no publicados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder `google/muril-base-cased`, un BERT-base con 12 capas, tamaño oculto de 768, 12 cabezas de atención, capa feed-forward de 3.072 y vocabulario de 197.285 tokens. Sobre la representación del encoder se añade una cabeza lineal multi-etiqueta entrenada con sigmoide, de modo que cada palabra puede llevar más de una etiqueta simultáneamente. La etiqueta de cada palabra se toma de su primera subpalabra, lo que elimina la necesidad de un decodificador de spans posterior.
+El modelo se basa en google/muril-base-cased, un encoder transformer con 12 capas, tamano oculto de 768, 12 cabezas de atencion, feed-forward de 3.072 y un vocabulario de 197.285 tokens. Sobre este encoder se anade una cabeza lineal multi-etiqueta que produce cinco puntuaciones sigmoideas independientes por palabra, permitiendo que una misma palabra lleve mas de una etiqueta simultaneamente. Las etiquetas de cada palabra se leen desde su primer sub-token, sin necesidad de decodificacion de spans.
 
-El entrenamiento combina tres fuentes: transcripciones de habla hindi con etiquetado plateado (silver), frases sintéticas con disfluencias completamente etiquetadas, y el corpus DISCO Hindi. Los autores documentan un esquema de validación cruzada agrupada por hablante: cinco modelos, cada uno entrenado sin una partición de hablantes (carpetas `0/` a `4/`), más un modelo `full/` entrenado con todas las particiones. No se especifican en la documentación disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. Se menciona que la detección de `COR`, `FS` y `EDIT` se aprende principalmente de ejemplos sintéticos, mientras que el desempeño real se mide sobre `FILLER` y `REP`.
+El entrenamiento combina datos reales y sinteticos: transcripciones de habla hindi con etiquetas plateadas (155.040 frases), frases sinteticas con disfluencias completamente etiquetadas y datos de DISCO Hindi. El autor emplea una validacion cruzada por hablante con cinco pliegues: cinco modelos entrenados cada uno sin un pliegue de hablantes, mas un modelo completo entrenado con todos los pliegues. No se menciona el uso de RLHF ni DPO, dado que es un modelo de token-classification y no de generacion.
 
 ## Capacidades
 
-- Etiquetado de disfluencias a nivel de palabra en hindi con cinco etiquetas: `FILLER`, `REP`, `COR`, `FS` y `EDIT`.
-- Salida multi-etiqueta (varias etiquetas por palabra) mediante sigmoide, sin decodificación de spans.
-- Inferencia sobre transcripciones de ASR y sobre texto sintético.
-- Validación cruzada por hablante para generalización a hablantes nuevos, mediante el conjunto de cinco modelos `0/` a `4/`.
-- Capacidad de analizar corpus de habla a gran escala: el autor lo aplicó sobre nueve fuentes de habla hindi (55.892 clips, 194,5 horas).
-- No se documentan tool calling, capacidades de agente, visión, audio directo ni modo de razonamiento. Es un clasificador de tokens, no un modelo generativo.
+- Etiquetado de disfluencias a nivel de palabra en hindi con cinco etiquetas independientes: FILLER (pausa llena o muletilla), REP (primera copia de una repeticion), COR (reparandum de una correccion), FS (inicio falso o palabras abandonadas) y EDIT (termino de edicion).
+- Salida multi-etiqueta (sigmoid) que permite asignar varias etiquetas a una misma palabra.
+- Procesamiento de hasta 160 sub-palabras por entrada.
+- Capacidad de analizar transcripciones de habla real y sintetica.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al hindi unicamente.
+- Capacidad especial: etiquetado de disfluencias disenado para limpieza y analisis de corpus de habla.
 
 ## Casos de uso
 
-- Limpieza de transcripciones de ASR: el tagger identifica muletillas y repeticiones (`FILLER`, `REP`) en transcripciones hindi para eliminarlas o marcarlas antes de entrenar modelos de lenguaje o construir corpus limpios. Su F1 de 0,84 en hindi real lo hace apto para esta tarea.
-- Construcción de corpus de entrenamiento para modelos de habla: el propio autor lo usó en el pipeline de datos de Syrinx-3B para filtrar disfluencias en datos de habla, con una ventana de 160 subpalabras adecuada para fragmentos de transcripción.
-- Investigación sobre frecuencia de disfluencias: permite cuantificar tasas de muletillas y repeticiones por 100 palabras en distintas fuentes; en el análisis del autor se observó que las fuentes conversacionales e de descripción de imagen multiplican por 11,1 y 5,5 la tasa de disfluencias frente a las demás.
-- Post-procesado de sistemas de reconocimiento de voz en tiempo real: con 237,6 M de parámetros y entrada de 160 subpalabras, puede ejecutarse en CPU o GPU de consumo para marcar disfluencias en cada fragmento recibido.
-- Selección de datos para entrenamiento de ASR: permite descartar clips con alta proporción de disfluencias o ponderar los datos según su calidad de espontaneidad.
-- Análisis de calidad de diálogo en atención al cliente: en transcripciones de llamadas en hindi, el tagger puede marcar titubeos y correcciones para que los equipos de analítica midan la fluidez percibida.
-- Etiquetado asistido de nuevos corpus: usar las etiquetas del modelo como pre-etiquetado (silver labels) para reducir el coste de anotación humana de disfluencias en hindi.
+- Limpieza de transcripciones ASR en hindi: el modelo identifica muletillas y repeticiones en transcripciones de voz para eliminarlas antes de entrenar modelos de lenguaje o sistemas de dialogo, mejorando la calidad de los datos.
+- Analisis de calidad de corpus de habla: permite cuantificar la tasa de disfluencias por 100 palabras en distintas fuentes de audio (conversacional, descripcion de imagenes, etc.) para seleccionar los corpus mas limpios.
+- Preprocesamiento para sistemas de reconocimiento de voz: al etiquetar disfluencias, se puede entrenar un modelo de ASR que las ignore o las normalice, reduciendo errores en transcripciones conversacionales.
+- Investigacion linguistica sobre disfluencias en hindi: el modelo facilita el estudio cuantitativo de patrones de reparacion, repeticion e inicio falso en habla hindi.
+- Construccion de datasets etiquetados: el modelo puede generar etiquetas plateadas sobre grandes volumenes de transcripciones para entrenar otros modelos de deteccion de disfluencias.
+- Evaluacion de sistemas de dialogue: en un pipeline de atencion al cliente por voz en hindi, el modelo ayuda a medir la fluidez del usuario y adaptar la respuesta del sistema.
+- Filtrado de datos para entrenamiento de LLM: al eliminar o marcar disfluencias en corpus de habla, se produce texto mas limpio para el preentrenamiento de modelos en hindi.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
+Los resultados declarados por el autor (no verificados) en la model card son los siguientes:
 
-| Conjunto de evaluacion | Metrica | Valor |
+| Dataset | Metrica | Valor |
 |---|---|---|
-| Typed benchmark (hindi sintetico) | Any-disfluency F1 | 0,93 |
-| Real Hindi benchmark | Any-disfluency F1 | 0,84 |
-| DISCO Hindi (held out) | Any-disfluency F1 | 0,84 |
-| Real speech, held-out speakers | Any-disfluency F1 | 0,57 |
+| Typed benchmark (hindi sintetico) | F1 any-disfluency | 0,93 |
+| Real Hindi benchmark | F1 any-disfluency | 0,84 |
+| DISCO Hindi (held out) | F1 any-disfluency | 0,84 |
+| Real speech, hablantes no vistos | F1 any-disfluency | 0,57 |
 
-Datos adicionales de la model card:
-
-- En real speech de hablantes no vistos (400 frases), la precisión de `FILLER` es de 0,99 y el recall de `REP` de 0,79; estas frases se etiquetaron desde sus transcripciones con un LLM.
-- En el Real Hindi benchmark, el F1 de 0,84 se compara con un mejor resultado publicado de 0,85.
+Otros datos reportados en la model card: en habla real de hablantes no vistos (400 frases), la precision de FILLER es 0,99 y el recall de REP es 0,79. El F1 de any-disfluency de 0,84 en el benchmark real se compara con un mejor publicado de 0,85. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan 950 MB, por lo que la inferencia con precisión completa requiere aproximadamente 2-3 GB de VRAM en función del tamaño de lote; en fp16/bf16 rondaría 1-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente (RTX 3050, RTX 3060, RTX 4090, T4, A100, H100); el modelo es pequeño y las GPUs de gama alta solo aportan velocidad.
-- Cabe sin problemas en GPU de consumo: encaja holgadamente en RTX 3050/3060/4060/4090.
-- Opciones de despliegue: transformers con PyTorch es la opción documentada; llama.cpp/Ollama no aplican directamente al formato de este modelo (encoder BERT con cabeza multi-etiqueta), y no se documentan opciones de vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Advertencia operativa: los pesos no están publicados, por lo que no es posible desplegar el modelo sin volver a entrenarlo con el código disponible.
+- VRAM estimada para inferencia en float32: aproximadamente 950 MB para los pesos mas la memoria de activaciones (depende del tamano de batch y de la longitud de entrada de hasta 160 sub-palabras).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se puede ejecutar en GPU consumer como RTX 3060, RTX 4090, etc., asi como en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 2 GB o mas de VRAM.
+- Opciones de despliegue: transformers (biblioteca principal), y potencialmente ONNX o TorchScript; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hindi-disfl-tagger (este) | 237,6 M | 160 subpalabras | Disfluencias en hindi | CC BY 4.0 | Codigo publico; pesos no publicados |
-| google/muril-base-cased | ~237 M (BERT-base) | 512 tokens | Encoder multilingue indico | Apache 2.0 | Pesos publicados |
-| Mejor resultado publicado en Real Hindi benchmark | no disponible | no disponible | Disfluencias en hindi | no disponible | no disponible (metrica citada de 0,85 F1) |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo se compara implicitamente con el mejor resultado publicado en el benchmark real de hindi (F1 de 0,85 frente a 0,84 del modelo), pero no se identifican alternativas concretas con nombre, parametros o licencia.
 
-No se dispone de información proporcionada sobre otros modelos comparables de etiquetado de disfluencias en hindi. El único punto de comparación documentado es el mejor resultado publicado citado por el autor (F1 0,85 frente al 0,84 de este modelo).
+| Modelo | Parametros | Contexto | F1 any-disfluency (real Hindi) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hindi-disfl-tagger | 237,6 M | 160 sub-palabras | 0,84 | CC-BY-4.0 | Codigo y model card; pesos no publicados |
+| Mejor publicado (sin nombre) | No disponible | No disponible | 0,85 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- **Los pesos no están publicados**: el repositorio contiene únicamente código de entrenamiento y la model card; los fragmentos que cargan pesos necesitan diccionarios no públicos.
-- El rendimiento cae notablemente con hablantes no vistos: el F1 any-disfluency es de 0,57 en real speech de hablantes fuera del conjunto de entrenamiento, frente a 0,84 en el benchmark real.
-- `COR`, `FS` y `EDIT` se aprenden principalmente de ejemplos sintéticos, por lo que su comportamiento en habla real no está validado de forma sólida.
-- Las métricas del model-index están marcadas como no verificadas (`verified: false`).
-- La entrada máxima de 160 subpalabras limita el análisis a fragmentos cortos; enunciados largos requieren segmentación previa.
-- Modelo monolingüe (solo hindi); no se documenta soporte para otros idiomas.
-- Posible dependencia del sesgo del hablante y del dominio: el análisis de las nueve fuentes muestra diferencias de frecuencias muy marcadas entre dominios, lo que sugiere sensibilidad a la procedencia de los datos.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero la ausencia de pesos impide su uso sin entrenamiento previo.
-- Riesgo de alucinación en el sentido de falsos positivos o negativos de etiquetas no medido fuera de los conjuntos de evaluación descritos.
+- Los pesos del modelo no estan publicados en el repositorio de Hugging Face; solo se incluyen el codigo de entrenamiento y la model card. Los ejemplos de carga en la model card requieren pesos que no son publicos.
+- El modelo esta entrenado unicamente para hindi; no soporta otros idiomas.
+- La longitud maxima de entrada es de 160 sub-palabras, lo que limita el procesamiento de frases largas.
+- Las etiquetas COR, FS y EDIT se aprenden principalmente de ejemplos sinteticos; su rendimiento en habla real puede ser inferior al de FILLER y REP.
+- En habla real de hablantes no vistos, el F1 de any-disfluency cae a 0,57, lo que indica una degradacion significativa en condiciones de generalizacion.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false en el model-index).
+- Riesgo de alucinacion: no aplica directamente al ser un modelo de clasificacion, pero las etiquetas predichas pueden ser erroneas en contextos ambiguos.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero la ausencia de pesos publicos impide su uso practico sin acceso al autor.
+- No se proporcionan datos sobre sesgos conocidos ni sobre el impacto de la calidad de las etiquetas plateadas en el rendimiento final.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/l0c4lh0s7/Hindi-disfl-tagger
 - Modelo base: https://huggingface.co/google/muril-base-cased
-- Proyecto relacionado Syrinx-3B: https://huggingface.co/cryptic-mortal/syrinx-3B
-- Repositorio de código de entrenamiento: incluido en la carpeta `code/` del propio repositorio de Hugging Face
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Proyecto Syrinx-3B: https://huggingface.co/l0c4lh0s7/syrinx-3B

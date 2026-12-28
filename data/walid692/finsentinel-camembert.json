@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Walid692/finsentinel-camembert",
+  "slug": "walid692-finsentinel-camembert",
+  "author": "Walid692",
+  "url": "https://huggingface.co/Walid692/finsentinel-camembert",
+  "created_at": "2026-06-18T13:10:47.000Z",
+  "updated_at": "2026-12-28T20:06:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "camembert",
+    "text-classification",
+    "sentiment-analysis",
+    "finance",
+    "mlops",
+    "drift-detection",
+    "en",
+    "dataset:zeroshot/twitter-financial-news-sentiment",
+    "dataset:pauri32/fiqa-2018",
+    "base_model:almanach/camembert-base",
+    "base_model:finetune:almanach/camembert-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 36,
+  "trending_score": 0,
+  "parameters": 110624259,
+  "parameters_human": "110.6M",
+  "storage_bytes": 442521180,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "almanach/camembert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Financial sentiment",
+      "dataset": "Twitter Financial News + FiQA (held-out 10%, English)",
+      "metric": "Accuracy",
+      "value": 0.7808
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Twitter Financial News + FiQA (held-out 10%, English)",
+      "metric": "F1 (weighted)",
+      "value": 0.7759
+    }
+  ],
+  "sources": []
+}

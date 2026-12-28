@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "dronefreak/seadronessee-yolov8s",
+  "slug": "dronefreak-seadronessee-yolov8s",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/seadronessee-yolov8s",
+  "created_at": "2026-08-11T11:05:14.000Z",
+  "updated_at": "2026-12-28T13:47:38.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "safetensors",
+    "object-detection",
+    "detectionbench",
+    "pytorch",
+    "computer-vision",
+    "maritime",
+    "uav",
+    "drone",
+    "search-and-rescue",
+    "dataset:dronefreak/SeaDronesSee",
+    "arxiv:2105.01922",
+    "base_model:Ultralytics/YOLOv8",
+    "base_model:finetune:Ultralytics/YOLOv8",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 298,
+  "trending_score": 0,
+  "parameters": 11157567,
+  "parameters_human": "11.2M",
+  "storage_bytes": 48409447,
+  "storage_human": "48 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLOv8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "SeaDronesSee",
+      "metric": "mAP@50 (val split)",
+      "value": 72.94
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "SeaDronesSee",
+      "metric": "mAP@50-95 (val split)",
+      "value": 43.05
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "SeaDronesSee",
+      "metric": "Precision (val split)",
+      "value": 84.52
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "SeaDronesSee",
+      "metric": "Recall (val split)",
+      "value": 71.25
+    }
+  ],
+  "sources": []
+}

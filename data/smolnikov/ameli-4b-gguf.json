@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5097,
+  "downloads_30d": 5844,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -60,37 +60,37 @@
       "task": null,
       "dataset": "IFEval",
       "metric": "Prompt Strict (%)",
-      "value": 73.01
+      "value": 74.31
     },
     {
       "task": null,
       "dataset": "IFEval",
       "metric": "Inst Strict (%)",
-      "value": 79.38
+      "value": 80.46
     },
     {
       "task": null,
       "dataset": "IFBench",
       "metric": "Prompt Strict (%)",
-      "value": 22.33
+      "value": 23
     },
     {
       "task": null,
       "dataset": "IFBench",
       "metric": "Inst Strict (%)",
-      "value": 22.97
+      "value": 23.26
     },
     {
       "task": null,
       "dataset": "MATH-500",
       "metric": "Accuracy (%)",
-      "value": 54.8
+      "value": 58
     },
     {
       "task": null,
       "dataset": "GSM8K",
       "metric": "Accuracy (%)",
-      "value": 86.5
+      "value": 86.28
     },
     {
       "task": null,
@@ -102,37 +102,37 @@
       "task": null,
       "dataset": "HumanEval+",
       "metric": "HumanEval pass@1 (%)",
-      "value": 78.7
+      "value": 75
     },
     {
       "task": null,
       "dataset": "HumanEval+",
       "metric": "HumanEval+ pass@1 (%)",
-      "value": 72
+      "value": 68.9
     },
     {
       "task": null,
       "dataset": "MBPP+",
       "metric": "MBPP pass@1 (%)",
-      "value": 78.6
+      "value": 78.8
     },
     {
       "task": null,
       "dataset": "MBPP+",
       "metric": "MBPP+ pass@1 (%)",
-      "value": 67.5
+      "value": 67.2
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
       "metric": "Non-Live Macro (%)",
-      "value": 78.3
+      "value": 78.85
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
       "metric": "Non-Live Micro (%)",
-      "value": 80.08
+      "value": 80.65
     }
   ],
   "sources": []

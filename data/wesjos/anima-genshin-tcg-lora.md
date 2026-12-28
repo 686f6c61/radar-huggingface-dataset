@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Anima-Genshin-TCG-Lora es un adaptador LoRA de estilo para la familia de modelos de difusión Anima (CircleStone Labs y Comfy Org), orientado a la generación de ilustraciones con estética de carta coleccionable o gacha. El adaptador reproduce una dirección artística concreta: marcos de carta, cartas elementales flotantes y composición tipo banner, inspirada en el universo visual de Genshin Impact. Lo publica el usuario wesjos en Hugging Face, con 62 descargas y un tamaño de repositorio de 0,2 GB.
+Anima-Genshin-TCG-Lora es un adaptador LoRA de estilo para la familia de modelos de difusion Anima, desarrollado por el usuario wesjos. Su proposito es aplicar una direccion artistica de ilustracion de cartas coleccionables y gacha (marcos de carta, cartas elementales flotantes, composicion tipo banner) a las imagenes generadas por los checkpoints oficiales de Anima, un modelo base de CircleStone Labs en colaboracion con Comfy Org. Se publica como un repositorio de 0,2 GB bajo licencia "other" y la libreria diffusers.
 
-Se trata de un LoRA de tipo DiT-only (sin clave CLIP), pensado para cargarse sobre checkpoints de la familia Anima mediante `LoraLoaderModelOnly` en ComfyUI o `load_lora_weights` en diffusers. No es un modelo autónomo: requiere el checkpoint base `circlestone-labs/Anima` para funcionar. Su relevancia radica en que permite obtener un estilo muy específico de ilustración de cartas con un único adaptador ligero, sin reentrenar el modelo completo.
-
-El adaptador está pensado para el pipeline text-to-image y se distribuye en formato safetensors. La model card indica que funciona sobre los tres checkpoints oficiales de la familia (Base, Aesthetic y Turbo), con mayor fidelidad sobre `anima-base-v1.0`, que es la variante con la que fue entrenado.
+El adaptador no es un modelo fundacional autonomo: requiere cargarse sobre Anima-Base-v1.0 (donde se entreno y ofrece la mayor fidelidad) o sobre Anima-Aesthetic-v1.1 y Anima-Turbo-v1.1, que heredan el linaje de Base. Es relevante porque demuestra un patron practico de personalizacion ligera (LoRA) para fijar un estilo concreto sin reentrenar el UNET, y porque incluye parametros de muestreo reproducibles (sampler er_sde, scheduler simple, CFG 4,0-4,5, 30-40 pasos) y una galeria de seis ejemplos verificados con semillas y fuerzas de LoRA. A fecha de actualizacion del repositorio acumula 740 descargas y 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión (DiT-only, sin clave CLIP) |
-| Parametros totales | no disponible |
+| Arquitectura | Adaptador LoRA sobre modelo de difusion (base: circlestone-labs/Anima) |
+| Parametros totales | no disponible (peso del adaptador en un repositorio de 0,2 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos) |
-| Licencia | other (no comercial, según la model card) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no disponible (el prompt textual se procesa segun el modelo base) |
+| Licencia | other |
+| Formato de pesos | safetensors (archivo genshintcg_anima.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de bajo rango aplicado sobre el bloque de difusión (DiT) del modelo Anima. La model card especifica que el fichero no contiene claves CLIP, por lo que debe cargarse con `LoraLoaderModelOnly` en ComfyUI (no con `LoraLoader`) o mediante `load_lora_weights` en diffusers. ComfyUI mapea el espacio de nombres `diffusion_model.*` a través de su ruta `diffusers2_lora`, de modo que el fichero carga sin conversión previa.
+No se proporciona en la informacion disponible la arquitectura interna del modelo base Anima ni los detalles del procedimiento de entrenamiento del adaptador: no hay datos sobre el numero de imagenes del dataset, epocas, learning rate, resolucion de entrenamiento ni si se emplearon tecnicas de regularizacion. Lo unico documentado es que el adaptador se entreno sobre `anima-base-v1.0.safetensors`, y que su efecto se transfiere limpiamente a `anima-aesthetic-v1.1.safetensors` y `anima-turbo-v1.1.safetensors` por derivar ambos de Base.
 
-No se detallan en la información disponible el número de pasos de entrenamiento, el dataset utilizado, el rango del LoRA ni si hubo algún tipo de ajuste adicional. La model card describe el efecto como "activado por la descripción del prompt", con una palabra de activación opcional (`genshintcg_style`) que no es obligatoria. El adaptador se entrenó sobre `anima-base-v1.0` y, según el autor, transfiere limpiamente a `anima-aesthetic-v1.1` y `anima-turbo-v1.1` por herencia de linaje.
+Como LoRA, el adaptador modifica un subconjunto de pesos del modelo de difusion mediante matrices de bajo rango, sin requerir reentrenar ni sustituir el checkpoint base. El autor documenta una palabra de activacion de uso opcional (`genshintcg_style`): el estilo se activa a partir de la descripcion textual del prompt, por lo que la palabra solo se anade si se desea forzar el efecto o combinarlo con otro adaptador. Para encadenar varios LoRA hermanos (por ejemplo, `Anima-PantyAndStocking-Lora` o `Anima-SexyFeet-Lora`) recomienda bajar la fuerza a 0,6-0,7. Tambien documenta un prompt negativo recomendado (`worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration`).
 
 ## Capacidades
 
-- Generación de ilustraciones text-to-image con estética de carta coleccionable o gacha.
-- Composición con marcos de carta, cartas elementales flotantes y dirección artística tipo banner.
-- Estilización de personajes de franquicias como Genshin Impact, Honkai o Samurai Shodown (según los ejemplos de la galería).
-- Funciona con palabra de activación opcional (`genshintcg_style`); el efecto se activa por la descripción del prompt.
-- Compatible con apilado de otros LoRA de la misma familia (fuerza recomendada de 0,6 a 0,7 al combinar).
-- Compatible con los checkpoints Base, Aesthetic y Turbo de Anima.
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de imagen).
-- Capacidades multilingües: no disponibles; los ejemplos de prompt están en inglés.
+- Generacion de imagenes text-to-image con direccion artistica de carta coleccionable o gacha: marcos de carta, cartas elementales flotantes y composicion tipo banner.
+- Aplicacion de estilo azarosa: funciona sin palabra de activacion obligatoria ni prompt especial, solo describiendo la escena.
+- Compatibilidad con resoluciones variables: 512x512 a 1536x1536; el autor cita 768x1344, 832x1216, 1024x1024 y 1920x1280 como validas.
+- Transferencia entre checkpoints de la familia Anima (Base, Aesthetic y Turbo); en Turbo el autor indica reducir a 8-12 pasos y CFG 1.
+- Combinacion en pila (stacking) con otros LoRA hermanos del mismo autor a fuerza reducida (0,6-0,7).
+- Integracion en flujos de diffusers mediante `load_lora_weights` y en ComfyUI mediante `LoraLoaderModelOnly`.
+- No documenta capacidades de edicion de imagen, inpainting, vision, audio, tool calling ni agentes: es un adaptador generativo unico de imagenes.
 
 ## Casos de uso
 
-- Ilustración de cartas para juegos coleccionables: el adaptador genera composiciones con marco de carta y elementos flotantes, adecuado para prototipar arte de cartas de un TCG sin encargar ilustraciones individuales.
-- Diseño de fan art de Genshin Impact: permite producir retratos estilizados de personajes como Furina, Hu Tao o Nahida con la estética de carta del juego, útil para comunidades y portfolios.
-- Prototipado rápido de arte para gacha: equipos de diseño pueden generar variaciones de personajes con estética de carta para validar direcciones visuales antes de la producción final.
-- Creación de banners y material promocional: la composición tipo banner del adaptador encaja en cabeceras de eventos, promociones o publicaciones en redes.
-- Exploración de estilo con apilado de LoRA: combinado con otros adaptadores de la familia (fuerza 0,6-0,7), permite mezclar la estética de carta con otros estilos.
-- Generación en local con ComfyUI: al ser un LoRA ligero (0,2 GB), se integra en flujos de trabajo existentes de ComfyUI con `LoraLoaderModelOnly` sobre Anima.
-- Iteración con Turbo para previsualización: sobre `anima-turbo-v1.1` con 8-12 pasos y CFG 1, permite generar borradores rápidos antes de renderizar la versión final en Base.
+- Direccion artistica de caratulas y cartas para juegos de cartas coleccionables o proyectos gacha: el adaptador impone marcos de carta y composicion tipo banner de forma consistente sobre el modelo base, lo que acelera la produccion de prototipos visuales sin encargar ilustraciones externas.
+- Generacion de material promocional con estetica de carta: posters y banners para eventos, guiados con prompts descriptivos y los parametros de muestreo documentados (er_sde/simple, 30-40 pasos, CFG 4,0-4,5).
+- Atributos de personajes sobre imagenes existentes del modelo base: el LoRA se aplica en pila sobre checkpoints Anima para mantener la fidelidad del personaje y anadir el encuadre de carta, util para fichas de personajes de proyectos de rol o juegos de mesa.
+- Prototipado rapido en pipelines de difusion: mediante la API de diffusers (`hf_hub_download` + `load_lora_weights`) se puede integrar en un script de generacion por lotes para explorar variaciones con semillas distintas, ignorando el resto del sistema.
+- Generacion acelerada en entornos con presupuesto limitado: sobre `anima-turbo-v1.1` el adaptador funciona con 8-12 pasos y CFG 1, lo que reduce el coste por imagen en comparacion con los 30-40 pasos de Base.
+- Expansion de estilos tematicos para usuarios de ComfyUI: el flujo `LoraLoaderModelOnly -> UNETLoader(anima-base-v1.0) -> KSampler` permite a artistas tecnicos aplicar el estilo sin cambiar de pipeline, con galerias de referencia para calibrar la fuerza entre 0,8 y 1,0.
+- Estudio comparativo de adaptadores: el autor publica LoRA hermanos del mismo linaje, lo que sirve para comparar estilos y practicar el encadenamiento de multiples LoRA con fuerzas reducidas.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del checkpoint Anima base, no del LoRA (0,2 GB adicionales).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el adaptador en sí es ligero, pero el requisito real lo marca el checkpoint Anima.
-- Opciones de despliegue: ComfyUI (con `LoraLoaderModelOnly`) y diffusers (`DiffusionPipeline` + `load_lora_weights`).
-- Resoluciones soportadas: 512² a 1536² (768×1344, 832×1216, 1024×1024, 1920×1280).
-- Ajustes de muestreo: sampler `er_sde` con scheduler `simple`, 30-40 pasos, CFG 4,0-4,5; en Turbo, 8-12 pasos con CFG 1.
-- Latencia y throughput: no disponibles.
+- El repositorio del adaptador ocupa 0,2 GB, pero la VRAM necesaria depende del checkpoint base Anima que se cargue debajo, cuyos requisitos no se detallan en la informacion proporcionada.
+- No se documentan GPU recomendadas (A100, H100, RTX 4090 u otras) ni si el modelo cabe en GPU de consumo.
+- Opciones de despliegue documentadas: ComfyUI (con `LoraLoaderModelOnly`, `UNETLoader` y `KSampler`) y diffusers (con `DiffusionPipeline` en `bfloat16` y `load_lora_weights`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Rendimiento: el autor indica 30-40 pasos (se aceptan 24) a CFG 4,0-4,5 en Base y Aesthetic, y 8-12 pasos a CFG 1 en Turbo. No se publican cifras de latencia ni de throughput.
+- Resoluciones de trabajo documentadas: 768x1344, 832x1216, 1024x1024 y 1920x1280, todas dentro del rango 512x512-1536x1536.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Licencia | Disponibilidad |
+| Modelo | Tipo | Checkpoint base | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Anima-Genshin-TCG-Lora | LoRA de estilo (TCG) | circlestone-labs/Anima | other (no comercial) | Hugging Face, 62 descargas |
-| Anima-PantyAndStocking-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | Hugging Face (mismo autor) |
-| Anima-SexyFeet-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | Hugging Face (mismo autor) |
+| wesjos/Anima-Genshin-TCG-Lora | LoRA de estilo | circlestone-labs/Anima | other | Hugging Face, 740 descargas |
+| wesjos/Anima-PantyAndStocking-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | Hugging Face |
+| wesjos/Anima-SexyFeet-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | Hugging Face |
+| circlestone-labs/Anima | Modelo base de difusion | no aplica | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables de la misma categoría en la información proporcionada.
+Los tres adaptadores hermanos pertenecen al mismo autor y comparten linaje de modelo base; el autor indica que pueden combinarse en pila con fuerzas de 0,6-0,7. No se dispone de datos de rendimiento comparativo ni de otros adaptadores externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" con restricción no comercial explícita en la model card; verificar los términos antes de cualquier uso en producción.
-- Requiere el checkpoint base Anima; no es un modelo autónomo.
-- Es un adaptador DiT-only: debe cargarse con `LoraLoaderModelOnly`, no con `LoraLoader`.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía, texto o detalles inconsistentes.
-- Sesgos: no documentados en la información disponible; al estar orientado a personajes de franquicias, puede reproducir sesgos de representación de los datos de entrenamiento.
-- La galería incluye una imagen generada con un prompt que contiene contenido explícito (`naked`), lo que indica que el adaptador puede producir contenido para adultos; requiere moderación en entornos públicos.
-- No hay información sobre idiomas soportados; los ejemplos usan prompts en inglés.
-- El efecto de estilo puede requerir ajuste de fuerza (0,8-1,0) y de prompt para evitar sobreestilización.
-- No se documentan limitaciones de contexto ni de resolución más allá del rango 512²-1536².
+- Licencia "other": no se especifican los terminos exactos de uso comercial, por lo que hay que consultar el archivo de licencia del repositorio antes de emplearlo en produccion.
+- Al ser un LoRA, no puede usarse de forma aislada: requiere el checkpoint base Anima y hereda sus limitaciones y requisitos, no documentados aqui.
+- El autor advierte de que uno de los ejemplos de la galeria se genero con un prompt que incluye el termino `naked`; el modelo no incorpora filtros de seguridad documentados.
+- No se han documentado sesgos conocidos ni evaluaciones de robustez, alucinacion (concepto no aplicable a difusion, pero si el riesgo de artefactos y coherencia anatomica o de texto en la imagen).
+- El estilo solo se ha validado sobre la familia Anima; en otros modelos base no hay garantia de transferencia.
+- Para encadenar varios LoRA hay que moderar la fuerza (0,6-0,7), con riesgo de artefactos o saturacion del estilo si se sube.
+- Las recomendaciones de muestreo (sampler `er_sde`, scheduler `simple`) estan ligadas a ComfyUI; en diffusers pueden necesitar ajustes de pasos y CFG.
+- El repositorio tiene 0 likes y 740 descargas, lo que indica una validacion comunitaria escasa.
 
 ## Enlaces
 
-- [Hugging Face: wesjos/Anima-Genshin-TCG-Lora](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora)
-- [Modelo base: circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)
-- [LoRA hermano: wesjos/Anima-PantyAndStocking-Lora](https://huggingface.co/wesjos/Anima-PantyAndStocking-Lora)
-- [LoRA hermano: wesjos/Anima-SexyFeet-Lora](https://huggingface.co/wesjos/Anima-SexyFeet-Lora)
-- [Demo 01 (Furina)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_01.png)
-- [Demo 02 (Furina)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_02.png)
-- [Demo 03 (Hu Tao)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_03.png)
-- [Demo 04 (Nahida)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_04.png)
-- [Demo 05 (Nakoruru)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_05.png)
-- [Demo 06 (Silver Wolf)](https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_06.png)
+- Hugging Face: https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora
+- Modelo base: https://huggingface.co/circlestone-labs/Anima
+- Checkpoint diffusers del base: circlestone-labs/Anima-Base-v1.0-Diffusers (referenciado en el ejemplo de codigo de diffusers)
+- LoRA hermano: https://huggingface.co/wesjos/Anima-PantyAndStocking-Lora
+- LoRA hermano: https://huggingface.co/wesjos/Anima-SexyFeet-Lora
+- Imagenes de demo: https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora/resolve/main/demo/genshintcg_01.png (y genshintcg_02.png a genshintcg_06.png)

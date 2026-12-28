@@ -2,118 +2,105 @@
 
 ## Resumen
 
-NusaSpeak v1.0 es un modelo de síntesis de voz neuronal (text-to-speech) para indonesio, publicado por el usuario ridloabelian bajo el identificador `ridloabelian/nusaspeak-speecht5-id`. Se trata de un ajuste fino de `microsoft/speecht5_tts` con el vocoder `microsoft/speecht5_hifigan`, entrenado exclusivamente sobre grabaciones humanas reales del corpus `google/fleurs` en la variante `id_id` (CC-BY-4.0), sin datos sintéticos con licencia no comercial. El objetivo es ofrecer una alternativa TTS en indonesio con licencia permisiva (MIT) apta para uso comercial.
+NusaSpeak v1.0 es un modelo de síntesis de voz (text-to-speech) en indonesio desarrollado por ridloabelian, afinado a partir de `microsoft/speecht5_tts` y del vocoder `microsoft/speecht5_hifigan`. Resuelve la conversión de texto en indonesio a audio con calidad utilizable en producción y con una licencia comercial segura: todo el pipeline (pesos, grafos ONNX, código y preajustes de locutor) se distribuye bajo MIT y el entrenamiento utiliza únicamente grabaciones humanas reales de `google/fleurs` (`id_id`, CC-BY-4.0), sin audio sintético de licencia no comercial.
 
-El modelo se distribuye con pesos PyTorch en formato safetensors y con grafos ONNX con caché KV para inferencia en CPU y en el navegador mediante WebAssembly, además de un normalizador de texto indonesio determinista sin dependencias. Incluye presets de voz multi-hablante extraídos de x-vectors de clips humanos de FLEURS.
-
-Su relevancia radica en la combinación de licencia MIT, cadena de procedencia de datos verificable y artefactos ONNX listos para producción, con un RTF en CPU cercano a 1 (0,9829), lo que permite despliegues sin GPU en aplicaciones de atención al cliente, banca o administración pública en indonesio.
+La relevancia práctica del modelo está en dos elementos adicionales: un normalizador de texto indonesio determinista y sin dependencias, que expande moneda (`Rp`), porcentajes, fechas, horas (`WIB/WITA/WIT`), números de teléfono, numerales romanos y siglas (`KTP`, `NIK`, `NPWP`, `BPJS`, `UMKM`, `PPN`, `SNBT`, `CPNS`, `QRIS`); y un juego de grafos ONNX con caché KV que permite inferencia rápida en CPU y en navegador mediante WebAssembly. El repositorio ocupa 1,2 GB e incluye pesos en safetensors y ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SpeechT5 (encoder-decoder tipo transformer con HiFi-GAN vocoder) |
-| Parametros totales | no disponible (repo de 1,2 GB; encoder ONNX 353,96 MB, decoder ONNX 200,19 MB, vocoder 52,86 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repo incluye grafos ONNX en FP32 y pesos safetensors, y referencia el base model cuantizado `microsoft/speecht5_hifigan` |
-| Idiomas soportados | indonesio (id) |
+| Arquitectura | SpeechT5 (encoder-decoder transformer con speech prenet, postnet y vocoder HiFiGAN) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | FP32 en los grafos ONNX publicados; no se detallan otras cuantizaciones |
+| Idiomas soportados | indonesio (`id`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch) y ONNX (encoder, decoder con cache KV y postnet/vocoder) |
+| Formato de pesos | safetensors (PyTorch) y ONNX (encoder, decoder con cache KV y postnet+vocoder) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura SpeechT5 de Microsoft: un encoder-decoder de tipo transformer con attention y un vocoder HiFi-GAN (`microsoft/speecht5_hifigan`) para convertir los espectrogramas mel en audio. El ajuste fino se realizó sobre el checkpoint `microsoft/speecht5_tts`.
+El modelo parte de `microsoft/speecht5_tts` para el predictor de espectrogramas mel y de `microsoft/speecht5_hifigan` como vocoder. Sobre esa base se ha realizado un ajuste completo con 1348 clips de voz humana real del split de entrenamiento de `google/fleurs` (`id_id`) más 190 clips de validación, durante 16 épocas (2704 pasos, `lr=4e-05`, 2192,1 s de entrenamiento en una Tesla T4 de 14,56 GB de VRAM), alcanzando un `val_loss` mejor de 0,3813. No se empleó audio TTS sintético con licencia no comercial ni durante el entrenamiento ni en la extracción de preajustes de locutor.
 
-El entrenamiento se llevó a cabo en una Tesla T4 (14,56 GB de VRAM) con 1.348 clips humanos reales de FLEURS (`id_id`) para entrenamiento y 190 para validación, durante 16 épocas (2.704 pasos, `lr=4e-05`, 2.192,1 segundos), alcanzando un mejor `val_loss` de 0,3813. No se emplearon datos sintéticos con licencia no comercial. Los presets de hablante se extrajeron mediante clustering de x-vectors (`speechbrain/spkrec-xvect-voxceleb`) sobre clips del split de entrenamiento de FLEURS, con cuatro voces: `wanita_standar` (F0 media de 196,23 Hz), `pria_standar` (136,32 Hz), `cs_ramah` (279,56 Hz) y `narator_edukasi` (113,69 Hz).
-
-La innovación técnica destacable es la exportación a grafos ONNX con caché KV: encoder (353,96 MB, `max_diff=6.68e-06`), decoder con KV cache (200,19 MB, `max_mel_diff=1.67e-06`) y postnet/vocoder (52,86 MB, `e2e_wav_diff=3.81e-03`). Una prueba de paridad ONNX frente a PyTorch sobre 24 clips obtuvo un WER de 29,21 % en ONNX frente a 30,99 % en PyTorch.
+Se publican tres artefactos ONNX en FP32 con caché KV: el encoder (353,96 MB, `max_diff=6.68e-06`), el decoder con caché KV (200,19 MB, `max_mel_diff=1.67e-06`) y el conjunto postnet+vocoder (52,86 MB, `e2e_wav_diff=3.81e-03`). El modelo incorpora además cuatro preajustes de locutor extraídos mediante agrupación con x-vectors de `speechbrain/spkrec-xvect-voxceleb` sobre clips humanos del split de entrenamiento de FLEURS: `wanita_standar` (F0 medio 196,23 Hz), `pria_standar` (136,32 Hz), `cs_ramah` (279,56 Hz) y `narator_edukasi` (113,69 Hz). La latencia en CPU medida es de RTF 0,9829 (40,259 s de CPU para 40,96 s de audio).
 
 ## Capacidades
 
-- Síntesis de voz en indonesio a partir de texto, con pipeline `text-to-speech` compatible con la librería `transformers`.
-- Normalización de texto indonesio determinista sin dependencias: convierte cifras monetarias (`Rp1.250.000,50`), porcentajes, fechas, horas con zonas `WIB/WITA/WIT`, números de teléfono, números romanos y acrónimos (`KTP`, `NIK`, `NPWP`, `BPJS`, `UMKM`, `PPN`, `SNBT`, `CPNS`, `QRIS`) en formas habladas.
-- Soporte multi-hablante mediante cuatro presets de voz derivados de x-vectors de hablantes humanos reales.
-- Inferencia en CPU y en navegador mediante grafos ONNX con caché KV y compatibilidad con WebAssembly.
-- Verificación de integridad de artefactos mediante `checksums.sha256`.
-- No dispone de capacidades de visión, audio de entrada, tool calling ni razonamiento multi-paso; es un modelo estrictamente de texto a audio.
+- Síntesis de voz neuronal en indonesio a partir de texto, con salida WAV.
+- Normalización de texto específica para indonesio: moneda, porcentajes, fechas, horas con zona horaria (`WIB/WITA/WIT`), teléfonos, numerales romanos y acrónimos institucionales y financieros.
+- Cuatro voces predefinidas con características de tono y estilo diferenciadas (femenina estándar, masculina estándar, atención al cliente y narración educativa).
+- Inferencia en CPU mediante grafos ONNX con caché KV, y despliegue en navegador mediante WebAssembly.
+- Ejecución con la librería `transformers` (pipeline `text-to-speech`) y con el paquete propio `nusaspeak`.
+- Paridad verificada entre la implementación PyTorch y la de ONNX en una sonda de 24 clips (WER 30,99 % en PyTorch frente a 29,21 % en ONNX).
+- No dispone de tool calling, razonamiento multi-paso, visión ni audio de entrada: es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
 
-- Atención al cliente automatizada para empresas indonesias: síntesis de respuestas en tiempo real con las voces `cs_ramah` o `wanita_standar` en sistemas de respuesta de voz interactiva, aprovechando la inferencia en CPU y el formato ONNX para desplegar en servidores sin GPU.
-- Lectura de avisos financieros y administrativos: el normalizador convierte importes como `Rp1.250.000,50`, fechas y acrónimos como `BPJS` o `NPWP` antes de la síntesis, lo que permite generar audio comprensible para notificaciones de deudas, facturas o trámites con entidades públicas.
-- Accesibilidad para personas con discapacidad visual en aplicaciones indonesias: lectura de noticias, correos o documentos con los presets `narator_edukasi` o `pria_standar`, integrándolo en clientes de escritorio o web mediante los grafos ONNX.
-- Asistentes de voz en el navegador: los grafos ONNX compatibles con WebAssembly permiten ejecutar la síntesis en el cliente sin enviar texto a un servidor, útil para aplicaciones de privacidad sensible.
-- Integración en sistemas IVR y call centers de PYMEs (UMKM): generación de avisos pregrabados dinámicamente para menús telefónicos y confirmaciones de transacciones, dado el bajo coste de inferencia en CPU (RTF de 0,9829).
-- Locución automatizada para contenidos educativos y normativos: con el preset `narator_edukasi` se pueden generar explicaciones de regulaciones, materiales de formación o avisos públicos con una voz estable.
-- Generación de audio para aplicaciones de transporte y comercio electrónico: lectura de direcciones, estados de pedidos y avisos de entrega con cifras y acrónimos normalizados correctamente.
-- Investigación en TTS de bajo recurso: el modelo y su benchmark `nusaspeak-bench` permiten reproducir evaluaciones de modelos TTS en indonesio con métricas estandarizadas.
+- Atención al cliente automatizada en indonesio: el preajuste `cs_ramah` y el normalizador permiten leer en voz alta importes, fechas y códigos de referencia sin errores de pronunciación, algo crítico en sectores financieros y de telecomunicaciones.
+- Lectura de documentos regulatorios y administrativos: el preajuste `narator_edukasi` con F0 estable (113,69 Hz) y la expansión de siglas como `KTP`, `NIK`, `NPWP` o `BPJS` lo hacen adecuado para locuciones de cumplimiento normativo y formación interna.
+- Accesibilidad web y aplicaciones móviles: los grafos ONNX en FP32 con RTF 0,98 en CPU y la ruta WebAssembly permiten integrar lectura de contenidos en el navegador sin depender de servicios en la nube.
+- Notificaciones y avisos por voz en comercio electrónico: el modelo puede sintetizar estados de pedido, plazos de entrega y promociones con marcas monetarias (`Rp`) y fechas, manteniendo coherencia de voz entre envíos.
+- Sistemas de megafonía y avisos en espacios públicos: la generación determinista de voz con un único hablante por preajuste facilita la producción por lotes de anuncios repetitivos.
+- Generación de audiolibros y contenidos educativos: el modelo permite conversión por lotes de material textual en indonesio con control del timbre y del tono mediante los preajustes disponibles.
+- Integración en pipelines de IVR y telefonía: la inferencia en CPU abre la puerta a despliegues en servidores sin GPU dedicada, con latencia en tiempo real cercana (RTF inferior a 1).
 
 ## Benchmarks y rendimiento
 
-Evaluación round-trip con `openai/whisper-small` (`language="indonesian"`) sobre `nusaspeak-bench` (n = 300), junto con auditoría de salud de audio y de pronunciación de entidades indonesias:
+Evaluación de tipo round-trip con `openai/whisper-small` (`language="indonesian"`) sobre NusaSpeak-Bench (`n=300`), junto con auditoría de salud de audio y de pronunciación de entidades indonesias:
 
-| Split / Metrica | Muestras | Base `microsoft/speecht5_tts` | NusaSpeak v1.0 |
+| Split / Metrica | Muestras | `microsoft/speecht5_tts` sin ajustar | NusaSpeak v1.0 |
 |---|---:|---:|---:|
-| WER round-trip global (↓) | 300 | 64,61 % | 33,73 % |
-| CER round-trip global (↓) | 300 | 22,86 % | 17,33 % |
-| WER en `test_fleurs_unseen` (↓) | 150 | 63,38 % | 21,09 % |
-| CER en `test_fleurs_unseen` (↓) | 150 | 19,88 % | 8,29 % |
-| WER en `test_domain_umkm_finance_gov` (↓) | 150 | 65,07 % | 38,41 % |
-| CER en `test_domain_umkm_finance_gov` (↓) | 150 | 24,16 % | 21,30 % |
-| Recuperación de pronunciación de entidades (↑) | 150 | 4,94 % | 33,37 % |
-| Tasa de aprobación de calidad de audio (↑) | 300 | 100,00 % | 100,00 % |
-
-Paridad y rendimiento en CPU:
-
-| Prueba | Resultado |
-|---|---|
-| RTF de latencia en CPU | 0,9829 (40,259 s de CPU para 40,96 s de audio) |
-| WER PyTorch en sonda de 24 clips | 30,99 % |
-| WER ONNX en sonda de 24 clips | 29,21 % |
-| `max_diff` encoder ONNX | 6,68e-06 |
-| `max_mel_diff` decoder ONNX con cache KV | 1,67e-06 |
-| `e2e_wav_diff` postnet/vocoder ONNX | 3,81e-03 |
+| WER global round-trip | 300 | 64,61 % | 33,73 % |
+| CER global round-trip | 300 | 22,86 % | 17,33 % |
+| WER en `test_fleurs_unseen` | 150 | 63,38 % | 21,09 % |
+| CER en `test_fleurs_unseen` | 150 | 19,88 % | 8,29 % |
+| WER en `test_domain_umkm_finance_gov` | 150 | 65,07 % | 38,41 % |
+| CER en `test_domain_umkm_finance_gov` | 150 | 24,16 % | 21,30 % |
+| Recuperacion de pronunciacion de entidades | 150 | 4,94 % | 33,37 % |
+| Tasa de aprobacion de calidad de audio | 300 | 100,00 % | 100,00 % |
 
 ## Requisitos de hardware
 
-- El entrenamiento se realizó en una Tesla T4 con 14,56 GB de VRAM; no se especifican requisitos de VRAM para inferencia en la información disponible.
-- El repositorio pesa 1,2 GB, con lo que los pesos caben en GPU de gama media y en memoria de sistema convencional; el encoder ONNX es de 353,96 MB, el decoder de 200,19 MB y el vocoder de 52,86 MB.
-- Opciones de despliegue: los grafos ONNX permiten inferencia en CPU sin GPU y en navegador mediante WebAssembly; la librería `transformers` es compatible con los pesos safetensors. No se confirma compatibilidad con vLLM, llama.cpp u Ollama, ya que no son aplicables a un modelo TTS.
-- Rendimiento en CPU: RTF de 0,9829, es decir, velocidad aproximadamente en tiempo real en CPU (40,259 s de cómputo para 40,96 s de audio). No se proporcionan datos de latencia o throughput en GPU.
-- Se recomienda, si se dispone de GPU, una tarjeta con al menos 4-6 GB de VRAM para alojar el modelo y el vocoder en FP32, aunque no es un dato verificado en la información disponible.
+- VRAM estimada: no disponible de forma explícita. Los grafos ONNX suman unos 607 MB en FP32 (encoder 353,96 MB, decoder 200,19 MB, postnet y vocoder 52,86 MB), lo que sugiere una huella de memoria muy inferior a 2 GB, pero no se publica la cifra exacta.
+- GPU recomendadas: el entrenamiento se realizó en una Tesla T4 de 14,56 GB; no se publican recomendaciones de hardware para inferencia.
+- Cabe en GPU de consumo: sí, por tamaño de los artefactos (menos de 1 GB de pesos ONNX en FP32), aunque el autor no lista modelos concretos de GPU de consumo.
+- Opciones de despliegue: `transformers` (pipeline `text-to-speech`), ONNX Runtime con los grafos KV cacheados, y el paquete `nusaspeak` (`pip install -e ".[dev,onnx]"`) con su interfaz `NusaSpeakTTS`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: RTF de 0,9829 en CPU (40,259 s de CPU para 40,96 s de audio). No se publican cifras de latencia ni throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se ha encontrado información sobre modelos comparables en la documentación proporcionada. El único punto de comparación documentado es el modelo base sin ajustar:
+| Aspecto | NusaSpeak v1.0 | `microsoft/speecht5_tts` | No disponible |
+|---|---|---|---|
+| Base | Afinado sobre SpeechT5 | Modelo base multilingüe | No disponible |
+| Idioma | indonesio (`id`) | multilingüe sin ajuste específico | No disponible |
+| WER round-trip (indonesio) | 33,73 % | 64,61 % | No disponible |
+| Pronunciacion de entidades indonesias | 33,37 % | 4,94 % | No disponible |
+| Licencia | MIT | MIT | No disponible |
+| ONNX con cache KV | Sí | No | No disponible |
+| Preajustes de locutor | 4 voces humanas | No | No disponible |
 
-| Modelo | Idiomas | Licencia | WER global (nusaspeak-bench) | CER global | Recuperación de entidades |
-|---|---|---|---|---|---|
-| `microsoft/speecht5_tts` (sin ajustar) | múltiples (no indonesio específico) | MIT | 64,61 % | 22,86 % | 4,94 % |
-| NusaSpeak v1.0 (`ridloabelian/nusaspeak-speecht5-id`) | indonesio (id) | MIT | 33,73 % | 17,33 % | 33,37 % |
-
-No hay datos de otros sistemas TTS en indonesio en la información disponible.
+No se dispone en la información proporcionada de benchmarks frente a otros modelos TTS en indonesio como alternativas comparables; la única comparación publicada es contra el modelo base sin ajustar.
 
 ## Limitaciones y advertencias
 
-- El modelo solo exporta pesos y grafos para indonesio; no se ha evaluado su comportamiento en otros idiomas.
-- El WER en el dominio específico `test_domain_umkm_finance_gov` es del 38,41 %, considerablemente peor que en el conjunto general de FLEURS (21,09 %), por lo que la calidad en textos densos en entidades, cifras y acrónimos administrativos puede ser insuficiente sin revisión humana.
-- La recuperación de pronunciación de entidades es del 33,37 %, lo que indica que más de dos tercios de las entidades indonesias especializadas pueden pronunciarse de forma incorrecta.
-- La evaluación se realizó con `openai/whisper-small` como transcripción automática, lo que introduce error de medición y no equivale a una evaluación perceptual humana.
-- Riesgo de alucinación o artefactos de audio no cuantificado, aunque la tasa de aprobación de calidad de audio reportada es del 100 % en las comprobaciones de no silencio y no clipping.
-- El modelo se entrenó con solo 1.348 clips de entrenamiento, un volumen bajo que puede limitar la cobertura de estilos, emociones y acentos regionales del indonesio.
-- Los presets de voz se derivan de un número muy reducido de clips (5 por preset), lo que puede producir voces con poca variabilidad natural.
-- La licencia MIT de los pesos es permisiva, pero los datos de entrenamiento son CC-BY-4.0 y exigen atribución a `google/fleurs` en caso de redistribución de derivados.
-- El pip install del quickstart (`pip install -e ".[dev,onnx]"`) corresponde al repositorio de código del autor, no al propio Hub; no se detalla la versión mínima de las bibliotecas.
-- El código de ejemplo está truncado en la model card (la función `normalize_for_tts` aparece cortada), por lo que la API puede requerir consultar el repositorio de GitHub.
+- El texto está íntegramente en indonesio; no se garantiza calidad en otros idiomas pese a que acepta caracteres Unicode en el vocabulario.
+- El WER round-trip del 33,73 % sigue siendo alto en términos absolutos; en el dominio de UMKM, finanzas y administración pública sube al 38,41 %, por lo que conviene validar la inteligibilidad en esos casos con escucha humana antes de producción.
+- La recuperación de pronunciación de entidades es del 33,37 %: las siglas y códigos pueden pronunciarse de forma imperfecta y no conviene confiar en el modelo para lectura literal de identificadores.
+- Riesgo de alucinación no aplicable en el sentido de generación de hechos, pero sí existe riesgo de errores de pronunciación y de normalización en secuencias no cubiertas por el normalizador.
+- El número de voces es fijo (cuatro preajustes); no se documenta zero-shot voice cloning ni adaptación a nuevos hablantes.
+- El modelo base SpeechT5 y su vocoder HiFiGAN se distribuyen bajo MIT, por lo que no hay restricciones de uso comercial conocidas, pero el crédito a `google/fleurs` (CC-BY-4.0) debe mantenerse en la atribución.
+- Los grafos ONNX son FP32 y no se documentan variantes cuantizadas ni su calidad asociada.
+- La latencia en CPU está apenas por debajo del tiempo real (RTF 0,98); para requisitos de baja latencia en producción se recomienda GPU o optimización adicional.
+- El modelo tiene 75 descargas y 0 me gusta en el momento de elaborar esta ficha; la madurez de la comunidad es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaspeak-speecht5-id
-- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusaspeak-bench
-- Playground (HF Space): https://huggingface.co/spaces/ridloabelian/nusaspeak-playground
+- Dataset NusaSpeak-Bench: https://huggingface.co/datasets/ridloabelian/nusaspeak-bench
+- Espacio de pruebas (playground): https://huggingface.co/spaces/ridloabelian/nusaspeak-playground
 - Repositorio GitHub: https://github.com/ridloabelian/nusaspeak
-- Paper referenciado (arXiv:2612.31735): https://arxiv.org/abs/2612.31735
 - Modelo base: https://huggingface.co/microsoft/speecht5_tts
-- Vocoder: https://huggingface.co/microsoft/speecht5_hifigan
+- Vocoder base: https://huggingface.co/microsoft/speecht5_hifigan
 - Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
+- Referencia arXiv: arxiv:2612.31735 (citada en las etiquetas del modelo)

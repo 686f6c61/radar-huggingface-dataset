@@ -2,54 +2,57 @@
 
 ## Resumen
 
-Atlas-TS es una familia de modelos de predicción de series temporales desarrollada por ParadoxAI Lab y publicada bajo el identificador `PARADOXAIlabs/atlas-ts-gifteval`. Cada configuración del benchmark GIFT-Eval cuenta con su propio modelo entrenado desde cero exclusivamente con el split de entrenamiento de esa configuración, sin preentrenamiento, sin datos externos y sin acceso al periodo de test. Los modelos tienen entre 1,07 y 1,96 millones de parámetros, muy por debajo del límite de 10 millones establecido por el benchmark.
+Atlas-TS es un conjunto de modelos de prediccion de series temporales desarrollado por ParadoxAI Lab y publicado en el repositorio `PARADOXAIlabs/atlas-ts-gifteval`. Se trata de un forecaster de tamano reducido (entre 1,07 y 1,96 millones de parametros por modelo, por debajo del limite de 10 millones impuesto por el benchmark) entrenado desde cero sobre el split de entrenamiento de cada configuracion del benchmark GIFT-Eval, sin preentrenamiento ni datos externos.
 
-El repositorio contiene los pesos exactos de la ejecución enviada al leaderboard de GIFT-Eval (pull request #293 de `SalesforceAIResearch/gift-eval`, en revisión), junto con los registros de entrenamiento y los ficheros de resultados. La predicción de cada configuración es la media de los cuantiles de tres modelos entrenados con semillas distintas, lo que proporciona una distribución predictiva en lugar de una única trayectoria puntual. El interés actual radica en que demuestra que modelos de menos de 2 millones de parámetros, entrenados de forma aislada por configuración, superan a la línea base Seasonal Naive en la mayoría de las 97 configuraciones del benchmark.
+El objetivo del modelo es proporcionar predicciones cuantiles calibradas en 97 configuraciones del benchmark GIFT-Eval, cubriendo dominios como energia, transporte, salud, naturaleza, ventas y operaciones web/cloud. La prediccion final de cada configuracion es la media de los cuantiles producidos por tres modelos entrenados con semillas distintas.
+
+Su relevancia radica en que demuestra que modelos muy pequenos, entrenados de forma aislada por configuracion y sin fuga de datos, pueden superar a la linea base Seasonal Naive en la mayoria de configuraciones: el modelo obtiene un MASE relativo de 0,810 y un CRPS relativo de 0,559 en el conjunto de las 97 configuraciones (valores inferiores a 1,0 indican mejora sobre Seasonal Naive).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal de predicción de series temporales, implementada en PyTorch) |
-| Parametros totales | 1,07M–1,96M por modelo (tres modelos por configuración) |
+| Arquitectura | no disponible (modelo de forecasting de series temporales en PyTorch; no se especifica si es transformer, MLP o hibrida) |
+| Parametros totales | 1,07M - 1,96M por modelo (uno por configuracion de GIFT-Eval) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en precisión de entrenamiento; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo numérico de series temporales) |
+| Longitud de contexto | no disponible (depende de la ventana de cada configuracion de GIFT-Eval) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo numerico de series temporales) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (repositorio de 1,7 GB, `library_name: pytorch`) |
+| Formato de pesos | no disponible (repositorio PyTorch, 1,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna de la red (tipo de capas, mecanismo de atención, diseño del decodificador de cuantiles). Sí especifica el régimen de entrenamiento: cada uno de los 97 modelos se entrena desde cero únicamente con el split de entrenamiento de su configuración de GIFT-Eval, sin preentrenamiento, sin datos externos y sin datos del periodo de test, lo que corresponde al tipo de leaderboard `deep-learning` con `testdata_leakage: No`. La salida es una distribución predictiva construida como media de los cuantiles de tres modelos con semillas distintas.
+La model card no detalla la arquitectura interna del modelo: no se especifica si emplea un transformer, una red MLP, un modelo hibrido o un enfoque estadistico aprendido. Lo que si se documenta es el regimen de entrenamiento: cada modelo se entrena desde cero exclusivamente sobre el split de entrenamiento de su configuracion de GIFT-Eval, sin preentrenamiento, sin datos externos y sin acceso a datos del periodo de test (`testdata_leakage: No`, tipo de leaderboard `deep-learning`). El tamano de cada modelo queda acotado entre 1,07 y 1,96 millones de parametros, respetando el limite de 10 millones del benchmark.
 
-La evaluación sigue los splits oficiales, las longitudes de predicción y las ventanas de test rodantes del benchmark; los datasets multivariantes se predicen variable a variable. Las métricas se calculan con `evaluate_model(..., axis=None, mask_invalid_label=True, allow_nan_forecast=False)` y se expresan de forma relativa a Seasonal Naive mediante media geométrica sobre configuraciones (1,0 equivale a Seasonal Naive, valores menores son mejores).
+La prediccion combina tres modelos entrenados con semillas diferentes: la salida final es la media de los cuantiles de los tres. Esta agregacion por ensembling de semillas actua como tecnica de reduccion de varianza en la prediccion probabilistica. El repositorio almacena los pesos exactos de la ejecucion enviada al leaderboard de GIFT-Eval (PR #293, en revision), junto con el log de entrenamiento y los ficheros de resultados.
 
 ## Capacidades
 
-- Predicción de series temporales univariantes y multivariantes (estas últimas variable a variable).
-- Generación de predicciones probabilísticas mediante cuantiles, agregados como media de tres modelos con semillas distintas.
-- Cobertura de horizontes cortos, medios y largos según las configuraciones de GIFT-Eval.
-- Evaluación en siete dominios: Econ/Fin, Energy, Healthcare, Nature, Sales, Transport y Web/CloudOps.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling, capacidades de agentes ni soporte multilingüe.
+- Prediccion probabilistica de series temporales mediante cuantiles, evaluada con CRPS.
+- Forecasting univariante y multivariante (en los datasets multivariantes se predice variate a variate).
+- Soporte de horizontes cortos, medios y largos segun las configuraciones de GIFT-Eval (55 configuraciones short, 21 medium y 21 long).
+- Cobertura de multiples frecuencias temporales: 5 minutos, 10 minutos, 15 minutos, horaria, diaria, semanal y mensual.
+- Evaluacion sobre 7 dominios: Econ/Fin, Energy, Healthcare, Nature, Sales, Transport y Web/CloudOps.
+- Sin capacidades de generacion de texto, codigo, vision, tool calling ni agentes: es un modelo puramente numerico de forecasting.
 
 ## Casos de uso
 
-- Predicción de demanda eléctrica: los modelos de las configuraciones `electricity/*` obtienen ratios MASE/SN entre 0,706 y 0,935 y CRPS/SN entre 0,540 y 0,823, por lo que son adecuados para previsión de carga a horizontes de 15 minutos, hora, día y semana en planificación de red.
-- Monitorización de infraestructura cloud: las configuraciones `bitbrains_fast_storage`, `bitbrains_rnd`, `bizitobs_l2c` y `bizitobs_service` cubren métricas de almacenamiento y aplicación; el modelo permite anticipar picos de uso, aunque en `bitbrains_fast_storage` y `bitbrains_rnd` el MASE relativo supera 1,0 y conviene validar antes de usarlo como única señal.
-- Previsión meteorológica local: `jena_weather` alcanza ratios MASE/SN de 0,449 a 1,057 y CRPS/SN de 0,189 a 0,389, lo que lo hace útil para predicción probabilística de variables meteorológicas a 10 minutos, hora y día.
-- Gestión de tráfico y transporte: `loop_seattle` y `kdd_cup_2018` presentan ratios MASE/SN entre 0,574 y 0,817, adecuados para previsión de ocupación viaria y flujos de tráfico en ventanas de 5 minutos a diarias.
-- Planificación sanitaria: las configuraciones de Healthcare obtienen un MASE relativo agregado de 0,523 y un CRPS relativo de 0,488, los mejores del benchmark por dominio; sirven para previsión de ingresos hospitalarios y mortalidad (`hospital/M/short`, `covid_deaths/D/short`).
-- Previsión de ventas jerárquicas: `hierarchical_sales/D/short` y `hierarchical_sales/W/short` logran ratios MASE/SN de 0,719 y 0,723, útiles para planificación de inventario a nivel diario y semanal.
-- Investigación reproducible en forecasting: al incluir los pesos exactos, los registros de entrenamiento y los ficheros de resultados del envío al leaderboard, el repositorio sirve como referencia para replicar y auditar resultados de GIFT-Eval.
+- Prediccion de demanda electrica: el modelo obtiene un MASE relativo de 0,706-0,935 en las configuraciones de `electricity`, por lo que es adecuado para planificacion de carga a horizontes de 15 minutos, hora, dia y semana en operadores de red.
+- Monitorizacion de infraestructura cloud: en el dominio Web/CloudOps (20 configuraciones, MASE relativo 0,784, CRPS relativo 0,511) el modelo sirve para anticipar consumo de almacenamiento y carga en clusters tipo BitBrains.
+- Prevision de trafico urbano: en las configuraciones de `loop_seattle` (sensores de autopista) el MASE relativo oscila entre 0,574 y 0,802, util para sistemas de gestion de trafico y peajes dinamicos.
+- Planificacion sanitaria: el dominio Healthcare presenta el mejor rendimiento relativo (MASE 0,523, CRPS 0,488), adecuado para prevision de ocupacion hospitalaria (`hospital`) y mortalidad por COVID (`covid_deaths`).
+- Prevision de ventas jerarquicas: en `hierarchical_sales` el MASE relativo es 0,719-0,723, aplicable a planificacion de inventario y reposicion en retail.
+- Prediccion meteorologica a corto plazo: en `jena_weather` el CRPS relativo llega a 0,189-0,389, util para ajuste de modelos de demanda dependiente del clima.
+- Investigacion reproducible en benchmarking: al publicar los pesos exactos y los logs de la ejecucion enviada a GIFT-Eval, permite replicar y auditar resultados en el leaderboard.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales de GIFT-Eval, ratios relativos a Seasonal Naive (media geométrica sobre configuraciones; menor es mejor, 1,0 = Seasonal Naive):
+Resultados oficiales sobre las 97 configuraciones de GIFT-Eval. Metricas relativas a Seasonal Naive (media geometrica; menor es mejor; 1,0 = Seasonal Naive):
 
 | Subconjunto | Configuraciones | MASE (rel.) | CRPS (rel.) |
 |---|---|---|---|
-| Todos | 97 | 0,810 | 0,559 |
+| Todas | 97 | 0,810 | 0,559 |
 | Short | 55 | 0,771 | 0,579 |
 | Medium | 21 | 0,827 | 0,520 |
 | Long | 21 | 0,900 | 0,547 |
@@ -66,31 +69,36 @@ Por dominio:
 | Transport | 15 | 0,672 | 0,501 |
 | Web/CloudOps | 20 | 0,784 | 0,511 |
 
-El modelo supera a Seasonal Naive en MASE en 77 de las 97 configuraciones y en CRPS en 94 de 97. Los peores casos documentados incluyen `ett2/W/short` (MASE/SN 5,098; CRPS/SN 2,529), `bitbrains_rnd/5T/short` (MASE/SN 1,323) y `ett2/D/short` (MASE/SN 1,339). No se han publicado comparaciones con otros modelos del leaderboard en la información disponible.
+El modelo supera a Seasonal Naive en MASE en 77 de 97 configuraciones y en CRPS en 94 de 97. No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,07–1,96 millones de parámetros por modelo y tres modelos por configuración, el peso en memoria es del orden de decenas de megabytes en precisión de entrenamiento, por lo que la inferencia cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; no se requieren A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier RTX o equivalente, e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: no se documentan; el repositorio usa PyTorch (`library_name: pytorch`), sin referencias a vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles. El tamaño del repositorio (1,7 GB) corresponde al conjunto de pesos de las 97 configuraciones, no a un único modelo.
+- VRAM estimada para inferencia: inferior a 1 GB por modelo (1,07M-1,96M de parametros en precision completa ocupan unos pocos MB; el repositorio de 1,7 GB incluye los pesos de todas las configuraciones y sus ficheros de log/resultados).
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para inferencia dado el tamano.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: PyTorch nativo (la libreria indicada en el repositorio); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparaciones con otros modelos del leaderboard GIFT-Eval. Como referencia interna, la línea base del benchmark es Seasonal Naive, frente a la cual Atlas-TS obtiene ratios agregados de 0,810 en MASE y 0,559 en CRPS. No se dispone de datos de alternativas como Chronos, TimesFM o Moirai en la información proporcionada.
+No se han publicado comparaciones con otros modelos de forecasting en la informacion disponible. El benchmark GIFT-Eval sirve como marco comun de evaluacion, pero la ficha no incluye resultados de terceros para contrastar.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Atlas-TS (este modelo) | 1,07M-1,96M por configuracion | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de GIFT-Eval | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los modelos están entrenados de forma aislada por configuración: no existe un modelo único generalista que cubra las 97 configuraciones, sino 97 modelos independientes cuyos pesos se distribuyen en el repositorio.
-- El entrenamiento se limita al split de entrenamiento de cada configuración, sin datos externos; el rendimiento fuera de la distribución de esos datasets no está caracterizado.
-- En 20 de las 97 configuraciones el MASE es peor que Seasonal Naive, con casos severos como `ett2/W/short` (5,098 veces Seasonal Naive) y `ett2/D/short` (1,339).
-- El envío al leaderboard está en revisión (pull request #293); los resultados no están confirmados oficialmente en el momento de redactar esta ficha.
-- La arquitectura interna, la longitud de contexto y los detalles de entrenamiento no están documentados en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías sobre el rendimiento en producción ni sobre sesgos en los datasets de origen.
-- El repositorio no registra descargas ni likes, y no se documentan demos ni servicios alojados.
+- Cada modelo se entrena de forma aislada por configuracion: no es un modelo fundacional de proposito general y no se garantiza su transferencia a series temporales fuera de las 97 configuraciones de GIFT-Eval.
+- El rendimiento relativo empeora en horizontes largos (MASE relativo 0,900 frente a 0,771 en short).
+- Algunas configuraciones presentan un rendimiento claramente inferior a Seasonal Naive, como `ett2/W/short` (MASE relativo 5,098, CRPS relativo 2,529) o `ett2/D/short` (MASE relativo 1,339).
+- El dominio Energy es el mas debil en agregado (MASE relativo 0,971), practicamente a la par de la linea base.
+- La arquitectura interna y los detalles de entrenamiento (datos, hiperparametros, funcion de perdida) no estan documentados en la model card, lo que limita la evaluacion tecnica y la reproducibilidad completa.
+- El PR #293 del leaderboard de GIFT-Eval figura como "under review", por lo que los resultados aun no han sido validados de forma definitiva por el mantenedor del benchmark.
+- Licencia Apache 2.0: permite uso comercial con atribucion, sin restricciones adicionales relevantes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PARADOXAIlabs/atlas-ts-gifteval
-- Pull request de GIFT-Eval: https://github.com/SalesforceAIResearch/gift-eval/pull/293
+- Repositorio en Hugging Face: https://huggingface.co/PARADOXAIlabs/atlas-ts-gifteval
+- Pull request en el leaderboard de GIFT-Eval: https://github.com/SalesforceAIResearch/gift-eval/pull/293

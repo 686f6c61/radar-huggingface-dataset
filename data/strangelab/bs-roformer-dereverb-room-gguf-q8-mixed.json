@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/BS-RoFormer-Dereverb-Room-GGUF-Q8-mixed",
   "created_at": "2026-12-13T21:21:37.000Z",
-  "updated_at": "2026-12-13T21:22:47.000Z",
+  "updated_at": "2026-12-27T17:15:16.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 377,
+  "downloads_30d": 661,
   "trending_score": 0,
   "parameters": 29437446,
   "parameters_human": "29.4M",

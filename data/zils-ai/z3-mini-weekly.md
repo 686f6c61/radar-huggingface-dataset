@@ -2,54 +2,53 @@
 
 ## Resumen
 
-z3-mini-weekly (etiqueta 2026-w52) es un modelo de tipo "soup" publicado por zils-ai, obtenido como promedio simple de pesos de dos modelos entrenados por mineros de la red zils: `malkolm777/zils-mini-m24-teacher-mlp` (commit `6d12f2c`) y `joamCriff123/zils-mini-m1124a` (commit `aae5f87`). Su proposito no es el despliegue en produccion, sino servir como base semanal de mineria: los mineros parten de estos pesos para entrenar y publicar nuevos cuerpos, y el juez semanal del validador selecciona el soup sobre un conjunto privado sellado.
+z3-mini-weekly es el repositorio de "soups" semanales de la red de minado zils, en concreto la base de minado publicada para la semana posterior a 2026-w53. No es una version oficial de z3-mini: es un checkpoint auxiliar que el juez semanal del validador selecciona sobre un conjunto privado y sellado, combinando por media simple de pesos los "cuerpos" entrenados y publicados por mineros. Los mineros parten de esta base para entrenar sus propios modelos, mientras que el entrenamiento y el servicio de clientes permanecen en el modelo publicado oficialmente.
 
-El modelo se distribuye en formato `safetensors` con codigo personalizado (`custom_code`) y arquitectura etiquetada como `qwen3_5`. Los metadatos del Hub indican 4.539.265.536 parametros totales y un repositorio de 9,1 GB. El pipeline declarado es `feature-extraction`, aunque la model card lo describe como `decision-model`; no se especifican capacidades generativas, contexto ni idiomas.
+El checkpoint corresponde a la ronda d3-mini-2026-12-28 y se construye a partir de dos ingredientes (woofwoof61/zils-mini-w53a y joamCriff123/zils-mini-m1227a), ambos con licencias permisivas. Los metadatos del Hub declaran 4.539.265.536 parametros de pesos completos y un tamano de repositorio de 18,2 GB, con arquitectura etiquetada como qwen3_5 y pipeline de extraccion de caracteristicas.
 
-La relevancia de esta ficha radica en su naturaleza: es un artefacto de un proceso de mineria descentralizada con verificación de hash (`soup_hash` 8b4228b7...), no un modelo listo para uso general. Cualquier evaluacion debe tener en cuenta que los pesos son una media ponderada sin ajuste posterior y que la temperatura de muestreo asociada (1,1220184543019638) se fito sobre el conjunto sellado del juez.
+Su relevancia es operativa mas que de producto: sirve como punto de partida reproducible (con hash de soup verificable) para participantes del pool d3-mini y como referencia de como se selecciona y fusiona un modelo semanal mediante validacion sobre datos privados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (segun tag del Hub); transformer no confirmado en la model card |
-| Parametros totales | 4.539.265.536 (4,54 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (transformer, segun metadatos del Hub); detalles internos no disponibles |
+| Parametros totales | 4.539.265.536 (metadatos del Hub) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (cada ingrediente mantiene su propia licencia permisiva: Apache-2.0, MIT o BSD) |
+| Tipos de cuantizacion | no disponibles (repo publicado en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (cada ingrediente conserva su propia licencia permisiva: Apache-2.0, MIT o BSD) |
 | Formato de pesos | safetensors |
-| Pipeline declarado | feature-extraction |
-| Tamano del repositorio | 9,1 GB |
-| Hash del soup | 8b4228b7906f59afe851c607740f386f335f3f2ebd1a902fc387fafd21771335 |
-| Temperatura asociada | 1,1220184543019638 (fijada en metadatos) |
-| Ronda | d3-mini-2026-12-21 |
+| Pipeline | feature-extraction |
+| Tamano del repo | 18,2 GB |
+| Hash de soup | f76840d7752d207dfcac95d4316008f41e617419ed01c3bb12c0e070c144e5e9 |
+| Temperatura ajustada | 1.359356390878526 (ajustada sobre conjunto sellado) |
+| Ronda | d3-mini-2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna mas alla del tag `qwen3_5` y la libreria `transformers` con `custom_code`. No se documenta el numero de capas, dimensiones de atencion, mecanismo de atencion (estandar, lineal o hibrido), ni si existe una cabeza de clasificacion o de decision especifica. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+El modelo es un "model soup": una media simple de los pesos de dos cuerpos publicados por mineros (woofwoof61/zils-mini-w53a en el commit 5a83bc1 y joamCriff123/zils-mini-m1227a en el commit 8b6e7a8). La fusion no implica entrenamiento adicional ni ajuste fino: el validador selecciona el soup semanal sobre un conjunto privado y sellado y publica los hashes de los ingredientes y del propio soup para garantizar reproducibilidad. La temperatura asociada (1.359356390878526) se ajusta tambien sobre ese conjunto sellado y queda registrada en los metadatos.
 
-El proceso de construccion es un *model soup*: promedio aritmetico directo de los pesos de dos cuerpos entrenados por mineros (`malkolm777/zils-mini-m24-teacher-mlp` y `joamCriff123/zils-mini-m1124a`), seleccionados por el juez del validador sobre un conjunto privado sellado. La model card indica que el juez conservo el soup de 2026-w49 y que estos son los mismos pesos, lo que sugiere que la seleccion no cambio entre semanas. La temperatura de 1,1220 se ajusto sobre el conjunto sellado y se almacena en los metadatos. No se documenta decodificacion especulativa, atencion lineal ni otras innovaciones tecnicas.
+Los metadatos etiquetan la arquitectura base como qwen3_5 y el pipeline como feature-extraction / decision-model, pero la model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se describen innovaciones tecnicas especificas del checkpoint, mas alla del propio mecanismo de fusion por media de pesos y del protocolo de validacion con conjunto sellado.
 
 ## Capacidades
 
-- No se documentan capacidades generativas de texto, razonamiento, codigo o matematicas en la informacion disponible.
-- El pipeline declarado es `feature-extraction`, lo que sugiere extraccion de representaciones o embeddings, pero no se especifica el formato de salida.
-- La etiqueta `decision-model` apunta a una funcion de decision o puntuacion, sin detalles sobre la tarea concreta.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Fusion de pesos de dos modelos de la misma familia (model soup) para obtener un checkpoint base de minado.
+- Uso declarado como base de entrenamiento por mineros del pool d3-mini (no como modelo de producto).
+- Extraccion de caracteristicas (pipeline feature-extraction declarado en el Hub).
+- Etiquetado como decision-model en la model card.
+- Verificacion de integridad mediante hash de soup y hashes de cuerpo de cada ingrediente.
+- El resto de capacidades (generacion de texto, razonamiento, codigo, tool calling, agentes, multilingue) no estan documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Mineria semanal en la red zils: los mineros descargan esta etiqueta con `zils-miner weekly-base --pool d3-mini --week 2026-w52` y parten de estos pesos para entrenar nuevos cuerpos que publicaran en el pool. Es el uso principal declarado por el autor.
-- Verificacion de integridad de pesos: el `soup_hash` permite comprobar que el promedio de pesos coincide con el publicado por el validador, util en pipelines de auditoria de modelos.
-- Reproduccion de la seleccion del juez: con las referencias de commit de los dos ingredientes (`6d12f2c` y `aae5f87`) se puede reconstruir el promedio y contrastar con el hash declarado.
-- Extraccion de caracteristicas: al declararse pipeline `feature-extraction`, puede emplearse para obtener representaciones vectoriales en tareas downstream, aunque no se documenta la dimension ni el formato de salida.
-- Punto de partida para experimentos de model soup: sirve como referencia para estudiar el efecto de promediar pesos de cuerpos entrenados de forma independiente en la misma arquitectura.
-- Evaluacion de la temperatura fijada: la temperatura de 1,1220 almacenada en metadatos permite reproducir el ajuste del juez sobre conjuntos sellados propios.
+- Arranque de entrenamiento semanal en el pool d3-mini: un minero descarga la base con `zils-miner weekly-base --pool d3-mini --week 2026-w53`, verifica el soup hash y continua el entrenamiento desde ahi, aprovechando que es el checkpoint elegido por el validador sobre el conjunto sellado.
+- Auditoria de reproducibilidad: un tercero puede recomponer la media de pesos desde los dos commits de ingredientes y comprobar que coincide con el soup hash publicado.
+- Segmentacion de modelos por semana: descargar semanas concretas como tags del repositorio zils-ai/z3-mini-weekly (`main` apunta a la ultima) para comparar la evolucion de la base de minado entre rondas.
+- Investigacion sobre model soups: el checkpoint sirve para estudiar el efecto de promediar pesos de dos modelos entrenados de forma independiente sobre una misma arquitectura cuando la seleccion depende de un conjunto sellado.
+- Base para extraccion de caracteristicas en pipelines de validacion internos, dado que el pipeline declarado es feature-extraction.
+- Referencia de cumplimiento de licencias: permite verificar que todos los ingredientes cumplen el requisito de licencia permisiva (Apache-2.0, MIT o BSD) exigido por el validador.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 18,2 GB solo para pesos (4.539.265.536 parametros x 4 bytes), mas overhead de activaciones y contexto.
-- VRAM estimada en fp16/bf16: aproximadamente 9,1 GB para pesos, coherente con el tamano del repositorio (9,1 GB).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4,5 GB; en 4 bits, aproximadamente 2,3 GB (estimaciones teoricas, no verificadas en la model card).
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabria en GPUs consumer de 16-24 GB (RTX 4090, RTX 3090) en fp16, y en GPUs de 8 GB con cuantizacion de 4 bits, siempre que el `custom_code` sea compatible.
-- Opciones de despliegue: la libreria declarada es `transformers` con `custom_code`; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados del Hub.
+- VRAM estimada para inferencia: con 4.539 millones de parametros en BF16/FP16 se situa alrededor de 9-10 GB solo de pesos (mas activaciones y cache KV), coherente con un repositorio de 18,2 GB que probablemente incluye pesos y otros artefactos. En cuantizacion de 8 bits se reduce a unos 4,5-5 GB y en 4 bits a unos 2,5-3 GB, aunque no hay cuantizaciones oficiales publicadas.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB y L40S para despliegue con margen de contexto; en consumer, RTX 4090 (24 GB) y RTX 3090 (24 GB) permiten carga en BF16 con contexto moderado, y tarjetas de 8-12 GB solo con cuantizacion.
+- Cabida en GPU de consumo: si, en GPUs de 24 GB en precision completa y en GPUs de 8-12 GB con cuantizacion (no hay cuantizaciones oficiales en el repo).
+- Opciones de despliegue: transformers (libreria declarada, con `custom_code`, por lo que requiere `trust_remote_code`); no hay artefactos GGUF, Ollama ni TGI publicados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo pertenece a una categoria atipica (soup semanal de mineria con verificacion de hash) para la que no se han identificado alternativas equivalentes en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| z3-mini-weekly (este) | 4.539.265.536 | no disponible | Apache-2.0 | Hugging Face, tags semanales | Soup de minado, no es release de z3-mini |
+| woofwoof61/zils-mini-w53a | no disponible | no disponible | permisiva (segun repo) | Hugging Face, commit 5a83bc1 | Ingrediente del soup |
+| joamCriff123/zils-mini-m1227a | no disponible | no disponible | permisiva (segun repo) | Hugging Face, commit 8b6e7a8 | Ingrediente del soup |
+| z3-mini (release oficial) | no disponible | no disponible | no disponible | Referencia de la model card | Destinado a entrenamiento y servicio de clientes |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| z3-mini-weekly (2026-w52) | 4,54 mil millones | no disponible | Apache-2.0 | Hugging Face (zils-ai/z3-mini-weekly) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa con modelos de proposito general de tamano equivalente no esta disponible, ya que la informacion proporcionada no incluye benchmarks ni especificaciones de contexto de ninguno de los modelos citados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de produccion: la model card advierte explicitamente que "no es un release de z3-mini" y que el entrenamiento y servicio de clientes permanecen en el modelo publicado.
-- Pesos sin ajuste posterior: al ser un promedio simple de dos cuerpos, no hay garantia de calibracion ni de coherencia funcional entre las partes promediadas.
-- Seleccion sobre conjunto sellado privado: el juez eligio el soup sobre un conjunto que no es publico, por lo que el rendimiento fuera de ese conjunto no esta verificado.
-- Repeticion de pesos: la model card indica que estos pesos son los mismos que los del soup de 2026-w49, lo que sugiere estancamiento en la seleccion semanal.
-- Sin datos de idiomas, contexto ni cuantizaciones: no se puede planificar despliegue multilingue ni de contexto largo sin verificacion previa.
-- Requiere `custom_code`: la carga en `transformers` depende de codigo personalizado del repositorio, con el riesgo de seguridad asociado a ejecutar codigo no auditado.
-- Licencias de ingredientes: aunque el conjunto se declara Apache-2.0, cada ingrediente conserva su propia licencia (Apache-2.0, MIT o BSD); conviene revisar ambas antes de uso comercial.
-- Riesgo de alucinacion: no evaluable, ya que no se documentan capacidades generativas.
-- Sesgos conocidos: no disponibles.
+- No es una version oficial de z3-mini: la propia model card indica que el entrenamiento y el servicio de clientes permanecen en el modelo publicado. No debe usarse como sustituto del release en produccion.
+- Es un checkpoint auxiliar de minado, seleccionado por un juez sobre un conjunto privado y sellado; no hay evidencia publica de rendimiento fuera de ese protocolo.
+- Ausencia total de benchmarks, contexto, idiomas y datos de entrenamiento en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible.
+- Etiqueta `custom_code` en los metadatos: cargarlo con transformers exige `trust_remote_code`, lo que implica ejecutar codigo del repositorio.
+- Licencias: el soup es Apache-2.0, pero cada ingrediente mantiene su propia licencia permisiva; conviene revisar los repositorios de origen antes de cualquier uso comercial.
+- El repositorio ocupa 18,2 GB para 4.539 millones de parametros, indicio de pesos en precision alta y posibles artefactos extra; planificar el almacenamiento antes de descargar.
+- No hay cuantizaciones publicadas, por lo que el despliegue en GPUs pequenas requiere generarlas por cuenta propia.
+- La temperatura ajustada sobre conjunto sellado no equivale a un ajuste valido para todos los dominios de uso.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/zils-ai/z3-mini-weekly
-- Ingrediente 1: https://huggingface.co/malkolm777/zils-mini-m24-teacher-mlp/tree/6d12f2c7adfd868707000c650dca22b723613d91
-- Ingrediente 2: https://huggingface.co/joamCriff123/zils-mini-m1124a/tree/aae5f87d7686546495f7fef09a8046bba2bab83f
-- Papers, blogs, repos adicionales y demos: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/zils-ai/z3-mini-weekly
+- Repositorio agregado de semanas: https://huggingface.co/zils-ai/z3-mini-weekly
+- Ingrediente 1: https://huggingface.co/woofwoof61/zils-mini-w53a/tree/5a83bc1b0b5492e14d88b7663b1447d6e3408f92
+- Ingrediente 2: https://huggingface.co/joamCriff123/zils-mini-m1227a/tree/8b6e7a8ed335118639ec0e8240e0775018e30b5c

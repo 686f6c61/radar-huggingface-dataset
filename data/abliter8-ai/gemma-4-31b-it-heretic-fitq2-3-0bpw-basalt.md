@@ -2,147 +2,110 @@
 
 ## Resumen
 
-Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT es un paquete de pesos cuantizados en formato nativo FITQ 2.0 (`.basalt`) derivado de `abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw`, un ajuste "heretic" (sin rechazo) del modelo instructivo Gemma-4-31B-it de Google. Lo publica abliter8-ai el 25 de diciembre de 2026 y su proposito es permitir la ejecucion de un modelo de 31.000 millones de parametros en una unica GPU de 16 GB de consumo (por ejemplo, una RTX 5070 Ti) con decodificacion especulativa activada.
+Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT es un empaquetado cuantizado del modelo Gemma 4 31B de Google, editado por pitcany para eliminar los mecanismos de rechazo ("Heretic refusal edit") y cuantizado por abliter8-ai a 3.0 bits por peso con el formato FITQ 2.0. El resultado es un contenedor nativo `.basalt` de 15,41 GB (14,35 GiB) que permite ejecutar un modelo de 31.270 millones de parámetros con ventana de contexto de 262.144 tokens en una única GPU de 16 GB de VRAM, algo imposible con los pesos originales en BF16.
 
-El paquete ocupa 15,41 GB e incluye 411 matrices FITQ 2.0 nativas, un drafter asistente de 4 capas en F8_E4M3 y los embeddings anfitrion mapeados en BF16. Requiere la libreria de inferencia Basalt, que no es la habitual en el ecosistema (transformers, llama.cpp, vLLM). Su relevancia ahora es que demuestra que se puede servir un modelo de 31B con cuantizacion de 3,0 bpw por matriz (3,94 bpw efectivos empaquetados) en hardware de consumo, con un rendimiento medido de entre 52,92 y 62,29 tokens por segundo usando `spec=8`.
-
-No obstante, la informacion publicada es escasa: el repo tiene 0 descargas y 0 likes, no declara licencia ni idiomas y no se detalla la arquitectura interna de Gemma-4-31B-it mas alla de lo que se deduce del nombre y del asistente especulativo.
+El paquete incluye las matrices de texto cuantizadas a 3,0 bpw (410 matrices), los embeddings en BF16 mapeados en RAM del host (2,82 GB) y un drafter asistente de 4 capas en F8_E4M3 para decodificación especulativa. Está pensado para el motor Basalt, no para llama.cpp ni vLLM, y su relevancia radica en que demuestra que un modelo multimodal grande con contexto de 256K puede caber en hardware de consumo cuando se combinan cuantización agresiva, decodificación especulativa y offload selectivo de embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (inferida de la nomenclatura y del drafter asistente de 4 capas); no se detalla en la informacion disponible |
-| Parametros totales | 31.000 millones (segun el nombre del modelo, `Gemma-4-31B-it`) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | 262.144 tokens configurados; probados 8.192 tokens en las benchmark publicadas |
-| Tipos de cuantizacion | FITQ 2.0 nativo (411 matrices dentro del paquete Basalt, 3,0 bpw por matriz; 3,94 bpw efectivos empaquetados); KV cache en FP8 (`--kv fp8`); drafter asistente en F8_E4M3; embeddings en BF16 mapeados en RAM del host |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.basalt` (paquete nativo FITQ 2.0 de la libreria Basalt) |
-
-Otros datos del paquete:
-
-| Parametro | Valor |
-|---|---|
-| Tamano del repo | 15,4 GB (15.405.341.162 bytes) |
-| Pesos en GPU (receta RTX 5070 Ti) | 12,59 GB (11,7 GiB) |
-| Embeddings BF16 en RAM del host | 2,82 GB |
-| Libreria de inferencia | Basalt |
-| Modelo base | `abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw` |
-| Drafter | `google/gemma-4-31B-it-assistant` (4 capas, F8_E4M3) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-12-25 |
-| Fecha de actualizacion | 2026-12-25 |
+| Arquitectura | Transformer multimodal (Gemma 4), cuantizado con FITQ 2.0 (trellis allocation) |
+| Parametros totales | 31.270 millones (modelo base Gemma 4 31B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (modelo base); 8.192 y 16.384 tokens en las pruebas registradas |
+| Tipos de cuantizacion | 3,0 bpw FITQ 2.0; codigos `fitq_q3k2p5` (213 matrices), `fitq_q4k6` (192), `fitq_q2k3p5` (80); KV cache FP8; drafter en F8_E4M3 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | Contenedor nativo `.basalt` (15,41 GB, un unico archivo) |
+| Tamano del repositorio | 15,4 GB (14,35 GiB) en 14 archivos |
+| Libreria | basalt |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion proporcionada sobre la arquitectura interna del modelo base Gemma-4-31B-it ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). El nombre sugiere un transformer denso de 31.000 millones de parametros en variante instructiva, pero este dato no esta documentado en la ficha analizada.
+El modelo base es Gemma 4 31B de Google, un transformer de 31.270 millones de parámetros con entrada de texto e imagen y ventana de contexto de 262.144 tokens. Sobre ese modelo, pitcany aplicó una edición de rechazo conocida como "Heretic" (directional ablation), que modifica la dirección de activación asociada a las respuestas de rechazo para reducir la tasa de negativas del modelo. abliter8-ai tomó esa versión y la cuantizó con FITQ 2.0, una técnica de asignación tipo trellis que reparte los bits por matriz de forma no uniforme: 213 matrices a `q3k2p5`, 192 a `q4k6` y 80 a `q2k3p5`, con una media resultante de 3,0 bpw.
 
-El proceso de derivacion si esta descrito parcialmente. Partiendo del checkpoint `Gemma-4-31B-it-Heretic-FITQ2-3.0bpw`, el autor construyo un paquete FITQ 2.0 nativo con 411 matrices cuantizadas por repeticion (trellis) dentro de un contenedor Basalt, y lo emparejo con `google/gemma-4-31B-it-assistant`, un drafter de 4 capas en F8_E4M3 para decodificacion especulativa. La innovacion tecnica principal es doble: los kernels CUDA universales `b12x_fitq2_universal_opt2.so` y `b12x_fitq2_aarch64_sm121a_opt.so`, que segun el autor no tienen derrames de registros en `sm_80..sm_121a` y superan la paridad numerica en 18 de 18 pruebas (`cos >= 0,9999985`), y la tecnica de mantener los embeddings BF16 en RAM del host mapeada para reducir la huella en VRAM a 12,59 GB. El sufijo "heretic" indica una ablacion de la capa de rechazo, aunque no se documentan los detalles del metodo ni del dataset empleado.
+La cuantización degrada la perplejidad de 60,2356 (referencia BF16) a 65,7550, con una KLD mediana de 0,0577 (media 0,3694, p90 0,7598). El paquete incluye además un drafter asistente de 4 capas en F8_E4M3 que habilita decodificación especulativa (`--spec 8`), y mantiene los embeddings `token_embd` en BF16 (2,82 GB) mapeados en memoria del host en lugar de comprimirlos. No se dispone de datos sobre el dataset de entrenamiento original de Gemma 4 ni sobre si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en modo instructivo heredada de Gemma-4-31B-it.
-- Razonamiento de matematicas: 10/10 en MATH-500 con el paquete Basalt en RTX 5070 Ti.
-- Razonamiento de conocimiento: 10/10 en MMLU-Pro.
-- Generacion y comprension de codigo: 8/10 en LiveCodeBench v6 en el paquete Basalt.
-- Seguimiento de instrucciones y tool calling: 10/10 en IFEval+Tool en el paquete Basalt.
-- Decodificacion especulativa nativa mediante el drafter asistente de 4 capas (`--spec 8`), que eleva el rendimiento de 18,52 a 52,92 tokens por segundo en prosa y a 62,29 en codigo.
-- Reduccion del rechazo ("heretic"): la medicion publicada con heuristicas deterministicas (`--no-judge`) indica un 2,5% de rechazo danino efectivo sobre 80 consultas (40+40).
-- Capacidades multimodales: no confirmadas en la informacion disponible; de hecho, el autor declara explicitamente que las entradas de vision no se han medido (`quality.not_measured`).
+- Generación de texto y razonamiento en un modelo de 31B con ventana de 262.144 tokens en el modelo base.
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante drafter de 4 capas incluido en el paquete.
+- Compatible con caché KV en FP8 (`--kv fp8`) para reducir el consumo de memoria en contexto largo.
+- Capacidad de razonamiento evaluada en el paquete: 95,0% (38/40) en un conjunto uniforme de 4K con LCB 8/10, MATH 10/10, MMLU 10/10 e IFEval 10/10.
+- La edición Heretic reduce la tasa de rechazo a un 2,5% según juicio con LLM (con un 2,5% de sobre-rechazo).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local en una estacion de trabajo con una RTX 5070 Ti de 16 GB: el paquete completo cabe en 14.433 MiB de VRAM y logra 62,29 tokens por segundo en codigo, suficiente para autocompletar, refactorizar y explicar fragmentos sin enviar codigo a la nube. El resultado de 8/10 en LiveCodeBench v6 respalda este escenario.
-- Atencion al cliente o chat con documentos largos: la ventana configurada es de 262.144 tokens (probados 8.192 en las pruebas), asi que puede absorber expedientes, manuales o hilos de conversacion extensos en una sola peticion. La advertencia es que mas alla de 8K el rendimiento y la calidad no estan verificados.
-- Razonamiento matematico y tecnico asistido: 10/10 en MATH-500 y 10/10 en MMLU-Pro permiten usarlo como tutor o verificador de calculos en entornos de investigacion donde no se permite llamar a APIs externas.
-- Agentes con llamadas a herramientas: la puntuacion de 10/10 en IFEval+Tool indica que sigue instrucciones de formato y emite llamadas a funciones de forma fiable, lo que lo hace apto para pipelines de automatizacion con herramientas locales. No obstante, las trayectorias agenticas multiturno no se han medido (`quality.not_measured`), por lo que habria que auditarlas antes de produccion.
-- Servidor de inferencia de bajo coste para prototipos internos: al caber en una GPU de consumo, permite desplegar un modelo de 31B en una maquina de desarrollo sin granja de GPU, con 52,92 a 62,29 tokens por segundo, muy por encima de lo que ofrece un modelo BF16 en una sola tarjeta.
-- Investigacion sobre tecnicas de cuantizacion extrema: el paquete junto con los kernels universales publicados (que alcanzan 1.912,5 GB/s en RTX PRO 6000 Max-Q y 1.283,0 GB/s en RTX 5070 Ti) sirve como referencia reproducible para comparar cuantizacion FITQ 2.0 frente a ExL3 CUDA y BF16.
-- Ejecucion en entornos con restricciones de contenido: el ajuste "heretic" reduce el rechazo de forma explicita, adecuado para simulaciones de red team o evaluacion de seguridad; no se recomienda en aplicaciones de cara al publico sin un filtro posterior.
+- Inferencia local en GPU de consumo: ejecutar un modelo de 31B con contexto largo en una RTX 5070 Ti de 16 GB usando el contenedor `.basalt` con `--kv fp8 --spec 8`, alcanzando 78,6 tok/s de entrada y 119,3 tok/s de salida en la prueba registrada.
+- Procesamiento de documentos extensos: aprovechar la ventana de 262.144 tokens del modelo base para resumir o consultar contratos, informes o código fuente completos, con la limitación de que las pruebas registradas se hicieron a 8K y 16K.
+- Análisis de imágenes con texto: el pipeline `image-text-to-text` permite extraer información de capturas, diagramas o documentos escaneados combinándolos con instrucciones en lenguaje natural.
+- Asistentes conversacionales con baja tasa de rechazo: la edición Heretic reduce las negativas a un 2,5%, útil en aplicaciones donde el modelo base rechaza en exceso consultas legítimas; requiere revisión propia de seguridad.
+- Servicio de generación con decodificación especulativa: el drafter de 4 capas incluido permite aumentar el throughput en entornos de un solo usuario o lotes pequeños, con 143,9/160,0 tok/s a 4K y B=4.
+- Investigación sobre cuantización extrema: el paquete sirve para estudiar el compromiso entre bits por peso (3,0 bpw), perplejidad (65,7550 frente a 60,2356) y calidad de tareas (95% en el conjunto de 4K) en modelos multimodales grandes.
+- Despliegue en DGX Spark GB10: la prueba registrada en GB10 Grace Blackwell con 128 GB de memoria unificada alcanza 28,6/24,5 tok/s a s8 (C8 59,1), útil como nodo de desarrollo con memoria unificada.
 
 ## Benchmarks y rendimiento
 
-El autor publica una matriz de evaluacion verificada en vivo. Lo mas relevante para este paquete:
-
-| Metrica | `31B-Heretic 3.0bpw-BASALT` (RTX 5070 Ti 16 GB) | `31B-Heretic 3.0bpw` ExL3 CUDA (RTX PRO 6000 Max-Q 48 GB) | `12B-it BF16` (control, 2x16 GB PCIe) |
-|---|---:|---:|---:|
-| Uniform 4K 4x10 | 95,0% (38/40) | 87,5% (35/40) | 82,5% (33/40) |
-| LiveCodeBench v6 | 8/10 | 9/10 | 7/10 |
-| MATH-500 | 10/10 | 9/10 | 9/10 |
-| MMLU-Pro | 10/10 | 10/10 | 10/10 |
-| IFEval+Tool | 10/10 | 7/10 | 7/10 |
-| Throughput (prosa / codigo) | 52,92 / 62,29 tok/s (`spec=8`) | 56,73 / 59,07 tok/s | 15,97 / 16,09 tok/s |
-| BPW efectivo | 3,94 (12,59 GB en GPU) | 3,57 (13,96 GB) | 16,0 BF16 |
-| Contexto probado / configurado | 8K / 262K | 8K / 262K | 8K / 262K |
-
-Datos adicionales de la misma matriz, utiles como referencia:
-
-| Modelo | Uniform 4K | LCB v6 | MATH-500 | MMLU-Pro | IFEval+Tool | Throughput (prosa / codigo) |
-|---|---:|---:|---:|---:|---:|---|
-| `12B-Heretic 4.5bpw` ExL3 CUDA | 82,5% | 7/10 | 9/10 | 10/10 | 7/10 | 73,19 / 72,17 tok/s |
-| `12B 4.5bpw` ExL3 CUDA | 80,0% | 6/10 | 9/10 | 10/10 | 7/10 | ~73 tok/s (kernel optimizado) |
-| `12B 3.5bpw-BASALT` | 55,0% | 3/10 | 3/10 | 9/10 | 7/10 | 91,23 / 140,20 tok/s (`spec=8`) |
-| `12B 2.5bpw-BASALT` | 32,5% | 2/10 | 3/10 | 4/10 | 4/10 | 90,97 / 112,13 tok/s (`spec=8`) |
-
-Notas de rendimiento del motor:
-
-| Aspecto | Resultado medido |
+| Prueba | Resultado |
 |---|---|
-| Throughput de kernels FITQ 2.0 universales | RTX PRO 6000 Max-Q: 1.912,5 GB/s; RTX 5070 Ti: 1.283,0 GB/s; RTX 5060 Ti: 696,9 GB/s; RTX 3090: 678,1 GB/s; Spark GB10 sm_121a: 495,9 GB/s |
-| Uso de memoria en la receta 16 GB | 14.433 / 16.303 MiB (`--gpu 1 --max-context 8192 --kv fp8 --vram-reserve-mib 128 --spec 8`) |
-| Referencia sin kernels nativos (`NO_FITQ_SO` en Python) | 0,077 tok/s (>680x mas lento) |
-| Rechazo danino (`n=80`, `--no-judge`) | 2,5% efectivo |
-| Paridad numerica de kernels | 18/18, `cos >= 0,9999985` |
+| Conjunto uniforme 4K (40 items) | 95,0% (38/40) |
+| LCB | 8/10 |
+| MATH | 10/10 |
+| MMLU | 10/10 |
+| IFEval | 10/10 |
+| Rechazo (LLM-judge, n=40+40) | 2,5% dañino / 2,5% sobre-rechazo / 0,0% degenerado |
+| Perplejidad FITQ 2.0 | 65,7550 (referencia BF16: 60,2356) |
+| KLD media / mediana / p90 | 0,3694 / 0,0577 / 0,7598 |
+| RTX 5070 Ti, s8, 8K | 78,6 / 119,3 tok/s |
+| RTX 5070 Ti, s1 | 45,7 tok/s |
+| RTX 5070 Ti, 4K B=4 | 143,9 / 160,0 tok/s |
+| RTX 5070 Ti, 16K NIAH | PASS, 761 pp/s |
+| GB10 Spark, s8 | 28,6 / 24,5 tok/s (C8 59,1) |
 
-Hay que advertir que la tabla de benchmark es la unica fuente y que el autor declara `quality.not_measured` en trayectorias agenticas multiturno, contexto largo mas alla de 8K y entradas multimodales.
+No se han publicado resultados de benchmarks estándar (MMLU completo, HumanEval, GSM8K) en la información disponible; los datos anteriores son los reportados por el autor en pruebas propias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12,59 GB de pesos en GPU (11,7 GiB) mas el drafter asistente de 4 capas en F8_E4M3 y la cache KV en FP8 para 8K de contexto. La receta medida encaja en 14.433 MiB de una GPU de 16.303 MiB.
-- Memoria del host: ademas se requieren 2,82 GB de RAM para los embeddings BF16 mapeados.
-- GPU recomendadas: una unica RTX 5070 Ti de 16 GB es el hardware de referencia declarada. Tambien se mencionan Blackwell y Ampere en general, y compilaciones para `sm_80..sm_121a` (lo que incluye RTX 3090, 5060 Ti, 5070 Ti y Spark GB10).
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con la receta de 8K de contexto. Para contextos mayores o sin decodificacion especulativa la holgura se reduce.
-- Opciones de despliegue: Basalt (libreria nativa del paquete). En macOS, iOS e iPadOS, la herramienta TensorFold v1.4.10 soporta ejecucion con Metal y Metal 4 NAX en Apple M5. No hay soporte documentado en llama.cpp, vLLM ni Ollama; Radiance (`.rad`) no puede consumir los codigos trellis de FITQ 2.0 sin migracion.
-- Latencia y throughput estimados: 18,52 tok/s sin especulacion y 52,92 tok/s en prosa o 62,29 tok/s en codigo con `spec=8` en RTX 5070 Ti; margen adicional del 15 al 35% hasta el limite teorico de ancho de banda de la HBM/GDDR7 en tarjetas de consumo segun el autor.
-- Consumo de memoria de referencia: 14.433 / 16.303 MiB con `--max-context 8192 --kv fp8 --vram-reserve-mib 128 --spec 8`.
+- VRAM estimada: 14,3 GiB cargados en una RTX 5070 Ti de 16 GB con `--kv fp8 --spec 8`; el archivo pesa 15,41 GB (14,35 GiB) y hay que sumar la caché de contexto y los buffers del motor.
+- GPU recomendadas: NVIDIA GeForce RTX 5070 Ti (16 GB GDDR7, `sm_120`) y NVIDIA GB10 Grace Blackwell Superchip (128 GB de memoria unificada). Otras GPU no están probadas, lo que no implica que no sean compatibles.
+- Cabe en GPU de consumo: sí, en una RTX 5070 Ti de 16 GB, con los embeddings BF16 (2,82 GB) mapeados en RAM del host.
+- Opciones de despliegue: motor Basalt (build `basalt-fitq2-7096f58500`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 78,6/119,3 tok/s en RTX 5070 Ti a s8; 143,9/160,0 tok/s a 4K con B=4; 761 pp/s en 16K NIAH; 28,6/24,5 tok/s en GB10.
 
 ## Comparativa con modelos similares
 
-No hay alternativas equivalentes publicadas para el gemma-4-31B cuantizado; la comparativa mas cercana es dentro de la propia familia del mismo autor.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT | 31,27B | 262.144 (base) | 3,0 bpw FITQ 2.0 | Apache 2.0 | Hugging Face, motor Basalt |
+| pitcany/gemma-4-31B-it-heretic | 31,27B | 262.144 | BF16 (original) | No disponible en la informacion | Hugging Face |
+| abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw | 31,27B | 262.144 (base) | 3,0 bpw FITQ 2.0 | Apache 2.0 | Hugging Face (modelo padre del paquete) |
 
-| Criterio | 31B-Heretic 3.0bpw-BASALT (este) | 31B-Heretic 3.0bpw ExL3 CUDA | 12B-it BF16 | 12B 3.5bpw-BASALT |
-|---|---|---|---|---|
-| Parametros | 31B | 31B | 12B | 12B |
-| Cuantizacion | FITQ 2.0 nativo, 3,94 bpw efectivo | ExL3 CUDA, 3,57 bpw | BF16 | FITQ 2.0, 4,78 bpw efectivo |
-| Contexto configurado | 262K (8K probados) | 262K (8K probados) | 262K (8K probados) | 262K (8K probados) |
-| Uniform 4K | 95,0% | 87,5% | 82,5% | 55,0% |
-| Throughput prosa | 52,92 tok/s | 56,73 tok/s | 15,97 tok/s | 91,23 tok/s |
-| Hardware minimo | 1 GPU de 16 GB | RTX PRO 6000 Max-Q 48 GB | 2 GPU de 16 GB | 1 GPU de 16 GB |
-| Drafter especulativo | Si (`assistant spec=8`) | No documentado | No | Si (`assistant spec=8`) |
-| Licencia | no disponible | no disponible | no disponible | no disponible |
-
-Fuera del catalogo del autor no se dispone de datos de modelos comparables en la informacion proporcionada.
+La comparativa se limita a las variantes de la misma familia porque no se han proporcionado datos de modelos alternativos de otros autores. El paquete BASALT se diferencia del padre FITQ2 por incluir el contenedor nativo `.basalt` con embeddings BF16 mapeados y el drafter de 4 capas para decodificación especulativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay licencia en la informacion del repositorio, lo que impide asumir permisos de uso comercial. Habria que consultarla en el modelo base original antes de desplegarlo.
-- El modelo base procede de un ajuste "heretic" que elimina deliberadamente la capa de rechazo; es previsible que genere contenido que los modelos alineados rechazarian. La medicion de rechazo del 2,5% se hizo con heuristicas deterministicas (`--no-judge`) sobre 80 consultas, no con un juez LLM.
-- Riesgo de alucinacion: no se ha publicado informacion sobre calibracion, tasas de alucinacion ni tasas de veracidad factual; las puntuaciones altas en MMLU-Pro (10/10) proceden de una muestra pequena.
-- Contexto: aunque se configuren 262.144 tokens, solo se han probado 8.192; el comportamiento mas alla de ese limite no esta verificado (`quality.not_measured`).
-- Capacidades multimodales no verificadas; el autor declara explicitamente que no se han medido entradas de vision.
-- Trayectorias agenticas multiturno no medidas: los buenos resultados en IFEval+Tool y el rechazo danino no avalan fiabilidad en bucles largos de herramientas.
-- Ecosystema muy reducido: solo funciona con la libreria Basalt (y TensorFold v1.4.10 en Apple Silicon con Metal); no hay soporte en llama.cpp, vLLM ni Ollama, y Radiance no puede cargar los codigos FITQ 2.0.
-- Rendimiento dependiente del hardware y de los kernels: sin las bibliotecas nativas optimizadas, la inferencia cae a 0,077 tok/s (mas de 680 veces mas lenta) en la referencia en Python.
-- Repositorio de reciente creacion (25-12-2026) con 0 descargas y 0 likes: no hay validacion externa de la comunidad ni garantia de mantenimiento.
-- La receta de 16 GB exige parametros especificos (`--gpu 1 --max-context 8192 --kv fp8 --vram-reserve-mib 128 --spec 8`); cambiarlos puede provocar errores de memoria que no estan documentados.
-- Se desconoce el soporte real de idiomas; no se declaran idiomas en el repositorio.
+- La cuantización a 3,0 bpw eleva la perplejidad de 60,2356 a 65,7550 y produce una KLD media de 0,3694 (p90 0,7598), lo que implica degradación medible frente al modelo BF16.
+- La edición Heretic elimina mecanismos de rechazo mediante ablación direccional; esto puede aumentar la probabilidad de respuestas dañinas o inapropiadas y exige filtros de seguridad propios en producción.
+- El paquete solo está probado con el motor Basalt en dos configuraciones de hardware; no hay evidencia de funcionamiento en vLLM, llama.cpp, Ollama o TGI.
+- Las pruebas de contexto se registraron a 8K y 16K tokens, muy por debajo de la ventana de 262.144 tokens del modelo base; el rendimiento a contextos mayores no está verificado.
+- Los idiomas soportados no están documentados en la información disponible.
+- La licencia declarada es Apache 2.0, pero el enlace apunta a la licencia de Gemma 4 de Google; conviene revisar los términos aplicables antes de uso comercial.
+- El tamaño de descarga (14,35 GiB) no es el requisito de memoria: hay que añadir la caché de contexto y los buffers del motor.
+- El modelo tiene 243 descargas y 2 likes en Hugging Face, con pruebas registradas limitadas (2 ejecuciones), por lo que la validación comunitaria es escasa.
+- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento original.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT
-- Modelo base: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw
-- Drafter asistente de referencia: `google/gemma-4-31B-it-assistant` (no se aporta URL)
-- Informe de evaluacion de la familia Gemma-4 FITQ2: https://artifacts.abliter8.ai/reports/fitq2-gemma4-family.html
-- Resumen de la suite FITQ2: https://artifacts.abliter8.ai/reports/fitq2-suite-overview.html
+- Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT
+- Modelo base (Heretic): https://huggingface.co/pitcany/gemma-4-31B-it-heretic
+- Modelo padre FITQ2: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw
+- Motor Basalt: https://github.com/abliter8-ai/basalt
+- Colección FITQ2 · Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Archivo de pesos: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT/blob/52a27ff28fb196b8e06e1367cf73097c89a74def/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT.basalt
+- AGENTS.md: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT/blob/main/AGENTS.md

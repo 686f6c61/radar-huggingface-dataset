@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Signalpost Opal-nano es un ajuste fino del modelo Qwen4-35B-A3B de la organizacion Qwen, especializado en la generacion de publicaciones para Facebook en vietnamita con el estilo de un canal tecnologico concreto. Lo desarrolla el usuario de Hugging Face alandao (bajo la marca Signalpost) y se publica con licencia Apache 2.0. El objetivo es maximizar la puntuacion ViralFit, una metrica de percentil baseline (0-100) calculada a partir de cinco rasgos estructurales del texto: varianza de longitud de frase, numero de tokens, numero de caracteres, numero de parrafos y ratio type-token.
+Opal-nano es un modelo de generacion de texto ajustado por Signalpost sobre el modelo base Qwen/Qwen4-35B-A3B, orientado a la redaccion de publicaciones sociales en vietnamita con la voz de un creador de contenido. Su proposito es producir borradores que obtengan una puntuacion alta en ViralFit, una metrica propia de Signalpost (percentil 0-100, agnostica al tema) que estima la idoneidad de un texto para su distribucion en redes sociales.
 
-El modelo parte de Qwen4-35B-A3B, un modelo de lenguaje de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, por lo que hereda su eficiencia de inferencia y su ventana de contexto, aunque la model card no detalla estos datos para el ajuste. El repositorio incluye pesos en bf16 (111 GB), un adaptador LoRA y una cuantizacion GGUF Q4_K_M de 35,5 GB para llama.cpp. Es relevante ahora porque muestra un caso de uso muy nichado (escritura de posts virales en vietnamita) con una metrica de evaluacion propia y reproducible sobre 60 briefs reservados.
+El modelo se distribuye en safetensors en precision bf16 (33 ficheros, 1102 tensores, unos 111 GB) junto con una cuantizacion GGUF Q4_K_M de 35,5 GB y un adaptador LoRA para ejecutarse sobre el GGUF del modelo base. Esta version es solo texto: no incluye la torre de vision ni la cabeza MTP del repositorio base.
 
-La model card advierte que el modelo es solo texto: no incluye la torre de vision ni la cabeza MTP del repositorio base. El ajuste se evaluo con el chat template con `enable_thinking=False` y un prompt de sistema concreto en vietnamita.
+Su relevancia practica es acotada pero demostrable: en una evaluacion propia sobre 60 briefs retenidos, el 90,0% de los posts generados alcanzo una puntuacion ViralFit de 75 o superior, frente al 86,7% del Qwen4-35B-A3B sin ajustar, con ajustes de decodificacion identicos (temperature=0.7, top_p=0.9, max_new_tokens=380). La licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4ExpForCausalLM (transformer MoE, segun el repositorio base Qwen4-35B-A3B) |
-| Parametros totales | 35.000 millones (35B-A3B, segun el nombre del modelo base; recuento no verificado en el repo) |
-| Parametros activos | 3.000 millones (3B, segun el nombre del modelo base; no verificado) |
-| Longitud de contexto | no disponible (la evaluacion usada en la model card emplea `max_seq_length=2048` en el ejemplo de Unsloth) |
-| Tipos de cuantizacion | bf16 (pesos completos), GGUF Q4_K_M, GGUF UD-Q4_K_XL (referenciado en el ejemplo de Unsloth) |
-| Idiomas soportados | vietnamita (principal); el resto no disponible |
+| Arquitectura | Transformer de tipo MoE, clase `Qwen4ExpForCausalLM` (según el repositorio) |
+| Parametros totales | No disponible de forma verificada. El nombre del modelo indica 35B totales y el recuento de parametros del Hub no esta verificado; no se debe inferir el tamano de los pesos a partir de el |
+| Parametros activos | No disponible de forma verificada. El nombre indica A3B (en torno a 3B activos) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de Unsloth usa max_seq_length=2048) |
+| Tipos de cuantizacion | bf16 (safetensors) y GGUF Q4_K_M; el adaptador LoRA se referencia tambien con UD-Q4_K_XL |
+| Idiomas soportados | Vietnamita (vi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 shards, 1102 tensores, 111 GB), GGUF, adaptador LoRA |
+| Formato de pesos | safetensors, GGUF y adaptador LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. El repositorio de Opal-nano contiene los pesos en bf16 bajo la clase `Qwen4ExpForCausalLM` con 1102 tensores y un total de 111 GB, ademas de un adaptador LoRA para usar sobre el GGUF base. La model card indica explicitamente que se han eliminado la torre de vision y la cabeza MTP del repositorio base, de modo que el modelo resultante es exclusivamente de texto.
+El modelo hereda la arquitectura del base Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) implementado en la clase `Qwen4ExpForCausalLM`, con 1102 tensores en el checkpoint bf16. El repositorio incluye configuracion y tokenizador solo de texto (`config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja`, `generation_config.json`) y excluye explicitamente la torre de vision y la cabeza MTP del repositorio original.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El ajuste se orienta a un prompt de sistema fijo en vietnamita para el canal de Facebook de Alan Dao, con el chat template en modo `enable_thinking=False`. La evaluacion se realiza con temperatura 0,7, top-p 0,9 y 380 tokens nuevos sobre 60 briefs reservados.
+El ajuste se denomina "viralfit" y consiste en una adaptacion de estilo y dominio a las publicaciones de un canal de Facebook tecnologico en vietnamita (el canal de Alan Dao), distribuida tambien como adaptador LoRA sobre el GGUF del base. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La evaluacion reportada se realizo con un prompt de sistema fijo y con las etiquetas think desactivadas en la plantilla de chat (`enable_thinking=False`).
 
 ## Capacidades
 
-- Generacion de texto en vietnamita con un estilo conversacional y de publicacion en redes sociales.
-- Escritura de posts completos de Facebook a partir de un brief del usuario, devolviendo solo el contenido del post sin explicaciones ni titulos.
-- Optimizacion estructural del texto para la metrica ViralFit: control de longitud de frases, parrafos, numero de tokens y diversidad lexica (type-token ratio).
-- Modo de razonamiento desactivado mediante `enable_thinking=False` en el chat template.
-- Uso en transformers, llama.cpp (via GGUF) y Unsloth (adaptador LoRA sobre GGUF).
-- No incluye vision, audio ni tool calling en la informacion disponible.
+- Generacion de texto en vietnamita con estilo de creador de contenido (tono conversacional, orientado a Facebook).
+- Redaccion de publicaciones sociales completas a partir de un brief, devolviendo unicamente el cuerpo del post.
+- Optimizacion implicita hacia la metrica ViralFit de Signalpost (percentil de idoneidad para distribucion social).
+- Soporte de plantilla de chat y de modo sin razonamiento explicito mediante `enable_thinking=False`.
+- Ejecucion mediante transformers, llama.cpp (GGUF Q4_K_M) y Unsloth con adaptador LoRA sobre GGUF empaquetado.
+- Capacidades de razonamiento, codigo, matematicas, vision, audio y tool calling: no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de publicaciones para un canal de Facebook tecnologico en vietnamita: el modelo recibe un brief y devuelve un post completo con el tono del canal, sin texto adicional, listo para publicar.
-- Prototipado de contenido viral: gracias a la metrica ViralFit, se puede usar como baseline para comparar variantes de prompt o de decoding y medir cuantas publicaciones superan el percentil 75.
-- Automatizacion de calendarios editoriales: integrado en un pipeline que recibe briefs semanales y genera borradores de posts para revision humana antes de publicar.
-- A/B testing de estilos de escritura: al ajustarse sobre el mismo prompt de sistema, permite generar variantes controladas y medir su puntuacion estructural.
-- Investigacion sobre metricas de viralidad: sirve como modelo de referencia para estudiar la relacion entre rasgos estructurales (varianza de frases, parrafos, TTR) y el rendimiento percibido en redes.
-- Despliegue local en llama.cpp: con la cuantizacion Q4_K_M de 35,5 GB, se puede ejecutar en estaciones de trabajo con GPU consumer de gran VRAM para generar posts sin depender de APIs externas.
-- Experimentacion con adaptadores LoRA: el repositorio incluye `adapter/` para aplicar el ajuste sobre el GGUF base con Unsloth y evaluar el efecto del ajuste sin cargar los pesos completos.
+- Redaccion de posts para canales de Facebook en vietnamita: el modelo recibe un brief y genera el cuerpo del post con la voz del canal, evitando explicaciones meta o titulos de instruccion.
+- Gestion de calendarios editoriales: a partir de varios briefs por lotes, se generan borradores que se puntuan con ViralFit antes de publicar y se descartan los que no superen el umbral deseado.
+- Adaptacion de contenido para creadores independientes: el adaptador LoRA permite aplicar el estilo sobre el base GGUF en una GPU de consumo reduciendo los pesos del adaptador.
+- Prototipado asistido en local: la cuantizacion Q4_K_M (35,5 GB) permite ejecutar el modelo con llama.cpp en estaciones con una GPU de gama alta sin depender de API externas.
+- Filtrado previo de temas: la puntuacion ViralFit a lo largo de 60 briefs retenidos sirve como referencia para comparar versiones del modelo o ajustes de decodificacion (temperature, top_p) antes de fijar una configuracion.
+- Integracion en estudios sociales con BYOK: Signalpost describe un flujo donde el usuario aporta su propia clave de API y no paga margen por tokens, con el modelo como generador de borradores y ViralFit como evaluador.
+- Investigacion sobre ajuste por estilo en modelos MoE: el repositorio publica tanto los pesos bf16 como el adaptador y la comparativa frente al base con los mismos ajustes de decodificacion, lo que facilita reproducir el experimento.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es el porcentaje de posts generados que alcanzan una puntuacion de 75 o superior en el percentil baseline de ViralFit, sobre 60 briefs reservados, con temperatura 0,7, top-p 0,9 y 380 tokens nuevos:
-
-| Modelo | Posts con ViralFit >= 75 |
+| Modelo | Posts con puntuacion ViralFit >= 75 |
 |---|---:|
 | Qwen4-35B-A3B (base) | 86,7% |
-| Opal-nano | 90,0% |
+| Signalpost Opal-nano | 90,0% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Evaluacion sobre 60 briefs retenidos, con ajustes de decodificacion identicos en ambos modelos: `temperature=0.7`, `top_p=0.9`, `max_new_tokens=380`. Metricas MMLU son no disponibles.
 
 ## Requisitos de hardware
 
-- Pesos completos en bf16: 111 GB en safetensors, lo que requiere al menos 2 GPU de 80 GB (A100 80GB, H100 80GB) para carga en memoria sin cuantizar.
-- GGUF Q4_K_M: 35,5 GB, apto para una unica GPU con 40-48 GB de VRAM (A6000, A100 40GB, L40S) o para configuraciones con offload en GPU consumer de 24 GB (RTX 4090, RTX 3090) con capas descargadas a CPU.
-- Ejemplo de Unsloth con `offload_layers=20` y `max_seq_length=2048`: pensado para ejecutar el adaptador sobre el GGUF con descarga parcial de capas, viable en GPU consumer de 24 GB con RAM del sistema suficiente.
-- Opciones de despliegue: transformers (bf16), llama.cpp (GGUF Q4_K_M), Unsloth (adaptador LoRA sobre GGUF). No se mencionan vLLM ni TGI en la informacion disponible.
+- Pesos bf16: 1102 tensores, aproximadamente 111 GB en disco; el repositorio completo ocupa 150,3 GB. El recuento de parametros del Hub no esta verificado y no se debe usar para inferir el tamano de los pesos ni la VRAM.
+- Cuantizacion GGUF Q4_K_M: 35,5 GB en disco, ejecutable con llama.cpp (`llama-cli -m Qwen4-35B-A3B-GGUF.Q4_K_M.gguf`).
+- Adaptador LoRA sobre base GGUF: el ejemplo de Unsloth usa `gguf_packed=True`, `offload_layers=20` y `max_seq_length=2048`, lo que indica que requiere descarga parcial de capas a memoria del sistema en configuraciones de VRAM limitada.
+- Si cabe en GPU de consumo: no disponible de forma verificada; con 35,5 GB en Q4_K_M y offload de capas segun el ejemplo de Unsloth, el despliegue en una unica GPU de consumo no esta confirmado en la informacion disponible.
+- Opciones de despliegue documentadas: transformers, llama.cpp y Unsloth.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ViralFit >= 75 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ViralFit >= 75 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | 86,7% | Apache 2.0 (segun el ajuste) | Hugging Face (Qwen/Qwen4-35B-A3B) |
-| Opal-nano (este modelo) | 35B totales / 3B activos | no disponible | 90,0% | Apache 2.0 | Hugging Face (alandao/qwen4-35b-a3b-viralfit-baseline) |
+| Signalpost Opal-nano | MoE 35B totales (segun nombre; no verificado) | no disponible | 90,0% | Apache 2.0 | Hugging Face (alandao/qwen4-35b-a3b-viralfit-baseline) |
+| Qwen4-35B-A3B (base) | MoE 35B totales (segun nombre; no verificado) | no disponible | 86,7% | Apache 2.0 (segun el enlace del repositorio base) | Hugging Face (Qwen/Qwen4-35B-A3B) |
 
-No se dispone de datos de otros modelos comparables en la misma categoria (generacion de posts en vietnamita optimizados para ViralFit) en la informacion proporcionada.
+Alternativas especificas para redaccion social en vietnamita con puntuacion ViralFit: no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede mezclar ocasionalmente caracteres chinos en texto vietnamita. La model card sugiere anadir al prompt de sistema: "Chỉ viết hoàn toàn bằng tiếng Việt; tuyệt đối không dùng chữ Hán (Trung/Nhật/Hàn)."
-- La metrica ViralFit premia publicaciones mas largas y con alta varianza en la longitud de frases, por lo que conviene revisar la longitud de salida frente al estilo habitual del canal.
-- El modelo es solo texto: no incluye torre de vision ni cabeza MTP, por lo que no soporta tareas multimodales.
-- El ajuste esta orientado a un unico prompt de sistema y a un estilo de canal concreto; su comportamiento fuera de ese dominio no esta documentado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Qwen4-35B-A3B, que no se detallan en la informacion disponible.
-- El recuento de parametros (35B totales, 3B activos) procede del nombre del modelo base y no esta verificado en el repositorio; no debe usarse para inferir tamano de pesos o VRAM.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones multilingues fuera del vietnamita.
-- El chat template debe usarse con `enable_thinking=False` para reproducir la evaluacion publicada.
+- El modelo puede mezclar caracteres chinos en texto vietnamita; el autor recomienda anadir al prompt de sistema `"Chỉ viết hoàn toàn bằng tiếng Việt; tuyệt đối không dùng chữ Hán (Trung/Nhật/Hàn)."`.
+- ViralFit favorece publicaciones mas desarrolladas; conviene revisar la longitud frente al estilo habitual del canal.
+- La evaluacion se basa en 60 briefs retenidos y en una metrica propia de Signalpost (percentil 0-100), no en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no permite comparacion directa con otros modelos.
+- El modelo esta ajustado a un unico dominio (canal de tecnologia en vietnamita) y a un unico idioma; el rendimiento fuera de ese registro no esta documentado.
+- Version solo texto: no incluye torre de vision ni cabeza MTP del modelo base.
+- Riesgo de alucinacion: no documentado en la informacion proporcionada, si bien aplica a cualquier modelo de generacion de texto sin verificado factual.
+- Licencia Apache 2.0: permite uso comercial, siempre que se respeten las condiciones de atribucion y avisos de la licencia.
+- Para produccion: existe un aviso del Hub de que el recuento de parametros no esta verificado; cualquier planificacion de VRAM debe basarse en el tamano de los ficheros de pesos, no en esa cifra.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alandao/qwen4-35b-a3b-viralfit-baseline
+- Modelo en Hugging Face: https://huggingface.co/alandao/qwen4-35b-a3b-viralfit-baseline
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Signalpost: https://signalpost.fyi
-- Repositorio de archivos: https://huggingface.co/alandao/qwen4-35b-a3b-viralfit-baseline/tree/main
+- Sitio de Signalpost: https://signalpost.fyi
+- Demo en vivo de ViralFit: https://signalpost.fyi/live-demo
+- Guia de uso: https://signalpost.fyi/how-to-use
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

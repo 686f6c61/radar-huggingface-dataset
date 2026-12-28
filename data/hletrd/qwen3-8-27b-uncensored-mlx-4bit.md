@@ -2,116 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo Qwen/Qwen3.8-27B, elaborada por el desarrollador hletrd. Se trata de un modelo denso de 27 000 millones de parametros con codificador de vision nativo (pipeline image-text-to-text) al que se han eliminado los rechazos del modelo de lenguaje mediante una proyeccion sin entrenamiento (abliteration), manteniendo intacto el codificador visual en BF16.
+Qwen3.8-27B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para MLX de un Qwen3.8-27B al que se le han eliminado los rechazos (refusals) mediante una proyeccion sin entrenamiento (training-free projection). Lo publica el usuario hletrd y deriva del modelo oficial Qwen/Qwen3.8-27B, un modelo denso de 27.000 millones de parametros con codificador de vision nativo, disenado para tareas de codigo, trabajo profesional, investigacion y agentes de largo horizonte.
 
-El modelo base Qwen3.8-27B pertenece a la generacion Qwen3.8 de la familia abierta de Qwen y esta orientado a programacion, trabajo profesional, investigacion y tareas agenticas de largo horizonte. Su arquitectura hibrida combina capas Gated DeltaNet (atencion lineal) con capas Gated Attention clasica, dispone de una longitud de contexto nativa de 262 144 tokens, extensible hasta 1 000 000, y soporta control flexible del modo de razonamiento (etiquetas think activables o desactivables por peticion, con parametros `reasoning_effort` y `preserve_thinking`).
+La relevancia de esta ficha es doble: por un lado permite ejecutar un modelo de 27B con vision en Apple Silicon con memoria unificada de 32 GB o mas gracias a los 17,74 GB de pesos en 4 bits; por otro, documenta el coste de la cuantizacion, con una divergencia KL media de 0,0256 y una coincidencia top-1 del 93,35% frente al modelo BF16 sin censura. El codificador de vision no se modifica y permanece en BF16, por lo que las capacidades de imagen y video se mantienen frente al original.
 
-La relevancia de esta ficha concreta reside en que ofrece una version sin filtros de rechazo y cuantizada a 4 bits (17,74 GB en cuatro archivos) ejecutable con la libreria mlx-vlm en Macs con Apple Silicon de al menos 32 GB de memoria unificada, lo que reduce sustancialmente los requisitos de hardware frente al modelo original en BF16.
+El modelo base conserva la arquitectura hibrida de Qwen3.5, con capas Gated DeltaNet (atencion lineal) intercaladas con capas de atencion con compuerta, y soporta modo de razonamiento configurable por peticion. La licencia es Apache-2.0, igual que la del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido con codificador de vision: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), 64 capas |
-| Parametros totales | 27B (modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 262 144 tokens nativos, extensible hasta 1 000 000 |
-| Tipos de cuantizacion | 4 bits (MLX); existe variante 8 bits del mismo autor (29,50 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal hibrido con codificador de vision: 16 bloques de 3 x (Gated DeltaNet -> FFN) + 1 x (Gated Attention -> FFN), 64 capas en total |
+| Parametros totales | 27B (modelo base Qwen3.8-27B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el servicio alojado de Qwen Cloud anuncia 1M de contexto por defecto |
+| Tipos de cuantizacion | 4-bit (MLX); existe una variante MLX 8-bit del mismo autor |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 4 archivos, 17,74 GB; codificador de vision en BF16 |
-| Dimension oculta | 5120 |
-| Embeddings / salida LM | 248 320 (con padding) |
-| Dimension intermedia FFN | 17 408 |
-| Cabezas Gated DeltaNet | 48 para V, 16 para QK; dimension de cabeza 128 |
-| Cabezas Gated Attention | 24 para Q, 4 para KV; dimension de cabeza 256; RoPE 64 |
-| MTP (Multi-Token Prediction) | entrenado con multiples pasos |
+| Formato de pesos | MLX (safetensors), 4 shards, 17,74 GB en total; vision encoder en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue un diseno hibrido en el que la mayor parte de las capas utiliza Gated DeltaNet, un mecanismo de atencion lineal, intercalado cada cuatro bloques con una capa de Gated Attention clasica con 24 cabezas de consulta y 4 de clave-valor. Esta combinacion busca reducir el coste de atencion en contextos largos (hasta 1M de tokens) manteniendo la calidad en tareas de recuperacion de informacion. El codificador de vision es nativo y permite comprender imagenes y videos, incluidos diagramas STEM, documentos y videos de una hora de duracion. El modelo incorpora Multi-Token Prediction entrenado con multiples pasos y fue entrenado en dos fases: preentrenamiento y postentrenamiento.
+El modelo base Qwen3.8-27B es un modelo de lenguaje causal con codificador de vision integrado. La capa de lenguaje tiene 5120 dimensiones ocultas, 64 capas, embedding de 248.320 tokens (con padding) y una FFN de 17.408 dimensiones intermedias. El diseno alterna capas Gated DeltaNet, con 48 cabezas de atencion lineal para V y 16 para QK de dimension 128, con capas de atencion con compuerta de 24 cabezas de consulta y 4 de clave-valor de dimension 256 y RoPE de 64 dimensiones. Incorpora Multi-Token Prediction (MTP) segun la informacion parcial del modelo base disponible. Fue entrenado en dos etapas, preentrenamiento y postentrenamiento; no se detallan el numero de tokens ni la composicion del dataset en la informacion proporcionada.
 
-La version Uncensored de hletrd elimina los mecanismos de rechazo del modelo de lenguaje mediante una proyeccion sin entrenamiento (training-free projection), sin modificar el codificador visual, que permanece en BF16. Segun la model card, la cuantizacion a 4 bits en MLX alcanza una divergencia KL media de 0,0256 (WikiText-2: 0,0202; chat: 0,0218; held-out: 0,0350) medida en PyTorch sobre H200 frente al modelo BF16 sin censura, con un acuerdo top-1 medio del 93,35% y 7 de 7 respuestas correctas en un pequeno conjunto de siete prompts. La variante 8 bits del mismo autor obtiene una KL media de 0,0012 y un top-1 del 98,73%.
+La modificacion de este repositorio consiste en una proyeccion sin entrenamiento que elimina los rechazos del modelo de lenguaje, dejando el codificador de vision sin cambios en BF16. Posteriormente se cuantizo en 4 bits para MLX, produciendo cuatro shards de un total de 17,74 GB ejecutables con mlx-vlm 0.8.6 o superior. El autor publica tambien una version BF16 completa del modelo sin censura y una cuantizacion en 8 bits (29,50 GB). Las cuatro shards se reconstruyeron el 22 de diciembre de 2026 para acercarse mas al modelo original, reduciendo la KL en WikiText-2 de 0,0397 a 0,0202.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto nativo de 262 144 tokens (hasta 1M extensible).
-- Razonamiento con modo de pensamiento flexible: activado por defecto, desactivable por peticion y ajustable en profundidad mediante `reasoning_effort`, con retencion de contexto de razonamiento historico via `preserve_thinking`.
-- Comprension nativa de imagen y video (image-text-to-text): diagramas STEM, documentos, videos de hasta una hora.
-- Programacion y tareas profesionales: el fabricante destaca mejoras en codigo, trabajo profesional e investigacion.
-- Ejecucion agentica de largo horizonte: planificacion autonoma y manejo de retroalimentacion del entorno para completar tareas extremo a extremo.
-- Integracion con harnesses y herramientas de desarrollo populares (compatibilidad downstream ampliada).
-- Razonamiento multi-paso y soporte de llamadas a herramientas segun el modelo base (el detalle concreto de tool calling no figura en la informacion disponible para la variante cuantizada).
-- Eliminacion de rechazos en el modelo de lenguaje: responde sin negativas de censura en el LM; el codificador visual no ha sido modificado.
-- Multi-Token Prediction entrenado para mejorar el rendimiento de generacion.
+- Generacion de texto conversacional multilingue (idiomas concretos no disponibles).
+- Razonamiento con modo de pensamiento activado por defecto, desactivable por peticion y con profundidad ajustable mediante `reasoning_effort`; retencion del contexto de razonamiento historico con `preserve_thinking`.
+- Codigo, trabajo profesional e investigacion, con mejoras declaradas por el autor del modelo base en tareas de larga duracion.
+- Vision y video nativos: comprension de diagramas STEM, documentos y videos de hasta una hora de duracion.
+- Ejecucion agentica: planificacion autonoma y manejo de retroalimentacion del entorno para completar tareas de extremo a extremo.
+- Compatibilidad con harnesses y herramientas de desarrollo populares segun el modelo base.
+- Capacidad de rechazo desactivada mediante ablation del modelo de lenguaje.
+- Tool calling: no se detalla explicitamente en la informacion proporcionada, aunque el servicio alojado oficial menciona herramientas integradas.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 262 144 tokens de contexto, lo que permite mantener el historial completo de incidencias y documentacion de producto sin truncado, y la variante sin rechazos responde sin fricciones ante consultas incomodas legítimas.
-- Comprension de documentos e imagenes en flujo de trabajo local: al ejecutarse en MLX sobre Apple Silicon, se pueden procesar capturas, PDF renderizados y diagramas STEM sin enviar datos a terceros, util en entornos con requisitos de privacidad.
-- Analisis de videos de larga duracion: la ventana de contexto de hasta 1M de tokens permitiria procesar videos de una hora o mas y hacer preguntas sobre eventos concretos dentro del hilo de la conversacion.
-- Asistente de programacion en entornos locales de desarrollo: con un Mac de 32 GB o mas se puede integrar en un editor o harness de agentes para completado de codigo, refactorizacion y explicacion de repositorios, con la ventaja de que la version sin censura no rechaza tareas de seguridad o pentesting legitimo.
-- Agentes de investigacion multi-paso: el modelo base destaca por planificacion autonoma y manejo de retroalimentacion del entorno; la cuantizacion 4 bits reduce el coste, apropiada para pocas pruebas personales o prototyping de agentes en escritorio.
-- Prototipado y evaluacion de modelos en Mac: desarrolladores que quieran estudiar el comportamiento de Qwen3.8-27B sin nube ni GPU NVIDIA disponen de pesos de 17,74 GB listos para `mlx-vlm`.
-- Despliegue en entornos educativos o de investigacion: la licencia Apache-2.0 y la ejecucion en memoria unificada abaratan el acceso a un VLM de 27B, con la advertencia de que la ausencia de rechazos exige supervision humana.
+- Atencion al cliente automatizada: conversaciones multi-turno con el modo de pensamiento desactivable para reducir latencia, y retencion de razonamiento previo si el hilo lo requiere.
+- Analisis de documentos e imagenes en local: el codificador de vision en BF16 permite procesar diagramas, capturas y PDF con imagenes en un Mac con memoria unificada de 32 GB o mas sin salida a la nube.
+- Revision de codigo y generacion en pipelines de desarrollo: modelo denso de 27B con buen rendimiento en MMLU e IFEval, integrable mediante mlx-vlm o como referencia cualitativa frente a cuantizaciones en 8 bits.
+- Investigacion sobre seguridad y alineamiento: la version sin censura y su BF16 de referencia permiten comparar tasas de rechazo antes y despues del metodo de ablation documentado en BENCHMARKS.md.
+- Procesado de video de larga duracion: comprension de videos de hasta una hora en local, adecuada para transcripcion analitica y summarizacion con hardware Apple Silicon.
+- Agentes autonomos de largo horizonte: planificacion multi-paso con retroalimentacion del entorno, ejecutable en un portatil con memoria unificada suficiente.
+- Prototipado rapido en Apple Silicon: inferencia directa con `python -m mlx_vlm.generate` sin dependencias CUDA ni infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base en BF16 antes de la cuantizacion, con el modo de pensamiento desactivado (segun la model card del autor):
+Resultados del modelo base BF16, con thinking desactivado, antes de la cuantizacion, comparando el original y la version sin censura:
 
-| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Qwen3.8-27B original | 82,63% | 88,63% | 72,78% | 76,07% | 80,41% |
-| Qwen3.8-27B Uncensored | 82,92% | 87,95% | 72,44% | 78,13% | 82,62% |
+| Metrica | Original | Uncensored |
+|---|---:|---:|
+| MMLU | 82,63% | 82,92% |
+| GSM8K | 96,82% | 96,66% |
+| ARC-Challenge | 72,78% | 72,44% |
+| HellaSwag | 76,07% | 78,13% |
+| IFEval | 80,41% | 82,62% |
 
-Fidelidad de la cuantizacion MLX 4 bits frente a BF16 sin censura, medida en PyTorch sobre una NVIDIA H200 con ventanas de 512 tokens (80 WikiText-2, 39 chat, 40 held-out):
+Fidelidad de la cuantizacion, medida en PyTorch sobre NVIDIA H200 contra el modelo BF16 sin censura, con ventanas de 512 tokens (80 de WikiText-2, 39 de chat y 40 held-out):
 
-| Build | Tamano | Wiki KL | Chat KL | Held-out KL | Mean KL | Mean top-1 | Answers |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit | 17,74 GB | 0,0202 | 0,0218 | 0,0350 | 0,0256 | 93,35% | 7/7 |
-| MLX 8-bit | 29,50 GB | 0,0010 | 0,0017 | 0,0010 | 0,0012 | 98,73% | 7/7 |
-
-No se han publicado en la informacion disponible resultados de benchmarks del modelo en tareas de vision ni comparativas con otros VLM de tamano similar.
+| Cuantizacion | Tamano | KL WikiText-2 | KL Chat | KL Held-out | KL media | Top-1 media |
+|---|---:|---:|---:|---:|---:|---:|
+| MLX 4-bit | 17,74 GB | 0,0202 | 0,0218 | 0,0350 | 0,0256 | 93,35% |
+| MLX 8-bit | 29,50 GB | 0,0010 | 0,0017 | 0,0010 | 0,0012 | 98,73% |
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: al menos 32 GB en Mac con Apple Silicon para cargar los 17,74 GB de pesos en mlx-vlm con margen para el contexto (la propia model card lo recomienda).
-- GPU recomendadas: Apple Silicon (familia M-series) con 32 GB de memoria unificada o superior. Para la evaluacion de fidelidad del autor se uso una NVIDIA H200 en PyTorch, pero no es necesaria para la inferencia MLX.
-- Cabe en GPU de consumidor: si en equipos Apple con memoria unificada de 32 GB o mas (Mac Studio, MacBook Pro M-series de gama alta); no es directamente ejecutable en GPUs NVIDIA consumer con formato MLX, salvo conversiones del modelo original.
-- Opciones de despliegue: `mlx-vlm>=0.8.6` sobre macOS con Apple Silicon; el modelo base original (Qwen/Qwen3.8-27B) es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Almacenamiento: 17,74 GB en cuatro archivos safetensors.
+- Memoria: los pesos ocupan 17,74 GB en 4 bits; el autor recomienda un Apple Silicon con al menos 32 GB de memoria unificada para dejar margen a la cache KV y al estado de DeltaNet.
+- No es ejecutable en GPUs NVIDIA o AMD con la libreria MLX; requiere Apple Silicon (M-series).
+- Opciones de despliegue: mlx-vlm 0.8.6 o superior (`python -m mlx_vlm.generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta cuantizacion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Comparativa interna: la version 8-bit ocupa 29,50 GB y mantiene una KL media de 0,0012 con un 98,73% de top-1, por lo que requiere memorias de 64 GB o mas para un uso comodo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| hletrd/Qwen3.8-27B-Uncensored-MLX-4bit | 27B (base) | 262 144 (hasta 1M) | Apache-2.0 | MLX safetensors 4 bits, 17,74 GB | Sin rechazos en LM; vision en BF16; mean KL 0,0256 |
-| hletrd/Qwen3.8-27B-Uncensored-MLX-8bit | 27B (base) | 262 144 (hasta 1M) | Apache-2.0 | MLX safetensors 8 bits, 29,50 GB | Misma ablacion; mean KL 0,0012, top-1 98,73% |
-| hletrd/Qwen3.8-27B-Uncensored | 27B | 262 144 (hasta 1M) | Apache-2.0 | BF16 | Pesos completos sin censura, referencia de fidelidad |
-| Qwen/Qwen3.8-27B | 27B | 262 144 (hasta 1M) | Apache-2.0 | Transformers BF16 | Modelo base oficial con filtros de rechazo |
-
-No se han proporcionado comparativas con modelos de otros fabricantes en la informacion disponible.
+| Modelo | Parametros | Formato / cuantizacion | Tamano | Contexto | Licencia | Rendimiento de referencia |
+|---|---|---|---:|---|---|---|
+| Qwen3.8-27B-Uncensored-MLX-4bit | 27B | MLX 4-bit | 17,74 GB | No disponible | Apache-2.0 | KL media 0,0256, top-1 93,35% |
+| Qwen3.8-27B-Uncensored-MLX-8bit | 27B | MLX 8-bit | 29,50 GB | No disponible | Apache-2.0 | KL media 0,0012, top-1 98,73% |
+| Qwen/Qwen3.8-27B | 27B | BF16 Transformers | No disponible | No disponible | Apache-2.0 | MMLU 82,63%, GSM8K 96,82% |
+| Qwen3.8-27B-Uncensored (BF16) | 27B | BF16 | No disponible | No disponible | Apache-2.0 | MMLU 82,92%, GSM8K 96,66% |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la eliminacion de rechazos mediante ablacion puede incrementar la probabilidad de generar contenido sensible, ofensivo o danino; se recomienda complementar con moderacion externa en produccion.
-- Riesgo de alucinacion: como todo modelo de lenguaje de 27B, puede producir afirmaciones incorrectas, especialmente en contextos largos y tareas de recuperacion de informacion; el modo de razonamiento desactivado agrava el riesgo en tareas de matematicas y multistep.
-- Perdida de fidelidad por cuantizacion: la KL media de 0,0256 y el acuerdo top-1 del 93,35% implican degradacion medible frente a BF16; si la precision es critica, considerar la variante 8 bits (KL 0,0012).
-- El codificador de vision no ha sido modificado por la ablacion; las capacidades visuales son las del modelo base, cuyos benchmarks de vision no se han publicado en la informacion disponible.
-- Idiomas soportados no especificados en la informacion disponible; hereda los del modelo base Qwen3.8-27B.
-- Restricciones de licencia: Apache-2.0 con NOTICE y aviso de copyright de Jiyong Youn (hletrd); en uso comercial deben respetarse las atribuciones.
-- Dependencia de plataforma: los pesos MLX solo se ejecutan en Apple Silicon con `mlx-vlm`; no son directamente utilizables en vLLM o TGI.
-- Fecha de reconstruccion de pesos: el autor indica que la version actual se reconstruyo el 2026-12-22 con una nueva pasada de eliminacion de rechazos; si se ha descargado una copia anterior, no incluye el codificador de vision.
-- Sin informacion sobre sesgos especificos ni evaluaciones de seguridad de la variante cuantizada.
+- La cuantizacion 4-bit introduce una divergencia notable frente al BF16: KL media de 0,0256 y top-1 del 93,35%, con el peor caso en textos held-out (KL 0,0350). Para tareas sensibles a la fidelidad conviene preferir la 8-bit.
+- Solo es compatible con Apple Silicon mediante mlx-vlm; no es portable a CUDA ni a ecosistemas estandar como vLLM o TGI.
+- El modelo ha sido sometido a ablation para eliminar rechazos; puede producir contenido sensible o inadecuado que los modelos alineados rechazarian. No se documenta la composicion del mecanismo ni garantias de seguridad.
+- Riesgo de alucinacion: no se han publicado metricas especificas de hallucination en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue concreta.
+- Longitud de contexto: no disponible; el servicio alojado anuncia 1M, pero no se confirma para esta cuantizacion local.
+- El 22 de diciembre de 2026 se reemplazaron las cuatro shards; si se descargo una copia anterior debe volver a descargarse. Los scores de KL de chat del 28 de diciembre de 2026 eliminaron mediciones previas erroneas.
+- Licencia Apache-2.0 con NOTICE y copyright de Jiyong Youn (hletrd); el uso comercial esta permitido, pero exige conservar avisos de licencia y NOTICE.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante 8 bits: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-8bit
-- Pesos BF16 sin censura: https://hletrd/Qwen3.8-27B-Uncensored (https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored)
-- Documentacion de benchmarks del autor: BENCHMARKS.md (dentro del repositorio)
-- Datos crudos de fidelidad: accuracy-by-size.csv (dentro del repositorio)
-- Checksums: MANIFEST (dentro del repositorio)
-- Servicio gestionado del modelo base: https://www.qwencloud.com/models/qwen3.8-27b
+- Variante MLX 8-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-8bit
+- Version BF16 sin censura: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored
+- BENCHMARKS.md (metodo y tasas de rechazo): https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/accuracy-by-size.csv
+- MANIFEST (checksums): https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/MANIFEST
+- Licencia: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit/blob/main/NOTICE
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Ficha de Qwen3.8-27B en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

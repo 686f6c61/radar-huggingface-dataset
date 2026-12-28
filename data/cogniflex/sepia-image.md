@@ -2,127 +2,124 @@
 
 ## Resumen
 
-Sepia Image es un clasificador de imágenes desarrollado por el equipo Cogniflex que estima la probabilidad de que una imagen haya sido generada por inteligencia artificial. Se trata de la pieza principal del sistema de detección de imágenes de Cogniflex, un proyecto de código abierto alojado en GitHub, y está pensado como señal de análisis forense para moderación de contenido, verificación de autenticidad y estudios de procedencia de imágenes.
+Sepia Image es un clasificador de imágenes desarrollado por Cogniflex que estima la probabilidad de que una imagen haya sido generada por IA. Se presenta como el modelo de imagen principal del proyecto Cogniflex y está pensado para tareas de detección de contenido sintético y deepfakes. Está disponible en Hugging Face bajo licencia Apache 2.0 y se distribuye con la librería timm en formato safetensors.
 
-Técnicamente es un ViT-B/16 (93 millones de parámetros) ajustado fino a partir del backbone `timm/vit_pe_core_base_patch16_224.fb`. Produce un único logit ("AI") que, tras aplicar la escala y el sesgo de calibración indicados en `config.json`, se convierte en una probabilidad calibrada. En su benchmark propio (16.616 imágenes) alcanza un AUROC de 0,959 y un TPR del 83,6 % con un 5 % de falsos positivos, con una inversión en CPU de 315 ms por pasada en dos hilos.
+El modelo parte del backbone PE-Core ViT-B/16 de timm y se ha afinado sobre 142.146 imágenes de fuentes con licencias permisivas, combinando imágenes reales e imágenes generadas por distintos sistemas (Midjourney v6, FLUX, DALL-E 3, Nano Banana, entre otros). Con 92,9 millones de parámetros y un tamaño de repositorio de 0,2 GB, ofrece una AUROC de 0,959 en el benchmark propio del autor sobre 16.616 imágenes no vistas durante el entrenamiento.
 
-Es relevante ahora porque la detección de imágenes sintéticas se ha vuelto crítica para plataformas, medios y verificadores, y este modelo se publica con licencia Apache 2.0, pocos requisitos de hardware (186 MB de pesos) y un benchmark reproducible con normalización previa de recortes, tamaño y calidad JPEG que evita que las métricas dependan de artefactos de compresión.
+Su relevancia actual radica en que la detección de imágenes sintéticas se ha vuelto un problema operativo para plataformas, medios y equipos de moderación, y Sepia Image declara resultados competitivos frente a detectores como Smaug o Community Forensics 384, además de mantener la AUROC entre 0,952 y 0,961 tras recompresión JPEG, redimensionado, recorte o capturas de pantalla simuladas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer ViT-B/16 (PE-Core, timm) |
-| Parametros totales | 92.887.297 (~93 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen 224x224 px, 1 imagen) |
-| Tipos de cuantizacion | no disponible de forma explícita; pesos safetensors de 186 MB compatibles con cuantización estándar en timm/PyTorch |
-| Idiomas soportados | no disponible (modelo de visión, sin salida textual) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 0,2 GB) |
+| Arquitectura | Vision Transformer (ViT-B/16) basado en PE-Core, fine-tuned; clasificación binaria con una única salida (logit "AI") |
+| Parámetros totales | 92.887.297 (93M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión; entrada de imagen redimensionada a 224x224 sin recorte) |
+| Tipos de cuantización | No disponible (pesos safetensors de 186 MB; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (modelo de clasificación de imágenes, sin procesamiento de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería timm) |
 
 ## Arquitectura y entrenamiento
 
-Sepia Image es un ViT-B/16 (parches de 16x16 sobre 224x224 px, 12 capas) inicializado desde el backbone PE-Core de Meta y ajustado fino por Cogniflex. La entrada es la imagen completa redimensionada a 224x224 sin recorte, con un único logit de salida correspondiente a la clase "AI"; la probabilidad calibrada se obtiene aplicando `logit_scale` y `logit_bias` desde `config.json`. El entrenamiento se realizó sobre 142.146 imágenes de fuentes con licencias permisivas únicamente (CC0, CC BY, CDLA-Permissive, Apache-2.0, MIT).
+Sepia Image es un Vision Transformer ViT-B/16 con patch size 16, inicializado desde `timm/vit_pe_core_base_patch16_224.fb` y afinado como clasificador binario. La imagen completa se redimensiona a 224x224 sin recorte y el modelo produce un único logit para la clase "AI"; dos valores de `config.json` (`logit_scale` y `logit_bias`) convierten ese logit en una probabilidad calibrada mediante sigmoide. No hay cabezas auxiliares ni etapas de detección de rostros.
 
-El conjunto de entrenamiento combina imágenes AI procedentes de Community Forensics, Frontier Synthetic Images 2026, Midjourney v6, FLUX-Reason-6M, DALL-E 3 y Nano Banana sets, junto con imágenes reales de CommonCatalog CC BY, Open Images, PD12M, Megalith CC0, StockImages-CC0, dibujos de Openclipart y capturas de pantalla. Se entrenaron todas las capas con AdamW y layer-wise learning rate decay durante 2,5 épocas de 100.000 muestras, con clases balanceadas y aumentación aleatoria (recortes, redimensionado, recompresión y cambios de color). Se eliminaron de los datos de entrenamiento los duplicados cercanos a las imágenes del benchmark.
+El ajuste se realizó sobre 142.146 imágenes procedentes exclusivamente de fuentes con licencias permisivas (CC0, CC BY, CDLA-Permissive, Apache 2.0 y MIT). Las imágenes sintéticas provienen de Community Forensics, Frontier Synthetic Images 2026, Midjourney v6, FLUX-Reason-6M, DALL-E 3 y conjuntos de Nano Banana; las reales, de CommonCatalog CC BY, Open Images, PD12M, Megalith CC0, StockImages-CC0, dibujos de Openclipart y capturas de sitios web. Se entrenaron todas las capas con AdamW y decaimiento de learning rate por capa durante 2,5 épocas de 100.000 muestras, con clases balanceadas y aumentos de datos consistentes en recortes aleatorios, redimensionado, recompresión y cambios de color. Los casi duplicados de las imágenes del benchmark se eliminaron del conjunto de entrenamiento. El código de entrenamiento está publicado en el repositorio `cogniflex-ai/training`, carpeta `image_v2/`.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes en un único logit: probabilidad de que la imagen haya sido generada por IA.
-- Detección de imágenes generadas con modelos recientes no vistos en entrenamiento (18 generadores en la partición Core del benchmark).
-- Robustez frente a recompresión JPEG, redimensionado a la mitad, recortes y capturas de pantalla simuladas (AUROC entre 0,952 y 0,961 tras estas transformaciones según el autor).
-- Calibración probabilística con parámetros `logit_scale` y `logit_bias` incluidos en el repositorio.
-- Funciona con la librería `timm` (`hf-hub:cogniflex/sepia-image@v1.0`) y con pesos cargables mediante `huggingface_hub`.
-- Inferencia en CPU viable: 315 ms de mediana en dos hilos.
-- No soporta tool calling, agentes, generación de texto, visión descriptiva ni capacidades multilingües: es un clasificador de imagen.
+- Clasificación binaria de imágenes: estima la probabilidad de que una imagen haya sido generada por IA.
+- Detección de imágenes sintéticas y deepfakes, según las etiquetas declaradas en el Hub.
+- Salida calibrada: el logit se transforma en probabilidad mediante `logit_scale` y `logit_bias` definidos en `config.json`.
+- Robustez declarada frente a recompresión JPEG, reducción a la mitad del tamaño, recorte y capturas de pantalla simuladas (AUROC entre 0,952 y 0,961).
+- Inferencia en CPU: 315 ms de mediana (p50) por forward pass en 2 hilos.
+- Integración nativa con timm y Hugging Face Hub (`timm.create_model("hf-hub:cogniflex/sepia-image@v1.0", pretrained=True)`).
+- No dispone de generación de texto, tool calling, capacidades de agente, multilingües ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: puntuar automáticamente las imágenes subidas por usuarios y aplicar umbrales estrictos (por ejemplo, 1 % de FPR exige revisión manual) para reducir la carga de revisores humanos.
-- Verificación periodística de autenticidad: generar una señal probabilística que oriente al redactor o al fact-checker antes de la verificación manual, sabiendo que no constituye prueba concluyente.
-- Análisis forense de archivos en archivos históricos: filtrar grandes volúmenes de imágenes (catálogos, repositorios) priorizando las que presentan mayor probabilidad de ser sintéticas para revisión posterior.
-- Control de procedencia en marketplaces de stock y bancos de imágenes: etiquetar automáticamente imágenes candidatas a ser generadas por IA antes de publicarlas en catálogo, usando un umbral más estricto dado que la proporción de imágenes reales suele ser alta.
-- Investigación académica sobre detección de deepfakes e imágenes sintéticas: reproducir el benchmark `cogniflex/sepia-image-bench` y comparar con otros detectores (Smaug, Community Forensics 384).
-- Integración en pipelines de datos de entrenamiento: filtrar posibles imágenes sintéticas contaminantes en datasets antes de usarlos para entrenar otros modelos.
-- Priorización en sistemas de alerta temprana en redes sociales: procesar en CPU las imágenes de un flujo (315 ms por pasada) y escalar a GPU las de puntuación intermedia para revisión humana.
+- Moderación de contenido en plataformas: el clasificador permite filtrar automáticamente imágenes subidas por usuarios y marcar las que superen un umbral de probabilidad de IA antes de la revisión humana, con una AUROC de 0,959 sobre el benchmark del autor.
+- Verificación editorial y periodística: un medio puede ejecutar el modelo sobre imágenes recibidas de agencias o lectores para obtener una señal probabilística de autenticidad como paso previo a la verificación manual.
+- Detección de deepfakes en flujos de confianza e identidad: se puede integrar en pipelines de onboarding o verificación de documentos para señalar imágenes sospechosas de síntesis, aunque la salida es una señal probabilística y no una prueba.
+- Investigación en detección de contenido sintético: el benchmark `sepia-image-bench` y el código de entrenamiento permiten reproducir y comparar experimentos con otros detectores.
+- Clasificación por lotes en entornos sin GPU: con 315 ms por imagen en CPU a 2 hilos y pesos de 186 MB, es viable procesar archivos o colecciones de imágenes en servidores modestos.
+- Enriquecimiento de datasets: etiquetar automáticamente grandes colecciones de imágenes con su probabilidad de ser sintéticas para construir o depurar conjuntos de datos de entrenamiento.
+- Sistemas de alerta temprana en redes sociales: el modelo se entrenó y evaluó con slices específicos de Reddit, Tumblr y Bluesky (AUROC 0,951-0,955), lo que encaja con la monitorización de imágenes compartidas en redes.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo en el model-index; no verificados por el Hub.
+Resultados declarados por el autor en el benchmark `cogniflex/sepia-image-bench` (16.616 imágenes no usadas en entrenamiento, normalizadas con el mismo recorte aleatorio, tamaño y calidad JPEG para evitar que las propiedades del archivo delaten el origen). Las métricas del model-index figuran como no verificadas.
 
 | Slice | AUROC | TPR@1%FPR | TPR@5%FPR |
 |---|---:|---:|---:|
-| All (16.616 imágenes) | 0,959 | 66,2 % | 83,6 % |
-| Core (7.866): 18 generadores no vistos en entrenamiento | 0,973 | 77,5 % | 89,1 % |
-| Wild (3.943): Reddit | 0,955 | 62,3 % | 84,8 % |
-| Social (4.245): Reddit, Tumblr, Bluesky | 0,951 | 48,0 % | 79,1 % |
-| Fresh (562): modelos actuales emparejados con fotos reales | 0,854 | 39,1 % | 57,3 % |
+| Todos (16.616 imágenes) | 0,959 | 66,2% | 83,6% |
+| Core (7.866): 18 generadores nunca vistos en entrenamiento | 0,973 | 77,5% | 89,1% |
+| Wild (3.943): Reddit | 0,955 | 62,3% | 84,8% |
+| Social (4.245): Reddit, Tumblr, Bluesky | 0,951 | 48,0% | 79,1% |
+| Fresh (562): modelos actuales emparejados con fotos reales | 0,854 | 39,1% | 57,3% |
 
-Comparativa con otros detectores sobre una muestra fija de 6.097 imágenes del benchmark (declarada por el autor):
+Comparativa con otros detectores (muestra fija de 6.097 imágenes del benchmark):
 
 | Detector | AUROC | TPR@1%FPR | TPR@5%FPR |
 |---|---:|---:|---:|
-| sepia-image v1.0 | 0,953 | 67,8 % | 82,0 % |
-| sepia-image-lite v1.0 | 0,929 | 49,4 % | 75,2 % |
-| Smaug (Abacus.AI) | 0,902 | 57,3 % | 73,3 % |
-| Community Forensics 384 | 0,819 | 28,1 % | 46,2 % |
-| sienna-image v1.0 | 0,581 | 3,5 % | 9,7 % |
+| sepia-image v1.0 | 0,953 | 67,8% | 82,0% |
+| sepia-image-lite v1.0 | 0,929 | 49,4% | 75,2% |
+| Smaug (abacusai) | 0,902 | 57,3% | 73,3% |
+| sienna-image v2.0 | 0,878 | 32,5% | 55,9% |
+| Community Forensics 384 | 0,819 | 28,1% | 46,2% |
+| sienna-image v1.0 | 0,581 | 3,5% | 9,7% |
 
-Umbral de 0,5 con la calibración del modelo (20 % del benchmark reservado para calibración):
+Calibración con umbral 0,5 sobre el 20% del benchmark reservado para calibración:
 
-| Archivos | Imágenes reales marcadas | Imágenes AI detectadas |
+| Archivos | Imágenes reales marcadas | Imágenes de IA detectadas |
 |---|---:|---:|
-| Originales | 9,0 % | 91,1 % |
-| Normalizados como en el benchmark | 10,6 % | 90,5 % |
+| Originales | 9,0% | 91,1% |
+| Normalizados como en el benchmark | 10,6% | 90,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (~93 M parámetros, ~372 MB de pesos) y ~186 MB en pesos de 16 bits.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con latencia muy baja. En servidores, A100 o H100 no aportan valor práctico frente a una GPU media por el tamaño reducido del modelo.
-- Cabe en GPU consumer: sí, en cualquier GPU con más de 1 GB de VRAM; también en CPU.
-- Opciones de despliegue: `timm` + PyTorch (vía `hf-hub:cogniflex/sepia-image@v1.0`), `huggingface_hub` para descargar pesos, e integración con el servidor de inferencia del repositorio Cogniflex. No se documentan exportaciones a ONNX, GGUF ni despliegue con vLLM, Ollama o TGI.
-- Latencia y throughput: 315 ms de mediana por pasada en CPU con 2 hilos; la versión lite tarda 96 ms en CPU con 23 M de parámetros; no se publican cifras de throughput en GPU.
+- VRAM estimada: entorno a 0,2 GB de pesos en safetensors (186 MB); la inferencia a 224x224 de un ViT-B/16 en precisión completa requiere aproximadamente 0,4-0,5 GB de VRAM en lotes pequeños, aunque el autor no publica cifras exactas de VRAM. Dato no disponible en la información proporcionada.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; dado el tamaño, no necesita aceleradores de centro de datos. El autor no publica recomendaciones específicas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, GTX 1060, RTX 3060, RTX 4090), aunque el dato no está documentado explícitamente.
+- CPU: el autor reporta 315 ms de mediana (p50) por forward pass en 2 hilos. La variante sepia-image-lite lo reduce a 96 ms y sienna-image v2.0 a 45 ms.
+- Opciones de despliegue: timm con PyTorch como vía documentada; el resto de servidores de inferencia (vLLM, Ollama, TGI, llama.cpp) no están documentados por el autor.
+- Throughput: no disponible; solo se publica la latencia mediana por llamada en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parámetros | Pesos | CPU p50 | AUROC | TPR@5%FPR | Licencia |
+| Modelo | Backbone | Parámetros | Peso | CPU p50 | AUROC | TPR@5%FPR | Licencia |
 |---|---|---:|---:|---:|---:|---:|---|
-| sepia-image v1.0 | PE-Core ViT-B/16 | 93 M | 186 MB | 315 ms | 0,959 | 83,6 % | Apache-2.0 |
-| sepia-image-lite v1.0 | PE-Core ViT-S/16 | 23 M | 47 MB | 96 ms | 0,938 | 77,1 % | no disponible |
-| sienna-image v1.0 | 2 x ResNet-18 | 2 x 11 M | 90 MB | 45 ms (sin detector de caras) | 0,588 | 10,6 % | no disponible |
-| Smaug (Abacus.AI) | no disponible | no disponible | no disponible | no disponible | 0,902 | 73,3 % | no disponible |
-| Community Forensics 384 | no disponible | no disponible | no disponible | no disponible | 0,819 | 46,2 % | no disponible |
+| sepia-image v1.0 | PE-Core ViT-B/16 | 93M | 186 MB | 315 ms | 0,959 | 83,6% | Apache 2.0 |
+| sepia-image-lite v1.0 | PE-Core ViT-S/16 | 23M | 47 MB | 96 ms | 0,938 | 77,1% | No disponible |
+| sienna-image v2.0 | ResNet-18 | 11M | 22 MB | 45 ms | 0,888 | 58,3% | No disponible |
+| sienna-image v1.0 | 2 x ResNet-18 | 2 x 11M | 90 MB | 45 ms | 0,588 | 10,6% | No disponible |
+| Smaug | No disponible | No disponible | No disponible | No disponible | 0,902 | 73,3% | No disponible |
+| Community Forensics 384 | No disponible | No disponible | No disponible | No disponible | 0,819 | 46,2% | No disponible |
 
-Los valores de AUROC y TPR@5%FPR de Smaug, Community Forensics 384 y sienna-image proceden de la tabla comparativa del autor sobre la submuestra de 6.097 imágenes, no de sus respectivas model cards.
+El dato de latencia de sienna-image v1.0 en la tabla del autor (45 ms) no incluye el detector de rostros que necesita. Las licencias de los modelos comparables no aparecen en la información disponible, salvo la de sepia-image.
 
 ## Limitaciones y advertencias
 
-- La salida es una señal probabilística, no prueba de que una imagen sea real o generada.
-- Las imágenes de los generadores más recientes se detectan peor: en la partición Core, FLUX.2 Klein obtiene AUROC 0,88, Recraft v3 0,92 y Nano Banana Pro 0,93.
-- Los falsos positivos más frecuentes son fotos de stock y de estudio muy retocadas, pinturas digitales y cómics.
-- Las imágenes editadas parcialmente o manipuladas no fueron objetivo de entrenamiento, por lo que su detección no está garantizada.
-- Los umbrales calibrados asumen una mezcla equilibrada de imágenes reales y AI; en entornos donde predominan las imágenes reales hay que aplicar umbrales más estrictos para controlar el porcentaje de falsos positivos (al 0,5 ya se marcan entre el 9 % y el 10,6 % de imágenes reales).
-- La partición Fresh (modelos actuales emparejados con fotos reales) muestra un rendimiento sustancialmente inferior (AUROC 0,854, TPR@5%FPR 57,3 %).
-- El benchmark se utilizó para seleccionar entre ejecuciones de entrenamiento, por lo que el rendimiento en imágenes fuera del conjunto puede ser algo inferior.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero los datasets de entrenamiento imponen sus propias obligaciones de atribución en origen (CC BY, CDLA-Permissive).
-- Modelo recién publicado (25 de diciembre de 2026) con 0 descargas y 0 likes en el Hub: no existe validación independiente de las métricas declaradas.
+- La salida es una señal probabilística, no una prueba de que una imagen sea real o generada; no debe usarse como único criterio en decisiones automatizadas con consecuencias.
+- Las imágenes de generadores más recientes se detectan peor: en el slice Core, los casos más difíciles son FLUX.2 Klein (AUROC 0,88), Recraft v3 (0,92) y Nano Banana Pro (0,93).
+- El benchmark se usó para seleccionar entre ejecuciones de entrenamiento, de modo que los resultados sobre imágenes fuera del benchmark pueden ser algo inferiores.
+- Con umbral 0,5 y una mezcla equilibrada, se marcan como IA aproximadamente un 9-10,6% de imágenes reales; en entornos donde la mayoría de imágenes son reales conviene aplicar un umbral más estricto.
+- El modelo es un clasificador de imágenes: no procesa texto ni idiomas, por lo que las etiquetas multilingües no aplican.
+- No se documentan sesgos específicos (demográficos, por estilo, etc.) ni análisis de subgrupos más allá de los slices Wild, Social y Fresh del benchmark.
+- El licenciamiento Apache 2.0 permite uso comercial, pero el autor no documenta garantías ni análisis de cumplimiento; conviene revisar las licencias de los datasets de origen (todos permisivos según la model card).
+- La model card está parcialmente truncada en la sección de limitaciones (termina abruptamente), por lo que podrían existir advertencias adicionales no visibles.
+- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cogniflex/sepia-image
-- Versión lite: https://huggingface.co/cogniflex/sepia-image-lite
-- Versión sienna-image: https://huggingface.co/cogniflex/sienna-image
-- Repositorio Cogniflex (código en `model/image_v2`): https://github.com/duckysmacky/cogniflex
+- Variante lite: https://huggingface.co/cogniflex/sepia-image-lite
+- Variante sienna-image: https://huggingface.co/cogniflex/sienna-image
 - Dataset de entrenamiento: https://huggingface.co/datasets/cogniflex/sepia-image-train
-- Dataset del benchmark: https://huggingface.co/datasets/cogniflex/sepia-image-bench
-- Dataset Community Forensics: https://huggingface.co/datasets/OwensLab/CommunityForensics
-- Dataset Frontier Synthetic Images 2026: https://huggingface.co/datasets/Thermostatic/frontier-synthetic-images-2026
-- Dataset FLUX-Reason-6M: https://huggingface.co/datasets/LucasFang/FLUX-Reason-6M
-- Dataset CommonCatalog CC BY: https://huggingface.co/datasets/common-canvas/commoncatalog-cc-by
-- Dataset PD12M: https://huggingface.co/datasets/Spawning/PD12M
-- Dataset Megalith CC0: https://huggingface.co/datasets/Spawning/megalith-cc0
-- Dataset StockImages-CC0: https://huggingface.co/datasets/KoalaAI/StockImages-CC0
-- Modelo base PE-Core ViT-B/16: https://huggingface.co/timm/vit_pe_core_base_patch16_224.fb
-- Detector Smaug (comparativa): https://huggingface.co/abacusai/Smaug-AI-Image-Detector
-- Detector Community Forensics 384 (comparativa): https://huggingface.co/OwensLab/commfor-model-384
+- Benchmark: https://huggingface.co/datasets/cogniflex/sepia-image-bench
+- Repositorio de entrenamiento: https://github.com/cogniflex-ai/training
+- Proyecto Cogniflex: https://github.com/cogniflex-ai
+- Modelo base: https://huggingface.co/timm/vit_pe_core_base_patch16_224.fb
+- Detector comparable Smaug: https://huggingface.co/abacusai/Smaug-AI-Image-Detector
+- Detector comparable Community Forensics 384: https://huggingface.co/OwensLab/commfor-model-384

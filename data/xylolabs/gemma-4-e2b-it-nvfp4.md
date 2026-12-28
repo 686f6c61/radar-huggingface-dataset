@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Gemma 4 E2B-it NVFP4 es una version cuantizada en formato NVFP4 del modelo multimodal google/gemma-4-E2B-it, desarrollada por Xylolabs. El modelo base pertenece a la familia Gemma 4 de Google DeepMind, disenada para ejecucion en dispositivos de borde (edge) con soporte nativo de texto, imagen y audio como entrada y texto como salida. La version NVFP4 reduce el tamano de los pesos a 5,79 GB, frente a los 8,01 GB de la version anterior, manteniendo una divergencia KL baja respecto al modelo BF16 (0,0219 en respuestas propias).
+Gemma 4 E2B it NVFP4 es una comprobación cuantizada a NVFP4 de `google/gemma-4-E2B-it`, el modelo multimodal pequeño de la familia Gemma 4 de Google DeepMind. La publicación la mantiene Xylolabs y su objetivo es permitir servir el modelo con vLLM en un formato de 4 bits nativo de las GPU Blackwell y Hopper, con soporte de entrada de imagen y audio.
 
-El modelo emplea una arquitectura hibrida que intercala atencion local de ventana deslizante con atencion global completa, lo que permite ventanas de contexto de 128K tokens en modelos pequenos de la familia. La cuantizacion NVFP4 aplica precisiones mixtas: nueve de las 35 capas MLP estan en NVFP4 (solo pesos), 26 en FP8, las atenciones y proyecciones por capa en FP8, la tabla de tokens por capa en INT8, y los embeddings principales, la cabeza LM y las torres de vision y audio en BF16.
+El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y MoE, ventanas de contexto ampliadas (128K en los modelos pequeños), razonamiento con modos de pensamiento configurables y soporte nativo de *function calling* y del rol `system`. El E2B es la variante más pequeña de la familia y está orientada a ejecución en local y en dispositivos.
 
-Su relevancia radica en que representa un build cuantizado compatible con vLLM que conserva la capacidad multimodal (imagen y audio) a un tamano de pesos significativamente reducido, facilitando el despliegue en GPUs de consumo y entornos con restricciones de VRAM.
+La relevancia de este repositorio es práctica: los pesos ocupan 5,8 GB frente a los 8,01 GB de la versión anterior, y la divergencia KL media frente a BF16 baja de 0,0927 a 0,0263 en el conjunto de evaluación del autor. Con buffers de vLLM, el autor estima que basta con una GPU de 12 GB para servir el modelo con 32K de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (atencion local de ventana deslizante + atencion global intercalada, capa final global) |
-| Parametros totales | No disponible (el recuento de parametros no esta verificado; no se debe inferir el tamano de los pesos a partir de este dato) |
+| Arquitectura | Híbrida de atención: ventana deslizante local intercalada con atención global completa (última capa siempre global); RoPE proporcional (p-RoPE) y claves/valores unificados en capas globales. Variante densa o MoE de la familia Gemma 4: no disponible para E2B |
+| Parametros totales | No disponible (el recuento de parámetros del repositorio no está verificado) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 128K tokens en el modelo base E2B (max-model-len configurado a 32.768 en el ejemplo de vLLM) |
-| Tipos de cuantizacion | NVFP4 (9/35 capas MLP, solo pesos), FP8 (26 capas MLP, atencion y proyecciones por capa), INT8 (tabla de tokens por capa), BF16 (embeddings, LM head, torres de vision y audio) |
-| Idiomas soportados | No disponibles (el modelo base Gemma 4 soporta mas de 140 idiomas) |
+| Longitud de contexto | Hasta 128K en los modelos pequeños de Gemma 4 (configuración recomendada en la model card: `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 (4 bits), formato `compressed-tensors` |
+| Idiomas soportados | Más de 140 según la familia Gemma 4; evaluación del autor sobre inglés y coreano. Lista explícita de idiomas del repo: no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (compressed-tensors), compatible con transformers y vLLM |
+| Formato de pesos | safetensors cuantizados NVFP4 (tamaño de repo: 5,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 E2B-it emplea una arquitectura de transformer hibrida que intercala capas de atencion local con ventana deslizante y capas de atencion global completa, garantizando que la capa final sea siempre global. Esta diseno combina la eficiencia computacional y baja huella de memoria de un modelo ligero con la capacidad de razonamiento profundo necesaria para tareas complejas. La familia Gemma 4 incluye variantes densas y Mixture-of-Experts (MoE), con tamanos E2B, E4B, 12B, 26B A4B y 31B.
+El modelo base es `google/gemma-4-E2B-it`, la variante pequeña instruida de Gemma 4. La familia Gemma 4 usa una atención híbrida que alterna capas de ventana deslizante local con capas de atención global completa, garantizando que la última capa sea global; las capas globales unifican claves y valores y aplican RoPE proporcional para reducir memoria en contextos largos. La familia incluye variantes densas y MoE (tamaños E2B, E4B, 12B, 26B A4B y 31B), pero la model card del repositorio no detalla si E2B es denso o MoE ni el número de parámetros.
 
-La cuantizacion NVFP4 realizada por Xylolabs aplica precisiones mixtas por capa: las capas MLP alternan entre NVFP4 (solo pesos) y FP8, las proyecciones de atencion y por capa usan FP8, la tabla de tokens por capa usa INT8, y los modulos criticos (embeddings, LM head, torres de vision y audio) permanecen en BF16 para preservar la fidelidad. No se dispone de informacion detallada sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) en la informacion proporcionada.
+Sobre el entrenamiento: la model card de la familia menciona variantes preentrenadas e instruidas, modos de pensamiento configurables, soporte nativo del rol `system` y mejoras en codificación y capacidades agénticas, pero no se proporcionan en la información disponible el número de tokens, la composición del dataset ni si se usó RLHF o DPO. Esta ficha corresponde a una cuantización de esos pesos, no a un reentrenamiento: Xylolabs publica pesos NVFP4 generados con su pipeline `tensix-bfp-gptq`. El único ajuste técnico documentado es la cuantización NVFP4, con métricas de fidelidad frente a BF16: KL media de 0,0263 y acuerdo Top-1 medio del 94,8% sobre 120 preguntas en inglés y coreano, WikiText-2 y texto coreano y de código reservado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de pensamiento configurables (thinking modes)
-- Procesamiento multimodal: entrada de texto, imagen (con soporte de relacion de aspecto y resolucion variable), video y audio (audio nativo en E2B, E4B y 12B)
-- Generacion de codigo y capacidades agenticas mejoradas
-- Soporte nativo de function calling / tool calling
-- Soporte nativo de rol de sistema (system prompt)
-- Capacidades multilingues (mas de 140 idiomas en el modelo base)
-- Soporte de agentes autonomos y razonamiento multi-paso
-- Compatibilidad con vLLM para inferencia de alto rendimiento
+- Generación de texto con entrada multimodal: texto, imagen (con soporte de relación de aspecto y resolución variables), vídeo y audio nativo en E2B, E4B y 12B; salida únicamente de texto.
+- Razonamiento con modos de pensamiento configurables (el modelo base integra etiquetas think en su formato de conversación; en este repositorio están cuantizados los pesos, no se altera el formato).
+- Generación de código y capacidades agénticas mejoradas respecto a generaciones anteriores de Gemma.
+- *Function calling* y *tool calling* nativos, orientados a agentes autónomos y razonamiento multi-paso.
+- Soporte nativo del rol `system` para conversaciones estructuradas y controlables.
+- Multilingüismo: más de 140 idiomas según la documentación de la familia.
+- Pipeline `any-to-any` en Hugging Face (entrada texto/imagen/audio, salida texto).
+- Ejecución con vLLM, incluida la carga automática de cuantización NVFP4 sin pasar `--quantization`.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 128K tokens (32.768 configurado en el ejemplo de vLLM) e interpretar imagenes enviadas por el usuario, adecuado para soporte tecnico con capturas de pantalla.
-- Asistentes de accesibilidad con audio: gracias a la torre de audio nativa en BF16, puede transcribir y comprender audio para aplicaciones de asistencia a personas con discapacidad visual o auditiva.
-- Analisis de documentos con imagenes: procesa imagenes de documentos, graficos o diagramas junto con texto para extraer informacion estructurada en pipelines de automatizacion.
-- Generacion de codigo en produccion: soporta function calling y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o sugerencias inline.
-- Agentes autonomos en dispositivos de borde: su tamano reducido (5,79 GB) y arquitectura optimizada para edge permiten desplegar agentes multi-paso en laptops o dispositivos con VRAM limitada.
-- Clasificacion y moderacion de contenido multimodal: puede analizar texto, imagen y audio para tareas de moderacion en plataformas con requisitos de baja latencia.
-- Asistentes de video: el modelo base procesa video como entrada, adecuado para resumen de contenido audiovisual o generacion de descripciones.
+- Atención al cliente multimodal automatizada: el modelo acepta texto e imágenes (y audio en E2B) y mantiene conversaciones multi-turno con hasta 128K de contexto, lo que permite adjuntar capturas de pantalla, tickets o transcripciones largas sin truncar el historial.
+- Transcripción y resumen de reuniones o notas de voz: al admitir audio de forma nativa, se puede alimentar el modelo con grabaciones y obtener resúmenes y extracciones estructuradas en un solo pase, sin cadena ASR-LLM separada.
+- Ingesta documental con imágenes: tickets, facturas y formularios pueden procesarse directamente como imagen→texto con salida en JSON mediante *tool calling*, integrándose en pipelines de contabilidad o gestión documental.
+- Asistentes agénticos en local: el soporte nativo de *system*, *function calling* y modos de pensamiento permite ejecutar agentes multi-paso en una estación de trabajo con una GPU de 12 GB, sin depender de API externas.
+- Generación y revisión de código en entornos de borde: con 5,8 GB de pesos y 128K de contexto, es viable integrarlo en herramientas de desarrollo local (autocompletado, generación de tests, revisión de diffs) e incluso en flujos de CI sobre infraestructura con Blackwell/Hopper.
+- Asistencia multilingüe para 140+ idiomas: datos de retención en inglés y coreano sugieren buena fidelidad en idiomas no ingleses, adecuado para traducción asistida, resúmenes y soporte en varios idiomas con un único modelo.
+- Despliegue en kioscos o dispositivos con GPU de gama media: el formato NVFP4 y los 32K de contexto por defecto permiten servir prototipos interactivos en una RTX de 12 GB o inferior en memoria.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de cuantizacion (divergencia KL respecto al modelo BF16) y acuerdo top-1:
+Los únicos datos publicados en la información disponible miden la fidelidad de la cuantización frente a BF16, no el rendimiento de tareas. Se muestran tal como los publica el autor:
 
-| Metrica | Valor |
+| Metrica | Valor NVFP4 |
 |---|---|
-| Tamano de pesos | 5,79 GB |
-| KL divergencia (respuestas propias) | 0,0219 |
-| KL divergencia (WikiText-2) | 0,0279 |
-| KL divergencia (texto retenido, coreano y codigo) | 0,0293 |
-| Acuerdo top-1 | 96,5% |
-| Preguntas correctas (sobre 7) | 6/7 (BF16: 6/7) |
+| Tamano del repo | 5,787 GB |
+| KL en respuestas propias (120 preguntas, EN/KO) | 0,0219 |
+| KL en WikiText-2 | 0,0279 |
+| KL en held-out (coreano y codigo) | 0,0293 |
+| KL media | 0,0263 |
+| Acuerdo Top-1 medio | 94,8% |
+| Comparativa con build previa (8,01 GB) | KL 0,0927 → 0,0219 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tarea en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GB para los pesos en NVFP4, mas overhead de activaciones y cache KV (el modelo base E2B esta disenado para ejecucion en dispositivos de borde)
-- GPU recomendadas: NVIDIA H200 (probado por el autor en vLLM 0.35.0); compatible con GPUs que soporten FP8 y NVFP4
-- Cabe en consumer GPU: si, en GPUs con al menos 8 GB de VRAM (el tamano de pesos es de 5,79 GB)
-- Opciones de despliegue: vLLM (recomendado, deteccion automatica del formato de cuantizacion), transformers; no se menciona soporte de llama.cpp, Ollama o TGI en la informacion disponible
-- Latencia y throughput estimados: no disponibles; el autor indica que en una H200 con vLLM 0.35.0 responde preguntas sobre texto, imagenes y sonido y acepta prompts de 20.000 tokens
+- VRAM de inferencia: 5,8 GB de pesos más ~0,2 GB de caché KV para un contexto de 32K; con los buffers de vLLM, el autor recomienda planificar una GPU de 12 GB.
+- GPU recomendadas: el autor valida con una H200 y vLLM 0.35.0, que gestiona prompts de 20.000 tokens. NVFP4 requiere hardware con soporte de operaciones FP4 (Blackwell; Hopper con backends compatibles en vLLM). No se detalla lista completa de GPU validadas.
+- GPU de consumo: las RTX Blackwell (serie 50) son las candidatas naturales por soporte de FP4; no se documenta validación concreta. Con cuantizaciones GGUF alternativas de Gemma 4 E2B podría ejecutarse en tarjetas de 8-12 GB, pero no forman parte de este repositorio.
+- Opciones de despliegue: vLLM (soporte de primera clase según la model card, `vllm serve Xylolabs/gemma-4-E2B-it-NVFP4 --max-model-len 32768`); llama.cpp, Ollama y TGI no están documentados para NVFP4.
+- Latencia y throughput: no disponibles. El único dato operativo es el límite de contexto gestionado (20.000 tokens de prompt en una H200 con vLLM 0.35.0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 E2B-it NVFP4 (Xylolabs) | No disponible | 128K | Apache 2.0 | Safetensors NVFP4/FP8/INT8/BF16 | Hugging Face, vLLM |
-| google/gemma-4-E2B-it (BF16) | No disponible | 128K | Apache 2.0 | Safetensors BF16 | Hugging Face |
-| Gemma 4 E4B-it | No disponible | 128K | Apache 2.0 | Safetensors | Hugging Face |
-| Gemma 4 12B | No disponible | 256K | Apache 2.0 | Safetensors | Hugging Face |
+| Xylolabs/gemma-4-E2B-it-NVFP4 (este) | E2B (no disponible) | 128K (64K en la práctica del repo) | Texto, imagen, audio, video | Apache 2.0 | HF, vLLM |
+| google/gemma-4-E2B-it (BF16, base) | E2B (no disponible) | 128K | Texto, imagen, audio, video | Apache 2.0 | HF |
+| google/gemma-4-E4B-it | E4B (no disponible) | 128K | Texto, imagen, audio, video | Apache 2.0 | HF |
+| google/gemma-4-12B | 12B (no disponible) | 256K | Texto, imagen, audio, video | Apache 2.0 | HF |
 
-La comparativa con otros modelos cuantizados de la misma categoria no esta disponible en la informacion proporcionada.
+No hay datos públicos de benchmarks de tarea para comparar NVFP4 frente a BF16 u otros tamaños de la familia.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
-- La cuantizacion NVFP4 introduce divergencia respecto al modelo BF16 (KL de 0,0219 en respuestas propias, 0,0293 en texto retenido), lo que puede afectar a tareas sensibles a la precision.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de tasas de alucinacion.
-- Los idiomas soportados no estan verificados en esta version cuantizada; el modelo base soporta mas de 140 idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos de la licencia de Gemma 4 de Google para el modelo base.
-- El despliegue requiere vLLM 0.35.0 o superior para la deteccion automatica del formato de cuantizacion; dejar `--quantization` sin especificar.
-- La longitud de contexto maxima practica en el ejemplo de despliegue es de 32.768 tokens, inferior a los 128K del modelo base.
-- No se han publicado benchmarks estandar de rendimiento (MMLU, HumanEval, GSM8K).
+- La cuantización introduce degradación frente a BF16: la KL media es 0,0263 y el acuerdo Top-1 es 94,8%, lo que deja un margen de deriva en tareas sensibles (matemáticas, código crítico).
+- Las métricas de fidelidad se limitan a inglés y coreano; el comportamiento en el resto de los 140+ idiomas declarados para la familia no está verificado para esta cuantización.
+- NVFP4 exige hardware con soporte FP4 (típicamente Blackwell) y backends específicos en vLLM; no funcionará en GPU más antiguas sin fallback, que no está documentado.
+- El contexto recomendado en la model card es 32K mediante `--max-model-len`, muy por debajo de los 128K máximos del modelo base; usar contextos mayores implica consumo de memoria no cuantificado por el autor.
+- Riesgo habitual de alucinación en modelos de su tamaño, agravado por la cuantización; conviene validar salidas antes de actuar en flujos agénticos.
+- El modelo base hereda sesgos de Gemma 4; este repositorio no documenta evaluaciones de sesgo ni de seguridad.
+- Licencia Apache 2.0 declarada, pero la model card de Gemma 4 enlaza una página de licencia propia de Google (`ai.google.dev/gemma/docs/gemma_4_license`); conviene revisar la coherencia de licencias antes de uso comercial.
+- El repositorio tiene muy poca tracción (503 descargas, 0 likes) y el README está escrito para un modelo futuro fechado en 2026; falta validación independiente.
+- El recuento de parámetros del repositorio no está verificado, por lo que no debe usarse para estimar tamaño de pesos o VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
-- GitHub: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmarks: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4/blob/main/BENCHMARKS.md
-- Precision por tamano (CSV): https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4/blob/main/accuracy-by-size.csv
-- Grafico KL medio: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4/resolve/main/accuracy-mean-kl-dark.png
-- Grafico acuerdo top-1: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4/resolve/main/accuracy-top1-dark.png
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-e2b-it-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio pipeline Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks del repositorio: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4/blob/main/BENCHMARKS.md
+- Colección Gemma 4: https://huggingface.co/collections/google/gemma-4
+- GitHub de Gemma: https://github.com/google-gemma
+- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentación: https://ai.google.dev/gemma/docs/core
+- Informe técnico: https://arxiv.org/abs/2607.02770
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Página de Google DeepMind: https://deepmind.google/models/gemma/

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "bha6kar/Phi-4-mini-finance-decision",
+  "slug": "bha6kar-phi-4-mini-finance-decision",
+  "author": "bha6kar",
+  "url": "https://huggingface.co/bha6kar/Phi-4-mini-finance-decision",
+  "created_at": "2026-12-28T15:27:47.000Z",
+  "updated_at": "2026-12-28T15:27:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "finance",
+    "decision",
+    "calibration",
+    "soft-labels",
+    "text-generation",
+    "en",
+    "base_model:microsoft/Phi-4-mini-instruct",
+    "base_model:adapter:microsoft/Phi-4-mini-instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46151504,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": "microsoft/Phi-4-mini-instruct",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

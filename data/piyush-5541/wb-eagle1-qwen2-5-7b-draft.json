@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "Piyush-5541/wb-eagle1-qwen2.5-7b-draft",
+  "slug": "piyush-5541-wb-eagle1-qwen2-5-7b-draft",
+  "author": "Piyush-5541",
+  "url": "https://huggingface.co/Piyush-5541/wb-eagle1-qwen2.5-7b-draft",
+  "created_at": "2026-12-27T06:08:27.000Z",
+  "updated_at": "2026-12-28T15:28:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 218,
+  "trending_score": 0,
+  "parameters": 258746880,
+  "parameters_human": "258.7M",
+  "storage_bytes": 151109798862,
+  "storage_human": "151.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

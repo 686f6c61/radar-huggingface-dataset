@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "Clank-Lab/Clank-9B-v1.0-GGUF",
+  "slug": "clank-lab-clank-9b-v1-0-gguf",
+  "author": "Clank-Lab",
+  "url": "https://huggingface.co/Clank-Lab/Clank-9B-v1.0-GGUF",
+  "created_at": "2026-12-28T01:34:18.000Z",
+  "updated_at": "2026-12-28T03:45:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "clank",
+    "qwen3_5",
+    "imatrix",
+    "tool-calling",
+    "vision",
+    "local-ai",
+    "image-text-to-text",
+    "dataset:Team-ACE/ToolACE",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 491,
+  "trending_score": 0,
+  "parameters": 9197093888,
+  "parameters_human": "9.20B",
+  "storage_bytes": 6750166112,
+  "storage_human": "6.8 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Clank.world - Imagine anything, become anyone",
+      "url": "https://www.clank.world/",
+      "snippet": "Dec 19, 2026 · Discover and explore interactive AI roleplay scenes on Clank.world. Chat with AI characters, join immersive stories, …"
+    },
+    {
+      "title": "Clank! - Jeu d'Aventures et Deckbuilding - Acheter sur Espritjeu.com",
+      "url": "https://www.espritjeu.com/jeux-de-strategie/clank-les-aventuriers-du-deckbuilding.html",
+      "snippet": "Clank ! est un jeu d'aventures et de construction de deck de cartes pour 2 à 4 personnes."
+    },
+    {
+      "title": "Clank! A Deck-Building Adventure - Dire Wolf Digital",
+      "url": "https://www.direwolfdigital.com/clank/",
+      "snippet": "Learn to Play! Clank! is easy to learn! Check out a video Tutorial and learn how to best your fellow thieves and escape with the most …"
+    },
+    {
+      "title": "Clank!: A Deck-Building Adventure - BoardGameGeek",
+      "url": "https://boardgamegeek.com/boardgame/201808/clank-a-deck-building-adventure",
+      "snippet": "Clank! is a deck-building game. Each player has their own deck, and building yours up is part of playing the game. You start each of …"
+    },
+    {
+      "title": "Acheter Clank! - Renegade Game Studio - Accessoires - Philibert",
+      "url": "https://www.philibertnet.com/fr/renegade-game-studios/143836-clank-3760243850066.html",
+      "snippet": "Dans Clank!, partez à la recherche des précieux artefacts situés dans les souterrains de la Tour du Dragon. Déjouez les stratégies …"
+    }
+  ]
+}

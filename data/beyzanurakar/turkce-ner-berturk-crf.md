@@ -2,95 +2,95 @@
 
 ## Resumen
 
-`beyzanurakar/turkce-ner-berturk-crf` es un modelo de reconocimiento de entidades nombradas (NER) para turco que combina el encoder BERTurk (`dbmdz/bert-base-turkish-128k-cased`, vocabulario de 128.000 tokens) con una capa lineal y una capa CRF de decodificacion de secuencias. Identifica entidades de tipo persona (PER), organizacion (ORG) y localizacion (LOC) en texto turco y se distribuye con pesos en PyTorch. Surge de un proyecto de curso universitario de procesamiento de lenguaje natural en el que se comparo esta arquitectura frente a modelos clasicos, RNN y otros transformers bajo las mismas condiciones experimentales.
+Türkçe Varlık İsmi Tanıma (BERTurk-128k + CRF) es un modelo de reconocimiento de entidades nombradas (NER) para turco desarrollado por beyzanurakar. Combina el codificador BERTurk (`dbmdz/bert-base-turkish-128k-cased`, un BERT con vocabulario de 128.000 tokens) con una capa lineal y una capa CRF para la decodificación de secuencias de etiquetas en formato IOB2. Detecta tres tipos de entidad: persona (PER), organización (ORG) y localización (LOC).
 
-El modelo se entreno sobre la particion de entrenamiento de WikiANN en turco y reporta un F1 a nivel de entidad de 94,03 en la validacion de WikiANN y de 93,93 ± 0,12 en el test (media de 3 semillas). La relevancia practica esta en que el turco es un idioma morfologicamente rico y de recursos moderados, y los modelos NER especificos para esta lengua con CRF siguen siendo escasos frente a los basados solo en softmax. El modelo se acompaña de una demo en Spaces y de documentacion detallada de sus limitaciones.
+El modelo se entrenó sobre el split de entrenamiento de WikiANN-tr con 8 épocas en fp16, usando un learning rate de 5e-5 para el codificador y 1e-3 para la capa CRF y de salida. Alcanza un F1 a nivel de entidad de 94,03 en validación de WikiANN-tr y 93,93 ± 0,12 de media en test (tres semillas), aunque en el corpus independiente Turkish-WikiNER el resultado cae a 63,89 ± 1,01 con criterio estricto y a 74,10 con tolerancia a las diferencias de criterio de etiquetado.
+
+Su relevancia radica en que es un modelo ligero y desplegable (incluye exportación ONNX int8 y una demo en Gradio y en navegador) para extracción de entidades en turco, un idioma con menos recursos que el inglés. Es un proyecto académico de curso de PLN, por lo que su uso en producción debe considerar las limitaciones documentadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERTurk + capa lineal + CRF (token classification) |
-| Parametros totales | no disponible |
+| Arquitectura | BERT (encoder) + capa lineal + CRF; token-classification IOB2 |
+| Parametros totales | no disponible (BERTurk base, aproximadamente 110 M según el modelo base; no confirmado en la información) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de BERTurk, no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en fp16 durante el entrenamiento; no se documentan cuantizaciones) |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | no disponible (el modelo base BERTurk usa 512 tokens; no confirmado en la información) |
+| Tipos de cuantizacion | ONNX int8 (versión web incluida en el repo) |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dict (`model.pt`), repositorio de 0,7 GB |
+| Formato de pesos | PyTorch (`model.pt`, state dict) y ONNX int8 (carpeta `web/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa como encoder `dbmdz/bert-base-turkish-128k-cased` (BERTurk, Schweter 2020), un BERT base con vocabulario de 128.000 subpalabras y distincion de mayusculas. Sobre las representaciones del encoder se aplica un dropout de 0,1, una capa lineal de proyeccion a las etiquetas y una capa CRF para modelar la coherencia entre etiquetas de la secuencia. Para cada palabra se utiliza unicamente la representacion de su primer sub-token. El esquema de etiquetado es IOB2 con siete etiquetas: O, B-PER, I-PER, B-ORG, I-ORG, B-LOC e I-LOC.
+El sistema utiliza el codificador BERTurk `dbmdz/bert-base-turkish-128k-cased` como backbone. Sobre la representación de cada token se aplica un dropout de 0,1, una capa lineal de proyección y una capa CRF para modelar la coherencia de la secuencia de etiquetas. Para cada palabra se toma únicamente el primer sub-token generado por el tokenizador. Las etiquetas siguen el esquema IOB2 con siete clases: O, B-PER, I-PER, B-ORG, I-ORG, B-LOC e I-LOC.
 
-El entrenamiento se realizo sobre la particion de entrenamiento de WikiANN en turco, con una tasa de aprendizaje de 5e-5 para el encoder y de 1e-3 para la capa CRF y la capa de salida, 8 epocas y precision fp16. La version publicada corresponde a la semilla 44. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento se realizó con el split de entrenamiento de WikiANN-tr, 8 épocas, precisión fp16, learning rate de 5e-5 para el codificador y 1e-3 para el CRF y la capa de salida. El modelo publicado corresponde a la semilla 44. No se documentan fases de RLHF ni DPO, al tratarse de una tarea supervisada de etiquetado secuencial. El autor indica que la selección de esta arquitectura se hizo tras comparar modelos clásicos, basados en RNN y basados en transformer bajo las mismas condiciones en una práctica de curso.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en turco en tres categorias: persona (PER), organizacion (ORG) y localizacion (LOC).
-- Tokenizacion subpalabra con vocabulario de 128.000 tokens y tratamiento sensible a mayusculas.
-- Decodificacion con CRF que impone transiciones validas entre etiquetas IOB2.
-- Clasificacion a nivel de token mediante el pipeline `token-classification` de Transformers.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue limitada: el modelo esta entrenado exclusivamente para turco.
+- Reconocimiento de entidades nombradas en turco: persona (PER), organización (ORG) y localización (LOC) con etiquetado IOB2.
+- Salida a nivel de token y decodificación de secuencias mediante CRF.
+- Procesamiento de texto con tokenizador de vocabulario de 128.000 tokens (cased), sensible a mayúsculas y minúsculas.
+- Inferencia en PyTorch y en ONNX int8 para navegador.
+- No dispone de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no; solo turco.
 
 ## Casos de uso
 
-- Extraccion de entidades en articulos de Wikipedia en turco: el modelo se entreno con datos de WikiANN (derivados de Wikipedia), por lo que es adecuado para poblar grafos de conocimiento o mejorar la busqueda a partir de texto enciclopedico con un F1 esperado alrededor de 94.
-- Anonimizacion de documentos: deteccion de nombres de personas y organizaciones en formularios, informes y correos para sustituirlos antes de compartir datos, aprovechando las etiquetas PER y ORG.
-- Analisis de noticias y seguimiento de menciones: indexar personas, empresas e instituciones en un corpus periodistico para monitorizar apariciones a lo largo del tiempo, teniendo en cuenta que el rendimiento puede caer en dominios distintos de Wikipedia.
-- Enriquecimiento de registros empresariales: normalizacion y extraccion de localizaciones en direcciones o descripciones de empresa para geocodificacion y deduplicacion.
-- Etiquetado asistido en proyectos de anotacion: preanotar entidades en un corpus turco para que anotadores humanos revisen y corrijan, reduciendo el tiempo de anotacion inicial.
-- Deteccion de fuga de informacion en registros de soporte: identificar nombres de personas y organizaciones en tickets de cliente antes de almacenarlos en sistemas con requisitos de privacidad.
-- Linea base de investigacion en NER turco: el modelo y sus resultados (incluidos los del test independiente Turkish-WikiNER) sirven como referencia para comparar modelos clasicos, RNN y transformers en idiomas de recursos moderados.
+- Extracción de entidades en artículos de Wikipedia en turco: el modelo se entrenó sobre WikiANN-tr, por lo que es adecuado para poblar bases de conocimiento con nombres de personas, organizaciones y lugares detectados en texto enciclopédico.
+- Enriquecimiento de corpus de noticias en turco: aplicar el modelo a titulares y cuerpo de noticias para indexar entidades y facilitar búsquedas facetadas por persona, organización o lugar, teniendo en cuenta que el rendimiento en dominio de noticias puede degradarse respecto a Wikipedia.
+- Demo interactiva y prototipado: el repositorio incluye una aplicación Gradio (`gradio_app/app.py`) y una versión web con ONNX int8 (`web/`), útil para validar extracciones manualmente o integrar en una interfaz de pruebas.
+- Preanotación para tareas de etiquetado humano: como primer paso en pipelines de anotación de NER en turco, donde un revisor corrige las entidades detectadas antes de entrenar otro modelo.
+- Investigación académica comparativa: el autor documenta la comparación con modelos clásicos, RNN y transformer, por lo que el modelo sirve como referencia baseline reproducible (con semilla 44) para experimentos de NER en turco.
+- Análisis de documentos con terminología turca: extracción de nombres de instituciones y lugares en informes o textos administrativos, con verificación posterior dado que el modelo fue entrenado sobre datos de tipo gümüş estándar (silver) generados automáticamente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (F1 a nivel de entidad, evaluacion con seqeval):
-
-| Evaluacion | F1 |
+| Evaluación | F1 (seqeval, nivel de entidad) |
 |---|---|
-| WikiANN-tr validation (esta version, semilla 44) | 94,03 |
-| WikiANN-tr test (media de 3 semillas ± desviacion) | 93,93 ± 0,12 |
+| WikiANN-tr validation (seed 44) | 94,03 |
+| WikiANN-tr test (media de 3 semillas ± std) | 93,93 ± 0,12 |
 | Turkish-WikiNER, test independiente (3 semillas, estricto) | 63,89 ± 1,01 |
-| Turkish-WikiNER, tolerante a diferencias de regla de etiquetado | 74,10 |
+| Turkish-WikiNER, tolerante a diferencias de criterio de etiquetado | 74,10 |
 
-El autor atribuye la caida en el test independiente a dos causas: las reglas de etiquetado de ambos conjuntos difieren (por ejemplo, en WikiANN las nacionalidades se etiquetan como localizacion y los titulos de obras y eventos como organizacion) y a la presencia de nombres no vistos en entrenamiento. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la model card. Con un BERT base y un repositorio de 0,7 GB, la inferencia en fp32 o fp16 cabe en GPU de consumo; el dato exacto no esta documentado.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos 4-8 GB de VRAM es suficiente para un BERT base en fp16, aunque no se confirma en la informacion disponible.
-- Cabida en GPU de consumo: previsiblemente si (tarjetas tipo RTX 3060 o superiores), aunque no hay cifras publicadas.
-- Opciones de despliegue: los pesos estan en `model.pt` (state dict de PyTorch); la model card indica que el codigo para construir y ejecutar el modelo esta en el `app.py` de la Space de demo. No se documenta conversion a GGUF, ONNX ni compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es un BERT base (aproximadamente 110 M de parámetros) con capa CRF, lo que en fp16 o int8 es desplegable en GPUs de consumo, pero no se han publicado cifras concretas.
+- GPU recomendadas: no disponible. El repositorio incluye exportación ONNX int8 orientada a ejecución en navegador, lo que sugiere despliegue en CPU o entornos ligeros.
+- Cabe en consumer GPU: previsiblemente sí por el tamaño del backbone BERT base, aunque no hay confirmación ni medidas en la información disponible.
+- Opciones de despliegue: PyTorch (`model.pt` y `config.json`), ONNX int8 (`web/`), aplicación Gradio (`gradio_app/app.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento NER (tr) | Licencia | Disponibilidad |
+| Modelo | Tarea / idioma | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| `beyzanurakar/turkce-ner-berturk-crf` | no disponible (base BERTurk) | no disponible | F1 93,93 en WikiANN-tr test | MIT | Hugging Face (pesos `model.pt`) |
-| `dbmdz/bert-base-turkish-128k-cased` (modelo base) | no disponible en la informacion | no disponible | no es modelo NER; requiere fine-tuning | no disponible en la informacion | Hugging Face |
-| Turkish-WikiNER (Altinok, 2023) | no aplica (conjunto de evaluacion) | no aplica | usado como test independiente (F1 63,89) | CC BY-SA 4.0 | no disponible en la informacion |
+| Türkçe NER: BERTurk-128k + CRF (este modelo) | NER turco (PER, ORG, LOC) | no disponible (backbone BERTurk base) | no disponible | MIT | F1 93,93 en WikiANN-tr test; 63,89 en Turkish-WikiNER |
+| `dbmdz/bert-base-turkish-128k-cased` | Modelo base de lenguaje turco | no disponible | no disponible | no disponible | Es el backbone del modelo; no es un sistema NER per se |
+| Turkish-WikiNER (Altinok, 2023) | Corpus de evaluación NER turco | no aplica (conjunto de datos) | no aplica | CC BY-SA 4.0 | Referencia de evaluación independiente usada por el autor |
 
-No se dispone de datos de otros modelos NER turcos comparables en la informacion proporcionada.
+No se dispone en la información proporcionada de modelos comparables de NER turco con métricas propias para una comparación numérica directa.
 
 ## Limitaciones y advertencias
 
-- Nombres de persona de una sola palabra se pasan por alto con frecuencia cuando en la frase aparece otro nombre: aproximadamente el 39 % en pruebas controladas. Los nombres con apellido se detectan casi siempre.
-- El rendimiento baja en texto escrito integramente en mayusculas: aproximadamente el 53 % en nombres y apellidos extranjeros.
-- Nombres propios que tambien son palabras comunes (deniz, umut, can) escritos en minuscula se detectan rara vez.
-- Las nacionalidades (Japon, Turk) se etiquetan como localizacion por la regla del conjunto de entrenamiento, lo que puede no coincidir con las expectativas de otras taxonomias.
-- Los datos de entrenamiento se generaron automaticamente a partir de Wikipedia (estandar plateado), por lo que el rendimiento puede caer en noticias, redes sociales u otros dominios.
-- El modelo no debe usarse por si solo en sistemas que tomen decisiones automaticas sobre personas.
-- La licencia MIT permite uso comercial, pero la model card no documenta terminos adicionales ni garantias.
-- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, y el modelo procede de un proyecto academico sin validacion externa mas alla de la reportada por el autor.
-- No se documentan sesgos especificos mas alla de los derivados del sesgo de Wikipedia y de la distribucion del conjunto WikiANN.
+- Los nombres de persona de una sola palabra se pierden con frecuencia cuando en la frase aparece otro nombre (39 % en prueba controlada); los nombres con apellido se detectan casi siempre.
+- El rendimiento baja en texto completamente en mayúsculas (53 % en nombres extranjeros con apellido).
+- Nombres que también son palabras comunes (deniz, umut, can) en minúscula suelen no detectarse.
+- Las nacionalidades (Japon, Türk) se etiquetan como lugar por la regla del conjunto de entrenamiento.
+- Los datos de entrenamiento se generaron automáticamente a partir de Wikipedia (silver standard); el rendimiento puede degradarse en noticias, redes sociales y otros dominios.
+- En Turkish-WikiNER la caída es notable (63,89 estricto) por diferencias de criterion de etiquetado y por nombres no vistos en entrenamiento.
+- Sesgos conocidos: no disponibles de forma explícita, aunque la dependencia de Wikipedia introduce sesgos de dominio y cobertura.
+- Riesgo de alucinación: limitado al formato de etiquetado (falsos positivos y negativos de entidades), no a generación libre de texto.
+- Restricciones de licencia: MIT, uso comercial permitido según la licencia declarada, aunque el modelo base y el corpus de evaluación tienen sus propias licencias (WikiANN y Turkish-WikiNER CC BY-SA 4.0) que conviene respetar en la redistribución.
+- No debe usarse en sistemas que tomen decisiones automáticas sobre personas sin revisión humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/beyzanurakar/turkce-ner-berturk-crf
+- Hugging Face: https://huggingface.co/beyzanurakar/turkce-ner-berturk-crf
 - Demo en Spaces: https://huggingface.co/spaces/beyzanurakar/turkce-ner-demo
-- Modelo base BERTurk: https://huggingface.co/dbmdz/bert-base-turkish-128k-cased
-- Conjunto WikiANN: https://huggingface.co/datasets/unimelb-nlp/wikiann
-- Referencias citadas en la model card: WikiANN (Pan et al., 2017), Turkish-WikiNER (Altinok, 2023, CC BY-SA 4.0), BERTurk (Schweter, 2020).
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-128k-cased
+- Conjunto de datos WikiANN: unimelb-nlp/wikiann (referenciado en la model card)
+- Turkish-WikiNER: Altinok (2023), CC BY-SA 4.0 (referenciado en la model card)

@@ -2,86 +2,94 @@
 
 ## Resumen
 
-Mangaba-Agente-Rapido-Ferramentas-8B es un adaptador LoRA de la familia "Agentes y llamada de herramientas" publicado por mangaba-ai, un proyecto brasileño de IA soberana orientado a despliegues on-premises. No es un modelo completo: se aplica sobre el modelo base inclusionAI/Ling-3.0-tiny (indicado en los metadatos con la etiqueta "8B") para especializarlo en tool calling y function calling en portugués y en inglés.
+Mangaba-Agente-Rapido-Ferramentas-8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base inclusionAI/Ling-3.0-tiny. Su propósito es especializar al modelo en llamada de herramientas (tool calling / function calling), de modo que seleccione la función correcta y rellene los argumentos con precisión en flujos de agentes. El autor lo presenta como una variante "rápida" orientada a producción, entrenada en Brasil sobre hardware local (2× L40S).
 
-El problema que aborda es concreto: hacer que un modelo pequeño elija la función correcta y rellene sus argumentos con exactitud. Según la model card, el ajuste eleva la tasa de selección de nombre correcto del 93 % al 100 % sobre 30 casos de evaluación, y la de llamada exacta del 67 % al 73 %. El entrenamiento fue un SFT con LoRA (r=16, alpha=32, lr=1e-4, 1 época, 388 pasos) ejecutado en 2× L40S.
+El ajuste se realizó mediante SFT con LoRA (r=16, alpha=32, learning rate 1e-4, 1 época, 388 pasos) sobre la colección pública Hermes function-calling (Apache-2.0), con 6.224 ejemplos de entrenamiento y 300 de prueba, sin datos de clientes. La model card reporta una mejora del 93% al 100% en selección de función correcta y del 67% al 73% en llamada exacta sobre 30 casos evaluados.
 
-Es relevante ahora porque demuestra una vía barata de especialización de agentes con datos públicos (la colección Hermes function-calling, Apache-2.0), sin datos de cliente, y con licencia MIT, lo que facilita su integración en pipelines de agentes en producción. La ventana de contexto y el número exacto de parámetros del modelo base no aparecen en la información proporcionada.
+Es relevante porque cubre un caso de uso muy concreto —la fiabilidad en function calling en portugués de Brasil e inglés— con licencia MIT y pesos publicados como adaptador PEFT, lo que facilita su integración en stacks de agentes existentes que ya usen Ling-3.0-tiny.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre inclusionAI/Ling-3.0-tiny; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (el nombre indica 8B para el base; no confirmado en la informacion) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer inclusionAI/Ling-3.0-tiny |
+| Parametros totales | No disponible (el repo del adaptador ocupa 0.0 GB; el tamaño corresponde al modelo base de 8B según el nombre) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (depende del modelo base) |
-| Idiomas soportados | Portugues (pt) e ingles (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugués (pt, pt-br) e inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA, no un modelo completo. Según la model card, el ajuste se realizó mediante SFT con LoRA con rango 16, alpha 32, tasa de aprendizaje 1e-4, una época y 388 pasos de entrenamiento, sobre 2 GPU L40S en Brasil. El modelo base declarado es inclusionAI/Ling-3.0-tiny, del que no se detallan arquitectura interna, número exacto de parámetros ni longitud de contexto en la información disponible.
+Se trata de un adaptador LoRA de rango 16 y alpha 32 aplicado sobre el modelo base inclusionAI/Ling-3.0-tiny. El entrenamiento fue supervisado (SFT) durante 1 época y 388 pasos, con learning rate 1e-4, ejecutado en 2× NVIDIA L40S en Brasil. No se indica en la información disponible si hubo RLHF, DPO u otras fases posteriores al SFT.
 
-Los datos de entrenamiento proceden de la colección pública Hermes function-calling (licencia Apache-2.0), con 6.224 ejemplos de entrenamiento y 300 de prueba. La model card indica que no se emplearon datos de clientes. No se documenta en la información proporcionada el uso de RLHF, DPO ni técnicas de decodificación especulativa o atención lineal.
+Los datos proceden de la colección pública Hermes function-calling (Apache-2.0), con 6.224 ejemplos de entrenamiento y 300 de test; el autor declara que no se usaron datos de clientes. La innovación principal no es arquitectónica sino de especialización: el adaptador corrige la selección de función y la exactitud de los argumentos en tareas de tool calling.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués e inglés.
-- Llamada a herramientas y function calling: selección de la función correcta y relleno de argumentos.
-- Uso en flujos de agentes: la familia declarada es "Agentes y llamada de herramientas".
-- Ajuste de precisión en la llamada: la model card describe como objetivo "escolher a função certa e preencher os argumentos sem errar".
-- No se documentan capacidades de visión, audio, matemáticas avanzadas ni razonamiento multi-paso, ni modo de pensamiento extendido.
+- Generación de texto conversacional en portugués de Brasil e inglés.
+- Llamada de funciones (function calling) y uso de herramientas (tool calling), con selección de función y rellenado de argumentos.
+- Integración en flujos de agentes de un solo paso o multi-paso que requieran invocar APIs o funciones externas.
+- Razonamiento básico y respuesta a instrucciones heredados del modelo base Ling-3.0-tiny.
+- Soporte multilingüe limitado a pt y en según la model card.
+- No se documentan capacidades de visión, audio, modo "thinking" ni decodificación especulativa en la información disponible.
 
 ## Casos de uso
 
-- Integración en pipelines de agentes en producción: el adaptador puede aplicarse sobre el modelo base para que un asistente seleccione la herramienta adecuada (búsqueda, cálculo, API interna) y genere argumentos válidos; es adecuado porque la evaluación reportada mide precisamente selección de nombre y llamada exacta.
-- Atención al cliente automatizada en portugués de Brasil: el modelo puede gestionar conversaciones multi-turno invocando APIs de consulta de pedidos o tickets; el ajuste incrementa la tasa de llamada exacta del 67 % al 73 %, lo que reduce errores de argumento.
-- Automatización de back-office con herramientas internas: orquestación de consultas a bases de datos o sistemas ERP mediante function calling, con el requisito de validar argumentos antes de ejecutar.
-- Asistentes de desarrollo locales: generación de código y llamadas a funciones en un entorno on-premises, alineado con la propuesta de mangaba-ai de despliegue en datacenters en Brasil.
-- Enrutamiento de tareas entre múltiples herramientas: dado un conjunto de funciones, el adaptador elige la más adecuada con un 100 % de acierto de nombre en los 30 casos evaluados (muestra pequeña; ver limitaciones).
-- Despliegue soberano y on-premises: el uso de un adaptador ligero sobre un modelo base de tamaño pequeño (etiqueta 8B) permite desplegar en hardware modesto sin salida de datos a la nube.
-- Prototipado rápido de agentes en portugués: el adaptador se carga sobre el base con PEFT, lo que permite evaluar en horas con datasets públicos de function calling.
+- **Asistentes de agentes con APIs externas.** El adaptador está entrenado para elegir la función correcta y construir los argumentos, lo que reduce errores en pipelines de agentes que consultan servicios REST, bases de datos o herramientas internas.
+- **Automatización de atención al cliente en portugués de Brasil.** Al soportar pt-br de forma nativa y tool calling, puede clasificar intenciones y disparar acciones (crear tickets, consultar pedidos) en flujos conversacionales.
+- **Integración en orquestadores de agentes multi-paso.** Sirve como capa de decisión de herramienta dentro de frameworks tipo ReAct o similar, donde el modelo debe decidir qué función invocar en cada turno.
+- **Copilotos internos para operaciones.** Empresas brasileñas que necesiten ejecutar acciones estructuradas (cambios de estado, consultas a ERP) mediante lenguaje natural, con despliegue on-premises siguiendo la propuesta de Mangaba AI.
+- **Generación de JSON estructurado para integraciones.** El foco en "llamada exacta" lo hace adecuado para producir payloads de argumentos en formatos estrictos que luego validan esquemas.
+- **Prototipado rápido de agentes en entornos con recursos limitados.** Al ser un adaptador PEFT sobre un base de 8B, permite ajustar el comportamiento de tool calling sin redimensionar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-La model card únicamente reporta una evaluación interna sobre 30 casos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Los únicos datos publicados en la model card corresponden a la evaluación interna del autor sobre 30 casos:
 
-| Métrica (30 casos) | Original | Ajustado |
+| Métrica | Original | Ajustado |
 |---|---|---|
-| Nombre de función correcto | 93 % | 100 % |
-| Llamada exacta | 67 % | 73 % |
+| Casos evaluados | 30 | 30 |
+| Nombre de función correcto | 93% | 100% |
+| Llamada exacta | 67% | 73% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; depende del modelo base, etiquetado como 8B en el nombre, lo que orienta a un rango de inferencia en cuantización 4 bits de unos 5-6 GB aproximadamente (estimación orientativa, no confirmada por la documentación).
-- GPU recomendadas: el ajuste se entrenó en 2× L40S; para inferencia no se indican GPU específicas.
-- Capacidad en GPU de consumo: no disponible; el tamaño real del base debería verificarse antes de asumir margen en tarjetas de gama media.
-- Opciones de despliegue: el adaptador es PEFT y requiere cargar el base con Transformers/PEFT (vLLM y TGI permiten cargar adaptadores LoRA en versiones recientes); no se documentan opciones como llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible en la model card. Al tratarse de un adaptador sobre un modelo base de 8B, la VRAM vendrá determinada por el modelo base y su cuantización (orientativamente 16-18 GB en FP16/BF16 y 5-6 GB en cuantización de 4 bits, cifras estimadas y no publicadas por el autor).
+- GPU recomendadas: el entrenamiento se realizó en 2× NVIDIA L40S. Para inferencia, el modelo base de 8B puede ejecutarse en GPU consumer de gama alta (RTX 4090 24 GB en BF16; RTX 3090/4080 con cuantización).
+- Despliegue: compatible con stacks que carguen adaptadores PEFT (por ejemplo, Transformers + PEFT). Para opciones como vLLM, llama.cpp, Ollama o TGI no hay documentación específica del adaptador en la información disponible; requeriría fusionar el LoRA con el base o usar soporte de adaptadores del servidor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la información disponible. El propio autor compara únicamente el adaptador ajustado con el modelo base sin ajustar (ver tabla de benchmarks). No hay datos de contexto, parámetros ni rendimiento de alternativas como otros adaptadores de tool calling o modelos de tamaño similar.
+| Modelo | Parámetros | Contexto | Tool calling | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mangaba-Agente-Rapido-Ferramentas-8B | Adaptador sobre base de 8B | No disponible | Especializado (SFT) | MIT | Hugging Face (87 descargas) |
+| inclusionAI/Ling-3.0-tiny (base) | ~8B (según nomenclatura) | No disponible | No especializado | MIT | Hugging Face |
+| Otros adaptadores de tool calling de la colección Mangaba AI | No disponible | No disponible | Sí | MIT | Hugging Face |
+
+La información disponible no incluye comparativos con modelos comparables fuera del ecosistema Mangaba AI.
 
 ## Limitaciones y advertencias
 
-- Tamaño de la evaluación muy reducido: solo 30 casos para el número correcto y la llamada exacta; la mejora del 93 % al 100 % puede no ser estadísticamente significativa.
-- Mejora moderada en llamada exacta (67 % → 73 %), lo que implica que un 27 % de llamadas generan argumentos incorrectos o incompletos.
-- El artefacto es un adaptador LoRA: requiere cargar el modelo base inclusionAI/Ling-3.0-tiny y cumplir su licencia (MIT según la model card).
-- Idiomas limitados a portugués e inglés; no se documenta calidad en castellano ni en otros idiomas.
-- No se informa de longitud de contexto, sesgos, tasas de alucinación ni comportamiento fuera del dominio de tool calling.
-- Entrenamiento con 6.224 ejemplos de una única fuente pública; posible sobreajuste al esquema de argumentos de Hermes.
-- La model card indica que la titularidad está registrada temporalmente a nombre de una persona hasta la constitución de la empresa (CNPJ); confirmar el titular legal de la licencia antes de uso comercial crítico.
-- No hay casos de uso documentados fuera de la llamada de herramientas; usarlo para generación abierta puede degradar la calidad respecto al base.
+- La evaluación publicada se basa en solo 30 casos, insuficiente para garantizar el rendimiento en producción.
+- La "llamada exacta" alcanza un 73%, lo que implica un 27% de fallos en la construcción de argumentos; conviene validar los payloads con esquemas antes de ejecutar acciones.
+- Sesgos conocidos: no disponibles; dependen en gran medida del modelo base y del dataset Hermes.
+- Riesgo de alucinación heredado del modelo base; el adaptador no elimina esta posibilidad.
+- Idiomas limitados a pt y en; el rendimiento en otros idiomas no está documentado.
+- La licencia del adaptador es MIT, pero el modelo base pertenece a inclusionAI y sigue su licencia (MIT según la card); verificar compatibilidad en uso comercial.
+- El repositorio del adaptador ocupa 0.0 GB según Hugging Face, por lo que su combinación con el base es imprescindible para uso real.
+- No se documentan requisitos de contexto ni comportamiento en conversaciones largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Agente-Rapido-Ferramentas-8B
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Colección de agentes y llamada de herramientas: https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
-- Artículo del autor: https://mangaba.ia.br/artigos/ajuste-chamada-de-ferramentas.html
-- Sitio de mangaba-ai: https://www.mangaba.ia.br
-- Todos los modelos: https://huggingface.co/mangaba-ai
+- Colección de modelos Mangaba AI (agentes y tool calling): https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
+- Artículo técnico del autor: https://mangaba.ia.br/artigos/ajuste-chamada-de-ferramentas.html
+- Sitio del autor: https://www.mangaba.ia.br
+- Listado de modelos del autor: https://huggingface.co/mangaba-ai

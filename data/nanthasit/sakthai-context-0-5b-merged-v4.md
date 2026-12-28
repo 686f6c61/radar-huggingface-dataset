@@ -2,97 +2,109 @@
 
 ## Resumen
 
-SakThai Context 0.5B Merged v4 es un modelo de lenguaje de 494 millones de parametros derivado de Qwen2.5-0.5B-Instruct mediante ajuste fino con LoRA y posterior fusion de pesos (merge), desarrollado por el usuario Nanthasit dentro de la familia SakThai. Su proposito concreto es la llamada a funciones (function calling y tool calling) en tailandes e ingles, con soporte para conversaciones de un turno, multiturno, llamadas paralelas y deteccion de irrelevancia (cuando ninguna herramienta aplica).
+SakThai Context 0.5B Merged v4 es un checkpoint fusionado en `bfloat16` derivado de `Qwen/Qwen2.5-0.5B-Instruct` y afinado sobre el dataset `Nanthasit/sakthai-combined-v13` para function calling en tailandes e ingles, cubriendo turnos simples, multi-turno, llamadas paralelas y deteccion de herramientas irrelevantes. Lo desarrolla el autor de Hugging Face Nanthasit, dentro de la familia SakThai (House of Sak).
 
-El modelo se entrena sobre el dataset Nanthasit/sakthai-combined-v13 (5.777 conversaciones limpias tras excluir 158 huellas exactas del banco de evaluacion y 302 filas de herramientas retenidas), con formato ChatML especifico con etiquetas tools y tool_call, argumentos JSON tipados como objetos y enmascarado de perdida solo en turnos del asistente. Esta orientado a despliegue en el borde (edge) y entornos con pocos recursos, con un repositorio de 2,0 GB en safetensors bfloat16.
+El modelo resuelve un caso concreto: ejecutar llamadas a herramientas fiables en entornos con restricciones de memoria (edge, movil, CPU), donde un modelo de 3B o superior no es viable. Con 494.032.768 parametros de pesos completos y una ventana de contexto heredada de Qwen2.5 (32.768 tokens segun la familia base; no se detalla en la model card de esta version), el checkpoint ocupa un repositorio de 2,0 GB en `safetensors` y puede cuantizarse para inferencia en torno a 1 GB.
 
-Su relevancia practica radica en que ofrece una tasa de seleccion de herramienta del 93,6% en su propio banco SakThai Bench v2 con solo 0,5B de parametros, lo que permite ejecutar agentes de herramientas en CPU o GPU de gama baja. No obstante, el propio autor lo marca como obsoleto y recomienda las versiones posteriores (0.5b-merged-v8 o v9).
+Es relevante ahora porque el autor lo marca explicitamente como **deprecado y superado** por `sakthai-context-0.5b-merged-v8` y `v9`, con 47,6 % en BFCL v3 AST frente a versiones posteriores mas capaces. La ficha conserva su interes como referencia historica de una iteracion que corrigio una regresion grave de v3 (60,8 % de seleccion) y como ejemplo de pipeline de evaluacion reproducible de tool calling en tailandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen2 (base Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer causal decoder-only tipo Qwen2 (familia Qwen2.5), checkpoint fusionado a pesos completos |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el entrenamiento uso MAX_LEN=1536 |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; el autor menciona GGUF para otros modelos de la familia, no para esta version) |
-| Idiomas soportados | tailandes (th) e ingles (en) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card de esta version (ventana nominal de la familia Qwen2.5: 32.768 tokens); el entrenamiento uso `MAX_LEN=1536` |
+| Tipos de cuantizacion | No se publican artefactos cuantizados en este repositorio; los pesos estan en `bfloat16` |
+| Idiomas soportados | Tailandes (`th`) e ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | `safetensors` (libreria `transformers`, pipeline `text-generation`) |
+
+Otros metadatos: modelo base `Qwen/Qwen2.5-0.5B-Instruct`; datasets de entrenamiento `Nanthasit/sakthai-combined-v13` y benchmark `Nanthasit/sakthai-bench-v2`; repositorio de 2,0 GB; creado el 2026-12-15 y actualizado el 2026-12-26; 2.131 descargas y 0 likes.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de Qwen2 con normalizacion RMSNorm, atencion con RoPE y sesgo QKV, sobre el que se aplico un ajuste fino supervisado con rsLoRA de rango r=16 y alpha=32 en todas las proyecciones de atencion y MLP. El entrenamiento se realizo con la libreria TRL usando completion_only_loss=True, empaquetado BFD y dos epocas: la primera sobre GPU L4 en bfloat16 con lr=2e-4 y la segunda como continuacion con warm start a lr=1e-4. El autor declara 0 eventos NaN.
+Arquitectura transformer decoder-only densa de la familia Qwen2/Qwen2.5 con 494 millones de parametros, inicializada desde la version instruct de 0.5B. El autor documenta que el modelo se entreno con TRL usando `completion_only_loss=True` (enmascaramiento de perdida solo en los turnos del asistente), empaquetado BFD y adaptadores `rsLoRA` con rango `r=16` y `alpha=32` aplicados a todas las proyecciones de atencion y MLP. Antes de la fusion se aplicaron dos epocas: la primera sobre GPU L4 en `bfloat16` con `lr=2e-4` y la segunda como continuacion en caliente con `lr=1e-4`, sin eventos de NaN registrados.
 
-Los datos provienen de Nanthasit/sakthai-combined-v13, con 6.237 conversaciones originales reducidas a 5.777 tras excluir 158 huellas exactas de SakThai Bench v2 y 302 filas de las herramientas retenidas (web_search, get_news_headlines), lo que genera 11.087 pares de turno de asistente. Se aplico PARALLEL_OVERSAMPLE=3 para reforzar llamadas paralelas y un renderizado ChatML con paridad total respecto al script sakthai_render.py de inferencia, con etiquetas tools y tool_call y argumentos JSON tipados como objetos (sin cuerdas doblemente codificadas). No se informa de fases de RLHF ni DPO.
+El dataset `Nanthasit/sakthai-combined-v13` parte de 6.237 conversaciones, de las que se excluyeron 158 huellas exactas de `sakthai-bench-v2` y 302 filas de herramientas reservadas (`web_search`, `get_news_headlines`), quedando 5.777 conversaciones limpias que produjeron 11.087 pares de turnos de asistente con `MAX_LEN=1536` y `PARALLEL_OVERSAMPLE=3`. El entrenamiento mantiene paridad total con el formato ChatML de `sakthai_render.py`, empleando las etiquetas `tools` y `tool_call` tal cual se usan en la inferencia (`eval_bench.py`), con argumentos JSON tipados como objeto y sin cadenas doblemente codificadas. No se documenta en la informacion disponible el uso de RLHF, DPO ni otros metodos de alineacion posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional en tailandes e ingles.
-- Llamada a funciones y herramientas en formato ChatML con etiquetas tools y tool_call.
-- Seleccion de herramienta relevante, incluida la deteccion de irrelevancia (no invocar herramientas cuando no procede).
-- Llamadas paralelas a multiples herramientas en un mismo turno.
-- Manejo de argumentos JSON tipados como objetos, con precision estricta en nombre y argumentos (45,7% en el banco del autor).
-- Soporte de conversaciones de un turno y multiturno.
-- Generalizacion a herramientas no vistas (held-out) con un 90,2% de seleccion.
-- No se informa de capacidades multimodales (vision, audio) ni de modo de razonamiento explicito.
+- Function calling y tool use en tailandes e ingles, en modalidad de turno unico, multi-turno y con llamadas en paralelo.
+- Deteccion de irrelevancia: decide no invocar herramientas cuando la consulta no lo requiere (100 % "No Tools" en el benchmark del autor).
+- Generalizacion a herramientas no vistas (`Held-Out Tools Selection`: 90,2 %, 37 de 41).
+- Generacion de texto conversacional heredada de la base instruct de Qwen2.5, compatible con formatos de chat ChatML.
+- Integracion con `transformers`, `text-generation-inference` y endpoints compatibles.
+- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Agente de atencion al cliente para usuarios tailandeses: el modelo puede decidir que herramienta invocar (consulta de pedido, cambio de direccion, devolucion) a partir de la peticion en tailandes, con un 93,6% de seleccion correcta en el banco del autor.
-- Enrutamiento de herramientas en asistentes de voz o chat en el borde: con 0,5B de parametros cabe en dispositivos con poca memoria y decide entre herramientas disponibles sin necesidad de un modelo mayor.
-- Ejecucion de llamadas paralelas en automatizaciones: por ejemplo, consultar clima y noticias simultaneamente, donde el modelo obtiene un 92,7% de seleccion paralela.
-- Filtro de irrelevancia en pipelines de agentes: cuando el usuario hace una pregunta fuera de las herramientas disponibles, el modelo evita invocar herramientas (100% en la metrica No Tools del banco del autor).
-- Prototipado rapido de agentes en entornos de investigacion: al ser un checkpoint fusionado de transformers con licencia Apache 2.0, se puede cargar directamente con la libreria transformers y servir con TGI o endpoints compatibles.
-- Clasificacion y extraccion de argumentos en backends de bajo coste: el modelo puede servir de primera etapa para identificar nombre de funcion y argumentos antes de pasar a un modelo mayor para la respuesta final.
-- Despliegue en CPU para pruebas de integracion en CI: al ser ligero, se puede ejecutar en runners sin GPU para validar el formato de salida de herramientas.
+- Asistentes de voz o chat en tailandes en dispositivos con poca memoria: el modelo decide la herramienta correcta con un 93,6 % de seleccion y cabe en torno a 1 GB cuantizado, lo que permite ejecutarlo en moviles y equipos de gama baja.
+- Automatizacion de atencion al cliente con llamadas a APIs internas (consultar pedido, cambiar direccion, crear ticket): el modo de llamadas paralelas con 61,3 % en argumentos permite resolver varias acciones en un solo turno.
+- Agentes edge para tareas domoticas o IoT: la capacidad de rechazar herramientas irrelevantes al 100 % en la particion de irrelevancia evita invocaciones espurias cuando el usuario conversa sin intencion de ejecutar una accion.
+- Pipelines de enrutado de intenciones en back-office: seleccionar la herramienta/servicio adecuado entre un catalogo extenso (90,2 % en herramientas reservadas) antes de delegar en un modelo mayor.
+- Chatbots bimodales tailandes-ingles en comercio electronico: el modelo alterna idiomas dentro de la misma conversacion y soporta el formato ChatML que ya consumen many frontends tipo chat-ui.
+- Evaluacion comparativa y prototipado rapido: sirve como linea base ligera reproducible frente a adaptadores LoRA y versiones mayores de la misma familia (v8, v9, 1.5B y 3B) en el leaderboard del autor.
+- Despliegue en entornos sin GPU: al ser un modelo de 0,5B en `bfloat16` y compatible con cuantizacion posterior a GGUF por herramientas externas, es apto para CPUs de portatil en tareas de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados por un tercero), sobre SakThai Bench v2 (split test):
+Resultados declarados por el autor en el `model-index` y la model card; ninguno esta verificado de forma independiente (`verified: false`). Dataset: `Nanthasit/sakthai-bench-v2`, particion `test`.
 
-| Metrica | Valor |
-|---|---|
-| Overall Selection (multiset-selection-v2) | 93,6% |
-| Overall Strict (nombre + argumentos) | 45,7% |
-| Held-Out Tools Selection | 90,2% |
-| Parallel Selection | 92,7% |
-| Parallel Arguments | 61,3% |
+| Metrica | v4 (este modelo) | Baseline (`0.5b-merged`) | v3 (superado) |
+|---|---:|---:|---:|
+| Overall Selection (multiset-selection-v2) | 93,6 % | 91,4 % | 60,8 % |
+| Overall Strict (name + arguments) | 45,7 % | 45,7 % | 14,7 % |
+| Simple Selection / Arguments | 93,3 % / 30,0 % | 93,3 % / 38,0 % | 39,3 % / 14,7 % |
+| Parallel Selection / Arguments | 92,7 % / 61,3 % | 84,7 % / 53,3 % | no disponible |
+| Irrelevance Tools / No Tools | 92,7 % / 100,0 % | 93,3 % / 100,0 % | no disponible |
+| Held-Out Tools Selection (n=41) | 90,2 % (37/41) | 90,2 % (37/41) | no disponible |
+| Degeneraciones | 0 | 0 | no disponible |
 
-Comparativa interna publicada por el autor en la model card:
-
-| Modelo | Overall Sel | Strict | Parallel Sel / Args | Held-Out (n=41) | Degen |
-|---|---:|---:|---:|---:|---:|
-| sakthai-context-0.5b-merged-v4 | 93,6% | 45,7% | 92,7% / 61,3% | 90,2% (37/41) | 0 |
-| sakthai-context-0.5b-merged (baseline) | 91,4% | 45,7% | 84,7% / 53,3% | 90,2% (37/41) | 0 |
-| sakthai-context-0.5b-merged-v3 (reemplazado) | 60,8% | 14,7% | 40,7% / 14,7% | no disponible | no disponible |
-
-El autor tambien cita para versiones posteriores de la familia 0,5B: 47,6% de BFCL v3 AST (v8) y 44,2% (v9), y para el modelo 3B de la familia 77,3% de BFCL v3 AST. No se han publicado resultados en esta ficha de benchmarks como MMLU, HumanEval o GSM8K.
+Dato adicional citado por el autor: la familia recomienda `sakthai-context-0.5b-merged-v8` con 47,6 % en BFCL v3 AST (evaluacion externa, 1.240 filas), frente a versiones v9 y v10 con 44,2 % y 44,4 %. No hay resultados publicados para este v4 en BFCL v3.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB en bfloat16 para los pesos (494M parametros), mas overhead de activaciones y cache KV; el autor indica que las versiones 0,5B de la familia corren en torno a 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluida una NVIDIA L4 (usada por el autor en entrenamiento); tambien H100 o A100 para servir en lote, aunque el modelo no las aprovecha por su tamano.
-- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares, y muy probablemente en iGPU con cuantizacion (no se publican archivos GGUF para esta version).
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag text-generation-inference) y endpoints compatibles; llama.cpp u Ollama requeririan convertir/exportar a GGUF, no incluido en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en inferencia: en `bfloat16`, aproximadamente 1,0-1,2 GB solo para pesos, mas cache KV y activaciones (en torno a 1,5-2 GB en funcion de la longitud de contexto). Cuantizado a 8 bits, aproximadamente 0,6-0,8 GB; a 4 bits, aproximadamente 0,4-0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para `bfloat16`; cabe con holgura en RTX 3060, RTX 4060, RTX 4090, A100, H100, L4 (la propia model card usa una L4 para su entrenamiento). Tambien cabe en GPUs integradas modernas y en CPU por cuantizacion.
+- Cabe en GPU de consumo: si, desde modelos con 2 GB de VRAM en `bfloat16` y desde menos de 1 GB cuantizado.
+- Opciones de despliegue: `transformers`, `text-generation-inference`, endpoints compatibles; para cuantizacion y CPU, herramientas derivadas como `llama.cpp` o `Ollama` tras conversion a GGUF (la model card no publica GGUF oficiales de esta version, a diferencia de la familia 3B).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BFCL v3 AST / Sel. | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Estado |
 |---|---|---|---|---|---|
-| sakthai-context-0.5b-merged-v4 (este) | 0,494B | no disponible | no disponible / 93,6% (bench-v2) | Apache 2.0 | Hugging Face, safetensors |
-| sakthai-context-0.5b-merged-v8 | 0,5B | no disponible | 47,6% / 84,4% | Apache 2.0 | Hugging Face, recomendado por el autor |
-| sakthai-context-1.5b-tools-sft-v7 | 1,5B | no disponible | 65,6% / 90,6% | no disponible | Hugging Face, adaptador LoRA |
-| sakthai-context-3b-merged-v6 | 3B | no disponible | 77,3% / 89,4% | no disponible | Hugging Face, pesos completos y GGUF |
+| `sakthai-context-0.5b-merged-v4` (este) | 0,494B | no disponible (familia Qwen2.5: 32.768) | 93,6 % seleccion / 45,7 % strict (bench-v2); sin BFCL v3 | Apache 2.0 | Deprecado; recomendado migrar a v8/v9 |
+| `sakthai-context-0.5b-merged-v8` | 0,5B | no disponible | 47,6 % BFCL v3 AST; 84,4 % seleccion / 32,0 % strict | Apache 2.0 | Recomendado por el autor para 0.5B |
+| `sakthai-context-0.5b-merged-v9` | 0,5B | no disponible | 44,2 % BFCL v3 AST; 83,8 % seleccion / 30,7 % strict | Apache 2.0 | Publico, sucesor |
+| `sakthai-context-1.5b-tools-sft-v7` | 1,5B (LoRA) | no disponible | 65,6 % BFCL v3 AST; 90,6 % seleccion | Apache 2.0 | Recomendado para 1.5B |
+| `sakthai-context-3b-merged-v8.1` | 3B | no disponible | 86,5 % BFCL v3 AST; 86,0 % seleccion; 78,8 % sin llamada | Apache 2.0 | Flagship de la familia |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 0,494B | 32.768 (segun familia) | No disenado especificamente para tool calling en tailandes | Apache 2.0 | Base |
+
+La comparativa no dispone de cifras en el mismo benchmark (BFCL v3 AST) para el v4, por lo que la comparacion directa entre v4 y v8/v9 solo es fiable en `sakthai-bench-v2`.
 
 ## Limitaciones y advertencias
 
-- El propio autor marca esta version como obsoleta (deprecated/superseded) y recomienda usar 0.5b-merged-v8 o v9; no deberia elegirse para nuevos despliegues.
-- Precision estricta en nombre y argumentos baja (45,7%); la seleccion de herramienta es alta pero los argumentos exactos fallan en mas de la mitad de los casos.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado principalmente en tailandes e ingles, el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion de nombres de funcion o argumentos, especialmente en llamadas paralelas donde la precision de argumentos cae al 61,3%.
-- Ventana de contexto no documentada; el entrenamiento uso MAX_LEN=1536, por lo que conversaciones mas largas pueden degradar el rendimiento.
-- Licencia Apache 2.0 permisiva para uso comercial, pero los benchmarks son declarados por el autor y no verificados de forma independiente.
-- El modelo se publica en bfloat16; no se incluyen archivos GGUF, por lo que el despliegue en CPU o con llama.cpp requiere conversion previa.
+- Estado deprecado: la model card advierte explicitamente que v4 esta superado y recomienda `0.5b-merged-v8` o `v9`. No deberia adoptarse en nuevos despliegues.
+- Brecha seleccion/argumentos: aunque la seleccion de herramienta alcanza el 93,6 %, la metrica estricta (nombre + argumentos) cae al 45,7 %, y los argumentos en llamadas simples solo aciertan el 30,0 %. El riesgo de invocar la herramienta correcta con parametros incorrectos es alto.
+- Resultados no verificados: todas las metricas del `model-index` llevan `verified: false` y proceden del propio autor, en un benchmark propio con posible sesgo de diseno.
+- Idiomas: el soporte documentado se limita a tailandes e ingles; el rendimiento fuera de ese par no se ha evaluado.
+- Entrenamiento acotado a `MAX_LEN=1536`: el modelo se afino a esa longitud, por lo que la calidad mas alla de ese tramo de contexto no esta validada aunque la arquitectura base admita mas.
+- Sesgos y alucinacion: no se publican analisis de sesgos; como modelo de 0.5B entrenado sobre datos conversacionales del autor, la generacion libre puede contener fabricaciones, especialmente fuera del dominio de tool calling.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-0.5B-Instruct, tambien Apache 2.0.
+- Ausencia de artefactos GGUF propios y de informes de latencia/throughput: sera necesario medir rendimiento antes de llevarlo a produccion.
+
+## Enlaces
+
+- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v4
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Adaptador LoRA asociado: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v4
+- Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v13
+- Benchmark suite: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
+- Sucesor recomendado (v8): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Sucesor (v9): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v9
+- Modelo insignia de la familia (3B): https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Modelo equilibrado (1,5B): https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
+- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard

@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/TabiBERT",
   "created_at": "2026-12-24T05:45:14.000Z",
-  "updated_at": "2026-12-24T05:57:14.000Z",
+  "updated_at": "2026-12-27T23:13:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 149507584,
   "parameters_human": "149.5M",
@@ -53,5 +53,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "[2512.23065] TabiBERT: A Large-Scale ModernBERT Foundation Model ...",
+      "url": "http://go/v1/AfyuBQrnFhLKazKVkAGpolXfRQNqUfn_SlsozIkjgbz4CT2M4Yqnt8zVVu7D2aHeZ4LeMVpm_Ki1NmmosyA8rIKGfCras-knzFjYKSfB2h3MV2pSyiPz5bgig2IHXyKNg81nXoux04TpjqiiR-L8KD_PnK_dPLjZ2MJ1e9ujA1mOPRFgAnRsKyXSeyoyiTsgth0B",
+      "snippet": "We introduce TabiBERT, a monolingual Turkish encoder based on the ModernBERT architecture, pretrained from scratch for one trillion…"
+    }
+  ]
 }

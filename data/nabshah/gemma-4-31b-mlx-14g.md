@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Gemma-4-31B-MLX-14G es una cuantización mixta sub-4 bits del modelo multimodal google/gemma-4-31b-it, publicada por el usuario nabshah en Hugging Face. El repositorio ocupa 15,3 GB y los pesos exactos suman 14,17 GiB, lo que equivale a unos 3,62 bits por peso (bpw) de media, frente a los aproximadamente 62 GiB del checkpoint original en BF16. La cuantización se ha calibrado para funcionar directamente con mlx-lm estándar, sin kernels personalizados ni forks, y conserva los pesos de visión nativos.
+Gemma-4-31B-MLX-14G es una cuantización mixta en formato MLX del modelo `google/gemma-4-31b-it`, publicada por el usuario nabshah el 24 de diciembre de 2026. El checkpoint ocupa 14,17 GiB de pesos, componente de visión incluido, y está pensado para ejecutarse en Apple Silicon con `mlx-lm`. El objetivo declarado es permitir la inferencia de un modelo multimodal de 31.000 millones de parámetros en Macs de 18 GB y 24 GB de memoria unificada mediante cuantización de 3 bits con precisión mixta y un promedio de 3,6 bits por peso (bpw).
 
-El objetivo es habilitar la inferencia de un modelo de 31.000 millones de parámetros en Macs con Apple Silicon de 18 GB (por ejemplo, un M3 Pro) y dejar unos 3 GiB de margen adicional para la caché KV en equipos de 24 GB. Frente a las cuantizaciones MLX de 4 bits y NVFP4 habituales (17,15 GiB), reduce el peso en 3,0 GiB; frente a la variante GGUF UD-Q3_K_XL con visión de Unsloth (unos 15,2 GiB), la reduce en unos 1,3 GiB.
+El modelo es relevante porque combina dos factores poco habituales: una cuantización sub-4-bit con grupo de 64 que preserva el módulo de visión, y una evaluación publicada del checkpoint cuantizado (reconstruido a BF16 para ejecutarlo en vLLM) con resultados medibles en razonamiento, código e instrucciones. Los datos de la model card muestran que la cuantización no degrada de forma severa el rendimiento en codificación y matemáticas, aunque sí acarreta limitaciones de memoria de contexto en Macs pequeños y una falta total de mediciones de rendimiento nativo en Apple Silicon.
 
-El modelo base es multimodal de tipo image-text-to-text y conversacional, con soporte de modo de razonamiento (thinking) mediante etiquetas think. La licencia es la Gemma Terms of Use, heredada del modelo base. El repositorio tiene un uso muy reducido (3 descargas, 0 likes) y fue creado el 24 de diciembre de 2026.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; el modelo base pertenece a la familia Gemma 4, multimodal (image-text-to-text) y conversacional |
-| Parametros totales | 31.000 millones (según el nombre del modelo; recuento sin verificar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; las evaluaciones del autor usan presupuestos de hasta 30K-32K tokens |
-| Tipos de cuantizacion | MLX mixta sub-4 bits, 3,62 bpw de media (etiquetada como 3-bit / 3bit), grupo g64 |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma Terms of Use (license: gemma) |
-| Formato de pesos | MLX safetensors (librería mlx), 14,17 GiB de pesos; repositorio de 15,3 GB |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Gemma 4; q: grupos de 10 capas globales y 50 ventanas deslizantes de 1.024 tokens segun la model card |
+| Parametros totales | 31.000 millones (por nombre del modelo base; recuento de parametros del repo sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 81.920 tokens segun la model card (planificacion de cache como referencia); el limite efectivo depende de la memoria disponible |
+| Tipos de cuantizacion | MLX quantization con group size 64, precision mixta, 3-bit / sub-4-bit, ~3,6 bits por peso (bpw) |
+| Idiomas soportados | no disponible |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | safetensors en formato MLX; tamaño del repositorio 15,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de la arquitectura detallada del modelo base en la información proporcionada: se trata de un modelo multimodal de Google de la familia Gemma 4, con pipeline image-text-to-text y capacidad conversacional, que incluye un modo de razonamiento opcional (etiquetas think) desactivado por defecto en su plantilla de chat (enable_thinking=False). Tampoco se documentan en la ficha los volúmenes de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El checkpoint es una transformación de pesos del modelo `google/gemma-4-31b-it`. La model card describe una estructura de atención híbrida con diez capas de atención global y cincuenta ventanas deslizantes de 1.024 tokens, dato que se usa para calcular la cache de atención a 81.920 tokens (aproximadamente 7 GiB con cache estándar en 16 bits). La cuantización es la implementación estándar de MLX, sin modificaciones personalizadas, aplicada con group size 64 y configuración de precisión mixta que resulta en un promedio de 3,6 bpw. El componente de visión se incluye dentro de los 14,17 GiB de pesos.
 
-La innovación de este repositorio es la cuantización: un esquema mixto de precisión sub-4 bits calibrado para mlx-lm estándar con grupos de 64 pesos, que comprime los pesos a 3,62 bpw conservando los pesos de visión. El autor indica que la evaluación se realizó descomprimiendo de forma idéntica en bits los pesos MLX publicados a BF16 y ejecutando evaluaciones por lotes con vLLM, lo que permite comparar directamente contra el BF16 oficial y contra NVFP4.
+No hay información en la model card sobre datos de entrenamiento, número de tokens, composición del dataset ni sobre procesos de RLHF, DPO o instruction tuning: esos detalles corresponden al modelo base y no se reproducen en esta ficha. La innovación técnica del repositorio es exclusivamente la cuantización: 14,17 GiB en lugar de los ~62 GB que ocuparían los pesos en BF16, un factor de compresión de aproximadamente 4,4 veces.
 
 ## Capacidades
 
-- Generación de texto y razonamiento avanzado, con modo de razonamiento opcional (etiquetas think) que mejora los resultados en STEM de nivel posgrado y matemáticas de competición.
-- Comprensión de imágenes (image-text-to-text) con los pesos de visión nativos incluidos en la cuantización.
-- Generación de código: el autor reporta 96,34 % en HumanEval y 75,43 % en LiveCodeBench v6 completo.
-- Matemáticas: 91,80 % en MATH-500 y 70,00 % en AIME 2025 en modo thinking.
-- Seguimiento de instrucciones: 84,47 % a nivel de prompt y 89,33 % a nivel de instrucción en IFEval.
-- Conversación multiturno con plantilla de chat propia del modelo base.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y de agentes: no documentado en la información disponible.
+- Generación de texto multimodal: el pipeline declarado es `image-text-to-text`, por lo que acepta entradas de imagen y texto.
+- Razonamiento matemático: AIME 2025 (21/30) y MATH-500 (405/500) evaluados sobre el checkpoint cuantizado.
+- Razonamiento científico: GPQA Diamond con 159/198 en modo thinking.
+- Generación de código: HumanEval 158/164 y LiveCodeBench v6 con 132/175.
+- Seguimiento de instrucciones: IFEval con 457/541 evaluado con verificador local.
+- Modo thinking: la evaluación incluye una ejecución "Thinking" con presupuesto de hasta 30.720 tokens por respuesta que mejora GPQA Diamond de 67,68 % a 80,30 %. La model card menciona etiquetas think, pero no detalla el mecanismo de activación.
+- Conocimiento general: MMLU-Pro con 120/140 en una muestra estratificada de 14 categorías.
+- Capacidades de tool calling, agentes y multi-turno: no se documentan en la información disponible.
 
 ## Casos de uso
 
-- Asistente local en un Mac de 18 GB: el modelo cabe en un M3 Pro de 18 GB gracias a sus 14,17 GiB de pesos, permitiendo un asistente conversacional multimodal sin conexión a la nube.
-- Revisión de código en el portátil: con 96,34 % en HumanEval, puede usarse para explicar, revisar y generar código directamente en el entorno local de desarrollo, sin enviar código propietario a servicios externos.
-- Análisis de imágenes con texto: la conservación de los pesos de visión permite describir capturas de pantalla, diagramas o documentos escaneados e integrar el resultado en flujos de trabajo locales.
-- Resolución de problemas matemáticos y técnicos: en modo thinking, el modelo obtiene 91,80 % en MATH-500, útil para asistencia en cálculo, álgebra y problemas de física o ingeniería.
-- Razonamiento científico de nivel avanzado: con 80,30 % en GPQA Diamond completo en modo reasoning, resulta adecuado para preguntas técnicas de posgrado en un entorno de investigación local.
-- Generación de código competitivo y problemas algorítmicos: con 75,43 % en LiveCodeBench v6 y 90,00 % en la submuestra estratificada, sirve para practicar y resolver problemas de programación.
-- Prototipado de aplicaciones multimodales: al ejecutarse en mlx-lm estándar, se puede integrar rápidamente en scripts de Python en macOS para experimentar con entrada de imagen y texto.
-- Servidor local de bajo coste en un Mac de 24 GB: el margen de 3 GiB extra frente a las cuantizaciones de 4 bits permite mantener contextos de conversación más largos con la caché KV.
+- **Razonamiento científico offline en portátil Mac:** ejecutar GPQA Diamond con modo thinking en un Mac de 24 GB para preguntas de química, física y biología. Es adecuado porque el checkpointThinking alcanza 80,30 % y se pueda lanzar con `mlx-lm` sin servicios en la nube, aceptando que las respuestas largas truncadas a 30.720 tokens no mejoran con más presupuesto.
+- **Asistente de código local en Apple Silicon:** autocompletar y resolver tareas LiveCodeBench o HumanEval en un Mac de 24 GB con `mlx_lm.generate`. El modelo alcanza 96,34 % en HumanEval, aunque la model card no reporta velocidad nativa en Mac, por lo que se debe medir antes de usarlo en producción.
+- **Agente de documentos con imagen:** procesar capturas de pantalla, diagramas o páginas escaneadas y extraer texto razonado, gracias al pipeline image-text-to-text y al componente de visión cuantizado. Adecuado en Macs de 18 GB con prompts cortos.
+- **Generación de explicaciones técnicas y matemáticas:** resolver problemas de MATH-500 y explicar la fórmula paso a paso. El modelo consigue 81,00 % en la evaluación original; el rescore heurístico (91,80 %) conviene tratarlo con cautela porque acepta respuestas no equivalentes.
+- **Evaluación local de instrucciones complejas:** validar prompts IFEval antes de desplegarlos, ya que el modelo alcanza 84,47 % con verificador local. El propio autor advierte que el verificador cuenta como acierto las instrucciones no soportadas, así que el score puede estar inflado.
+- **Investigación de cuantización:** reproducir los experimentos del autor comparando presupuestos de salida (16.384 frente a 30.720 frente a 81.920 tokens) y estudiando cómo la cuantización a 3,6 bpw afecta al razonamiento largo. Adecuado para investigadores que necesitan un checkpoint pequeño y reproducible en una sola H200 o en Mac.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, evaluados descomprimiendo los pesos MLX a BF16 y ejecutando con vLLM (temperature=0.6, top_p=0.95; IFEval a temperature=0.0):
+| Benchmark | Default | Thinking | Alcance |
+|---|---:|---:|---|
+| GPQA Diamond | 134/198 (67,68 %) | 159/198 (80,30 %) | 198 preguntas |
+| AIME 2025 | 20/30 (66,67 %) | 21/30 (70,00 %) | 30 problemas |
+| HumanEval | 158/164 (96,34 %) | — | Completo |
+| MMLU-Pro | 120/140 (85,71 %) | — | Muestra de 14 categorías |
+| LiveCodeBench v6 | 132/175 (75,43 %) | — | 175 tareas |
+| IFEval | 457/541 (84,47 %) | — | Verificador local |
+| MATH-500 | 405/500 (81,00 %) | — | Evaluación original |
+| MATH-500 (rescore) | 459/500 (91,80 %) | — | Heurística de LaTeX |
 
-| Benchmark | Modo / presupuesto | Gemma-4-31B-MLX-14G (14,17 GiB) | BF16 oficial (~62 GiB) | NVIDIA NVFP4 (17,15 GiB) |
-|---|---|---:|---:|---:|
-| HumanEval | Completo, n=164 (8K) | 96,34 % (158/164) | ~96,5 % | — |
-| MMLU-Pro | 14 categorías, n=140 (8K) | 85,71 % (120/140) | 85,25 % | 84,94 % |
-| GPQA Diamond | Completo, n=198, thinking (32K) | 80,30 % (159/198) | 84,30 % | 85,35 % |
-| LiveCodeBench v6 | Completo, n=175 (30K) | 75,43 % (132/175) | 80,0 % | 82,27 % |
-| LiveCodeBench v6 | Estratificado, n=30 (16K) | 90,00 % (27/30) | — | — |
-| IFEval | Completo, n=541 (4K) | 84,47 % prompt / 89,33 % instrucción | ~88 % | — |
-| MATH-500 | Completo, n=500 (16K) | 91,80 % (459/500) | — | — |
-| AIME 2025 | Completo, n=30, thinking (32K) | 70,00 % (21/30) | 87,92 % | 87,60 % |
-
-Notas del autor: en GPQA Diamond, el resultado sobre las 188 preguntas no truncadas es 82,98 %; en AIME 2025, 6 problemas alcanzaron el límite de 30,7K tokens, y sobre los 24 restantes el resultado es 87,50 %. Activar el modo thinking (enable_thinking=True) sube GPQA Diamond de 67,68 % a 80,30 % (+12,6 puntos) y AIME 2025 de 66,67 % a 70,00 %. En LiveCodeBench v6 el rendimiento es 100 % en problemas fáciles y 84,6 % en medios. El autor reconoce que en problemas muy difíciles de AIME las variantes de 4 bits y NVFP4 tienen 3-5 puntos de ventaja.
+Los resultados evaluados con temperatura 0,6 y top-p 0,95. Los benchmarks de razonamiento se reconstruyeron en BF16 para vLLM, por lo que miden la fidelidad del checkpoint cuantizado, no la velocidad nativa en MLX. En el experimento de replay con presupuesto de 81.920 tokens, 334.513 tokens extra no cambiaron ninguna respuesta parseada, y las seis respuestas que alcanzaron los 81.920 tokens fueron incorrectas. Las seis respuestas incorrectas de AIME que terminaron exactamente a 30.720 tokens se cuentan como probables truncamientos por límite. No se han publicado comparaciones frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unificada para inferencia: 14,17 GiB de pesos publicados, más caché KV y sobrecarga del runtime; el autor la orienta a Macs de 18 GB (M3 Pro) y de 24 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada de 18 GB o más (M3 Pro de 18 GB, Macs de 24 GB); no se mencionan GPU NVIDIA, aunque la evaluación del autor se ejecutó con vLLM tras descomprimir a BF16, lo que requiere hardware de NVIDIA de alta gama.
-- Cabe en GPU de consumo: sí, en Macs de Apple Silicon de 18 GB y 24 GB; no se dispone de datos para GPU de consumo NVIDIA porque el formato MLX es específico de Apple Silicon.
-- Opciones de despliegue: mlx-lm estándar (comando mlx_lm.generate), sin kernels personalizados ni forks; el modelo base cuenta con variantes para llama.cpp (GGUF de Unsloth) y otros formatos, pero este repositorio es exclusivamente MLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Comparativa de tamaño: 3,0 GiB menos que las cuantizaciones MLX de 4 bits y NVFP4 (17,15 GiB) y 1,3 GiB menos que la GGUF UD-Q3_K_XL con visión de Unsloth (unos 15,2 GiB); 4,4 veces menor que BF16 (~62 GiB).
+- VRAM estándar: 14,17 GiB de pesos, más overhead de macOS, buffers de trabajo y cache de atención. No cabe en Macs de 16 GB.
+- Mac de 18 GB: riesgo real de memoria insuficiente. La cache estándar a 81.920 tokens supone unos 7 GiB adicionales, por lo que el autor recomienda no ejecutar contexto largo y empezar por prompts cortos.
+- Mac de 24 GB: viable con prompts cortos y monitorización de memoria. No se recomienda exceder presupuestos de contexto largos sin vigilancia.
+- GPU NVIDIA: el ejemplo de salida larga se ejecutó en una H200; los benchmarks del checkpoint se reejecutaron en vLLM con BF16 y cache KV FP8, también en una H200. No se documenta rendimiento en GPUs de consumo.
+- Opciones de despliegue: `mlx-lm` (método oficial del repositorio) y vLLM aplicable tras reconstruir los pesos en BF16. No se confirma soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible en Mac. El autor indica explícitamente que no tiene mediciones nativas de throughput en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño de pesos | Mac objetivo | Licencia | Notas de rendimiento |
-|---|---|---:|---|---|---|
-| nabshah/Gemma-4-31B-MLX-14G | MLX g64 mixto 3,62 bpw | 14,17 GiB | 18 GB M3 Pro y 24 GB | Gemma Terms of Use | Ficha completa de benchmarks en la model card |
-| lmstudio-community / mlx-community Gemma-4-31B 4-bit | MLX 4b/g64 | 17,15 GiB | 24 GB (caché KV justa) / 32 GB | Gemma Terms of Use | Sin datos en la información disponible |
-| mlx-community/gemma-4-31b-it-nvfp4 | MLX nvfp4, 4b/g16 | 17,15 GiB | 24 GB (caché KV justa) / 32 GB | Gemma Terms of Use | Evaluado por el autor: 85,35 % GPQA Diamond, 82,27 % LiveCodeBench v6, 87,60 % AIME 2025 |
-| mlx-community/gemma-4-31b-it-mxfp4 | MLX mxfp4, 4b/g32 | 16,25 GiB | 24 GB | Gemma Terms of Use | Sin datos en la información disponible |
-| unsloth/gemma-4-31B-it-GGUF (UD-Q3_K_XL + mmproj) | GGUF (llama.cpp) | ~15,20 GiB | 24 GB | Gemma Terms of Use | Sirve para llama.cpp en lugar de MLX |
-| google/gemma-4-31b-it (BF16) | BF16 | ~62,00 GiB | 96-128 GB | Gemma Terms of Use | Referencia BF16 de todos los benchmarks anteriores |
+| Modelo | Parametros | Cuantizacion | Pesos | Contexto | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Gemma-4-31B-MLX-14G | 31.000 M | 3-bit MLX, 3,6 bpw | 14,17 GiB | hasta 81.920 tokens | Gemma Terms | Hugging Face, 45 descargas |
+| `google/gemma-4-31b-it` | 31.000 M | BF16 original | ~62 GB (estimado) | no disponible en la info | Gemma Terms | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se encontraron en la información proporcionada versiones comparables cuantizadas (GGUF Q4, AWQ, GPTQ) del mismo modelo base, ni alternativas de la misma categoría (multimodales de ~30.000 millones de parámetros) con datos de licencia y contexto verificables. La comparación se limita al modelo base y a la ausencia de referencias externas disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se documenta de forma específica; como modelo generativo de 31B cuantizado, conviene validar las salidas en aplicaciones críticas.
-- Cuantización agresiva: al usar 3,62 bpw, el autor reconoce pérdidas frente al BF16 oficial en problemas muy difíciles, concretamente 3-5 puntos en AIME 2025 y 4,7 puntos en LiveCodeBench v6 completo; también hay ligera pérdida en GPQA Diamond (80,30 % frente a 84,30 % en BF16).
-- Truncaciones: varias evaluaciones alcanzaron el límite de tokens (6 de 30 en AIME 2025 y 1 en HumanEval), lo que indica que el presupuesto de contexto es un factor limitante en problemas complejos.
-- Contexto limitado en inferencia local: el tamaño de la caché KV es el cuello de botella en Macs de 18-24 GB; los presupuestos de 30K-32K tokens usados en benchmarks pueden no ser alcanzables en el hardware objetivo.
-- Modo thinking desactivado por defecto: la plantilla de chat del modelo base establece enable_thinking=False, por lo que hay que activarlo explícitamente para obtener el rendimiento máximo en STEM.
-- Licencia: Gemma Terms of Use, heredada del modelo base; es necesario revisar sus condiciones antes de un uso comercial.
-- Disponibilidad: repositorio creado el 24 de diciembre de 2026 con 3 descargas y 0 likes; no cuenta con validación de la comunidad.
-- Formato exclusivo para Apple Silicon: los pesos MLX no se pueden ejecutar directamente en GPU NVIDIA sin reconversión.
-- El recuento de parámetros del nombre (31B) no está verificado y no debe usarse para inferir tamaños de pesos o de VRAM.
+- La cuantización a 3,6 bpw introduce pérdida de precisión no cuantificada en la model card; los benchmarks se hicieron sobre pesos reconstruidos en BF16, no sobre la ejecución real en MLX.
+- No hay mediciones de velocidad ni latencia nativa en Apple Silicon: el autor lo declara explícitamente.
+- La memoria de contexto es el cuello de botella real: la cache estándar a 81.920 tokens ronda los 7 GiB, inviable en Macs de 18 GB y ajustada en 24 GB.
+- Los resultados de GPQA Default (16.384 tokens de límite) no son directamente comparables con Thinking (30.720 tokens); la diferencia mezcla calidad y presupuesto de salida.
+- El IFEval se evaluó con un verificador local que cuenta instrucciones no soportadas como aprobadas, por lo que el 84,47 % puede estar inflado.
+- El rescore de MATH-500 (91,80 %) usa una heurística de LaTeX que puede aceptar respuestas no equivalentes; el 81,00 % original es la cifra conservadora.
+- Las seis respuestas AIME que terminaron exactamente a 30.720 tokens son probablemente truncamientos por límite, no errores de razonamiento, pero se cuentan como incorrectas.
+- La model card no especifica idiomas soportados; la conversación multilingüe no está garantizada.
+- Licencia Gemma Terms of Use: impone condiciones específicas de uso comercial y distribución de derivados, distintas de una licencia Apache o MIT. Revisar antes de un despliegue comercial.
+- Riesgo de alucinación no cuantificado; los benchmarks no evalúan atribución de fuentes ni fidelidad a contexto.
+- El repositorio tiene 45 descargas y 0 likes: es un artefacto reciente y poco validado por la comunidad. Conviene reproducir los benchmarks antes de confiar en él en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nabshah/Gemma-4-31B-MLX-14G
 - Modelo base: https://huggingface.co/google/gemma-4-31b-it
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
-- Variante GGUF del modelo base: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF
-- Logs de evaluación: carpeta results/ del repositorio en Hugging Face
-- Documentación de mlx-lm: no disponible en la información proporcionada
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Resultados de evaluación del autor: `results/eval_gemma4_31b_vllm.json`, `results/eval_full_gemma4_31b_vllm.json`, `results/eval_gemma4_31b_v2_THINKING.json`, `results/capped_replay_81920.json` y `results/rescore_math500.py` (rutas relativas al repositorio del autor; no se proporcionan URLs absolutas)

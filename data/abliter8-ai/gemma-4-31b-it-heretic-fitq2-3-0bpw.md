@@ -1,112 +1,107 @@
 # abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw
 
 ## Resumen
+Gemma-4-31B-it-Heretic-FITQ2-3.0bpw es una versión cuantizada de la edición "Heretic" del modelo multimodal Gemma 4 de 31B, publicada por abliter8-ai. Hereda del modelo base `pitcany/gemma-4-31B-it-heretic` la edición de rechazo por ablación direccional (que intenta reducir las respuestas de rechazo del modelo instruct original de Google), junto con su capacidad image-text-to-text y una ventana de contexto extrapolada de 262.144 tokens en la ficha original.
 
-Gemma-4-31B-it-Heretic-FITQ2-3.0bpw es un checkpoint cuantizado experimental de 3,0 bits por peso (bpw) derivado de pitcany/gemma-4-31B-it-heretic, una variante "abliterada" (con rechazos suprimidos) de Gemma-4-31B-it de Google. Lo publica abliter8-ai en Hugging Face y usa el formato propietario FITQ2 en el layout de shards de ExLlamaV3, con un decodificador de tensores empaquetados que requiere una extensión CUDA compilada y un parche específico sobre ExLlamaV3 y GPTQModel.
+El repositorio contiene los shards de pesos en formato safetensors cuantizados con FITQ 2.0 a 3,0 bits por peso (3.0 bpw) sobre 410 matrices de texto, lo que reduce el payload a 13,96 GB (13,00 GiB) y permite carga en GPUs consumer de 16 GB (con reparto entre dos tarjetas) o en una única RTX PRO 6000 de 48 GB. La librería de referencia es exllamav3, con kernels CUDA nativos y soporte de builders alternativos.
 
-El objetivo es reducir el peso de un modelo de aproximadamente 31.000 millones de parámetros a unos 13,0 GiB de shards (3,5720 bits por parámetro fuente contando tensores auxiliares), para poder ejecutarlo en GPUs de consumo o en configuraciones duales de 16 GB. No es un modelo nuevo: es una conversión de precisión mixta (tabla de embeddings de 8 bits, proyección de salida FITQ2 a 6 bits y capas del transformer a 3,0 bpw) calibrada con 256 filas de 2.048 tokens mediante medición local de sensibilidad.
+Es relevante porque ofrece una alternativa abierta y de baja huella para ejecutar un modelo de 31B multimodal con contexto muy largo, aunque a costa de una degradación appreciable en perplejidad (PPL 65,755 frente a 60,236 en BF16 de referencia). La información incluida no permite verificar los datos de especificaciones originales del Gemma 4 completo (arquitectura interna, entrenamiento, idiomas); se documentará como no disponible cuando proceda.
 
-Su relevancia es práctica: documenta métricas reales de degradación (PPL de 65,75 frente a 60,24 en BF16, KLD media de 0,3694), tamaños medibles y resultados de verificación en vivo en GPUs concretas, algo poco habitual en cuantizaciones agresivas de 3 bits. No obstante, la model card advierte de que la ruta de referencia en Python es extremadamente lenta y que la conversión no está validada para visión, rechazos ni decodificación especulativa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, checkpoint derivado de google/gemma-4-31B-it); detalles internos no disponibles |
-| Parametros totales | 6.976.634.092 (según metadatos del Hub); el nombre del modelo y la receta apuntan a una base de 31B, dato no confirmado en la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ2 3,0 bpw en capas transformer; embeddings en tabla de filas de 8 bits; proyección de salida FITQ2 a 6 bits; layout de shards ExLlamaV3 |
-| Idiomas soportados | no disponibles; la evaluación de deriva usa texto en inglés, chino y francés |
-| Licencia | no disponible |
-| Formato de pesos | safetensors con tensores FITQ2 empaquetados y layout de shards ExLlamaV3 (13,005 GiB de shards; repo de 14,1 GB) |
+| Arquitectura | derivada de Gemma 4 (31,27B, multimodal image-text-to-text); cuantización FITQ 2.0 sobre exllamav3 |
+| Parámetros totales | 6.976.634.092 según metadatos del Hub (modelo explícitamente cuantizado a 3 bpw; el modelo original declarado en la model card es de 31,27B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (heredado del modelo base); las ejecuciones registradas se realizaron con contexto 8.192 |
+| Tipos de cuantización | 3-bit (3.0 bpw), códigos `fitq_q3k2p5`, `fitq_q4k6`, `fitq_q2k3p5`; se menciona una variante hermana `abeliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT` para RTX de 16 GB |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (etiqueta del Hub); la model card enlaza además la Gemma 4 License (`license_link`) |
+| Formato de pesos | safetensors (shards con Git LFS); librería exllamav3 |
 
 ## Arquitectura y entrenamiento
+El checkpoint es el resultado de cuantizar con FITQ 2.0 el modelo `pitcany/gemma-4-31B-it-heretic`, que a su vez es Gemma 4 31B de Google con una edición Heretic de rechazo por ablación direccional (refusal edit) aplicada en el upstream. La cuantización se aplica a 410 matrices de texto con una asignación Trellis de 3,0 bpw y un reparto heterogéneo de códigos (`fitq_q3k2p5`: 213 matrices, `fitq_q4k6`: 192, `fitq_q2k3p5`: 80), optimizando el equilibrio entre tamaño y fidelidad.
 
-La arquitectura subyacente corresponde a Gemma 4 en variante instruct (it), según la referencia a google/gemma-4-31B-it fijada en el commit 842da3794eaa0b77d5f08bae87a17459d91ff475 para la configuración del procesador de imagen. El modelo base pitcany/gemma-4-31B-it-heretic es una versión "abliterada", es decir, con el comportamiento de rechazo modificado. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, más allá de la herencia de la familia Gemma 4.
-
-La innovación principal es el esquema FITQ2. La conversión agrupa proyecciones relacionadas, mide sensibilidad local y evalúa dos niveles de ruido con forma hessiana; la calibración usó 256 filas de 2.048 tokens de un corpus mixto incluido. Los pesos empaquetados se decodifican con un decodificador de tensores FITQ que en la ruta de referencia expande los pesos durante la inferencia, por lo que el tamaño de fichero no predice la memoria en ejecución. Para funcionar con rendimiento utilizable se necesita compilar la extensión CUDA de FITQ2 y aplicar el parche patch_exllamav3_fitq2.py a ExLlamaV3 en el commit 4a6d9e2255f475bad2dee41a3e07c7e6783f3733, junto con tpurtell/GPTQModel en el commit 6370734015e59803378b6cbbda566aac8a7694af. También se documenta un arreglo de chunking del lm_head FITQ2 de forma [3840, 262144], que reduce la asignación máxima de más de 15,47 GiB (OOM) a 2,81 GiB asignados y 2,93 GiB reservados.
+Los metadatos cuantitativos publicados son: perplejidad 65,7550 frente a una referencia BF16 de 60,2356; KLD media 0,3694, KLD mediana 0,0577 y p90 0,7598. El autor informa de un 87,5% (35/40) de acierto en un conjunto interno uniforme de 4K, con desglose LCB 9/10, MATH 9/10, MMLU 10/10, IFEval 7/10 y 0 bloqueos. En una evaluación de rechazo con LLM judge (n=40+40) reporta 5,0% de rechazos dañinos y 0,0% de sobre-rechazo. No hay información sobre tokens de entrenamiento, composición del dataset ni técnicas de alineación RLHF/DPO del modelo original.
 
 ## Capacidades
-
-- Generación de texto y seguimiento de instrucciones heredados del modelo instruct Gemma 4; la evaluación IFEval+Tool obtiene 6/10 (checkpoint de 12B a 2,5 bpw) y 7/10 (a 3,5 bpw).
-- Razonamiento matemático y de conocimiento en la matriz de verificación: MATH-500 con 2/10 a 2,5 bpw y 4/10 a 3,5 bpw; MMLU-Pro con 4/10 y 7/10; LiveCodeBench v6 con 0/10 y 4/10.
-- Soporte de tool calling e instrucciones estructuradas, medido en la columna IFEval+Tool.
-- Capacidad de visión: la configuración del procesador de imagen se toma de google/gemma-4-31B-it, pero la model card indica explícitamente que las mediciones realizadas no miden precisión de visión.
-- Multilingüismo parcial confirmado en la evaluación de deriva (inglés, chino y francés); cobertura de idiomas no documentada.
-- Comportamiento de rechazo modificado ("heretic"), orientado a reducir negativas; sin evaluación de rechazo en este checkpoint.
-- No se documenta modo de razonamiento con etiquetas think, audio ni decodificación especulativa verificada.
+- Generación de texto conversacional y multimodal: entrada de texto e imagen (pipeline `image-text-to-text`).
+- Razonamiento y soporte de matemáticas de forma evaluada (MATH 9/10 en la evaluación interna de 4K).
+- Generación de código evaluada (LCB 9/10) y seguimiento de instrucciones (IFEval 7/10).
+- Igualdad en MMLU 10/10 dentro de la evaluación interna del autor.
+- Reducción de rechazos: la edición Heretic busca minimizar los rechazos dañinos mientras mantiene cerca un sobre-rechazo de 0,0% en el test del autor.
+- No se documenta tool calling, function calling, capacidades de agentes ni uso de etiquetas think.
 
 ## Casos de uso
-
-- Inferencia local en GPU de consumo: con 13,005 GiB de shards, el modelo encaja en tarjetas de 16 GB como RTX 5060 Ti o RTX 5070 Ti, siempre que se compile la extensión CUDA de FITQ2; en la referencia de 12B a 3,5 bpw se midieron 61,3 tok/s de decodificación en una RTX 5070 Ti (896 GB/s), y a 2,5 bpw 33,8 tok/s en una RTX 5060 Ti (448 GB/s).
-- Servidores de bajo presupuesto con memoria ajustada: el recorte a 3,0 bpw permite desplegar un modelo de la familia 31B en una única GPU de 16 GB donde BF16 no cabría (el intento de BF16 de 12B repartido entre dos GPUs de 16 GB consumió 12,92 + 12,83 GiB y falló en apply_rotary_pos_emb).
-- Evaluación de cuantizaciones agresivas: el checkpoint publica PPL (65,7550 frente a 60,2356 de referencia) y KLD (0,3694 de media, 0,057699 de mediana) sobre 9.008 tokens en inglés, chino y francés, lo que sirve para medir la deriva antes de adoptar 3 bits.
-- Experimentación en asistentes conversacionales sin filtros de rechazo: al derivar de una variante "heretic", es adecuado para investigar el efecto de la abliteración sobre la seguridad, siempre que se acepten los riesgos derivados.
-- Prototipado de pipelines con tool calling e instrucciones: los datos de IFEval+Tool permiten fijar expectativas realistas (6-7 sobre 10) antes de integrar el modelo en agentes.
-- Investigación sobre formatos de cuantización: el repositorio sirve como referencia reproducible de FITQ2 + ExLlamaV3, con patch, side_smoke.py y script de comprobación (patch_exllamav3_fitq2.py --repo-dir "$EXL3_DIR" --check).
-- No recomendado para tareas visuales: aunque se carga la configuración del procesador de imagen, no hay validación de precisión de visión.
+- Despliegue de un modelo multimodal en hardware de 16-32 GB: la cuantización a 3,0 bpw cabe en dos GPUs de 16 GB (RTX 5070 Ti + RTX 5060 Ti) o en una RTX PRO 6000 de 48 GB, lo que permite procesar texto e imagen sin infra de datacenter.
+- Atención al cliente con contexto largo: los 262.144 tokens del modelo base permiten mantener conversaciones multi-turno con documentos largos cargados; las pruebas del autor emplearon 8.192 tokens con throughput de hasta 35,1 tok/s.
+- Procesado de documentos y facturas: al aceptar texto e imagen, puede transcribir y resumir documentos escaneados en pipelines batch; la huella de 13,96 GB facilita el reparto entre dos tarjetas consumer.
+- Generación de código asistida con baja latencia: los 23,9-35,1 tok/s en Dual 16 GB (B=1) y 34,6-35,1 tok/s (B=4) son suficientes para autocompletado en IDE con lotes grandes.
+- Evaluación de investigación sobre seguridad y edición de rechazos: la edición Heretic más las métricas de rechazo (5%, 0% de sobre-rechazo) permiten reproducir trabajos de eval comparativos con un modelo abierto.
+- Prototipado en estación de trabajo Windows/Linux con RTX consumer: requiere ExLlamaV3 CUDA nativo; no se registran pruebas fuera de Linux x86_64 y Ubuntu 26.04 ARM.
+- Experimentación en Apple Metal / NAX: la model card declara compatibilidad con runtimes Apple Metal/NAX, aunque no hay ejecuciones registradas en esa plataforma en la información disponible.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de deriva de texto (held-out, 9.008 tokens teacher-forced en inglés, chino y francés, 27 filas), no de recuperación de benchmarks:
+| Benchmark (evaluación interna 4K del autor) | Resultado |
+|---|---|
+| Suite uniforme 4K (total) | 87,5% (35/40) |
+| MMLU | 10/10 |
+| MATH | 9/10 |
+| LCB | 9/10 |
+| IFEval | 7/10 |
+| LLM-judge refusal (n=40+40) | 5,0% harmful / 0,0% over-refusal |
 
-| Metrica | Referencia BF16 | Checkpoint empaquetado |
+| Métrica de cuantización | Valor |
+|---|---|
+| PPL (modelo cuantizado) | 65,7550 |
+| PPL referencia BF16 | 60,2356 |
+| KLD media / mediana / p90 | 0,3694 / 0,0577 / 0,7598 |
+| Peso en disco | 13,96 GB (13,00 GiB); repo 14,1 GB |
+
+| Rendimiento medido | Entorno | Resultado |
 |---|---|---|
-| Perplejidad (PPL) | 60,23556 | 65,75504 |
-| KL mediana | — | 0,057699 |
-| KL media | — | 0,369354 |
+| Tokens/s B=1 | Dual RTX 5070 Ti + RTX 5060 Ti (16+16 GB), exllamav3 nativo CUDA, contexto 8.192 | 23,9 / 35,1 tok/s |
+| Tokens/s B=4 | mismo entorno | 34,6 / 35,1 tok/s |
+| K Speed | kernel 5070 Ti | 1.283,0 GB/s, 0 derrames |
+| Tokens/s B=1 con variante BASALT | RTX single 16 GB | 78,6 / 119,3 tok/s |
+| RTX PRO 6000 Max-Q 48 GB | exllamav3-b12x-fitq2-cuda-opt2, contexto 8.192 | ejecución registrada (datos de tokens/s no indicados) |
 
-Métricas de la familia FITQ2 evaluada en la misma model card (12B, GPUs de 16 GB):
-
-| Checkpoint / carril | Hardware | 4x10 global | LCB v6 | MATH-500 | MMLU-Pro | IFEval+Tool | Decode prosa (pp512/pp2048) | e2e_ttft (pp512) |
-|---|---|---|---|---|---|---|---|---|
-| 12B 2.5bpw-BASALT (13,96 GB) | RTX 5060 Ti 16 GB (448 GB/s) | 30,0% (12/40) | 0/10 | 2/10 | 4/10 | 6/10 | 33,8 / err=2 tok/s | 262 ms |
-| 12B 3.5bpw-BASALT (13,96 GB) | RTX 5070 Ti 16 GB (896 GB/s) | 55,0% (22/40) | 4/10 | 4/10 | 7/10 | 7/10 | 61,3 / 59,3 tok/s | 150 ms |
-| 12B 4.5bpw (ExL3 Ref) | Dual 16 GB PCIe (sin FITQ_SO) | timeout (300 s) | — | — | — | — | 0,077 tok/s sin caché | 38,7 s |
-| 31B-Heretic 3.0bpw (ExL3 Ref) | Dual 16 GB PCIe (sin FITQ_SO) | OOM en forward | — | — | — | — | carga 13,00 GiB de shards y falla en forward | — |
-
-No se han publicado resultados de benchmarks del checkpoint de 31B con la extensión CUDA compilada; las cifras anteriores corresponden a la familia FITQ2 y a referencias de 12B.
+No se han publicado resultados de benchmarks estándar (MMLU oficial, HumanEval, GSM8K) más allá de la evaluación interna del autor; los modelos comparables en la información disponible no aportan cifras propias.
 
 ## Requisitos de hardware
-
-- VRAM de almacenamiento: 13,005 GiB de shards (13.963.513.226 B de payload; 2,9997 bpw de texto y 3,5720 bpw totales con tensores auxiliares).
-- VRAM en ejecución: depende del decodificador. Con la extensión CUDA compilada de FITQ2 los pesos se decodifican de forma compacta; con la ruta de referencia en Python, los pesos se expanden durante la inferencia y el tamaño de fichero no sirve como predicción. El chunking del lm_head reduce el pico de más de 15,47 GiB a 2,81 GiB asignados.
-- GPU: el carril de 12B a 3,5 bpw rinde 61,3 tok/s en una RTX 5070 Ti 16 GB (896 GB/s) y a 2,5 bpw 33,8 tok/s en una RTX 5060 Ti 16 GB (448 GB/s); las diferencias de velocidad se atribuyen al ancho de banda de memoria. El carril de 31B a 3,0 bpw en doble GPU de 16 GB por PCIe, sin extensión compilada, provocó OOM en forward.
-- GPU de consumo: sí cabe en tarjetas de 16 GB (RTX 4060 Ti, 4070 Ti Super, 5060 Ti, 5070 Ti) con la extensión compilada y margen para el contexto; en 24 GB (RTX 4090) con mayor holgura para contexto y trabajo adicional.
-- Opciones de despliegue: ExLlamaV3 (con el parche sobre el commit 4a6d9e2255f475bad2dee41a3e07c7e6783f3733) y tpurtell/GPTQModel (commit 6370734015e59803378b6cbbda566aac8a7694af). No se menciona soporte para llama.cpp, Ollama ni TGI; la ruta de referencia en Python es aproximadamente 0,077 tok/s sin caché y 0,44-0,45 tok/s con caché parcial FP16, con timeouts de 300 s.
-- Latencia: e2e_ttft de 262 ms (pp512) y 150 ms en los carriles de 12B medidos; el intento de referencia en doble GPU tardó más de 300 s por tarea antes de agotar tiempo.
+- VRAM estimada: 13,0-14,0 GB para los pesos; con KV cache para 8.192 tokens y overhead de exllamav3 se recomienda ≥16-18 GB en total, siendo seguras dos tarjetas de 16 GB o una GPU de 24 GB+ (la medición registrada con la RTX PRO 6000 es de 48 GB).
+- GPUs recomendadas según datos: Dual NVIDIA GeForce RTX 5070 Ti 16 GB + RTX 5060 Ti 16 GB (Linux x86_64, `exllamav3-native-fitq2-cuda`); NVIDIA RTX PRO 6000 Blackwell Max-Q 48 GB (build `exllamav3-b12x-fitq2-cuda-opt2`).
+- Consumer GPU: sí, en 2x16 GB; el autor deriva a la variante `3.0bpw-BASALT` para una única RTX de 16 GB (78,6/119,3 tok/s).
+- Opciones de despliegue: exllamav3 (CUDA nativo), builders nativos, Apple Metal / NAX; experimentalmente `snapfit-build12-vk` sobre llama.cpp 1.2.0-dev (Vulkan) y Snapdragon X X1-26-100 con memoria unificada 32 GB.
+- Latencia y throughput: 23,9/35,1 tok/s en B=1 y 34,6/35,1 tok/s en B=4 en Dual 16 GB; 78,6/119,3 tok/s en single 16 GB con BASALT; K Speed 1.283 GB/s en la RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este checkpoint (Gemma-4-31B-it-Heretic-FITQ2-3.0bpw) | 6.976.634.092 según el Hub; 31B por nombre y receta | no disponible | FITQ2 3,0 bpw, 13,005 GiB | PPL 65,7550; KLD media 0,3694; 31B sin benchmarks válidos (OOM en referencia) | no disponible | Hugging Face, 26 descargas, 0 likes |
-| Gemma-4-31B-it (Google, BF16) | 31B (raíz de la que deriva la configuración de imagen) | no disponible | BF16 | no disponible en la información | no disponible | Hugging Face (google/gemma-4-31B-it) |
-| pitcany/gemma-4-31B-it-heretic (base BF16) | 31B | no disponible | BF16 | PPL de referencia 60,23556 | no disponible | Hugging Face |
-| Gemma-4-12B 3.5bpw-BASALT (familia FITQ2) | 12B | no disponible | 3,5 bpw BASALT, 13,96 GB | 55,0% (22/40) en 4x10; 61,3 tok/s en RTX 5070 Ti | no disponible | Misma familia, mismas métricas |
-
-La familia de 31B a 3,0 bpw no tiene, en la información disponible, resultados de precisión en benchmarks comparables: la referencia en doble GPU de 16 GB falló por OOM. Las cifras que sí existen corresponden a los carriles de 12B y a mediciones de deriva de texto.
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw | 6,98B (cuantizado 3 bpw; base 31,27B) | 262.144 | 87,5% suite 4K; PPL 65,755 | Apache 2.0 | HF |
+| abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT | 3,0 bpw | no disponible | 78,6/119,3 tok/s single 16 GB | Apache 2.0 | HF |
+| pitcany/gemma-4-31B-it-heretic (modelo base) | 31,27B | 262.144 | no disponible | no disponible en esta ficha | HF |
+| Otros modelos Gemma 4 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no hay información de licencia en los metadatos del modelo, por lo que no se puede confirmar el uso comercial. La licencia del modelo raíz Gemma 4 y de la variante "heretic" no viene indicada.
-- Deriva de cuantización moderada: la PPL sube de 60,24 a 65,76 y la KLD media es de 0,3694, lo que indica degradación apreciable en 3 bits.
-- Rendimiento real dependiente de extensión CUDA: sin la extensión FITQ2 compilada, la ruta de referencia en Python cae a ~0,077 tok/s sin caché, con timeouts; el lm_head FITQ2 de forma [3840, 262144] provoca OOM sin chunking.
-- Fragilidad del despliegue: requiere los commits exactos de ExLlamaV3 y GPTQModel y un parche; no hay soporte documentado en llama.cpp, Ollama o TGI.
-- Comportamiento de rechazo modificado: la base es una variante "heretic" orientada a reducir negativas; no se evaluó el rechazo con la extensión compilada, lo que implica riesgo de contenido inapropiado en producción.
-- Visión sin validar: se carga la configuración del procesador de imagen de Gemma-4-31B-it, pero la model card indica explícitamente que las mediciones no miden precisión de visión.
-- Contexto no disponible: no se declara longitud de contexto, decisiva para uso real.
-- Fechas y datos recientes: el checkpoint se creó el 24 de diciembre de 2026 y se actualizó el 25 de diciembre de 2026, con solo 26 descargas y 0 likes, lo que reduce la evidencia de calidad en producción.
-- Otras limitaciones: sesgos conocidos no documentados; riesgo de alucinación no medido de forma específica; cobertura multilingüe solo verificada en inglés, chino y francés; el intento de BF16 repartido en dos GPUs de 16 GB falló por mismatch de dispositivo en RoPE, por lo que no hay comparación directa estable.
+- Riesgo de alucinación: no evaluado de forma específica en la información disponible; el sobre-rechazo 0% no implica mejor calibración factual.
+- Degradación de calidad por cuantización: la PPL empeora de 60,236 a 65,755 (+9,2%) y la KLD mediana es 0,0577 con p90 de 0,7598, lo que indica una cola de matrices más afectadas.
+- Sesgos: no se documentan sesgos del modelo original ni del resultado Heretic en la información disponible; la edición de rechazos puede alterar la política de seguridad ante contenidos sensibles.
+- Capacidades no verificadas: no se ha documentado tool calling, agentes ni modo de razonamiento explícito; el soporte multimodal (imagen) proviene del modelo base y no se han registrado pruebas de imagen en las ejecuciones del autor.
+- Idioma: no hay confirmación de idiomas soportados; no se debe asumir rendimiento en castellano más allá de lo que ofrezca el modelo base.
+- Licencia: la etiqueta del Hub es Apache 2.0, pero la model card enlaza la Gemma 4 License de Google; los usuarios deberían revisar ambos extremos antes de uso comercial (los términos pueden ser contradictorios).
+- Requisito de infraestructura: solo hay ejecuciones verificadas en Linux x86_64 y Ubuntu 26.04.1 ARM; el uso en Windows, macOS o Apple Silicon queda por verificar pese a la mención a Metal/NAX.
+- Versión de librería: la carga requiere un build específico `exllamav3` con kernels FITQ2; los tags son `exllamav3` y no llama.cpp estándar, lo que limita la portabilidad.
+- Los números de benchmark son internos y con n=40 muestras, sin intervalo de confianza; no equivalen a benchmarks públicos oficiales.
 
 ## Enlaces
-
-- Modelo: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw
+- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw
+- Versión BASALT single 16 GB: https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw-BASALT
 - Modelo base: https://huggingface.co/pitcany/gemma-4-31B-it-heretic
-- Fuente citada (commit de pitcany): https://huggingface.co/pitcany/gemma-4-31B-it-heretic/tree/5d0f13cde1dd11c55e8ca7cacf1365f25742da96
-- Modelo de referencia: https://huggingface.co/google/gemma-4-31B-it (configuración de imagen en el commit 842da3794eaa0b77d5f08bae87a17459d91ff475)
-- Informe de evaluación de la familia FITQ2: https://artifacts.abliter8.ai/reports/fitq2-gemma4-family.html
-- Visión general de FITQ2: https://artifacts.abliter8.ai/reports/fitq2-suite-overview.html
-- Dependencia ExLlamaV3 (commit 4a6d9e2255f475bad2dee41a3e07c7e6783f3733): no disponible (URL no incluida en la información proporcionada)
-- Dependencia tpurtell/GPTQModel (commit 6370734015e59803378b6cbbda566aac8a7694af): no disponible (URL no incluida en la información proporcionada)
+- Colección FITQ2 Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
+- Licencia enlazada: https://ai.google.dev/gemma/docs/gemma_4_license
+- Archivos del repositorio (revisión 8b750fe39594): https://huggingface.co/abliter8-ai/Gemma-4-31B-it-Heretic-FITQ2-3.0bpw/tree/8b750fe395949b412d7ff6c54eff58793f454085
+- Base (revisión 5d0f13cde1): https://huggingface.co/pitcany/gemma-4-31B-it-heretic/tree/5d0f13cde1

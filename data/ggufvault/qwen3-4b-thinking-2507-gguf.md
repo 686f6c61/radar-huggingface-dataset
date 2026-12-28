@@ -2,55 +2,59 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-GGUF es la version cuantizada en formato GGUF del modelo Qwen3-4B-Thinking-2507, desarrollado originalmente por Alibaba Qwen y convertida a cuantizacion estatica K-Quant por el usuario ggufvault. Se trata de un modelo de lenguaje de 4.022 millones de parametros con arquitectura Qwen3ForCausalLM (transformer causal), disenado especificamente para razonamiento con modo "thinking" y con una ventana de contexto de 262.144 tokens.
+Qwen3-4B-Thinking-2507-GGUF es la version cuantizada en formato GGUF del modelo Qwen3-4B-Thinking-2507, publicada por el usuario ggufvault el 21 de diciembre de 2026. Se trata de una conversion estatica K-Quant realizada con llama.cpp que permite ejecutar localmente un modelo de razonamiento de 4.022 millones de parametros en entornos de consumo mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI.
 
-El modelo resuelve el problema de desplegar un LLM de razonamiento de ~4B en hardware de consumo: al ofrecer cuantizaciones Q8_0, Q6_K, Q5_K_M y Q4_K_M en GGUF, permite ejecutarlo en llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de GPUs de datacenter. La relevancia actual radica en que la version 2507 mejora notablemente a la Qwen3-4B Thinking original en razonamiento matematico (AIME25 pasa de 65,6 a 81,3) y en tareas de agente (TAU2-Retail de 38,6 a 53,5), acercandose a modelos mucho mayores como Qwen3-30B-A3B Thinking.
+El modelo base pertenece a la familia Qwen3 de Alibaba y esta especializado en razonamiento con modo "thinking": genera cadenas de pensamiento antes de la respuesta final, lo que mejora su rendimiento en matematicas, codigo y tareas de varios pasos. Con una ventana de contexto de 262.144 tokens y arquitectura Qwen3ForCausalLM, se posiciona como una alternativa ligera (4B) para despliegue on-premise donde no hay acceso a GPU de datacenter.
 
-La licencia Apache 2.0 y el formato GGUF lo hacen especialmente adecuado para integracion local en aplicaciones de produccion con requisitos de privacidad o sin acceso a API en la nube.
+La relevancia actual de esta ficha radica en que ofrece cuantizaciones Q8_0, Q6_K, Q5_K_M y Q4_K_M listas para usar, con plantilla ChatML con soporte de tool calling y calibracion multi-dominio (chat, tool, codigo y cadena de pensamiento), lo que facilita integrar un modelo de razonamiento de calidad en pipelines locales sin infraestructura dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
 | Parametros totales | 4.022.468.096 (~4,02B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estatico); IQ4_NL, IQ4_XS, IQ3_M disponibles en repo separado i1-GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos via llama.cpp); variantes iQuant (IQ4_NL, IQ4_XS, IQ3_M) en repo separado |
+| Idiomas soportados | No disponibles en la model card de la cuantizacion |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
+
+Datos adicionales: plantilla de chat ChatML (Qwen / Thinking-ready) con soporte Jinja2 (`--jinja`); tokens de parada `<|im_end|>` y `<|im_start|>`; configuracion de muestreo por defecto `temperature=0.6`, `top_p=0.95`, `top_k=20`; tamano del repositorio 13,3 GB; 2.027 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-4B-Thinking-2507 emplea la arquitectura Qwen3ForCausalLM, un transformer causal decoder-only con 4.022 millones de parametros. La variante "Thinking" incorpora un modo de razonamiento extendido mediante etiquetas think en la plantilla de chat ChatML, que permite al modelo generar cadenas de razonamiento antes de la respuesta final. La ventana de contexto alcanza 262.144 tokens, lo que habilita tareas de contexto muy largo como analisis de documentos extensos o conversaciones multi-turno prolongadas.
+El modelo base es un transformer decoder-only denso de 4,02B parametros de la familia Qwen3, con ventana de contexto extendida hasta 262.144 tokens. La variante "Thinking-2507" corresponde a una revision de julio de 2025 del modelo Qwen3-4B Thinking, entrenada con enfasis en el modo de razonamiento explicito (etiquetas think en la generacion) y en tareas de agente y tool calling. No consta en la informacion proporcionada el numero exacto de tokens de entrenamiento, la composicion del dataset ni la existencia de tecnicas de RLHF o DPO aplicadas al modelo base; la model card solo declara la licencia Apache 2.0 y las figuras de benchmark del modelo base.
 
-La cuantizacion GGUF se realizo mediante llama.cpp con metodo K-Quant estatico. El corpus de calibracion empleado por ggufvault es "bartowski_v6" (GGUFVault v6 Hybrid, combinando chat, tool calling, codigo y chain-of-thought), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratificada busca preservar el rendimiento en dominios diversos tras la cuantizacion. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion se ha llevado a cabo con llama.cpp mediante conversion estatica K-Quant. El corpus de calibracion utilizado es `bartowski_v6` (GGUFVault v6 Hybrid: Chat + Tool + Code + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Se trata de una mezcla estratificada de chat multi-turno, function/tool calling, matematica con cadena de pensamiento y fragmentos de codigo, disenada para preservar capacidad en esos cuatro dominios tras la cuantizacion. Existe un repositorio separado con cuantizaciones ponderadas iMatrix (iQuant) para quienes prioricen un menor uso de memoria con mayor degradacion controlada.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML (Qwen / Thinking-Ready).
-- Razonamiento extendido en modo thinking mediante etiquetas think.
-- Razonamiento matematico y de competicion (AIME25: 81,3; HMMT25: 55,5).
-- Generacion de codigo (LiveCodeBench v6: 55,2; CFEval: 1852).
-- Tool calling y function calling con formato XML estandarizado (`<tool_call>`).
-- Soporte de agentes y razonamiento multi-paso (BFCL-v3: 71,2; TAU1 y TAU2 en Retail y Airline).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Ajuste a instrucciones (IFEval: 87,4) y escritura creativa (WritingBench: 83,3).
-- Compatibilidad con endpoints compatibles con la API de transformers/OpenAI.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento explicito en modo "thinking": el modelo puede emitir su cadena de pensamiento (etiquetas think) antes de la respuesta final.
+- Razonamiento matematico avanzado: los benchmarks del base muestran resultados altos en AIME25, HMMT25 y GSM8K (via calibracion).
+- Generacion y comprension de codigo: evaluado en LiveCodeBench v6, CFEval y OJBench.
+- Function calling / tool calling: soporte nativo mediante bloques `<tool_call>` con nombre de funcion y argumentos JSON; evaluado en BFCL-v3.
+- Comportamiento de agente: evaluado en TAU1-Retail, TAU1-Airline, TAU2-Retail y TAU2-Airline, lo que indica capacidad para flujos multi-paso con uso de herramientas.
+- Contexto largo: hasta 262.144 tokens, adecuado para documentos extensos y conversaciones largas.
+- Instrucciones y alineacion: evaluado en IFEval, Arena-Hard v2 y WritingBench.
+- Capacidades multilingues: la model card de la cuantizacion no declara la lista de idiomas soportados; el modelo base Qwen3 es conocido por soporte multilingue amplio, pero este dato no esta disponible en la informacion proporcionada.
+- Modo sin thinking y con thinking: la model card menciona que la plantilla es "Thinking-Ready", aunque no detalla el mecanismo de activacion/desactivacion.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en portatil: ejecutado en Ollama o LM Studio con cuantizacion Q4_K_M, cabe en una GPU de 8 GB de VRAM y permite razonamiento extendido sin conexion a internet, ideal para entornos con requisitos de privacidad.
-- Generacion de codigo asistida en IDE: el modelo soporta tool calling con `<tool_call>` y puede integrarse en flujos de autocompletado o revision de codigo via llama.cpp o el servidor de Ollama con la plantilla Jinja correcta.
-- Agentes autonomos multi-paso: su buen rendimiento en BFCL-v3 (71,2) y TAU1/TAU2 lo hace apto para agentes que invocan funciones, consultan APIs y encadenan pasos con hasta 262.144 tokens de contexto.
-- Analisis de documentos extensos: la ventana de 262.144 tokens permite procesar informes largos, codigo de repositorios completos o contratos extensos sin trocear, con razonamiento previo a la conclusion.
-- Tutoria matematica interactiva: los resultados en AIME25 (81,3) y HMMT25 (55,5) lo hacen util para explicar problemas de competicion paso a paso en modo thinking.
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo, combinado con tool calling para consultar sistemas de ticketing o bases de conocimiento.
+- Asistente de razonamiento local en portatil o estacion de trabajo: con Q4_K_M el modelo cabe en GPU de consumo (8-12 GB) y permite resolver problemas de matematicas o logica paso a paso con generacion de cadena de pensamiento. Es adecuado porque el modo thinking mejora la precision en tareas complejas sin requerir conexion a la nube.
+- Atencion al cliente especializada con tool calling: la plantilla ChatML incluye soporte para `<tool_call>` con JSON, por lo que el modelo puede decidir llamar a APIs (consultar pedidos, cancelar reservas, etc.). Los resultados en TAU2-Retail (53,5) y TAU2-Airline (58,0) respaldan su uso en flujos conversacionales con herramientas.
+- Generacion de codigo en pipelines CI/CD: con Q6_K o Q8_0 se mantiene la calidad de codigo del base; puede integrarse en scripts de revision de PR, generacion de tests o autocompletado, aprovechando la calibracion con `python_code_instructions` y los resultados en LiveCodeBench v6 (55,2) y CFEval (1852).
+- Analisis de documentos largos con contexto extendido: los 262.144 tokens permiten cargar contratos, informes o transcripciones extensas y hacer preguntas sobre ellos en local, sin enviar datos a terceros; util en entornos con requisitos de confidencialidad.
+- Agente autonomo de varios pasos en dispositivos edge: combinando tool calling y contexto largo, el modelo puede orquestar secuencias de acciones (buscar informacion, resumir, invocar funciones) en servidores sin GPU dedicada usando Ollama o llama.cpp en CPU.
+- Generacion de contenido asistida y redaccion tecnica: los resultados en WritingBench (83,3) y Creative Writing v3 (75,6) lo hacen adecuado para borradores de documentacion, resumenes tecnico-comerciales y reescritura, con la ventaja de ejecucion local y coste cero por token.
+- Evaluacion y prototipado de modelos de razonamiento: investigadores pueden comparar el comportamiento del modo thinking a escala 4B frente a modelos mayores sin coste de API, usando las cuantizaciones Q5_K_M o Q4_K_M como baseline reproducible.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden del modelo base Qwen/Qwen3-4B-Thinking-2507 (cifras de referencia previas a la cuantizacion):
+Las figuras siguientes estan copiadas directamente del modelo base (pre-cuantizacion) segun la model card; la cuantizacion GGUF puede introducir degradacion adicional en funcion del nivel elegido.
 
 | Benchmark | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
 |---|---|---|---|
@@ -74,44 +78,48 @@ Los resultados proceden del modelo base Qwen/Qwen3-4B-Thinking-2507 (cifras de r
 | TAU2-Retail | 34,2 | 38,6 | 53,5 |
 | TAU2-Airline | 36,0 | 28,0 | 58,0 |
 
-No se han publicado resultados de benchmarks especificos para las versiones cuantizadas GGUF en la informacion disponible.
+No se han publicado en la informacion proporcionada resultados de benchmarks especificos para la version cuantizada (evaluacion tras K-Quant).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (4,02B parametros): Q8_0 ronda los 4,5-5 GB; Q6_K los 3,5-4 GB; Q5_K_M los 3-3,5 GB; Q4_K_M los 2,5-3 GB (sin contar cache KV, que aumenta con la longitud de contexto).
-- La cache KV para 262.144 tokens puede requerir VRAM adicional significativa; en la practica conviene reducir el contexto efectivo o usar cuantizacion de cache KV.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM es suficiente para Q4_K_M o Q5_K_M; RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB permiten cuantizaciones altas y contextos largos. En datacenter, A100, H100 o L40S permiten Q8_0 con contexto extendido.
-- Cabe en GPUs de consumo: si, incluso en tarjetas de 8 GB con Q4_K_M; en equipos sin GPU funciona en CPU via llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el autor indica compatibilidad con endpoints compatibles y --jinja para la plantilla.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (4,02B parametros, aproximaciones orientativas; la model card no incluye tabla de memoria):
+  - Q8_0: ~4,5-5 GB de pesos + overhead de contexto KV cache.
+  - Q6_K: ~3,5-4 GB de pesos.
+  - Q5_K_M: ~3-3,5 GB de pesos.
+  - Q4_K_M: ~2,5-3 GB de pesos.
+  - El KV cache escala con la longitud de contexto; a 262K tokens puede requerir varios GB adicionales, por lo que el uso real estara limitado por VRAM/RAM.
+- GPU recomendadas: NVIDIA RTX 3060 (12 GB), RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para contexto largo o Q8_0 con batch grande; A100/H100 no necesarias (el modelo es pequeno), aunque utiles para inferencia concurrente de muchas peticiones.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q4_K_M/Q5_K_M; 6 GB pueden bastar en Q4_K_M con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card). Tambien puede cargarse con `transformers` y `llama-cpp-python`. vLLM y TGI no aparecen en la model card, pero pueden usar el modelo base en safetensors si se necesita batching de alto rendimiento.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Razonamiento | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-Thinking-2507 (este, GGUF) | 4,02B | 262.144 | AIME25 81,3; IFEval 87,4; BFCL-v3 71,2 | Apache 2.0 | GGUF en HF, runner via llama.cpp/Ollama |
-| Qwen3-4B Thinking (version previa) | ~4B | no disponible | AIME25 65,6; IFEval 81,9; BFCL-v3 65,9 | Apache 2.0 | safetensors y GGUF |
-| Qwen3-30B-A3B Thinking | 30B (MoE, ~3B activos) | no disponible | MMLU-Pro 78,5; AIME25 70,9; IFEval 86,5 | Apache 2.0 | safetensors y GGUF |
+| Qwen3-4B-Thinking-2507 (GGUF, este repo) | 4,02B | 262.144 | Apache 2.0 | Si (modo thinking) | GGUF en HF; pesos originales en safetensors |
+| Qwen3-4B Thinking (generacion anterior) | ~4B | no disponible en la info | Apache 2.0 | Si | Si |
+| Qwen3-30B-A3B Thinking | 30,5B totales (3,3B activos, MoE) | no disponible en la info | Apache 2.0 | Si | Si |
+| Llama 3.2 3B Instruct | 3,2B | 128.000 | Llama 3.2 Community License | No especifico | Si |
 
-La version 2507 mejora de forma consistente a la Qwen3-4B Thinking original en todas las categorias y se acerca, y en algunos benchmarks supera (AIME25, HMMT25, IFEval, WritingBench, BFCL-v3, TAU1/TAU2), a la variante MoE de 30B con solo 3B activos. La licencia Apache 2.0 es comun a toda la familia Qwen3, lo que facilita el uso comercial.
+Comparativa resumida: frente a Qwen3-4B Thinking anterior, la version 2507 mejora notablemente en razonamiento (AIME25 81,3 vs 65,6), alineacion (Arena-Hard v2 34,9 vs 13,7) y agentes (TAU2-Retail 53,5 vs 38,6). Frente a Qwen3-30B-A3B Thinking, el 4B queda por debajo en conocimiento general (MMLU-Pro 74,0 vs 78,5) pero supera en AIME25 (81,3 vs 70,9) y en varios benchmarks de agente. Frente a Llama 3.2 3B, la licencia Apache 2.0 del 4B-Thinking-2507 es mas permisiva y el contexto declarado (262K) es sensiblemente mayor, aunque no se dispone de comparaciones directas en los mismos benchmarks en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion inherente a los modelos de razonamiento: las cadenas de pensamiento extensas pueden reforzar errores con aparente coherencia interna.
-- Idiomas soportados no especificados en la informacion proporcionada; no asumir multilingue sin validar.
-- El modo thinking incrementa el coste de tokens generados y la latencia; en tareas simples puede ser contraproducente.
-- La cuantizacion introducira degradacion respecto al modelo base; los benchmarks tabulados son del modelo sin cuantizar, no de los GGUF.
-- La plantilla de chat debe usarse correctamente (ChatML con etiquetas think y `<tool_call>`); usarla mal degrada el rendimiento.
-- La ventana de 262.144 tokens requiere gestion cuidadosa de VRAM; contextos largos pueden provocar OOM en GPUs de consumo.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el aviso de licencia del modelo base.
-- Calibration corpus del cuantizador es una mezcla externa (bartowski_v6); la calidad de la cuantizacion depende de su representatividad respecto a los casos de uso reales.
-- Fecha de creacion del repo (diciembre de 2026) y autor ggufvault: conviene verificar actualizaciones recientes antes de desplegar en produccion.
+- Sesgos conocidos: la model card no documenta sesgos especificos; al ser un modelo derivado de Qwen3, hereda posibles sesgos linguisticos y culturales del corpus de entrenamiento no descrito.
+- Riesgo de alucinacion: presente, como en todo LLM de razonamiento; el modo thinking puede generar cadenas de razonamiento plausibles pero incorrectas en tareas abiertas o con datos no vistos.
+- Degradacion por cuantizacion: las figuras de benchmark corresponden al modelo base en precision original; Q4_K_M y Q5_K_M pueden perder precision en tareas sensibles (matematicas complejas, codigo). Para produccion critica se recomienda Q6_K o Q8_0 y validar con un conjunto propio.
+- Contexto largo: los 262.144 tokens declarados requieren overhead de memoria considerable y pueden degradar la calidad efectiva si el contexto se llena de informacion irrelevante; conviene evaluar el rendimiento real a contextos >32K.
+- Idiomas: no se detalla la lista de idiomas soportados por la cuantizacion; el rendimiento fuera de ingles y chino no esta verificado en la informacion disponible.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales relevantes, pero se recomienda conservar los avisos de licencia y atribucion; el modelo base Qwen3 debe mantenerse bajo los mismos terminos.
+- Formato GGUF y plantilla Jinja2: el uso correcto del tool calling depende de que el runtime aplique la plantilla ChatML embebida (`--jinja` en llama.cpp); runtimes antiguos pueden no interpretar correctamente los bloques `<tool_call>`.
+- Repositorio con 0 likes y creado recientemente (21-12-2026): conviene verificar la integridad de los ficheros y, si se necesita trazabilidad de cadena de custodia, considerar tambien las cuantizaciones i1 del mismo autor.
+- No se dispone de datos de latencia, throughput ni consumo energetico en la informacion proporcionada.
 
 ## Enlaces
 
-- Repo GGUF: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-GGUF
+- Repositorio i1-GGUF (iQuants): https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-i1-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Repo i-Quants (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Brand assets del autor: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

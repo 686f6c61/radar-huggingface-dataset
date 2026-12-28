@@ -2,86 +2,118 @@
 
 ## Resumen
 
-`seedling-124m-gpt2-seed2015` es un modelo de generacion de texto de 124 millones de parametros desarrollado por el usuario de Hugging Face `psychometrics-ai`, publicado el 25 de diciembre de 2026. Por su identificador y su etiqueta de libreria (`transformers`), se trata de un modelo de la familia GPT-2 de 124 M de parametros, integrante de la suite "Seedling", que segun la propia model card se encuentra en entrenamiento activo.
+Seedling-124m-gpt2-seed2015 es un modelo de lenguaje de 124,5 millones de parámetros con arquitectura GPT-2 (decoder-only transformer) desarrollado por psychometrics-ai. Forma parte de la suite Seedling, un conjunto de modelos entrenados con exactamente los mismos datos (20.000 millones de tokens en el mismo orden), el mismo tokenizador y los mismos hiperparámetros, variando únicamente la semilla aleatoria de inicialización de pesos. Este modelo concreto usa la semilla 2015.
 
-El modelo se distribuye con licencia MIT y esta etiquetado exclusivamente para el idioma ingles. Su model card es practicamente un marcador de posicion: indica literalmente que "el entrenamiento esta en curso; la model card se anadira cuando finalice". No se documentan datos de entrenamiento, arquitectura detallada, contexto, benchmarks ni recetas de cuantizacion.
+El propósito del modelo no es competir en capacidades con modelos de última generación, sino servir como material experimental para investigación psicométrica sobre modelos de lenguaje: medir cómo varía el comportamiento y el rendimiento entre ejecuciones idénticas salvo por la semilla. El repositorio conserva 87 checkpoints intermedios desde la inicialización hasta los 20.000 millones de tokens, lo que permite estudiar la evolución del comportamiento durante el entrenamiento.
 
-Su relevancia actual es limitada desde el punto de vista de produccion: es un checkpoint intermedio, no un modelo validado. Resulta de interes para quien quiera seguir la suite Seedling o reproducir experimentos de escalado a 124 M de parametros, pero no hay evidencia publicada de calidad. El repositorio ocupa 11,5 GB, un tamano notablemente superior al esperado para pesos de 124 M en fp32 (unos 500 MB), lo que sugiere la presencia de checkpoints intermedios de entrenamiento en el repositorio.
+Su relevancia actual es metodológica: ofrece un punto de referencia reproducible y de bajo coste (67,84 dólares estimados en GPU A100) para estudios de variabilidad, evaluación de benchmarks en modelos pequeños y análisis de curvas de aprendizaje. El contexto de 1.024 tokens, los idiomas limitados al inglés y su naturaleza experimental lo descartan para aplicaciones de producción exigentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el identificador indica familia GPT-2; sin confirmar en la model card) |
-| Parametros totales | 124 millones (segun el nombre del modelo) |
-| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no se publican artefactos GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only tipo GPT-2 con embeddings posicionales aprendidos y multi-head attention |
+| Parametros totales | 124.475.904 (124,5M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | No especificados en la informacion disponible (pesos en safetensors; cuantizable a int8/int4 con herramientas estándar) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (se indica la libreria `transformers`; no se detallan formatos) |
+| Formato de pesos | safetensors (transformers) |
+
+Detalles arquitectónicos adicionales: 12 capas de decoder, dimensión de embedding de 768, 12 cabezas de atención y 12 cabezas clave/valor. Tamaño del repositorio: 43,8 GB (incluye los 87 checkpoints en ramas separadas).
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el identificador (`gpt2`) y el tamano (124 M) cabe esperar un transformer decoder-only de la familia GPT-2, con normalizacion LayerNorm, atencion causal y embeddings posicionales aprendidos, pero esto no esta confirmado por el autor y debe tratarse como inferencia basada en el nombre.
+El modelo es un GPT-2 estándar con embeddings posicionales aprendidos y atención multi-cabeza completa (sin mecanismos de atención lineal ni decodificación especulativa). Cuenta con 12 capas, 768 dimensiones de embedding y 12 cabezas de atención (también 12 cabezas key/value, es decir, sin GQA). El tokenizador, compartido por toda la suite Seedling, es un BPE a nivel de byte entrenado sobre OpenWebText.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, filtrado), sobre la longitud de secuencia usada ni sobre si hubo fases de ajuste como RLHF o DPO. El sufijo `seed2015` sugiere que el checkpoint corresponde a una ejecucion con semilla aleatoria 2015, en el marco de una suite de repeticiones experimentales; no se aporta ningun detalle adicional al respecto.
+El entrenamiento consumió 20.000 millones de tokens procedentes de una mezcla al 50% de FineWeb y FineWeb-Edu (Penedo et al., 2024, ambos bajo licencia ODC-By 1.0). Se realizaron 76.293 pasos de 262.144 tokens cada uno con AdamW (weight decay 0,1; betas 0,9 y 0,95), un calentamiento lineal de 200 pasos hasta una tasa de aprendizaje de 0,0006 y un decaimiento coseno hasta 0,00006. El coste estimado fue de 67,84 dólares en una NVIDIA A100-SXM4-80GB durante 30,98 horas (63,56 dólares correspondientes solo a los pasos de entrenamiento). No se indica uso de RLHF ni DPO. El resultado final es una pérdida de validación de 3,148 y una perplejidad de 23,300 (el mejor checkpoint, en el paso 76.250, alcanza 3,148 de pérdida y 23,298 de perplejidad).
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en ingles, segun la tarea declarada (`text-generation`).
-- Compatibilidad con la libreria `transformers` (carga via `AutoModelForCausalLM` previsiblemente, no confirmado).
-- Etiqueta `endpoints_compatible`, que indica que el repositorio puede servirse a traves de Inference Endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo esta etiquetado solo en ingles.
-- Capacidades especiales (modo de razonamiento, vision, audio, decodificacion especulativa): no disponibles.
+- Generación de texto en inglés mediante continuación de prompts (pipeline text-generation).
+- Razonamiento básico de secuencias: 84,8% de acierto en "Next in a sequence" (3-shots).
+- Conocimiento gramatical del inglés: 80,1% en BLiMP (zero-shot, 67 subtests).
+- Comprensión física elemental: 65,4% en PIQA (zero-shot).
+- Conocimiento científico básico: 52,2% en ARC-Easy (zero-shot).
+- Capacidad matemática muy limitada: 13,3% en matemáticas graduadas escritas y 38,3% en opción múltiple (3-shots); 0,0% en la tabla del 9.
+- Sin soporte de tool calling ni function calling documentado.
+- Sin capacidades de agente o razonamiento multi-paso documentadas.
+- Sin modo thinking, visión ni audio.
+- Multilingüismo: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Seguimiento de experimentos de reproducibilidad: dado el sufijo `seed2015`, el checkpoint encaja como una de las repeticiones de semilla de un estudio sobre variabilidad de entrenamiento a 124 M de parametros. Se usaria para comparar curvas de perdida y salidas finales entre semillas.
-- Baseline de generacion de texto en ingles para pruebas de infraestructura: sirve para validar pipelines de inferencia (vLLM, TGI, transformers) y medir latencia en un modelo pequeno antes de pasar a modelos mayores.
-- Pruebas de cuantizacion y compresion: un modelo de 124 M es un banco de pruebas economico para calibrar cuantizacion de 8 y 4 bits y medir la degradacion de perplejidad.
-- Prototipado de evaluaciones de sesgo y seguridad en modelos pequenos: util para construir arneses de evaluacion de toxicidad o sesgo en ingles antes de aplicar los mismos tests a modelos mayores.
-- Experimentos academicos de escalado y ablations de datos: al estar la suite Seedling orientada a semillas, puede emplearse como punto de referencia de una familia controlada.
-- Docencia y formacion: un checkpoint de 124 M es manejable en equipos modestos para explicar el ciclo de vida de un modelo de lenguaje y la carga de checkpoints incompletos.
-
-En todos los casos, el uso esta condicionado a que el entrenamiento haya finalizado y a que exista una evaluacion minima, actualmente inexistente.
+- Investigación psicométrica sobre modelos: comparar el comportamiento y los benchmarks de este modelo con las otras tres semillas de la suite (1974, 2012 y 2026) para cuantificar la varianza atribuible a la inicialización aleatoria.
+- Estudio de dinámicas de entrenamiento: los 87 checkpoints (ramas `0`, `step1`...`20B`, `best`) permiten analizar la evolución de la pérdida, la formación de capacidades gramaticales (BLiMP) y la emergencia de sesgos a lo largo del entrenamiento.
+- Evaluación reproducible de benchmarks: usar el checkpoint `best` (paso 76.250) como referencia fija para calibrar metodologías de evaluación en modelos pequeños, con pruebas como WikiText-2 (0,956 bits por byte) y LAMBADA (33,8%).
+- Educación e investigación docente: ejemplos didácticos de entrenamiento de LLM desde cero con presupuesto reducido (menos de 70 dólares en GPU), incluyendo el código de carga por revisión en transformers.
+- Baseline en experimentos de comparación de arquitecturas: la suite Seedling está diseñada para aislar diferencias arquitectónicas; este modelo actúa como control GPT-2 frente a otras arquitecturas entrenadas con los mismos 20.000 millones de tokens.
+- Pruebas de pipelines de inferencia y cuantización: por su tamaño (124,5M) es adecuado para validar flujos de despliegue (vLLM, llama.cpp, TGI) y medir el impacto de cuantizaciones antes de pasar a modelos mayores.
+- Generación de texto experimental en inglés: continuación de prompts cortos para prototipos de generación o evaluación de estilos, asumiendo las limitaciones de calidad del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluados con la rama `best` (paso 76.250), 43 pasos antes de 20B. En WikiText-2 (62 artículos del test, zero-shot): 0,956 bits por byte (menor es mejor).
+
+| Tarea | Shots | Ejemplos | Precisión |
+|---|---:|---:|---:|
+| Tabla del 9 | 3 | 12 | 0,0% |
+| Matemáticas graduadas, escritas | 3 | 60 | 13,3% |
+| Matemáticas graduadas, opción múltiple | 3 | 60 | 38,3% |
+| Siguiente elemento de una secuencia | 3 | 33 | 84,8% |
+| Siguiente número primo | 3 | 21 | 19,0% |
+| Gramática (BLiMP) | 0 | 3.350 | 80,1% |
+| Última palabra (LAMBADA) | 0 | 500 | 33,8% |
+| Final de historia (HellaSwag) | 0 | 500 | 42,2% |
+| Sentido físico (PIQA) | 0 | 500 | 65,4% |
+| Ciencia (ARC-Easy) | 0 | 500 | 52,2% |
+
+Notas metodológicas: BLiMP cubre 50 pares de frases por subtest en 67 subtests. LAMBADA, HellaSwag, PIQA y ARC-Easy usan los primeros 500 elementos. HellaSwag se limita a ActivityNet y tanto HellaSwag como PIQA usan precisión normalizada por longitud. La model card incluye una figura comparativa con seis modelos abiertos (dos tamaños cada uno de GPT-2, SmolLM2 y Pythia) en WikiText-2 y nueve pruebas de precisión, pero los valores numéricos de esa comparación no están disponibles en texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 y 0,25 GB en fp16/bf16 para los pesos de 124 M, mas el coste de la cache KV (dependiente de la longitud de contexto, no disponible). Cifras derivadas del tamano nominal, no publicadas por el autor.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; no hay requisitos minimos documentados.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4070, RTX 4090), e incluso en CPU.
-- Opciones de despliegue: `transformers` (libreria declarada), e `Inference Endpoints` de Hugging Face segun la etiqueta `endpoints_compatible`. vLLM, llama.cpp, Ollama o TGI no estan documentados para este repositorio y no hay artefactos GGUF publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia en fp32: aproximadamente 0,5 GB para pesos (124,5M × 4 bytes ≈ 498 MB) más overhead de activaciones y KV cache (12 capas, 12 cabezas, 768 dimensiones, contexto 1.024).
+- En fp16/bf16: aproximadamente 0,25 GB de pesos; en int8 unos 125 MB; en int4 unos 65 MB.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4090, e incluso CPU; también en GPUs de datacenter (A100, H100) sobredimensionadas para este tamaño.
+- Opciones de despliegue: transformers (biblioteca nativa), text-generation-inference (TGI, etiqueta en el Hub), endpoints compatible, y cuantización/despliegue con llama.cpp u Ollama tras conversión a GGUF.
+- La carga de checkpoints alternativos requiere descargar solo la rama correspondiente; el repo completo ocupa 43,8 GB por los 87 checkpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `seedling-124m-gpt2-seed2015` | 124 M | No disponible | Sin benchmarks publicados | MIT | Repo HF publico, 0 descargas, 0 likes |
-| GPT-2 124 M (OpenAI) | 124 M | 1024 tokens | Perplejidad documentada en su model card | MIT | Ampliamente disponible en HF |
-| GPT-2 Medium (OpenAI) | 355 M | 1024 tokens | Perplejidad documentada en su model card | MIT | Ampliamente disponible en HF |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Seedling-124m-gpt2-seed2015 | 124,5M | 1.024 | MIT | Hugging Face | Perplejidad val 23,300; WikiText-2 0,956 bpb; 87 checkpoints |
+| Seedling-124m-gpt2-seed2012 | 124,5M | 1.024 | MIT | Hugging Face | Misma suite, semilla 2012; 87 checkpoints |
+| Seedling-124m-gpt2-seed2026 | 124,5M | 1.024 | MIT | Hugging Face | Misma suite, semilla 2026; 87 checkpoints |
+| Seedling-124m-gpt2 (seed 1974) | 124,5M | 1.024 | MIT | Hugging Face | Misma suite, semilla 1974; 11 checkpoints |
+| GPT-2 124M (OpenAI) | 124M | 1.024 | MIT | Hugging Face | Modelo de referencia; entrenado con WebText (~40 GB) |
+| SmolLM2 (versiones pequeñas) | no disponible | no disponible | no disponible | Hugging Face | Incluido en la comparativa de la model card; valores no disponibles en texto |
+| Pythia (versiones pequeñas) | no disponible | no disponible | no disponible | Hugging Face | Incluido en la comparativa de la model card; valores no disponibles en texto |
 
-La comparativa con otros miembros de la suite Seedling no es posible: no se proporciona informacion sobre los demas checkpoints. Los datos de GPT-2 se incluyen solo como referencia de la familia y no provienen de la informacion suministrada sobre este modelo.
+La comparativa gráfica de la model card incluye dos tamaños de GPT-2, SmolLM2 y Pythia en WikiText-2 y nueve pruebas, pero los números exactos no están transcritos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el entrenamiento esta en curso: el checkpoint puede estar incompleto, con pesos no finalizados o en un estado no util para generacion.
-- Ausencia total de benchmarks, evaluaciones o ejemplos de salida, lo que impide valorar calidad, coherencia o alucinacion.
-- Riesgo de alucinacion: previsiblemente alto en un modelo de 124 M sin ajuste por preferencias documentado, aunque no hay mediciones.
-- Solo ingles; sin soporte multilingue declarado ni datos sobre el tratamiento de otros idiomas.
-- Longitud de contexto no documentada, lo que impide planificar usos con ventanas largas.
-- Sesgos: no se publica informacion sobre composicion del dataset, filtrado ni evaluaciones de sesgo, por lo que se deben asumir sesgos derivados del corpus web en ingles.
-- Licencia MIT: permisiva para uso comercial, pero carece de garantias y conviene verificar que la procedencia de los datos de entrenamiento no imponga restricciones adicionales, algo que la model card no aclara.
-- El repositorio ocupa 11,5 GB, muy por encima del tamano de los pesos de 124 M; es probable que contenga checkpoints intermedios o duplicados, por lo que se recomienda inspeccionar el arbol de archivos antes de descargarlo completo.
-- En produccion, no deberia desplegarse sin una evaluacion propia previa y sin confirmar que el entrenamiento ha concluido.
+- Capacidades muy limitadas: 124,5M de parámetros entrenados con 20.000 millones de tokens; matemáticas (0,0% en la tabla del 9, 19,0% en primos) y LAMBADA (33,8%) muestran razonamiento débil.
+- Riesgo alto de alucinación y de generación incoherente, esperable en un modelo de este tamaño y contexto (1.024 tokens).
+- Solo inglés; no hay soporte multilingüe documentado.
+- Contexto muy corto (1.024 tokens) que impide conversaciones multi-turno largas o documentos extensos.
+- Sesgos conocidos: entrenado con FineWeb y FineWeb-Edu, que reflejan sesgos de la web; no se documenta ninguna mitigación (sin RLHF ni DPO).
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero el modelo es material experimental y no está recomendado para producción sin validación.
+- Repositorio de 43,8 GB por los 87 checkpoints; descargar la rama completa consume mucho espacio frente al tamaño real del modelo (~0,5 GB en fp32).
+- Es un modelo de propósito psicométrico; su utilidad está en la investigación, no en tareas de usuario final.
+- El modelo está etiquetado con arxiv:2406.17557, pero no se detalla en la información disponible qué relación tiene ese artículo con el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2015
+- Modelo en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2015
+- Repositorio con estado final de entrenamiento: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2015-training
+- Seedling-124m-gpt2 (semilla 1974): https://huggingface.co/psychometrics-ai/seedling-124m-gpt2
+- Seedling-124m-gpt2-seed2012: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2012
+- Seedling-124m-gpt2-seed2026: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2026
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- OpenWebText (tokenizador): http://Skylion007.github.io/OpenWebTextCorpus
+- Artículo referenciado en tags (arxiv:2406.17557): https://arxiv.org/abs/2406.17557

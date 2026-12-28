@@ -2,60 +2,73 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx es una cuantizacion uniforme de 8 bits en formato MLX del modelo inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1, un merge sin entrenamiento (metodo CalibFlow, lambda_gen=1.0, 2-Pass) de 16 especialistas de dominio derivados de Qwen/Qwen3.5-9B: 10 generales y 6 verticales (codigo y razonamiento, matematicas, seguimiento de instrucciones, GUI grounding, OCR, salida estructurada, razonamiento espacial, traduccion, medicina, lenguas africanas, razonamiento espacial encarnado y e-commerce multimodal).
+Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx es una cuantización uniforme de 8 bits en formato MLX del modelo inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1, publicada por el usuario leonsarmiento. El modelo base es un merge sin entrenamiento adicional (CalibFlow, λ_gen=1.0, 2-Pass) de 16 especialistas de dominio —10 generales y 6 verticales— todos derivados de Qwen/Qwen3.5-9B. El resultado cubre código, razonamiento, matemáticas, seguimiento de instrucciones, grounding de GUI, OCR, salida estructurada, razonamiento espacial, traducción, medicina, lenguas africanas, razonamiento espacial encarnado y multimodal de comercio electrónico, sin coste adicional de inferencia.
 
-El modelo base es un transformer denso hibrido de 9B con arquitectura qwen3_5 (Qwen3_5ForConditionalGeneration): 32 capas, de las cuales 24 son de atencion lineal Gated-DeltaNet y 8 de atencion completa, con ventana de contexto de 262K tokens, torre de vision preservada y capacidad multimodal de imagen y video. Esta version concreta anade los cabezales de Multi-Token Prediction (MTP) del propio fine-tune en bf16 sin cuantizar, lo que permite decodificacion especulativa nativa en oMLX sin descargar un drafter separado.
+La particularidad de esta versión es que incorpora los cabezales de Multi-Token Prediction (MTP) del modelo base en bf16 sin cuantizar, verificados bit a bit contra Qwen/Qwen3.5-9B (coseno 1.000000), de modo que oMLX puede activar decodificación especulativa Lightning MTP de forma nativa sin descargar un drafter aparte. Es un artefacto orientado exclusivamente a Apple Silicon y a oMLX: LM Studio carga los pesos base pero ignora los cabezales MTP.
 
-Su relevancia radica en combinar en un unico checkpoint de 10,61 GB (2 shards, 31,463 bpw) mejoras declaradas por el autor del merge sobre el modelo base en tareas de matematicas, razonamiento y codigo, junto con vision y contexto largo, todo bajo licencia Apache-2.0. Requiere oMLX para explotar los cabezales MTP; LM Studio carga el modelo base pero ignora esos cabezales.
+El conjunto de pesos ocupa 10,61 GB en 2 shards a 8,796 bits por peso, lo que permite ejecutar un modelo multimodal de 262K de contexto con torre de visión preservada en un Mac con memoria unificada de gama alta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso hibrido qwen3_5 (Qwen3_5ForConditionalGeneration): 32 capas, 24 Gated-DeltaNet linear-attention + 8 full-attention (full_attention_interval 4), hidden 4096, 16 query heads / 4 KV heads, head_dim 256, attn_output_gate, vocab 248.320, lm_head sin atar |
-| Parametros totales | 9B (segun denominacion del modelo; sin desglose publicado) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | 8-bit affine uniforme con group_size 64 en todas las capas cuantizadas (atencion completa, proyecciones Gated-DeltaNet, MLP, embed_tokens, lm_head y torre de vision); normas en bf16; cabezales MTP en bf16 sin cuantizar; 31,463 bpw |
-| Idiomas soportados | No disponible (la model card no lista idiomas; el merge incluye un especialista en lenguas africanas) |
-| Licencia | Apache-2.0, sujeta a las licencias de los 16 checkpoints fusionados |
-| Formato de pesos | Safetensors MLX (2 shards, 10,61 GB), libreria mlx, compatible con mlx-vlm 0.8.6 |
+| Arquitectura | Híbrida densa `qwen3_5` (`Qwen3_5ForConditionalGeneration`): 32 capas, 24 de atención lineal Gated-DeltaNet + 8 de atención completa (`full_attention_interval: 4`), hidden 4096, 16 cabezas de consulta / 4 de KV con head_dim 256, `attn_output_gate`, vocabulario 248.320, `lm_head` sin atar, torre de visión preservada |
+| Parámetros totales | No disponible (el nombre del modelo indica 9B, dato no verificado en el repositorio) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262K |
+| Tipos de cuantización | 8 bits afín uniforme con group_size 64 en todas las capas cuantizadas (atención completa, proyecciones Gated-DeltaNet, MLP, `embed_tokens`, `lm_head`, torre de visión); normas en bf16; cabezales MTP en bf16 sin cuantizar |
+| Idiomas soportados | No disponible (la model card menciona especialistas en traducción y lenguas africanas, pero no declara una lista de idiomas) |
+| Licencia | Apache-2.0 (sujeta a las licencias de los 16 checkpoints fusionados) |
+| Formato de pesos | MLX safetensors (2 shards, 10,61 GB, 8,796 bpw), biblioteca `mlx` / `mlx-vlm` 0.8.6 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un hibrido de atencion lineal y completa construido sobre Qwen3.5-9B. De las 32 capas, 24 usan Gated-DeltaNet (atencion lineal con estado recurrente) y 8 usan atencion completa, intercaladas con intervalo 4 (`full_attention_interval: 4`). Emplea 16 cabezales de consulta y 4 de clave/valor con dimension de cabeza 256, compuerta de salida de atencion (`attn_output_gate`), vocabulario de 248.320 tokens y `lm_head` sin atar. La torre de vision se conserva intacta, lo que habilita tareas de imagen-texto y video-texto mediante mlx-vlm.
+El modelo emplea una arquitectura híbrida que combina 24 capas de Gated-DeltaNet (atención lineal recurrente) con 8 capas de atención completa intercaladas cada 4 capas, con 16 cabezas de consulta y 4 de clave-valor a head_dim 256, puerta de salida de atención (`attn_output_gate`) y un vocabulario de 248.320 tokens. Mantiene la torre de visión del modelo original, por lo que admite entrada de imagen y vídeo mediante `mlx-vlm`. El merge se realizó con CalibFlow (λ_gen=1.0, 2-Pass) sobre 16 especialistas fine-tuneados desde Qwen/Qwen3.5-9B: 10 generales (código/razonamiento, matemáticas, seguimiento de instrucciones, grounding de GUI, OCR, salida estructurada, razonamiento espacial, traducción) y 6 verticales (medicina, lenguas africanas, razonamiento espacial encarnado, comercio electrónico multimodal). No hubo reentrenamiento ni sobrecoste de inferencia.
 
-No hubo entrenamiento adicional: el merge se genero con CalibFlow (lambda_gen=1.0, 2-Pass), una tecnica de fusion sin reentrenamiento ni sobrecoste de inferencia, a partir de 16 especialistas fine-tuneados desde Qwen/Qwen3.5-9B. Los cabezales MTP se incorporaron verificando tensor a tensor (15 tensores `language_model.mtp.*`) su identidad bit a bit con los de Qwen/Qwen3.5-9B (coseno 1,000000), y se anadieron en bf16 al ultimo shard sin entradas de cuantizacion por tensor, con `mtp_num_hidden_layers: 1` y `mtp_use_dedicated_embeddings: false`. La plantilla de chat es identica byte a byte a la del modelo fuente y expone un interruptor `enable_thinking`. No se documentan datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
+La cuantización aplica 8 bits afín uniforme con group_size 64 a todas las capas lineales, incluidas `embed_tokens`, `lm_head` y la torre de visión; las normas permanecen en bf16. Los 15 tensores `language_model.mtp.*` se injertaron en el último shard en bf16: 7 normas RMS en convención MLX (+1.0), `fc.weight` y 7 capas lineales exactas a precisión original, sin entradas de cuantización por tensor, con `text_config.mtp_num_hidden_layers: 1` y `mtp_use_dedicated_embeddings: false`. La verificación tensor a tensor confirma que los cabezales son idénticos bit a bit a los de Qwen/Qwen3.5-9B, no una aproximación tras el merge. La plantilla de chat es byte-idéntica a la del modelo fuente y se escribe tanto en `chat_template.jinja` como en `tokenizer_config.json`.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y modo thinking con etiquetas think activables mediante `enable_thinking`.
-- Codigo y matematicas reforzados por el merge de especialistas (mejoras declaradas en MATH-500, GSM8K y LiveCodeBench).
-- Vision y video: pipeline image-text-to-text con torre de vision preservada, via mlx-vlm.
-- GUI grounding y OCR (especialistas dedicados en el merge; ScreenSpot-Pro y HR-Bench-4K como referencias declaradas).
-- Salida estructurada y seguimiento de instrucciones.
+- Generación de texto y razonamiento multimodal (imagen + texto) mediante `mlx-vlm`, con torre de visión intacta.
+- Razonamiento matemático y de código, con modo thinking controlado por el parámetro `enable_thinking` de la plantilla de chat.
+- Decodificación especulativa Lightning MTP nativa bajo oMLX mediante los cabezales MTP integrados (sin drafter externo).
+- Grounding de interfaces gráficas (ScreenSpot-Pro) y OCR.
+- Salida estructurada y seguimiento estricto de instrucciones.
 - Razonamiento espacial y razonamiento espacial encarnado (EmbSpatial).
-- Traduccion y cobertura de lenguas africanas (especialista incluido en el merge).
-- Multimodal de e-commerce.
-- Razonamiento multi-paso y uso de herramientas: la configuracion no declara parsers de razonamiento ni de tool calling, pero la receta de servicio de Qwen para esta arquitectura usa `--reasoning-parser qwen3` y `--tool-call-parser qwen3_coder`.
-- Decodificacion especulativa nativa mediante cabezales MTP en oMLX (no funciona en LM Studio).
+- Capacidades multilingües, con especialistas de traducción y lenguas africanas fusionados.
+- Dominio médico, incluyendo PathVQA sobre imágenes de patología.
+- Dominio de comercio electrónico multimodal.
+- Soporte de tool calling según la receta de servicio de Qwen para esta arquitectura (`--tool-call-parser qwen3_coder`; el `config.json` del merge no declara campos de parser).
+- Ventana de contexto de 262K tokens para conversaciones y documentos largos.
 
 ## Casos de uso
 
-- Razonamiento matematico y resolucion de problemas: el merge declara GSM8K 69,8 a 95,4 y MATH-500 51,2 a 81,0 frente al base, lo que lo hace adecuado para tutoria o generacion de soluciones paso a paso con `max_new_tokens` ampliado hasta 16384 en modo thinking.
-- Generacion y revision de codigo: con mejora declarada en LiveCodeBench (26,9 a 38,3) y parser `qwen3_coder`, sirve para asistencia de programacion y pipelines de CI/CD donde se requiera salida de codigo controlada.
-- Agentes GUI y automatizacion de escritorio: el especialista de GUI grounding (ScreenSpot-Pro 41,75 a 46,87) permite localizar elementos de interfaz a partir de capturas de pantalla en flujos de automatizacion.
-- Procesamiento de documentos con OCR: el especialista OCR, junto con la torre de vision y la ventana de 262K tokens, permite extraer texto de imagenes y documentos largos manteniendo contexto entre paginas.
-- Atencion al cliente multimodal: conversaciones multi-turno con imagenes adjuntas (producto, ticket, captura) apoyadas en 262K de contexto y el especialista de e-commerce multimodal.
-- Analisis de imagenes de alta resolucion: el resultado declarado en HR-Bench-4K (72,62 a 78,63) respalda tareas de inspeccion visual detallada sobre imagenes grandes.
-- Traduccion y aplicaciones multilingues, incluida cobertura de lenguas africanas: util para localizacion de contenidos o atencion a usuarios en esos idiomas.
-- Razonamiento espacial y robotica/embodied AI: con EmbSpatial 70,40 a 81,60, aplicable a interpretacion de escenas y planificacion de movimiento en entornos simulados.
+- Asistente de código en local para macOS: con los cabezales MTP activos en oMLX la decodificación llega a 92,3 tok/s, suficiente para autocompletado y refactorizaciones interactivas sin salir del Mac. El soporte de modo thinking permite alternar entre respuestas rápidas y razonamiento profundo.
+- Agente sobre interfaz gráfica: el merge incorpora un especialista de grounding de GUI (ScreenSpot-Pro 46,87 frente a 41,75 del base), de modo que el modelo puede localizar elementos y generar acciones en capturas de pantalla como paso previo a la automatización de escritorio.
+- Extracción de datos estructurados de documentos escaneados: combinando OCR y salida estructurada, el modelo puede leer facturas o formularios en imagen y devolver JSON válido, con 262K de contexto para procesar lotes en una sola pasada.
+- Descripción y clasificación de catálogo de comercio electrónico: el especialista multimodal de e-commerce permite generar títulos, atributos y descripciones a partir de fotos de producto en una pipeline local sin enviar datos a servicios externos.
+- Triaje médico asistencial no diagnóstico: el especialista médico y la capacidad de procesar imágenes (PathVQA) permiten construir una herramienta de consulta sobre material clínico y patológico con razonamiento justificable mediante modo thinking.
+- Traducción y respuesta multilingüe: los especialistas de traducción y de lenguas africanas fusionados ofrecen cobertura de idiomas poco habituales en modelos locales, útil para organizaciones con necesidades de atención en dichas lenguas.
+- Razonamiento espacial para robótica o simulación: EmbSpatial 81,60 frente a 70,40 del base permite preguntas de localización y relaciones espaciales sobre imágenes, aplicables a validación de entornos simulados.
+- Análisis de documentos extensos y conversaciones multi-turno: con 262K de contexto y prefill de 333,4 tok/s, es viable resumir manuales completos o mantener sesiones largas de soporte técnico en una máquina única.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las cifras que el autor del merge declara frente a Qwen/Qwen3.5-9B. No hay mediciones de benchmarks de esta cuantizacion 8-bit concreta (pendientes en la model card).
+Rendimiento de inferencia medido en oMLX, Engine Auto, contexto de código Python, petición única, PP16384/TG128:
 
-| Benchmark | Qwen3.5-9B (base, declarado) | Uni-Merge 16in1 (declarado) |
+| Métrica | Valor |
+|---|---:|
+| Time to first token | 49,14 s |
+| Time per output token | 10,91 ms |
+| Prefill | 333,4 tok/s |
+| Decode | 92,3 tok/s |
+| End-to-end | 50,54 s |
+| Throughput | 326,7 tok/s |
+| Memoria MLX pico | 12,41 GB |
+
+Calidad del modelo base (según los datos que reporta la model card del merge, no medidos por el autor de esta cuantización):
+
+| Benchmark | Qwen3.5-9B base | Uni-Merge-Qwen3.5-9B-DomainMix-16in1 |
 |---|---:|---:|
 | MATH-500 | 51,2 | 81,0 |
 | GSM8K | 69,8 | 95,4 |
@@ -66,44 +79,45 @@ Los unicos datos disponibles son las cifras que el autor del merge declara frent
 | EmbSpatial | 70,40 | 81,60 |
 | PathVQA | 36,90 | 37,30 |
 
-Las mediciones de rendimiento en runtime sobre oMLX (M4 Pro, 48 GB) estan pendientes de recogida para esta build.
+La model card indica que el hermano de 4B alcanza 586,4 tok/s de prefill y 85,0 tok/s de decode con 8,68 GB de pico.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: unos 10,61 GB de pesos en disco (2 shards, 31,463 bpw); sumar la cache KV, que con 262K de contexto puede crecer de forma considerable y depende de la longitud efectiva de la secuencia.
-- GPU recomendadas: hardware Apple Silicon; la model card menciona M4 Pro con 48 GB como plataforma de referencia para oMLX. No se documentan GPUs NVIDIA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (48 GB citado en la referencia); el peso de los pesos (10,61 GB) es manejable, pero el contexto de 262K exige mas memoria.
-- Opciones de despliegue: oMLX es obligatorio para aprovechar los cabezales MTP (razonamiento especulativo con `qwen3_next_mtp`, `num_speculative_tokens: 2`); LM Studio carga el modelo base pero ignora los cabezales MTP; la libreria de referencia es mlx-vlm 0.8.6. No se mencionan vLLM, llama.cpp ni Ollama para este formato MLX.
-- Consideracion de runtime: mantener desactivada la cache KV TurboQuant, ya que con ella activada MTP no muestra ventaja.
-- Latencia y throughput estimados: no disponibles (mediciones pendientes en oMLX).
+- Memoria unificada: el repo ocupa 10,61 GB; durante la medición el pico de MLX fue de 12,41 GB con contexto largo, por lo que se recomienda un Mac con al menos 16 GB y cómodo con 24-32 GB.
+- Plataforma: exclusivamente Apple Silicon con MLX; esta cuantización no está pensada para GPU NVIDIA o CUDA.
+- El conjunto de pesos no cabe en una GPU de consumo convencional de 8-12 GB al ser formato MLX; no aplica la comparación con RTX 4090 o A100.
+- Despliegue: oMLX con decodificación especulativa Lightning MTP activada. LM Studio carga el modelo pero ignora los cabezales MTP y pierde la aceleración. `mlx-vlm` 0.8.6 es la versión de referencia de la conversión.
+- Desactivar TurboQuant KV cache: la model card indica que con esa caché activada el MTP no muestra ventaja.
+- Latencia y throughput estimados: 333,4 tok/s de prefill y 92,3 tok/s de decode en petición única con PP16384/TG128 (medidos por el autor en oMLX).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx (esta build) | 9B densos | 262K | MATH-500 81,0 / GSM8K 95,4 (declarado sobre el merge) | Apache-2.0, sujeta a licencias de los 16 checkpoints | Hugging Face (0 descargas, 0 likes en la fecha) |
-| inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | 9B densos | 262K | mismas cifras declaradas del merge | Apache-2.0 con caveats | Hugging Face |
-| Qwen/Qwen3.5-9B | 9B densos | 262K | MATH-500 51,2 / GSM8K 69,8 | Apache-2.0 | Hugging Face |
-
-No se dispone de datos sobre otras buildes MLX comparables ni sobre modelos de 9B alternativos en la informacion proporcionada.
+| Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx (esta ficha) | No disponible (nombre indica 9B) | 262K | Apache-2.0 (con licencias de los 16 especialistas) | MLX, safetensors, 8 bits | Incluye cabezales MTP bf16 nativos de oMLX |
+| inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | No disponible | 262K | Apache-2.0 con licencias de los especialistas | Peso original sin cuantizar | Modelo fuente del merge; sin MTP injertados para oMLX |
+| Qwen/Qwen3.5-9B | No disponible | 262K | Apache-2.0 | Múltiples formatos | Modelo base original, sin los 16 especialistas fusionados |
+| Uni-Merge-Qwen3.5-4B-DomainMix-16in1-8bit-mtp-mlx (referencia de la model card) | No disponible (nombre indica 4B) | No disponible en la información | Apache-2.0 | MLX, 8 bits, MTP | 586,4 tok/s prefill y 85,0 tok/s decode con 8,68 GB de pico |
 
 ## Limitaciones y advertencias
 
-- La build requiere oMLX para el decodificado especulativo con MTP; en LM Studio la aceleracion se pierde aunque el modelo cargue.
-- La cache KV TurboQuant debe permanecer desactivada para que MTP aporte ventaja.
-- La model card no declara parsers de razonamiento ni de tool calling en config.json; hay que configurarlos manualmente (`qwen3` y `qwen3_coder` segun la receta de Qwen).
-- No hay mediciones de runtime ni de calidad publicadas para esta cuantizacion 8-bit: las cifras de benchmarks pertenecen al merge original en precision completa y podrian no transferirse exactamente.
-- La licencia Apache-2.0 del upstream esta sujeta a las licencias de los 16 checkpoints fusionados; en particular McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 es CC-BY-4.0 (requiere atribucion) y inclusionAI/ZoomGain-9B y ConnorYU/Qwen3.5-9B-GRPO-ifeval-v0-think-step200 no declaran licencia explicita, lo que introduce riesgo legal para uso comercial.
-- No se documenta la lista de idiomas soportados.
-- Los cabezales MTP no deben recibir cuantizacion; cualquier re-cuantizacion o conversion debe preservar los tensores `language_model.mtp.*` en bf16 sin entradas de cuantizacion.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero se aplica el riesgo habitual de merges sin reentrenamiento y de modelos de 9B.
-- El contexto de 262K exige memoria adicional en cache KV; en equipos con memoria unificada limitada la longitud efectiva sera menor.
-- Repositorio con 0 descargas y 0 likes en la fecha de publicacion; soporte de la comunidad y validacion independiente aun inexistentes.
+- Dependencia de oMLX: los cabezales MTP solo se ejecutan en oMLX; en LM Studio se carga el modelo base pero se pierde la decodificación especulativa.
+- Licencias de terceros: aunque la cabecera declara Apache-2.0, la model card avisa de que el merge hereda las licencias de los 16 checkpoints. `McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1` es CC-BY-4.0 (requiere atribución) y `inclusionAI/ZoomGain-9B` y `ConnorYU/Qwen3.5-9B-GRPO-ifeval-v0-think-step200` no declaran licencia explícita, lo que supone riesgo jurídico para uso comercial y redistribución.
+- El `config.json` del merge no declara los campos de parser de razonamiento ni de tool calling; hay que servirlos con `--reasoning-parser qwen3` y `--tool-call-parser qwen3_coder` como recomienda la receta de Qwen.
+- El parámetro de cuantización no se aplica a los tensores MTP: si se re-cuantiza el modelo con herramientas genéricas, los cabezales se degradan y se pierde la decodificación especulativa.
+- Los benchmarks de calidad proceden de la model card del merge fuente y del autor del merge, no de una evaluación independiente de esta cuantización; las cifras de 8 bits pueden diferir ligeramente del bf16 original.
+- El modelo es un merge sin reentrenamiento: los especialistas de dominio pueden interferir entre sí en tareas que cruzan varios dominios, y no hay garantía de que las mejoras por benchmark se mantengan en usos fuera de dominio.
+- Riesgo de alucinación estándar en modelos de 9B, especialmente en modo thinking extendido: la model card recomienda subir `max_new_tokens` hasta 16384 en tareas de razonamiento, lo que alarga la latencia.
+- Ámbito de plataforma: artefacto MLX para Apple Silicon; no hay pesos GGUF ni safetensors estándar para servidores con GPU.
+- Número de descargas (86) y likes (0) muy bajos: ecosistema emergente, soporte limitado y poca validación comunitaria.
+- Descripción de idiomas no disponible en el repositorio; no asumir cobertura multilingüe amplia sin pruebas propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/leonsarmiento/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx
+- Repositorio Hugging Face: https://huggingface.co/leonsarmiento/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-8bit-mtp-mlx
 - Modelo base del merge: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
-- Modelo Qwen3.5-9B original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Especialista con licencia CC-BY-4.0: McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 (sin URL incluida en la informacion proporcionada)
-- inclusionAI/ZoomGain-9B y ConnorYU/Qwen3.5-9B-GRPO-ifeval-v0-think-step200 (sin URL incluida en la informacion proporcionada)
+- Modelo original Qwen sobre el que se fine-tunearon los especialistas: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante de 4B mencionada en la model card: https://huggingface.co/leonsarmiento/Uni-Merge-Qwen3.5-4B-DomainMix-16in1-8bit-mtp-mlx
+- Especialista multilingüe referenciado (CC-BY-4.0): https://huggingface.co/McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1
+- Especialista referenciado sin licencia explícita: https://huggingface.co/inclusionAI/ZoomGain-9B
+- Especialista referenciado sin licencia explícita: https://huggingface.co/ConnorYU/Qwen3.5-9B-GRPO-ifeval-v0-think-step200

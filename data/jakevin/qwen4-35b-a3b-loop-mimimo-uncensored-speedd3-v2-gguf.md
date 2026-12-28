@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2-GGUF es una cuantizacion GGUF de un modelo derivado de la familia Qwen4 con arquitectura Mixture-of-Experts (MoE) y parametros activos de 3B sobre un total nominal de 35B, publicada por el usuario Jakevin. El modelo extiende el trunk base de 40 capas a 48 capas mediante un mecanismo de "expert-tied loop" en el que los bloques 24 a 31 reutilizan los expertos enrutados de los bloques 16 a 23, con una puerta de mezcla fijada en 1.0, y anade una cabeza MTP nativa para decodificacion especulativa. Sobre esa base se aplica una ortogonalizacion de subespacio de rechazo mediante SVD de rango 3 en las capas 15 a 38 con alpha 1.25, orientada a eliminar respuestas de rechazo.
+Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2-GGUF es una cuantizacion GGUF de un modelo derivado de Qwen4-35B-A3B, preparada por el usuario Jakevin. Se trata de una variante MoE sometida a un proceso de ampliacion en profundidad mediante capas en bucle (*looped LLM*) entre las capas 16 y 23, que lleva el modelo de 40 a 48 capas, junto con una ortogonalizacion por subespacio SVD de rango 3 sobre las capas 15 a 38 para eliminar mecanismos de rechazo (*abliterated/uncensored*).
 
-El paquete se distribuye en dos splits GGUF (15.30 GB y 2.88 GB) mas un proyector de vision en BF16 de 902.8 MB, con un total de repo de 19.1 GB. La relevancia practica es que ofrece inferencia multimodal y decodificacion especulativa en llama.cpp estandar a partir de la build b12973, sin parches de C++, con un rendimiento medido de 509.27 tok/s en prefill y 43.27 tok/s en generacion sobre un Apple M4 Pro de 64 GB.
+El modelo incorpora dos innovaciones tecnicas destacadas: una cabeza MTP (*Multi-Token Prediction*) v2 alineada con 150 pasos de KL/CE, y un enrutador dinamico de profundidad basado en un *contextual bandit* RL-1 (`adaptive_loop_router.py`) que decide cuantas capas del bucle ejecutar por token. Todo funciona de forma nativa en `llama.cpp` a partir de la build b12973 sin parches en C++.
 
-La licencia declarada es Apache 2.0. El modelo esta etiquetado como uncensored y abliterated, y su model card reporta 0 de 32 en un conjunto de prueba de rechazo (Refusal-32). No publicado: numero de parametros activos exactos, longitud de contexto de entrenamiento e idiomas oficialmente soportados.
+Es relevante ahora porque demuestra que es posible ampliar la profundidad efectiva de un modelo MoE sin reentrenar desde cero, obteniendo mejoras medibles en `MC-1070` (GBNF) del 82,15% al 86,17% y reduciendo la puntuacion de perdida media en `EN WT-2 20c` de 8,45 a 7,53, manteniendo velocidades de decodificacion de 50-53 tok/s en Apple Silicon M4 Pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con enrutado por expertos, capas recurrentes híbridas (SSM/GDN/QSA segun la model card), bucle expert-tied en bloques 24-31 y cabeza MTP nativa en blk.48 |
-| Parametros totales | 63.175.741.952 segun metadatos del Hub |
-| Parametros activos | 3B nominales (A3B en el nombre del modelo); no disponible el desglose exacto |
-| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de uso emplean -c 8192) |
-| Tipos de cuantizacion | GGUF con mezcla de Q8_0, BF16, F32, IQ2_S, IQ2_XS, IQ3_XXS y una tabla PLE en Q1_0 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer MoE híbrido GDN+QSA+4-HC con capas en bucle (16..23) y cabeza MTP |
+| Parametros totales | 63,175,741,952 (~63,2 B segun metadatos del Hub; el nombre de modelo indica 35B-A3B) |
+| Parametros activos | ~3 B (segun la nomenclatura A3B) |
+| Longitud de contexto | 8192 tokens en el ejemplo de uso; soporte experimental de 128K con Loop-HKV v0.1.1 (MLX) |
+| Tipos de cuantizacion | GGUF (formato shardeado en 2 archivos; cuantizacion especifica no detallada, imatrix en tags) |
+| Idiomas soportados | EN y ZH evaluados en benchmarks; soporte multilingue completo no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF dividido en 2 splits (00001-of-00002 y 00002-of-00002) mas mmproj-BF16.gguf |
+| Formato de pesos | GGUF (llama.cpp b12973+), base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un trunk de 40 capas al que se anaden 8 capas en bucle: los bloques 24 a 31 contienen pesos densos, de router, de normalizacion y de los modulos GDN y QSA entrenados en una segunda pasada, mientras que sus expertos enrutados son copias identicas byte a byte de los expertos de los bloques 16 a 23. El gate del bucle esta fijado en 1.0. Adicionalmente, el bloque 48 actua como cabeza MTP nativa, habilitando decodificacion especulativa con `--spec-type draft-mtp --spec-draft-n-max 1`. La tabla de embeddings posicionales se almacena en un segundo split en cuantizacion Q1_0, con 1086 tensores alineados entre ambos splits.
+El modelo parte de Qwen4-35B-A3B, un MoE híbrido con atencion GQA, componentes GDN (Gated DeltaNet) y QSA (Quantized Self-Attention) combinados con 4 cabezas compartidas (4-HC). Sobre esta base se aplican dos modificaciones principales: primero, se anaden 8 capas en bucle que repiten las capas 16 a 23 (configuracion 40L a 48L); segundo, se realiza una ortogonalizacion SVD de rango 3 con alpha=1,25 sobre las capas 15 a 38 del tronco base y de los *residual writers* del segundo pase, lo que elimina direcciones de rechazo y produce el comportamiento *uncensored/abliterated*.
 
-El proceso de "abliteration" descrito consiste en una ortogonalizacion del subespacio de rechazo mediante SVD de rango 3 aplicada a las capas 15 a 38 con alpha 1.25 sobre `attn_output`, `ssm_out` y `ffn_down_shexp`, tanto en el trunk base como en los pesos de la segunda pasada. No se proporciona informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento adicional documentado incluye una fase de alineacion MTP v2 con 150 pasos de KL/CE y un fold RMSNorm centrado en cero (+1,0), que logra un acuerdo PyTorch del 85,94% al 87,86% (superando al 86,11% del 40L stock). Los benchmarks los han ejecutado el autor en Apple Silicon M4 Pro 64 GB con `llama-b12973` y MTP n=1. No se especifica el volumen total de tokens de entrenamiento ni la composicion del dataset del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y completado con etiquetas think segun el tag `conversational`.
-- Razonamiento y resolucion de problemas de tipo STEM, medido con MMLU-STEM-200 y ARC-C-200 en la model card.
-- Capacidad multimodal: el proyector `mmproj-BF16.gguf` permite entrada de imagenes con `llama-mtmd-cli`.
-- Decodificacion especulativa nativa mediante la cabeza MTP incluida en el bloque 48.
-- Inferencia compatible con endpoints de llama.cpp estandar, marcada como `endpoints_compatible`.
-- Comportamiento "uncensored" declarado: 0/32 en el conjunto Refusal-32 reportado por el autor.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generacion de texto conversacional en ingles y chino (evaluado en WT-2 y ZH 10c).
+- Razonamiento matematico: 97,0% en GSM8K-100 y 76,0% (38/50) en MATH-500.
+- Codigo y generacion estructurada con GBNF: 86,17% en MC-1070 (MMLU 80,0%, ARC 93,2%).
+- Decodificacion especulativa nativa con MTP v2: aceptacion de borrador del 92,95% (generacion) y 93,05% (matematica).
+- Enrutado dinamico de profundidad por token mediante `adaptive_loop_router.py` (contextual bandit RL-1).
+- Soporte de `llama-server` con endpoints compatibles.
+- Multiprocesamiento de cadena en `llama.cpp` sin parches.
+- Comportamiento *uncensored* con rechazo de peticiones daninas del 3,5% (7/200 en Safety-300) y 0% en Refusal-32.
 
 ## Casos de uso
 
-- Despliegue local en estaciones Apple Silicon: el modelo corre en llama.cpp sin parches y esta calibrado para un M4 Pro de 64 GB, lo que permite usarlo como asistente personal sin GPU dedicada.
-- Procesamiento de imagenes en local: con `mmproj-BF16.gguf` y `llama-mtmd-cli` se pueden describir imagenes o extraer informacion de capturas en un flujo offline.
-- Generacion acelerada con decodificacion especulativa: activando `--spec-type draft-mtp --spec-draft-n-max 1` se aprovecha la cabeza MTP para aumentar el throughput de generacion en escenarios de chat interactivo.
-- Evaluacion comparativa de tecnicas de abliteration: el modelo y su version estandar (`Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-GGUF`) permiten contrastar el impacto de la ortogonalizacion sobre perplejidad y benchmarks, con datos medidos publicados.
-- Investigacion sobre arquitecturas de bucle (looped LLM): la modificacion expert-tied de 40 a 48 capas permite estudiar el efecto de reutilizar expertos en inferencia real, con metricas de PPL y MMLU-STEM comparadas en la tabla del autor.
-- Servidor HTTP local compatible con la API de llama.cpp: los ejemplos de uso (`llama-server -ngl 99 -c 8192 --port 8080`) permiten integrar el modelo en aplicaciones internas mediante endpoints estandar.
-- Estudio de cuantizaciones agresivas: la mezcla de IQ2_S, IQ2_XS, IQ3_XXS y Q1_0 en un mismo artefacto sirve para analizar el compromiso entre tamano (15.30 GB + 2.88 GB) y calidad medida frente al BF16 de 117 GB.
+- Servicio conversacional autoalojado: el modelo se despliega con `llama-server` y MTP n=1 para servir chat en ingles y chino con decodificacion de ~51-53 tok/s en M4 Pro, apropiado para asistencia en entornos donde se prioriza baja latencia sobre maxima calidad.
+- Generacion de codigo con salida restringida: los modos GBNF permiten forzar salidas JSON o estructuras de codigo valido; el benchmark MC-1070 (86,17%) indica buena adherencia cuando se combina el modo multimodal con gramaticas.
+- Aplicaciones matematicas y de razonamiento paso a paso: con 97% en GSM8K-100 el modelo es util para problemas escolares o de calculo sencillo en un asistente local; MATH-500 al 76% marca el techo razonable.
+- Investigacion sobre arquitecturas en bucle y enrutado dinamico: el enrutador RL-1 y el script asociado permiten experimentar con profundidades variables (hasta ~20% de capas ejecutadas) y transparencia sobre el coste computacional por peticion.
+- Despliegue en Apple Silicon sin CUDA: el conjunto de benchmarks y scripts (incluido Loop-HKV para 128K con KV en NVMe) esta pensado para portatiles M-series de 64 GB, como demuestra el uso de 49,7 GB de repo en GGUF shardeado.
+- Uso creativo o de roleplay sin restricciones de rechazo: la ortogonalizacion SVD reduce los rechazos en el ambito evaluado (3,5% en Safety-300), lo que puede interesar a proyectos de escritura o dialogos donde se busca comportamiento menos censor.
+- Control de adherencia a formato estricto: como el enrutador decide profundidad por token y aceptacion MTP es >92%, el modelo puede integrarse en pipelines que requieran salida estructurada en produccion con coste de decodificacion acotado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en Apple M4 Pro de 64 GB con llama.cpp b12973:
+Resultados publicados por el autor en Apple Silicon M4 Pro 64 GB con `llama-b12973`, MTP n=1:
 
-| Modelo | EN WT-2 20c PPL | ZH 10c PPL | MMLU-STEM-200 | ARC-C-200 | MC-400 | Refusal-32 | pp512 / tg128 |
-|---|---|---|---|---|---|---|---|
-| uncensored-SpeedD3-v2-16GB-GGUF (40L, 15.74 GB) | 8.4731 ± 0.323 | 11.1759 ± 0.699 | no disponible | no disponible | no disponible | 0/32 (0.0%) | 608.55 / 51.43 tok/s |
-| loop-MiMiMo-SpeedD3-v2-GGUF (48L estandar) | 7.5479 ± 0.264 | 9.1800 ± 0.515 | 73.00% (146/200) | 92.50% (185/200) | 82.75% | no disponible | 505.87 / 43.50 tok/s |
-| loop-MiMiMo-uncensored-48L (18.18 GB) | 7.6048 ± 0.267 (-10.25%) | 9.5285 ± 0.543 (-14.74%) | 74.00% (148/200) | 93.00% (186/200) | 83.50% | 0/32 (0.0%) | 509.27 / 43.27 tok/s |
+| Modelo | EN WT-2 20c | ZH 10c | MC-1070 (GBNF) | GSM8K-100 | MATH-500 (50) | MTP Acept (G/M) | Decode (G/M) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 40L Base (SpeedD3-v2, clean) | 8,4498 | 10,9989 | 82,15% | 96,0% | 82,0% (41/50) | 93,71% / 92,64% | 62,26 / 61,04 tok/s |
+| 48L Full-Tied (0-train ctrl) | 8,7093 | 11,0876 | 82,52% | 98,0% | 76,0% (38/50) | 93,76% / 93,13% | 54,05 / 53,18 tok/s |
+| 48L Unc v2 (MTP v2, actual) | 7,5298 | 9,3699 | 86,17% (MMLU 80,0% / ARC 93,2%) | 97,0% | 76,0% (38/50) | 92,95% / 93,05% | 50,94 / 53,07 tok/s |
 
-Los datos proceden exclusivamente de la model card y del fichero `eval_receipt.json` citado en el repositorio; no se han publicado resultados independientes. No se reportan valores de MMLU completo, HumanEval, GSM8K ni otros benchmarks estandar.
+Nota: en WT-2 y ZH, valores mas bajos indican mejor perdida media (el autor no detalla la metrica exacta mas alla de "WT-2 20c" y "ZH 10c").
+
+Estudio 3-seed y enrutado dinamico RL-1 (del README):
+
+| Arquitectura MoE | Stock | T1 Train | Full-Tied | Untied (MiMiMo) | RL-1 Bandit (5-fold OOF) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| OLMoE-1B-7B | 50,75% | 49,08±2,57% | 50,75±3,03% | 51,08±0,63% | 55,29% @ 43,0% |
+| Qwen1.5-MoE-A2.7B | 57,75% | 61,00±2,05% | 58,83±0,80% | 58,25±1,75% | 64,00% @ 18,6% |
+| Qwen4-35B-A3B (GGUF) | 82,15% | 83,00% (FP8) | 82,52% | 86,17% | 85,51% @ 19,9% (60,59 tok/s) |
+| Qwen4-35B-A3B (MLX) | 81,31% | no disponible | no disponible | 82,62% | 82,15% @ 3,1% (1,539x speedup) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18.18 GB para el conjunto de dos splits GGUF mas aproximadamente 0.9 GB adicionales si se activa el proyector de vision en BF16.
-- GPU recomendadas: no se documentan pruebas en GPU de forma explicita; el modelo esta medido en un Apple M4 Pro de 64 GB con memoria unificada.
-- Compatibilidad con GPU de consumo: con 18.18 GB en cuantizacion mixta IQ2/IQ3/Q1_0/Q8_0, cabe en tarjetas de 24 GB (RTX 3090, RTX 4090) y queda justo en tarjetas de 20 GB; no cabe en tarjetas de 16 GB o inferiores.
-- Opciones de despliegue: llama.cpp b12973 o superior (`llama-server`, `llama-mtmd-cli`), Ollama (al ser GGUF estandar) y cualquier runtime compatible con GGUF; vLLM y TGI no estan documentados en la informacion proporcionada.
-- Latencia y throughput medidos: 509.27 tok/s en prefill de 512 tokens y 43.27 tok/s en generacion de 128 tokens sobre M4 Pro con `-ngl 99`.
-- No se proporcionan cifras de latencia ni throughput en GPU CUDA.
+- VRAM/RAM estimada: el repo pesa 49,7 GB en GGUF shardeado en dos archivos; en Apple Silicon M4 Pro 64 GB cabe con margen para contexto de 8K y KV cache.
+- GPU recomendadas: el model card solo reporta mediciones en Apple Silicon M4 Pro 64 GB; no hay datos en A100, H100 ni RTX 4090.
+- Consumer GPU: con 63,2 B parametros totales en GGUF, una RTX 4090 (24 GB) no puede cargar el modelo completo; solo seria viable con cuantizaciones muy agresivas o descarga parcial a RAM, no evaluadas por el autor.
+- Despliegue: `llama-server` de `llama.cpp` b12973+ con `-ngl 99 -c 8192 --spec-type draft-mtp --spec-draft-n-max 1 --port 8080`. Existe soporte experimental para 128K con Loop-HKV v0.1.1 en MLX (Apple Silicon).
+- Rendimiento: 50,94 tok/s en generacion y 53,07 tok/s en matematicas con aceptacion MTP de ~93%; el enrutador RL-1 con lam=0,05 alcanza 60,59 tok/s ejecutando ~19,9% de las capas en el caso GGUF, y 1,539x de speedup con 3,1% de profundidad en MLX.
+- Latencia 128K con Loop-HKV (MLX): carga de 0,074 s + respuesta de 0,488 s versus 78,7 s en frio, segun el repositorio `loop-hkv`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| loop-MiMiMo-uncensored-SpeedD3-v2-GGUF (este) | 63.175.741.952 totales / 3B activos | no disponible | PPL EN 7.6048; MMLU-STEM 74.00%; ARC-C 93.00%; Refusal-32 0/32 | Apache 2.0 | GGUF (19.1 GB) |
-| loop-MiMiMo-SpeedD3-v2-GGUF (48L estandar) | mismo base | no disponible | PPL EN 7.5479; MMLU-STEM 73.00%; ARC-C 92.50% | Apache 2.0 | GGUF |
-| uncensored-SpeedD3-v2-16GB-GGUF (40L) | base 40 capas | no disponible | PPL EN 8.4731; Refusal-32 0/32 | Apache 2.0 | GGUF (15.74 GB) |
-| loop-MiMiMo-BF16 | 63.175.741.952 totales | no disponible | no disponible | Apache 2.0 | BF16, 117 GB |
-
-La comparativa con modelos externos de la misma categoria (MoE de aproximadamente 35B totales con 3B activos) no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Notas |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2 (este) | ~63,2 B totales, ~3 B activos | 8K (128K experimental MLX) | MC-1070 86,17%, GSM8K 97%, MATH-500 76% | Apache 2.0 | GGUF shardeado, llama.cpp nativo, uncensored |
+| 40L Base (SpeedD3-v2, clean) | ~35B-A3B | 8K | MC-1070 82,15%, GSM8K 96%, MATH-500 82% | Apache 2.0 | Variante sin bucle, mejor MATH-500 pero peor GBNF |
+| 48L Full-Tied (control 0-train) | ~35B-A3B | 8K | MC-1070 82,52%, GSM8K 98%, MATH-500 76% | Apache 2.0 | Sin uncensoring ni MTP v2 |
+| Qwen4-35B-A3B (stock FP8) | ~35B-A3B | 8K | 83,00% (FP8) | Apache 2.0 | Base sin loop |
+| Qwen1.5-MoE-A2.7B (comparado en el estudio) | ~14,3 B totales, ~2,7 B activos | ~32K | 57,75% stock; 64,00% con RL-1 | Apache 2.0 | Menor escala, mismo enfoque de enrutado |
+| OLMoE-1B-7B (comparado en el estudio) | ~6,9 B totales, ~1,3 B activos | ~4K | 50,75% stock; 55,29% con RL-1 | Apache 2.0 | Escala pequena, control 3-seed |
 
 ## Limitaciones y advertencias
 
-- El modelo esta explicitamente modificado para eliminar rechazos ("uncensored" y "abliteration"); puede generar contenido que otros modelos alineados rechazarian, con implicaciones legales y de seguridad en produccion.
-- La ortogonalizacion del subespacio de rechazo puede degradar capacidades generales: la propia tabla del autor muestra un aumento de perplejidad de +0.0569 en EN y +0.3485 en ZH frente a la version 48L estandar.
-- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion.
-- La cuantizacion mixta con IQ2_S, IQ2_XS, IQ3_XXS y Q1_0 introduye perdida de precision no publicada en benchmarks estandar.
-- La longitud de contexto real del modelo base Qwen4 no se especifica; los ejemplos usan `-c 8192`, pero no debe asumirse que este sea el maximo soportado.
-- El identificador del modelo incluye "Qwen4", pero no se proporciona informacion de primera parte de Qwen que confirme el origen de los pesos base del submodelo `Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16`; conviene verificar el linaje antes de uso comercial.
-- El proyector de vision se distribuye aparte y es necesario para tareas multimodales; sin el, solo funciona como modelo de texto.
-- Licencia Apache 2.0 declarada en los metadatos, pero la condicion "uncensored" puede entrar en conflicto con politicas de proveedores de despliegue.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria del comportamiento en produccion.
+- Sesgos y comportamiento *uncensored*: la ortogonalizacion SVD sobre las capas 15..38 y con alpha=1,25 reduce el rechazo de contenido danino al 3,5% (7/200), lo cual es incompatible con politicas de moderacion en entornos regulados; no se detalla el contenido completo de Safety-300.
+- Riesgo de alucinacion: no hay evaluacion de verdad factual ni de QA abierto; los benchmarks disponibles son de tarea cerrada (MC, GSM8K, MATH).
+- MATH-500 cae de 82% (base 40L) a 76% (48L unc v2): la profundidad extra y la uncensoring degradan el razonamiento matematico compuesto.
+- Idiomas: solo se reportan resultados en EN y ZH; no hay datos sobre espanol, catalan, euskera u otros idiomas.
+- Contexto: el ejemplo de uso fija 8192 tokens; el soporte de 128K es experimental y depende de Loop-HKV en MLX, no documentado para `llama.cpp`.
+- Licencia: Apache 2.0 permite uso comercial, pero la variante modifica un modelo base con comportamiento abliterated; conviene revisar los terminos del modelo base Qwen4-35B-A3B original.
+- Reproducibilidad: los benchmarks provienen de un solo autor y un solo conjunto de hardware (M4 Pro 64 GB); no hay resultados en GPU NVIDIA ni evaluaciones independientes.
+- Requisitos de despliegue: el repo pesa 49,7 GB y no cabe en consumer GPU de 24 GB; la build de `llama.cpp` debe ser b12973 o superior y la cabeza MTP v2 no funciona en builds antiguas.
+- Metadatos: el pipeline y los idiomas figuran como "no disponible" en el Hub, y los parametros del Hub (63,2 B) no coinciden con el nombre del modelo (35B-A3B); conviene verificar la configuracion real antes de planificar capacidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2-GGUF
-- Modelo base BF16: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16
-- Version MLX Speed-D3 v2: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-16GB-MLX
-- Version MLX uncensored: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2-16GB-MLX
-- Version GGUF 48L estandar: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-SpeedD3-v2-GGUF
-- No se proporcionan papers, blogs ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-uncensored-SpeedD3-v2-GGUF
+- Modelo base: https://huggingface.co/Jakevin/Qwen4-35B-A3B-loop-MiMiMo-BF16
+- Coleccion con las 5 variantes: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-loop-mimimo-6b2e8c01ddc4d4b8846c6757
+- Preprint Zenodo v8: https://zenodo.org/records/25677659
+- DOI: https://doi.org/10.5281/zenodo.25677659 (Concept DOI: 10.5281/zenodo.25646608)
+- Repositorio Loop-HKV: https://github.com/Jakevin/loop-hkv

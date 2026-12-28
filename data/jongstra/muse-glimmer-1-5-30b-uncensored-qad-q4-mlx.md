@@ -1,105 +1,95 @@
 # jongstra/Muse-Glimmer-1.5-30B-Uncensored-QAD-Q4-MLX
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Uncensored-QAD-Q4-MLX es una cuantizacion en 4 bits en formato MLX de un modelo multimodal de 30B de parametros (segun el identificador del repositorio; el recuento de parametros no esta verificado), derivado de la fusion de los pesos de Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX con la edicion sin censura de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored. Lo publica el usuario jongstra y esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx y la pila mlx-vlm / oMLX.
 
-Muse Glimmer 1.5 30B Uncensored QAD Q4 MLX es una cuantizacion de 4 bits en formato MLX de un checkpoint de 30.000 millones de parametros con capacidad de vision, orientado a la inferencia local en Apple Silicon (M1, M2 y superiores). El modelo lo publica el usuario jongstra en Hugging Face y deriva de dos trabajos previos: la cuantizacion QAD INT4 con vision de Shiftedx y el ajuste sin censura de OpenUncensored. El resultado fusiona la edicion Uncensored directamente sobre los pesos cuantizados, sin necesidad de adaptadores LoRA.
+El modelo resuelve la necesidad de desplegar localmente un checkpoint conversacional con vision y razonamiento sobre hardware de Apple, sin adaptadores adicionales: la edicion "uncensored" ya esta integrada en los pesos cuantizados. Incorpora niveles de esfuerzo de razonamiento (`low`, `medium`, `high`, `xhigh`, con `xhigh` por defecto) y soporta decodificacion especulativa con un asistente DFlash2 de 4 bits que acelera la generacion en oMLX.
 
-La relevancia practica del checkpoint esta en su combinacion de razonamiento configurable por niveles (low, medium, high y xhigh), soporte multimodal de imagen y texto, tool calling y decodificacion especulativa optativa mediante un asistente DFlash2 de 4 bits separado (1,71 GB) que acelera la generacion en oMLX. Con ese asistente, el autor mide entre 33,5 y 43,8 tokens/s en un Mac Studio M2 Ultra, con picos de 62,1 tokens/s en prompts cortos.
-
-El repositorio ocupa 18,2 GB (16,53 GB en pesos de 4 bits) y se publica bajo licencia Apache 2.0, con la etiqueta experimental. La model card advierte de que el modelo lleva etiqueta de uncensored, lo que implica que las salvaguardas de rechazo del modelo base han sido atenuadas o eliminadas.
+Es relevante ahora porque el autor ha actualizado la plantilla de chat el 22 de diciembre de 2026 para corregir llamadas a herramientas con nombre duplicado (de 7 de 57 respuestas iniciales afectadas a 0 de 59 en sus pruebas) y porque recomienda ya una V2 del paquete para nuevas instalaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto), familia muse_glimmer; detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del checkpoint; recuento no verificado) |
+| Arquitectura | no disponible (checkpoint multimodal vision-lenguaje; la model card no describe el backbone) |
+| Parametros totales | 30B nominales segun el nombre del repo (recuento no verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (mencionado como limite alcanzado en una prueba del autor) |
-| Tipos de cuantizacion | INT4 QAD (quantization-aware distillation), 4 bits |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (4 bits, packed Q4 con QAD) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors para MLX (mlx), 4 bits empaquetados |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), tamanos citados de 16,53 GB para el modelo y 1,71 GB para el asistente DFlash2 |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion sobre la arquitectura del backbone (tipo de transformer, atencion, numero de capas o dimension de contexto) ni sobre el corpus de entrenamiento, numero de tokens o si se aplico RLHF o DPO. La model card solo indica que el checkpoint es la fusion de la edicion no censurada en los pesos originales cuantizados QAD de 4 bits y que es capaz de procesar imagen y texto, por lo que el pipeline es image-text-to-text.
 
-Se trata de un checkpoint multimodal imagen-texto de 30B de la familia Muse Glimmer, convertido al formato MLX para ejecucion nativa en Apple Silicon. Los pesos derivan de la cuantizacion QAD (quantization-aware distillation) INT4 con vision de Shiftedx, sobre la que se ha fusionado el ajuste Uncensored de OpenUncensored. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
-
-Como innovaciones tecnicas destacadas, el modelo expone un parametro de esfuerzo de razonamiento con cuatro niveles (low, medium, high y xhigh, siendo xhigh el valor por defecto del template de chat) seleccionable por peticion mediante `chat_template_kwargs.reasoning_effort`. Ademas admite decodificacion especulativa DFlash2, que requiere un modelo borrador 4-bit separado de 1,71 GB y que en oMLX 0.8.7 eleva la generacion de 35,1 a 62,1 tokens/s en prompts cortos y de 33,5 a 43,8 tokens/s en prompts de 4.031 tokens. El template de chat se actualizo el 22 de diciembre de 2026 para corregir llamadas a herramientas con nombre duplicado (de 7 de 57 respuestas afectadas a 0 de 59).
+Los elementos tecnicos destacables son: cuantizacion QAD (quantization-aware distillation) a INT4, soporte de decodificacion especulativa DFlash2 con un draft model de 4 bits (activada manualmente en oMLX 0.8.7), activaciones FP16 como opcion de ejecucion recomendada en M1/M2 y un modo de razonamiento configurable por peticion mediante `chat_template_kwargs` con `reasoning_effort` en cuatro niveles.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-paso con niveles de esfuerzo configurables (low, medium, high, xhigh).
-- Comprension de imagenes junto a texto (pipeline image-text-to-text, soporte mlx-vlm).
-- Generacion y edicion de codigo, con resultados del autor en evaluaciones de programacion multiturno.
-- Tool calling y function calling, con correcciones aplicadas en el template de chat.
-- Mantenimiento de conversaciones multiturno orientadas a agentes y escenarios de herramientas simuladas.
-- Decodificacion especulativa opcional via asistente DFlash2 en oMLX.
-- Comportamiento sin censura (filtros de rechazo atenuados por el ajuste Uncensored).
-- Cumplimiento de instrucciones con esfuerzo de razonamiento ajustable por peticion sin recargar pesos.
+- Generacion de texto y conversacion multi-turno con modos de razonamiento (`low`, `medium`, `high`, `xhigh`).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con capacidades de vision declaradas en los tags.
+- Programacion y resolucion de problemas de codigo: el autor reporta superar evaluaciones multiturno y problemas de programacion dificiles (8 de 8 intentos con `xhigh`, 4 de 8 con `high`).
+- Llamada a herramientas (tool calling), con una plantilla de chat actualizada que reduce nombres duplicados; los escenarios de uso de herramientas simulados se superaron en las pruebas del autor.
+- Ejecucion de agentes y razonamiento en varios pasos (las pruebas del autor incluyen nueve etapas multtuno y escenarios con herramientas).
+- Edicion sin censura integrada en los pesos, sin adaptadores adicionales.
+- Aceleracion por decodificacion especulativa DFlash2 en oMLX mediante un asistente separado de 4 bits.
 
 ## Casos de uso
-
-- Asistente de programacion local en Mac: el modelo resuelve peticiones de codigo y problemas dificiles de programacion con xhigh como nivel recomendado, ejecutandose en Apple Silicon sin GPU dedicada gracias al formato MLX 4 bits.
-- Analisis de documentos con imagenes: al aceptar entradas imagen-texto, puede extraer informacion de capturas, diagramas o documentos escaneados en flujos de trabajo ofimaticos locales.
-- Agentes con herramientas en escritorio: el soporte de tool calling y multi-step permite automatizar tareas como ejecucion de comandos o lectura de archivos, aunque las pruebas del autor son simuladas.
-- Prototipado de aplicaciones de vision por computadora: con mlx-vlm, sirve como modelo de referencia para pipelines de descripcion de imagenes o preguntas visuales en local.
-- Investigacion sobre modelos sin censura: idoneo para estudiar diferencias de comportamiento entre versiones alineadas y no alineadas manteniendo la misma base cuantizada.
-- Privacidad de datos en entornos sanitararios o legales: la inferencia 100% local en Apple Silicon evita enviar informacion sensible a servicios en la nube.
-- Evaluacion de decodificacion especulativa: la combinacion target 4-bit mas draft DFlash2 4-bit permite medir ganancias de velocidad en hardware de consumo.
+- Programacion dificil asistida localmente: ejecutar el modelo con `xhigh` en un Mac con chip Apple Silicon mediante oMLX para tareas de depuracion profunda, donde las pruebas del autor indicaron 8 de 8 intentos superados en problemas de programacion exigentes.
+- Edicion rapida de codigo en bucle: usar `high` en lugar de `xhigh` para recortar tiempos (en el benchmark del autor, 30 minutos frente a 34 min 47 s en la carga multitono).
+- Asistentes de escritorio con vision en macOS: integrar el pipeline image-text-to-text en herramientas locales de captura y analisis de pantalla, aprovechando la cuantizacion INT4 (16,53 GB) para cargar el modelo en memoria unificada.
+- Agentes automatizados con herramientas: desplegar flujos con llamadas a `bash` u otras utilidades usando la plantilla de chat corregida, que elimina los nombres duplicados detectados en la version anterior (0 de 59 frente a 7 de 57).
+- Evaluacion de contenido sensible en entornos controlados: la edicion sin censura permite estudiar escenarios de seguridad de IA en laboratorio sin adaptadores adicionales.
+- Inferencia local con latencia reducida en Apple Silicon: activar DFlash2 con el asistente de 4 bits; el autor reporta incrementos de 35,1 a 62,1 tok/s en prompt de codigo corto y de 33,5 a 43,8 tok/s en un prompt de 4.031 tokens con un M2 Ultra, activaciones FP16 y 256 tokens fijos.
+- Prototipado de pipelines multimodales sin GPU dedicada: usar safetensors MLX con mlx-vlm en equipos Mac dentro de un flujo de desarrollo e investigacion.
 
 ## Benchmarks y rendimiento
+| Prueba | Resultado reportado por el autor | Entorno |
+|---|---|---|
+| Evaluacion multiturno de programacion (9 etapas), 7 peticiones individuales y 3 escenarios con herramientas | Superada con `high` y con `xhigh` | Mac Studio M2 Ultra, oMLX 0.8.7 |
+| Tiempo de ejecucion de la carga anterior | 30 min con `high`; 34 min 47 s con `xhigh` | Mac Studio M2 Ultra |
+| Cuatro problemas de programacion dificiles, dos veces | `xhigh`: 8 de 8 aprobados en 1 h 37 min; `high`: 4 de 8 en 1 h 52 min | Mac Studio M2 Ultra |
+| Razonamiento `high` con un intento de casi media hora | no disponible (el dato queda incompleto en la model card) | Mac Studio M2 Ultra |
+| Generacion con DFlash2 y FP16 frente a sin asistente | 35,1 -> 62,1 tok/s (prompt corto); 33,5 -> 43,8 tok/s (4.031 tokens) | M2 Ultra, oMLX 0.8.7, tres ejecuciones por ajuste |
+| Llamadas a herramientas con nombre duplicado tras la actualizacion de plantilla | 7 de 57 respuestas iniciales antes; 0 de 59 despues | Prueba sobre una compilacion estrechamente relacionada |
 
-El autor no publica cifras de benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Los unicos datos disponibles son evaluaciones internas:
-
-| Prueba | Resultado |
-|---|---|
-| Evaluacion de programacion multiturno, 9 etapas | high y xhigh superan las 9 etapas; 7 peticiones independientes y 3 escenarios de herramientas simulados aprobados |
-| Tiempo total de esa evaluacion (M2 Ultra) | 30 min con high; 34 min 47 s con xhigh |
-| 4 problemas de programacion dificiles, 2 intentos cada uno | xhigh: 8 de 8 aprobados en 1 h 37 min; high: 4 de 8 en 1 h 52 min |
-| Generacion con DFlash2 + FP16 (M2 Ultra, Q4 original) | 62,1 tokens/s en prompt corto (frente a 35,1 sin asistente); 43,8 tokens/s en prompt de 4.031 tokens (frente a 33,5) |
-| Llamadas a herramientas con nombre duplicado | 7 de 57 respuestas con el template antiguo; 0 de 59 con el actualizado |
-
-Las pruebas de velocidad usaron temperatura 1.0, top-p 0.95 y top-k 64, en ensayos fijos de 256 tokens con tres repeticiones. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia orientada a Apple Silicon con 16,53 GB de pesos en 4 bits; se necesita memoria unificada suficiente para pesos, KV cache del contexto (hasta 65.536 tokens) y activaciones.
-- El asistente DFlash2 anade 1,71 GB adicionales si se activa la decodificacion especulativa.
-- Hardware de referencia del autor: Mac Studio con M2 Ultra; tambien se mencionan ajustes para M1 y M2 (activaciones FP16 recomendadas en oMLX).
-- No se indica compatibilidad con GPU NVIDIA ni CUDA; el formato es MLX, no GGUF ni safetensors estandar de transformers.
-- Despliegue: oMLX 0.8.7 (aplicacion nativa con gestor de modelos, descargador y ajustes de aceleracion DFlash); libreria mlx-vlm. No hay informacion sobre vLLM, llama.cpp ni Ollama para este checkpoint.
-- Rendimiento medido: entre 33,5 y 62,1 tokens/s segun el asistente DFlash2 y la longitud del prompt en M2 Ultra.
+- Plataforma objetivo: Apple Silicon con memoria unificada; el modelo ocupa 16,53 GB en pesos MLX y el asistente DFlash2 anade 1,71 GB.
+- VRAM / memoria unificada estimada: alrededor de 18 GB para los pesos; se necesita margen adicional para el contexto y las activaciones, ademas de activaciones FP16 recomendadas en M1 y M2.
+- GPU recomendadas: chips Apple M1 Max, M2 Ultra, M3/M4 de gama alta; no hay indicacion de ejecucion en CUDA.
+- Cabe en Mac consumer con memoria suficiente de gama alta; no cabe en Macs con 8 o 16 GB de memoria unificada por el tamanos de los pesos.
+- Despliegue: oMLX 0.8.7 o similar con soporte de mlx-vlm y DFlash2; el modelo puede ejecutarse sin asistente, aunque todas las pruebas de calidad del autor lo usaron.
+- Latencia y throughput: con DFlash2 y FP16 sobre un M2 Ultra, el autor reporta hasta 62,1 tok/s en prompt corto y 43,8 tok/s en prompt de 4.031 tokens; sin asistente, 35,1 y 33,5 tok/s respectivamente.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Formato | Plataforma | Licencia |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Uncensored-QAD-Q4-MLX (este) | 30B nominales (no verificado) | no disponible | MLX safetensors INT4 | Apple Silicon | Apache 2.0 |
+| Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX | no disponible | no disponible | MLX safetensors INT4 | Apple Silicon | no disponible |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | no disponible | no disponible | no disponible | no disponible | no disponible |
+| jongstra/Muse-Glimmer-1.5-30B-Uncensored-v2-QAD-Q4-MLX | 30B nominales | no disponible | MLX safetensors INT4 | Apple Silicon | Apache 2.0 |
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| jongstra/Muse-Glimmer-1.5-30B-Uncensored-QAD-Q4-MLX | 30B | 65.536 tokens | apache-2.0 | MLX 4 bits, 18,2 GB |
-| Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX | 30B | no disponible | no disponible | MLX 4 bits |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B | no disponible | apache-2.0 (segun el repositorio citado) | safetensors sin cuantizar, segun la etiqueta base_model |
-| kaisers/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit | asistente (draft) | no aplica | no disponible | MLX 4 bits, 1,71 GB |
-
-No se dispone de resultados de benchmarks comparativos entre estas variantes; las diferencias documentadas se limitan al formato, la cuantizacion y la inclusion del ajuste Uncensored.
+La comparativa tecnica de rendimiento frente a modelos alternativos de otros proveedores no esta disponible en la informacion suministrada.
 
 ## Limitaciones y advertencias
-
-- Etiqueta experimental: el propio autor la incluye, por lo que no se recomienda para despliegues criticos sin validacion previa.
-- Sin datos publicados sobre sesgos, composicion del dataset de entrenamiento ni idiomas soportados.
-- La variante Uncensored reduce los mecanismos de rechazo del modelo base; puede generar contenido inapropiado en entornos de produccion, especialmente en aplicaciones orientadas al publico.
-- Riesgo de alucinacion caracteristico de modelos de este tamano; no hay evaluaciones de fidelidad divulgadas.
-- El template de chat antiguo producia llamadas a herramientas con nombres duplicados en una proporcion significativa de respuestas (7 de 57); es imprescindible actualizar `chat_template.jinja`.
-- Un intento con nivel high agoto los 65.536 tokens de contexto sin devolver codigo en una prueba del autor, lo que indica riesgo de bucles en peticiones complejas.
-- Los informes de rendimiento proceden de una sola configuracion de hardware (M2 Ultra); las cifras de velocidad varian segun maquina y carga.
-- Aunque la licencia es Apache 2.0, las condiciones efectivas pueden verse afectadas por los modelos de los que deriva; no se documentan restricciones adicionales.
-- No se especifica compatibilidad fuera de Apple Silicon ni con servidores CUDA.
+- El modelo esta etiquetado como experimental; el autor recomienda la V2 para nuevas instalaciones por ajustar el esfuerzo de razonamiento de forma automatica y responder mejor a peticiones inocuas.
+- El modelo es una edicion sin censura: puede producir contenido inapropiado y necesita politicas de moderacion externas en produccion.
+- Riesgo de alucinacion inherente a modelos de lenguaje; la model card no aporta tasas de alucinacion.
+- El valor de parametros de 30B proviene del nombre; segun la informacion de Hugging Face, el recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM, mas alla de los tamanos citados por el autor (16,53 GB y 1,71 GB).
+- Idiomas soportados no disponibles; la evaluacion publicada se limita a tareas en ingles y en plataforma Apple.
+- Longitud de contexto no disponible; los benchmarks del autor incluyen un prompt de 4.031 tokens, pero no acredita la ventana maxima.
+- El rendimiento depende del asistente DFlash2: todas las pruebas de calidad usaron un asistente fijado a un commit concreto; omite el asistente reduce el throughput.
+- Los numeros de rendimiento proceden de pruebas manuales del autor (tres ejecuciones por ajuste, 256 tokens fijos) y no de suites reproducibles.
+- Requiere Apple Silicon con memoria unificada cercana o superior a 18 GB; no se indica soporte CUDA ni en Linux.
+- La licencia APL 2.0 figura en el repositorio, pero la model card no detalla restricciones adicionales de los modelos base; conviene revisar las licencias de los tres modelos implicados antes de uso comercial.
+- El paquete incluye documentacion y ajustes de oMLX; no se asocia ningun dato de sesgos conocidos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/jongstra/Muse-Glimmer-1.5-30B-Uncensored-QAD-Q4-MLX
+- Version recomendada V2: https://huggingface.co/jongstra/Muse-Glimmer-1.5-30B-Uncensored-v2-QAD-Q4-MLX
+- Asistente DFlash2 de 4 bits: https://huggingface.co/kaisers/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit
+- Commit fijado del asistente: https://huggingface.co/kaisers/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit/tree/5cff2e6493d8983b9d8510efc8163f3bd4696238
 - Modelo base cuantizado: https://huggingface.co/Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX
 - Modelo base sin censura: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Asistente DFlash2 4-bit: https://huggingface.co/kaisers/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit
-- Revision fijada del asistente: https://huggingface.co/kaisers/Muse-Glimmer-1.5-30B-DFlash2-MLX-4bit/tree/5cff2e6493d8983b9d8510efc8163f3bd4696238
-- Resultados y limitaciones (BENCHMARKS.md, en el repositorio del modelo)
-- Ajustes opcionales de benchmark (omlx-settings.json, en el repositorio del modelo)

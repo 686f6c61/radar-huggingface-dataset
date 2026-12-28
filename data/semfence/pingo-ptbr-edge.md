@@ -1,99 +1,101 @@
 # semfence/pingo-ptbr-edge
 
 ## Resumen
-pingo-ptbr-edge es una edición de pingo-ptbr, un modelo text-to-speech para portugués brasileño desarrollado por semfence, rediseñado específicamente para su ejecución en microcontroladores como el ESP32-S3. El modelo completo ocupa 379.814 parámetros: un modelo acústico de 270.081 parámetros cuantizado a 4 bits (131 KiB) y un vocoder FARGAN reducido denominado xxs, con 109.733 parámetros en int8 (107 KiB) entrenado desde cero. El runtime principal está implementado en C puro (solo libm), sin dependencias de PyTorch ni necesidad de red, y coexiste con implementaciones en PyTorch, MLX, JavaScript y WebAssembly.
 
-La relevancia del proyecto radica en su orientación a TinyML embebido: el vocoder xxs consume aproximadamente 39,6 MMAC/s frente a los ~299 MMAC/s del vocoder original del pingo-ptbr, una reducción de 7,4 veces en el coste computacional del vocoder. El autor reporta que el modelo ha llegado a ejecutarse en una TTGO T-Display V1 con ESP32 común (no S3) a 1,12 veces el tiempo real, con un WER del 0,81 % (voz F_s4) y 1,09 % (voz M_sm4) medido con MiniMax pt sobre 100 frases por voz transcritas con Whisper large-v3-turbo. Se trata de un modelo de nicho, con 0 descargas reportadas y 16 likes, cuya configuración MLX/PyTorch también permite experimentar en escritorio y navegador.
+Pingo pt-BR edge es un modelo de síntesis de voz (text-to-speech) en portugués de Brasil desarrollado por SemFence, entrenado desde cero y diseñado específicamente para ejecutarse en microcontroladores y dispositivos de borde (edge). Con solo 199.318 parámetros (148 KiB de pesos), el modelo convierte texto plano en audio a 24 kHz en C puro, sin bibliotecas externas y sin diccionario de pronunciación: lee las letras directamente.
+
+Su relevancia radica en la eficiencia extrema: cabe en un ESP32 común sin PSRAM, donde sintetiza a 1,74× el tiempo real leyendo los pesos desde la flash (y 4,03× si se copian a RAM), y en un único núcleo de Ryzen 5 5600GT alcanza entre 787× y 922× el tiempo real, con un primer sonido en 0,4 ms. El streaming entrega audio en bloques de 10 ms, lo que lo hace apto para aplicaciones embebidas en tiempo real.
+
+La licencia CC-BY-NC-4.0 restringe el uso comercial, que requiere autorización por escrito de SemFence. El modelo se distribuye como paquete Python con pesos embebidos y como firmware C para ESP32, con demo en navegador mediante WebAssembly.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Acústico (4 bits) + vocoder FARGAN reducido (xxs) |
-| Parametros totales | 379.814 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (TTS); límite de 64 tokens sin PSRAM, 256 tokens con PSRAM; 104 tokens por fragmento en firmware TTGO |
-| Tipos de cuantizacion | Acústico en 4 bits simétrico por fila (también 5, 6 y 8 bits); vocoder en int8 |
-| Idiomas soportados | pt (portugués brasileño) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | C puro (libm), PyTorch, MLX, JavaScript, WebAssembly |
+| Arquitectura | Pipeline de dos etapas: lector (6 convoluciones + 2 capas de atención con ventana de 64 cuadros) + vocoder (predicción de envolventes a 10 ms con síntesis aditiva de armónicos y ruido moldeado) |
+| Parametros totales | 199.318 (lector: 117.329 en 4 bits; vocoder: 81.989 en 8 bits) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Atención con ventana de 64 cuadros (640 ms de historial) en la etapa de lector |
+| Tipos de cuantizacion | Pesos cuantizados a 4 bits (lector) y 8 bits (vocoder); 148 KiB de pesos totales |
+| Idiomas soportados | Portugués de Brasil (pt-BR) |
+| Licencia | CC-BY-NC-4.0 (uso no comercial; comercial requiere autorización escrita) |
+| Formato de pesos | safetensors (según metadatos del Hub); pesos embebidos en librería Python y firmware C |
 
 ## Arquitectura y entrenamiento
-El componente acústico conserva la arquitectura del pingo-ptbr original con 270.081 parámetros y se cuantiza de forma simétrica por fila a 4 bits (valores de −7 a 7 con escala float por fila, dos pesos por byte); solo los pesos bidimensionales se cuantizan, dejando los vectores en punto flotante. El vocoder xxs no se derivó recortando el vocoder FARGAN original de 816.597 parámetros (procedente del PiVo), sino que se entrenó desde cero con capas más estrechas (C=24, d1=32, d2=48, F=48, H1=48, H2=40, H3=40, S=40).
 
-El entrenamiento del vocoder siguió la receta de Opus: pérdida STFT multirresolución más 0,03 × pérdida de coseno, optimizador AdamW, cuantización suave de 8 bits durante el entrenamiento, sobre 500.000 secuencias de audio sintético (el doble que la variante xs), durante 45 épocas (mejor resultado en la época 38), con una RTX 3090 alquilada durante 133 minutos (~0,5 USD). El autor advierte que el xxs está por delante del xs (0,2656 frente a 0,2814 de val_spect) habiendo usado el doble de datos, por lo que no se puede concluir que la arquitectura sea superior; la elección entre variantes se hizo por escucha subjetiva. También entrenó variantes intermedias: s (262 mil parámetros, 90 MMAC/s, val_spect 0,2487) y xs (160 mil parámetros, 56 MMAC/s, val_spect 0,2814).
+El pipeline tiene tres fases: normalización de texto mediante reglas (sin diccionario ni fonemas), un lector que convierte letras en 24 características de habla más 24 señales libres cada 10 ms, y un vocoder que transforma esas representaciones en audio. El lector, de 117.329 parámetros en 4 bits, usa seis convoluciones para procesar las letras, una rama pequeña para decidir la duración de cada letra y dos capas de atención que miran 64 cuadros atrás para producir las características. El diseño sigue a PiVo-1.4M, aproximadamente diez veces más pequeño.
+
+El vocoder, de 81.989 parámetros en 8 bits, no genera muestras de audio de forma directa: cada 10 ms predice envolventes y una síntesis de cuentas fijas genera los armónicos de la voz hasta 8 kHz y ruido moldeado hasta 12 kHz. Las 24 señales libres se combinan entre lector y vocoder durante el entrenamiento. El modelo se entrenó desde cero en menos de 3 horas en una RTX 4070, sumando todas las etapas, sobre los datasets `semfence/ptbr-synthetic-speech` y `semfence/ptbr-sentences`. No se ha publicado información sobre RLHF, DPO u otras etapas de alineación.
 
 ## Capacidades
-- Síntesis de voz en portugués brasileño como pipeline text-to-speech.
-- Ejecución en microcontroladores (ESP32-S3, ESP32) con runtime en C puro y solo libm.
-- Runtime alternativo en PyTorch y MLX para pruebas en escritorio.
-- Implementaciones en JavaScript y WebAssembly para ejecución en navegador.
-- Firmware para TTGO T-Display V1 con instalación por USB y generación de voz en placa (Chrome o Edge en el ordenador).
-- Fonemizador ejecutado en el host; el microcontrolador recibe el texto ya fonemizado.
-- Soporte de cuantización seleccionable del acústico (float, 8, 6, 5 y 4 bits) con muestras comparativas incluidas.
-- Parámetro de velocidad de habla para compensar las variaciones de duración del acústico a 4 bits.
+
+- Síntesis de voz en portugués de Brasil a 24 kHz, mono, en streaming con bloques de 10 ms.
+- Dos voces seleccionables: `female` (por defecto) y `male`.
+- Normalización automática de texto: números, fechas, horas, valores en reales (R$), porcentajes, ordinales, abreviaturas y siglas.
+- Pronunciación sin diccionario: el modelo lee las letras directamente.
+- Ejecución en C puro sin dependencias externas y sin descargas en tiempo de inferencia.
+- Despliegue en ESP32 (firmware completo de 354 KB con modelo y lectura de texto).
+- Despliegue en navegador mediante WebAssembly.
+- API Python (`pingo_ptbr`) con métodos `save()` y `stream()`.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
-- Dispositivos embebidos con síntesis de voz local: integración en placas ESP32/ESP32-S3 para dar feedback oral a sistemas de domótica, sensores o electrodomésticos sin dependencia de red ni de servicios en la nube, gracias a que el runtime en C puro solo requiere libm.
-- Juguetes e interfaz de voz de bajo coste: el modelo completo pesa 379.814 parámetros y el firmware ocupa 443–448 KB, lo que permite sostener la síntesis en flash y SRAM de placas de bajo coste y 4 MB de flash.
-- Terminales de acceso o avisos en espacios públicos: mensajes fijos o plantillas en portugués brasileño con generación local, sin enviar texto a la nube, reduciendo dependencias y latencia de red.
-- Aplicaciones de accesibilidad en dispositivos de gama muy baja: lectura en voz alta de avisos, estados o confirmaciones mediante un vocoder int8 (107 KiB) y un acústico de 4 bits (131 KiB).
-- Investigación académica y prototipado TinyML: base de partida para experimentar con variantes s (90 MMAC/s) y xs (56 MMAC/s) documentadas en `training/sizes.py`, comparando calidad percibida frente a coste de cómputo en la placa.
-- Demostraciones en navegador: las implementaciones en JavaScript y WebAssembly permiten probar la síntesis en el PC antes de desplegar en el microcontrolador, y la página de TTGO flashea el firmware por USB.
+
+- Avisos en electrodomésticos y dispositivos del hogar: un ESP32 integrado en un temporizador, termostato o sistema de alarma puede anunciar estados como "Batería en 15%" o "El portón del garaje sigue abierto" sin conexión a la nube, gracias a que el firmware completo ocupa 354 KB y sintetiza más rápido que el tiempo real.
+- Sistemas de megafonía embebida: paneles informativos en transporte público o comercios pueden leer números de línea, horarios y tarifas en portugués con la normalización integrada de fechas, horas y valores monetarios.
+- Interfaces de accesibilidad en dispositivos sin pantalla: lectores de texto para personas con discapacidad visual en equipos de bajo coste, aprovechando la síntesis en tiempo real con latencia de primer sonido de 0,4 ms.
+- Prototipado rápido de experiencias de voz en web: la demo en WebAssembly permite probar la voz en el navegador sin instalación, útil para validar guiones y flujos antes de portar a hardware.
+- Juguetes y dispositivos educativos infantiles: la voz femenina y masculina combinadas con coste mínimo de hardware (ESP32 sin PSRAM) permiten incorporar habla en productos de bajo margen.
+- Anuncios de estado en automatización industrial y domótica: mensajes generados localmente a partir de telemetría ("temperatura de 21,5 grados", "batería al 15%") sin depender de servicios de TTS en la nube, lo que reduce latencia y dependencias de conectividad.
+- Integración en pipelines de audio en CPU: la velocidad de 787-922× el tiempo real en un núcleo de Ryzen permite pregenerar grandes lotes de audio para guiones, tests o contenidos en portugués sin GPU.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| WER (voz F_s4) | 0,81 % | MiniMax pt, 100 frases por voz, transcripción con Whisper large-v3-turbo, normalizador de open-tts-leaderboard |
-| WER (voz M_sm4) | 1,09 % | Mismas condiciones |
-| val_spect vocoder xxs (float) | 0,2656 | 110 mil parámetros, 38,7 MMAC/s |
-| val_spect vocoder xxs (int8 simulado) | 0,2661 | 110 mil parámetros, 38,7 MMAC/s |
-| val_spect vocoder s | 0,2487 | 262 mil parámetros, 90 MMAC/s |
-| val_spect vocoder xs | 0,2814 | 160 mil parámetros, 56 MMAC/s |
-| Tiempo real en TTGO T-Display V1 (firmware con MAC16) | 1,12× | 8 frases, 66,1 s de audio en 59,2 s |
-| Tiempo real en TTGO T-Display V1 (C publicado) | 0,47× | Frase de prueba de 2,29 s |
-| Latencia hasta primer audio | 0,2–0,5 s | En firmware MAC16, según longitud de la frase |
-| Duración de habla a 4 bits | −2,2 % total | 12.286 frente a 12.560 cuadros; rango por frase de −7 % a +1 % |
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento publicados por el autor son de velocidad de inferencia:
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible; los datos anteriores son medidas internas del autor.
+| Entorno | Velocidad | Notas |
+|---|---|---|
+| ESP32 a 240 MHz, sin PSRAM (pesos en flash) | 1,74× tiempo real | Firmware completo: 354 KB |
+| ESP32 a 240 MHz, sin PSRAM (pesos en RAM) | 4,03× tiempo real | — |
+| Un núcleo de Ryzen 5 5600GT | 787-922× tiempo real | Primer sonido en 0,4 ms |
 
 ## Requisitos de hardware
-- Placa objetivo: ESP32-S3; el firmware compila para S3 pero el autor indica que todavía no se ha ejecutado en esa placa. Sí hay medidas sobre ESP32-D0WDQ6 a 240 MHz (TTGO T-Display V1, 4 MB de flash, sin PSRAM).
-- Tamaño de firmware medido con `idf.py size`: 443 KB sin PSRAM y 448 KB con PSRAM; RAM interna fija 148 KB (sin PSRAM) o 151 KB (con PSRAM) de 342 KB totales.
-- Distribución de memoria: pesos del vocoder en SRAM interna (releídos 400 veces por segundo), pesos del acústico en flash; el encoder consume aproximadamente 23 KB para 30 tokens y, con PSRAM, el límite de tokens sube de 64 a 256.
-- Pico de RAM interna de trabajo estimado en ~50 KB para la frase de prueba (estimación no medida en la placa); ~95 KB libres durante la generación en la versión con MAC16.
-- Limitación de fragmento: 104 tokens por trozo de texto en el firmware con MAC16 sobre TTGO.
-- GPU: no aplica para el despliegue embebido. El entrenamiento del vocoder usó una RTX 3090.
-- Despliegue alternativo: runtime PyTorch, MLX (lib mlx), JavaScript y WebAssembly; el repositorio no incluye opciones de vLLM, llama.cpp, Ollama o TGI (no son aplicables a un TTS).
-- Throughput: ~1,12× tiempo real en ESP32 con MAC16; 0,47× con el código C publicado en este repositorio.
+
+- VRAM para inferencia: no requiere GPU; el modelo pesa 148 KiB en pesos cuantizados y funciona íntegramente en CPU.
+- GPU recomendadas: no son necesarias. El entrenamiento completo se realizó en una RTX 4070 en menos de 3 horas.
+- Dispositivos compatibles: ESP32 común a 240 MHz sin PSRAM (1,74× tiempo real con pesos en flash, 4,03× en RAM); cualquier CPU de escritorio o portátil moderno.
+- Despliegue: librería Python `pingo_ptbr` (requiere compilador C; NumPy opcional), código C con `make` (`./say` y `./bench`), firmware ESP32 con ESP-IDF 5.5, y WebAssembly para navegador.
+- Latencia y throughput: primer sonido a 0,4 ms en Ryzen 5 5600GT; streaming en bloques de 10 ms (hasta 240 muestras por callback en C).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Vocoder / coste | Contexto de tokens | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pingo-ptbr-edge | 379.814 | FARGAN xxs, int8, ~39,6 MMAC/s | 64 sin PSRAM / 256 con PSRAM | cc-by-4.0 | Hugging Face (repo ~0,0 GB) |
-| pingo-ptbr | 1.086.678 | FARGAN 816.597 par., ~299 MMAC/s | no disponible | cc-by-4.0 (según repo base) | Hugging Face |
-| Variante s (en training/sizes.py) | 262 mil | 90 MMAC/s | no disponible | cc-by-4.0 | Incluida en el repo |
-| Variante xs (en training/sizes.py) | 160 mil | 56 MMAC/s | no disponible | cc-by-4.0 | Incluida en el repo |
+| Pingo pt-BR edge | 199.318 | Atención de 64 cuadros (640 ms) | pt-BR | CC-BY-NC-4.0 | Hugging Face, firmware ESP32, WebAssembly |
+| PiVo-1.4M (referencia de diseño) | ~1,4 M (aprox., según nombre) | No disponible | No disponible | No disponible | Hugging Face |
+| Pingo en edge (pingo-en-edge) | No disponible | No disponible | Inglés | No disponible | Hugging Face |
 
-No se dispone de otros modelos TTS en portugués brasileño para microcontrolador en la información proporcionada; las comparaciones anteriores son con las variantes del propio proyecto.
+No se dispone de datos de benchmarks que permitan comparar rendimiento de calidad de voz frente a alternativas; la comparación se limita a tamaño, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-- Estado declarado por el autor: el 1,12× se midió con un firmware que acelera matrices (MAC16) cuyo código fuente no está publicado en el repositorio; con el código C aquí disponible la misma placa hace 0,47×. En ESP32-S3 el firmware compila pero aún no se ha ejecutado.
-- Calidad subjetiva: la escucha la realizó el autor (una sola persona), no un panel de oyentes; describe el timbre como "llamada telefónica" y algo metálico.
-- La cuantización a 4 bits acorta las duraciones previstas (−2,2 % en el total de 21 frases, hasta −7 % por frase; −8 % en la frase de prueba frente al acústico en 8 bits), lo que acelera el habla; se recomienda ajustar el parámetro de velocidad.
-- val_spect no mide calidad percibida y las comparaciones entre variantes (xxs frente a xs) están confundidas por diferencias en el volumen de datos de entrenamiento.
-- Idioma único: portugués brasileño; el fonemizador se ejecuta en el host, no en la placa.
-- Riesgo de alucinación no aplica en sentido estricto a un TTS, pero la salida depende de la calidad del texto fonemizado y de los transitores; los resultados de WER se basan en un conjunto sintético (MiniMax pt) y un único transcriptor (Whisper large-v3-turbo).
-- Sin benchmarks públicos independientes ni descargas registradas (0 descargas en el momento de la ficha); el modelo es experimental.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; el modelo original pingo-ptbr se distribuye bajo la misma licencia según el repositorio base.
-- Restricciones de memoria: 104 tokens por fragmento en el firmware MAC16; sin PSRAM el encoder se limita a 64 tokens.
+
+- Licencia CC-BY-NC-4.0: el uso comercial está prohibido sin autorización por escrito de SemFence; cualquier despliegue en producto o servicio comercial requiere contacto previo.
+- Solo soporta portugués de Brasil; no hay soporte multilingüe.
+- El modelo lee letras sin diccionario, por lo que la calidad de pronunciación de palabras irregulares o extranjerismos depende de las reglas de normalización y puede ser imperfecta.
+- Solo dos voces disponibles (`female` y `male`); no hay control de estilo ni de emoción documentado.
+- La ventana de atención del lector es de 64 cuadros (640 ms), lo que condiciona la prosodia en frases largas.
+- No se han publicado evaluaciones objetivas de calidad (MOS u otras), sesgos o tasas de error de pronunciación.
+- El firmware de ESP32 se ha probado con ESP-IDF 5.5; versiones distintas pueden requerir ajustes.
+- Al ser un modelo entrenado sobre datasets sintéticos y de frases, la cobertura de vocabulario y contextos puede ser limitada fuera de los dominios representados.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/semfence/pingo-ptbr-edge
-- Modelo base pingo-ptbr: https://huggingface.co/semfence/pingo-ptbr
-- Demo/firmware para TTGO: https://semfence.github.io/pingo-edge-ttgo/
-- Datasets asociados: https://huggingface.co/datasets/semfence/ptbr-synthetic-speech y https://huggingface.co/datasets/semfence/ptbr-sentences
-- Repositorio de código: no disponible
-- Paper: no disponible
+- Modelo en inglés: https://huggingface.co/semfence/pingo-en-edge
+- Demo en navegador: https://huggingface.co/spaces/semfence/pingo-ptbr-demo
+- Demo en ESP32 vía USB: https://semfence.github.io/pingo-edge-ttgo/
+- Repositorio WebAssembly: https://github.com/SemFence/pingo-ptbr-edge/tree/main/web
+- Referencia de diseño PiVo-1.4M: https://huggingface.co/empero-ai/PiVo-1.4M
+- Documentación de licencia de pesos: https://huggingface.co/semfence/pingo-ptbr-edge/blob/main/LICENSE-WEIGHTS.md
+- Contacto del autor: https://semfence.com
+- Documentación ESP-IDF 5.5: https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/get-started/

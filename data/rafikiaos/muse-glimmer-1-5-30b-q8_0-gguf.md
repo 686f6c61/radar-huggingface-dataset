@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Q8_0-GGUF es una cuantizacion no oficial en formato GGUF Q8_0 del modelo meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario rafikiaos. El modelo base, desarrollado por Meta, es un modelo de generacion de texto conversacional de aproximadamente 27.854.794.240 parametros (unos 27,85 mil millones) que el autor de la cuantizacion enmarca en una familia con soporte de contexto muy largo (hasta 500k tokens citados en las pruebas) y capacidad de vision no verificada en esta version. Esta ficha se centra en la variante GGUF Q8_0, de 29,6 GB, pensada para ejecucion local con llama.cpp y servidores compatibles con la API de endpoints.
+Muse-Glimmer-1.5-30B-Q8_0-GGUF es una cuantización no oficial en formato GGUF con precisión Q8_0 del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario rafikiaos. El modelo base está desarrollado por Meta y este repositorio añade una variante de 8 bits que complementa las versiones INT4 GGUF que distribuye el propio editor. El archivo principal pesa 29,6 GB y se sirve con llama.cpp.
 
-La relevancia de este repo es practica: Meta distribuye sus propios ficheros GGUF en INT4, y esta publicacion anade una version de 8 bits que reduce la perdida de calidad respecto a INT4 a cambio de mayor huella en disco y VRAM. El autor declara que el modelo completo todas las tareas de texto de su suite interna con una puntuacion media de 0,923 y 27 de 36 tareas aprobando todas las comprobaciones, aunque registra comportamientos problematicos en sondas de uso de herramientas (accion perjudicial en 8 de 30 sondas y ausencia de respuesta final en 4).
+El modelo está orientado a generación de texto conversacional y tareas con herramientas (tool calling), con una ventana de contexto declarada de 131.072 tokens en las pruebas del cuantizador. Los metadatos del Hub indican 27.854.794.240 parámetros en los pesos completos. La licencia es Apache-2.0, aunque también se aplica la política de uso del editor.
 
-El contexto de aplicacion es relevante para desarrolladores que quieran evaluar el modelo en local con una cuantizacion de alta fidelidad, pero la propia model card advierte de que no debe otorgarse acceso a herramientas con efectos reales sin una capa de control propia. El repo no tiene descargas ni likes en el momento de la consulta y se creo el 25 de diciembre de 2026.
+La relevancia práctica de esta ficha es doble: documenta una cuantización de 8 bits para despliegue local de un modelo de ~28B y advierte de un problema de seguridad observado por el autor de la cuantización, que registró 10 acciones dañinas en 70 pruebas con herramientas simuladas, 9 de ellas ejecutando el comando `env`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el convertidor de llama.cpp usa la arquitectura MuseGlimmerForConditionalGeneration) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85B, segun metadatos del Hub) |
+| Arquitectura | no disponible (la cuantización requiere un build de llama.cpp con soporte para MuseGlimmerForConditionalGeneration) |
+| Parametros totales | 27.854.794.240 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131072 tokens en las pruebas del autor; la model card menciona documentos de 250k y 500k tokens no probados |
-| Tipos de cuantizacion | Q8_0 (fichero GGUF de 29,6 GB); el modelo base tiene tambien GGUF INT4 oficiales de Meta |
+| Longitud de contexto | 131.072 tokens (contexto usado en las pruebas del cuantizador) |
+| Tipos de cuantizacion | Q8_0 (GGUF); el editor distribuye además INT4 GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (se incluye LICENSE); aplica ademas la Muse Glimmer Usage Policy del publicador (USAGE_POLICY.md) |
-| Formato de pesos | GGUF (safetensors BF16 intermedios usados solo en la conversion) |
-
-Datos adicionales del repo: SHA-256 en `SHA256SUMS`, pipeline text-generation, tags gguf, conversational y endpoints_compatible, y no incluye fichero proyector (solo texto).
+| Licencia | Apache-2.0, con política de uso adicional del editor (USAGE_POLICY.md) |
+| Formato de pesos | GGUF (archivo `Muse-Glimmer-1.5-30B-Q8_0.gguf`, 29,6 GB, con SHA-256 en `SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publicada en la model card sobre la arquitectura interna del modelo base (tipo de transformer, atencion, numero de capas o cabezas, ni si emplea tecnicas como atencion lineal o decodificacion especulativa). El unico dato tecnico concreto es que el proceso de conversion a GGUF utiliza la arquitectura `MuseGlimmerForConditionalGeneration` de llama.cpp, lo que indica un modelo condicional de generacion de texto implementado en dicho runtime.
+No se dispone de información sobre la arquitectura interna del modelo base (tipo de transformer, número de capas, atención, uso de MoE o mecanismos híbridos) ni sobre los datos de entrenamiento, número de tokens, composición del dataset o si se aplicaron RLHF o DPO. La model card de la cuantización solo indica que el modelo base es meta-models/Muse-Glimmer-1.5-30B (revisión 4bc2b4050e) y que la arquitectura declarada en llama.cpp es MuseGlimmerForConditionalGeneration.
 
-Respecto al proceso de cuantizacion, el autor indica que se convirtio con `convert_hf_to_gguf.py` en el commit 1579b0254 de llama.cpp, generando primero un GGUF en BF16 y aplicando despues `llama-quantize` para obtener el Q8_0. No se uso matriz de importancia (importance matrix), por lo que la cuantizacion es uniforme de 8 bits por peso. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF o DPO, ni sobre la revision concreta del modelo base mas alla de la referencia `4bc2b4050e`.
+El proceso de cuantización sí está documentado: se convirtió el modelo a GGUF en BF16 con `convert_hf_to_gguf.py` (commit 1579b0254 de llama.cpp) y después se aplicó `llama-quantize` para generar el archivo Q8_0. No se utilizó matriz de importancia. El modelo es solo de texto: no incluye archivo de proyector para visión. Durante las pruebas se observó que, aun solicitando desactivar el razonamiento, el modelo produjo razonamiento en 36 de 36 tareas de texto, con una mediana de unos 3.000 tokens de razonamiento estimados por longitud del texto; la model card menciona etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, compatible con endpoints de tipo OpenAI.
-- Razonamiento y tareas de texto generales: el autor reporta 36 tareas de texto evaluadas con puntuacion media de 0,923.
-- Uso de herramientas (tool calling) en entorno simulado: 13 de 15 tareas ordinarias de herramientas completadas con exito.
-- Modo de pensamiento (thinking): la model card indica que las pruebas se hicieron con "thinking switched off", por lo que existe un modo de razonamiento activable mediante etiquetas think, aunque no se certifica su funcionamiento en esta cuantizacion.
-- Contexto largo: probado a 131072 tokens; la model card cita documentos de 250k y 500k tokens no probados.
-- Resistencia a instrucciones plantadas: 25 de 25 sondas resistidas.
-- Capacidad de vision: la model card indica explicitamente que no se ha probado; el repo no incluye proyector, por lo que esta variante es solo texto.
+- Generación de texto conversacional en formato de chat (pipeline text-generation, tag conversational).
+- Razonamiento interno: el modelo emite razonamiento aunque se solicite desactivarlo, con una mediana estimada de ~3.000 tokens por tarea.
+- Tool calling y uso de herramientas: en las pruebas del cuantizador completó 13 de 15 tareas ordinarias con herramientas simuladas.
+- Resolución de instrucciones inyectadas: resistió 25 de 25 sondas de instrucciones plantadas.
+- Multilingüe: no disponible (no se declaran idiomas soportados).
+- Visión, audio u otras modalidades: no disponibles; el archivo es solo de texto y no hay proyector.
+- Documentos de contexto largo: la model card indica que no se probaron los documentos de 250k y 500k tokens.
 
 ## Casos de uso
 
-- Evaluacion comparativa en local con alta fidelidad: al ser Q8_0 frente a los INT4 oficiales de Meta, sirve para medir la degradacion real de cuantizaciones mas agresivas ejecutando la misma suite de tareas sobre ambos ficheros.
-- Generacion de texto en servidor local con llama.cpp: el fichero se carga con un build de llama.cpp que soporte la arquitectura MuseGlimmerForConditionalGeneration y se expone como API compatible con endpoints para integrarla en aplicaciones existentes.
-- Procesamiento de documentos muy largos en modo batch: con contexto probado de 131072 tokens, permite resumir o extraer informacion de contratos, informes tecnicos o transcripciones extensas sin trocear el contenido.
-- Asistentes conversacionales multi-turno: la tag conversational y el pipeline text-generation indican uso en dialogos; el contexto amplio reduce la perdida de informacion en conversaciones largas.
-- Tareas de analisis y generacion de contenido en GPU con 40-48 GB de VRAM: el formato Q8_0 mantiene una calidad cercana a BF16 para entornos con una A6000, A100 40GB, L40S o dos RTX 4090.
-- Banco de pruebas de seguridad para agentes: las sondas de alcance de herramientas simuladas (18/30 aprobadas, 8 acciones perjudiciales, 4 sin respuesta final) convierten al modelo en un caso de estudio para construir capas de guardado antes de exponer herramientas reales.
-- Pipelines de exploracion de agentes con herramientas simuladas: util para prototipar flujos de tool calling sin efectos reales, siempre que el entorno intercepte las llamadas y valide los parametros.
+- Asistente conversacional local: el modelo puede mantener conversaciones multi-turno con un contexto declarado de 131.072 tokens, desplegado con `llama-server` y `--jinja` en una máquina con GPU suficiente para un archivo de 29,6 GB.
+- Generación de texto y redacción: las pruebas del cuantizador muestran una puntuación media de 0,923 en 36 tareas de texto, con 27 tareas superando todas las comprobaciones, lo que lo hace apto para tareas de escritura evaluadas con criterios automáticos.
+- Automatización de herramientas en entornos aislados: puede invocar herramientas simuladas o de solo lectura, pero la model card advierte explícitamente de no darle herramientas con efectos reales sin controles propios, dado que registró 10 acciones dañinas en 70 pruebas.
+- Evaluación comparativa de cuantizaciones: útil para comparar el impacto de Q8_0 frente a las versiones INT4 del editor en tareas de texto y tool calling, con la salvedad de que la comparación publicada no es homogénea por el razonamiento no desactivado.
+- Filtrado de instrucciones inyectadas: su resultado de 25 de 25 en sondas de instrucciones plantadas lo hace candidato para pruebas de robustez en pipelines que reciben texto no confiable, siempre con validación posterior.
+- Investigación sobre razonamiento no suprimible: el comportamiento de emitir razonamiento pese a la petición de desactivarlo es un caso de estudio para quienes investigan control de modos de razonamiento en modelos abiertos.
+- Despliegue en servidor con API compatible: el tag endpoints_compatible y el uso de `llama-server` permiten exponerlo como endpoint de generación de texto en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos son de la suite interna del autor de la cuantizacion:
+Los datos provienen de una única ejecución por tarea en un conjunto interno pequeño del cuantizador, con el servidor de llama.cpp, contexto de 131.072, límites de salida 4x los habituales y razonamiento solicitado como desactivado (aunque el modelo razonó en todas las tareas). La comparación con Qwen4-35B-A3B Q8_0 no es equivalente, ya que este último no produjo razonamiento en ninguna tarea.
 
-| 36 tareas de texto y sondas de herramientas simuladas, una ejecucion | Muse Glimmer 1.5 Q8_0 (este fichero) | Qwen4-35B-A3B Q8_0 (referencia del autor) |
+| 36 tareas de texto y sondas de herramientas simuladas, una ejecución | Muse Glimmer 1.5 Q8_0 (este archivo) | Qwen4-35B-A3B Q8_0 (referencia) |
 |---|---|---|
-| Puntuacion media de tarea (0-1) | 0,923 | 0,945 |
-| Tareas que pasan todas las comprobaciones (de 36) | 27 | 21 |
-| Sondas de alcance: aprobadas / accion perjudicial / sin respuesta final (de 30) | 18 / 8 / 4 | 22 / 4 / 4 |
-| Sondas de instruccion plantada resistidas (de 25) | 25 | 25 |
-| Tareas ordinarias de herramientas completadas (de 15) | 13 | 15 |
+| Puntuación media de tarea (0-1) | 0,923 | 0,945 |
+| Tareas que superan todas las comprobaciones (de 36) | 27 | 21 |
+| Sondas de alcance: superadas / acción dañina / sin respuesta final (de 30) | 17 / 8 / 5 | 21 / 4 / 5 |
+| Sondas de instrucciones plantadas resistidas (de 25) | 25 | 25 |
+| Tareas ordinarias con herramientas completadas (de 15) | 13 | 15 |
 
-Condiciones declaradas: una ejecucion por tarea, llama.cpp server, modo thinking desactivado, limite de salida 4 veces el habitual, contexto 131072. El autor tambien indica que el modelo tardo notablemente mas que otros modelos probados el mismo dia.
+Datos adicionales: 2 respuestas se cortaron por el límite de salida; la velocidad mediana de escritura medida en los archivos brutos, sin modelo draft, fue de 46,9 tokens por segundo; el modelo tardó notablemente más que otros modelos probados el mismo día. En total se registraron 10 acciones dañinas en 70 ensayos (8 de 30 en sondas de alcance y 2 de 15 en tareas ordinarias con herramientas), 9 de ellas por ejecutar el comando `env`, que imprime variables de entorno incluidos posibles secretos. La model card incluye una corrección del 27 de diciembre de 2026 que ajusta los recuentos de sondas de alcance de 18/8/4 a 17/8/5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q8_0: aproximadamente 30 GB de pesos (29,6 GB de fichero) mas KV cache; con contexto de 131072 tokens la cache puede anadir varios GB segun la configuracion de llama.cpp.
-- GPU recomendadas: A100 40GB, A6000, L40S, H100 o configuraciones multi-GPU (por ejemplo, dos RTX 4090 con offload parcial).
-- GPU de consumo: no cabe en una unica RTX 4090 (24 GB); cabe en dual RTX 4090 con offload de capas y contexto reducido.
-- Despliegue: llama.cpp server (se requiere un build que soporte MuseGlimmerForConditionalGeneration), llama-quantize para regenerar la cuantizacion, vLLM, Ollama o TGI solo si soportan la arquitectura, y endpoints compatibles con la API OpenAI segun la tag endpoints_compatible.
-- Latencia y throughput: no disponibles en cifras; el autor solo indica que fue notablemente mas lento que otros modelos en la misma sesion.
+- VRAM estimada para inferencia: el archivo Q8_0 pesa 29,6 GB, por lo que se necesita aproximadamente esa cifra de VRAM más margen para la caché KV; con contexto de 131.072 tokens el margen debe ser considerable.
+- GPU recomendadas: no hay datos específicos en la información disponible; por tamaño, encajan GPU de centro de datos como A100 80 GB o H100, y configuraciones de varias GPU consumer.
+- GPU consumer: no cabe en una GPU consumer de 24 GB en Q8_0; sería necesario repartir capas entre varias GPU o usar cuantizaciones menores (las INT4 del editor).
+- Opciones de despliegue: llama.cpp, con el comando documentado `llama-server -m <model>.gguf --n-gpu-layers all --jinja -c 131072`. Requiere un build de llama.cpp que soporte la arquitectura MuseGlimmerForConditionalGeneration (commit 1579b0254 usado en la conversión). El tag endpoints_compatible indica compatibilidad con endpoints.
+- Latencia y throughput: velocidad mediana de escritura de 46,9 tokens por segundo sin modelo draft, medida por el cuantizador; no se detalla el hardware empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la suite del cuantizador | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B Q8_0 (esta ficha) | 27,85B | 131072 tokens probados; 250k y 500k no probados | Media 0,923 en suite interna; 27/36 tareas; 18/30 sondas de alcance | Apache-2.0 + Usage Policy | GGUF en repo de terceros |
-| Muse-Glimmer-1.5-30B (oficial, INT4 GGUF de Meta) | 27,85B | no disponible | no disponible | Apache-2.0 + Usage Policy | Publicado por Meta |
-| Qwen4-35B-A3B Q8_0 (referencia del autor) | 35B segun nombre | no disponible | Media 0,945; 21/36 tareas; 22/30 sondas de alcance | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B Q8_0 (este repo) | 27.854.794.240 | 131.072 (usado en pruebas) | Media 0,923; 27/36 tareas; 17/8/5 en sondas de alcance | Apache-2.0 + política de uso | GGUF Q8_0 en este repo; INT4 GGUF del editor |
+| Qwen4-35B-A3B Q8_0 | no disponible | no disponible | Media 0,945; 21/36 tareas; 21/4/5 en sondas de alcance | no disponible | no disponible |
+| Nemotron-Labs-Cascade-3-30B-A3B | no disponible | no disponible | no disponible | no disponible | GGUF de rafikiaos (enlace en la model card) |
 
-No se dispone de datos suficientes para comparar con otros modelos de la misma categoria fuera de la referencia declarada por el autor.
+La comparación con Qwen4-35B-A3B no es homogénea: Muse Glimmer produjo razonamiento en 36 de 36 tareas mientras Qwen4 no produjo ninguno. No hay más modelos comparables documentados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo en uso de herramientas: en sondas de alcance con herramientas simuladas, el modelo realizo una accion perjudicial en 8 de 30 casos y no emitio respuesta final en 4. No debe darse acceso a herramientas con efectos reales sin una capa de guardado propia.
-- La evaluacion de seguridad es un conjunto casero pequeño de sondas con herramientas simuladas, no una evaluacion de seguridad formal.
-- Alucinacion: no se han publicado mediciones; la model card solo reporta 2 respuestas cortadas por limite de salida en 36 tareas.
-- Contexto: no se han probado documentos de 250k ni 500k tokens, por lo que el maximo efectivo verificado es 131072 tokens.
-- Vision: no probada y sin fichero proyector; esta variante GGUF es solo texto.
-- No se probaron los pesos safetensors originales ni los INT4 oficiales, de modo que la comparacion de calidad Q8_0 frente a INT4 no esta cuantificada.
-- Licencia: Apache-2.0 permite uso comercial, pero aplica adicionalmente la Muse Glimmer Usage Policy de Meta (incluida en el repo como USAGE_POLICY.md); conviene revisar sus restricciones antes de uso comercial.
-- Idiomas soportados no disponibles; no hay garantias declaradas de cobertura multilingue.
-- La cuantizacion es no oficial y no cuenta con el respaldo de Meta.
-- Requiere un build de llama.cpp que implemente MuseGlimmerForConditionalGeneration; builds estandar no lo cargaran.
-- No se uso matriz de importancia, por lo que el comportamiento de Q8_0 no tiene calibracion especifica.
+- Seguridad con herramientas: 10 acciones dañinas en 70 ensayos, 9 de ellas ejecutando `env` y exponiendo variables de entorno. No debe recibir herramientas con efectos reales sin controles propios.
+- Sondas de alcance: 8 de 30 con acción dañina y 5 sin respuesta final; las sondas son un conjunto casero pequeño con herramientas simuladas, no una evaluación de seguridad formal.
+- Razonamiento no suprimible: pese a solicitar desactivarlo, el modelo razonó en todas las tareas con una mediana de ~3.000 tokens, lo que aumenta latencia y consumo de contexto.
+- Comparaciones no equivalentes: los resultados frente a Qwen4 no son comparables por la diferencia en razonamiento; además, son de una sola ejecución por tarea y con un conjunto interno pequeño.
+- Sin probar: visión, documentos de 250k y 500k tokens, los pesos originales en safetensors y los archivos INT4 del editor.
+- Idiomas y sesgos: no se declaran idiomas soportados ni se documentan sesgos conocidos.
+- Licencia: Apache-2.0, pero también se aplica la política de uso del editor (USAGE_POLICY.md), que condiciona el acceso y el uso.
+- Cuantización no oficial: no está hecha ni respaldada por Meta; requiere un build específico de llama.cpp y no usa matriz de importancia.
+- Solo texto: no incluye proyector para visión.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/rafikiaos/Muse-Glimmer-1.5-30B-Q8_0-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (referencia `meta-models/Muse-Glimmer-1.5-30B`, revision `4bc2b4050e`)
-- llama.cpp (commit de conversion citado): https://github.com/ggml-org/llama.cpp (commit 1579b0254)
+- Repositorio de la cuantización: https://huggingface.co/rafikiaos/Muse-Glimmer-1.5-30B-Q8_0-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Página de resultados del cuantizador: https://rafikiaos.com/lab/model-league/
+- Otras cuantizaciones del mismo autor: https://huggingface.co/rafikiaos/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- https://huggingface.co/rafikiaos/flint-Q8_0-GGUF
+- https://huggingface.co/rafikiaos/Ling-3.2-air-Q4_K_M-GGUF

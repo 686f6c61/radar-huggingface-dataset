@@ -2,100 +2,106 @@
 
 ## Resumen
 
-`wiltodelta/ai-text-humanizer` es un modelo de generacion de texto de 12B parametros, publicado por el autor independiente wiltodelta, especializado en reescritura de texto generado por IA para que suene mas humano ("humanizacion" o *factual style transfer*). Se distribuye como cuantizaciones GGUF oficiales del checkpoint `wiltodelta/raiw-text-rewriter-12b`, que a su vez deriva de `google/gemma-4-12B-it` bajo licencia Apache-2.0.
+AI Text Humanizer 12B es una cuantización GGUF oficial del modelo de reescritura de estilo `wiltodelta/raiw-text-rewriter-12b`, afinado sobre `google/gemma-4-12B-it` (licencia Apache-2.0) y publicado por el desarrollador independiente wiltodelta. Su función es la transferencia de estilo factual: reescribir texto generado por IA para que suene a prosa humana concreta, preservando los hechos, las cifras y las listas que contiene el original.
 
-El modelo resuelve un problema concreto: reescribir borradores manteniendo intactos los hechos, cifras y listas, pero cambiando el estilo para reducir las marcas estilisticas tipicas de texto generado por IA. El autor lo orienta a la preservacion factual estricta (fechas, porcentajes, nombres) y a la eliminacion de marcas de agua estadisticas detectables por clasificadores como GPTZero.
+El modelo va dirigido a un problema muy específico: reducir las marcas estilísticas de los textos sintéticos (construcciones plantilla, giros redundantes, ritmo uniforme) sin alterar la información verificable. El autor lo etiqueta explícitamente para tareas de "eliminación de marcas de agua de IA" y lo evalúa frente al detector GPTZero, algo que conviene leer con cautela respecto a las implicaciones éticas y de plataforma.
 
-Es relevante porque combina un tamano manejable (12B, ejecutable en GPU de consumo con cuantizacion 4-bit), soporte multilingue en nueve idiomas (en, ru, de, fr, es, pt, zh, ja, ko) y un formato listo para Ollama, llama.cpp y LM Studio.
+Es relevante ahora por tres motivos: es un modelo de 11,9 billones de parámetros de pesos completos disponible en cuantizaciones GGUF listas para `llama.cpp` y Ollama, cubre nueve idiomas (inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano) y su licencia Apache-2.0 permite uso comercial sin restricciones de peso. El tamaño de la longitud de contexto no está documentado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de google/gemma-4-12B-it); detalles internos no disponibles |
-| Parametros totales | 11.907.350.576 (~12B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (4-bit), Q8_0 (8-bit); pesos bf16 completos en el repo base; MLX 4-bit en repo aparte |
+| Arquitectura | no disponible (modelo base derivado de `google/gemma-4-12B-it`, etiqueta `gemma4`) |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (4 bits) y Q8_0 (8 bits) publicadas en el repositorio; existe además variante MLX 4-bit por separado |
 | Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp/Ollama/LM Studio); bf16 en el repo base; MLX 4-bit |
+| Formato de pesos | GGUF (`raiw-text-rewriter-12b-v11-Q4_K_M.gguf`, `11.8 GiB` Q8_0, `6.9 GiB` Q4_K_M); checkpoint base en bf16 en repositorio aparte, MLX 4-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion GGUF del checkpoint `gemma4-12b-v11-2-dpo` de `wiltodelta/raiw-text-rewriter-12b`, construido sobre `google/gemma-4-12B-it`. El sufijo `dpo` del checkpoint indica una etapa de ajuste con *Direct Preference Optimization* orientada a la tarea de reescritura con preservacion factual. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni hiperparametros.
+No hay documentación pública en la información proporcionada sobre la arquitectura interna (tipo exacto de atención, capas, configuración de contexto). Se sabe que el modelo deriva de `google/gemma-4-12B-it` y que el checkpoint concreto usado se identifica como `gemma4-12b-v11-2-dpo`, lo que sugiere un ajuste adicional con optimización de preferencias directa (DPO) sobre la base instructiva original. No constan datos sobre volumen de tokens, composición del dataset de entrenamiento ni si hubo etapas de RLHF adicionales.
 
-La innovacion tecnica destacable no es arquitectonica sino de objetivo: el modelo se evalua con un protocolo especifico de "humanizacion factual" que mide simultaneamente la fidelidad de los hechos (NLI bidireccional con mDeBERTa-v3 y preservacion exacta de numeros y listas en modo API) y la tasa de deteccion como humano en clasificadores reales (GPTZero 5.0b). El autor publica el dataset de evaluacion `wiltodelta/ai-text-humanizer-bench` y un leaderboard interactivo.
+Sí consta que el autor mantiene un conjunto de evaluación propio, la "RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11)", que mezcla 28 textos para evaluación head-to-head y una suite de 18 documentos para comprobar la preservación exacta de números y listas. Es decir, la línea de trabajo se centra en el equilibrio entre reescritura estilística y fidelidad factual, no en ampliar capacidades generales.
 
 ## Capacidades
 
-- Reescritura de texto generado por IA con preservacion de hechos, cifras, fechas y listas.
-- Transferencia de estilo (*style transfer*) hacia un registro mas humano.
-- Reduccion de marcas de agua estadisticas detectables por clasificadores tipo GPTZero.
-- Generacion de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
-- Multilingue en nueve idiomas: ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano.
-- Integracion con tooling de inferencia local: Ollama, llama.cpp y LM Studio.
-- No se documenta soporte especifico de tool calling, agentes, vision ni modo de razonamiento extendido.
+- Generación de texto y reescritura de estilo en modo conversacional.
+- Transferencia de estilo factual: conserva nombres, fechas, cifras y listas mientras modifica la redacción.
+- Preservación exacta de datos numéricos y listas en modo API (la model card declara un 100 % en la suite de 18 documentos).
+- Multilingüe en nueve idiomas, con evaluación bidireccional no inglesa mediante un clasificador NLI basado en mDeBERTa-v3.
+- Compatible con `llama.cpp`, Ollama y LM Studio mediante GGUF, incluido un `Modelfile` que usa Q4_K_M.
+- Etiquetas de tarea orientadas a parafraseo, paráfrasis y reescritura de marca de agua de IA.
+- No se mencionan capacidades de visión, audio, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Reescritura de borradores en espanol para blogs y boletines: se introduce el texto generado por IA y el modelo devuelve una version con estilo mas natural manteniendo fechas, porcentajes y nombres, util cuando el contenido factual debe quedar intacto.
-- Edicion editorial asistida: un redactor pasa un borrador y recibe una variante alternativa de estilo para comparar y fusionar manualmente, gracias a la preservacion exacta de numeros y listas verificada en modo API.
-- Preparacion de documentacion tecnica multilingue: al cubrir nueve idiomas, permite homogeneizar el tono de manuales y guias en distintos mercados sin cambiar especificaciones ni cifras.
-- Normalizacion de textos en pipelines editoriales: integrable via Ollama o llama.cpp en scripts que procesan lotes de articulos y aplican una pasada de humanizacion antes de publicar.
-- Prototipado en entornos con GPU de consumo: con Q4_K_M (6,9 GiB) cabe en equipos de 10 GB o mas de VRAM/RAM, lo que permite ejecutar la tarea en local sin depender de APIs.
-- Evaluacion de detectores de IA: util para investigadores que quieran medir la robustez de clasificadores como GPTZero frente a reescrituras con preservacion factual controlada.
-- Reescritura de correos y comunicaciones internas: convertir borradores generados automaticamente en mensajes con registro mas natural antes de enviarlos.
+- Reescritura de borradores generados por modelos: tomar un texto asistido por IA y convertirlo en prosa humana manteniendo las cifras del original, limitando las construcciones de plantilla.
+- Traducción de estilo entre registros: a partir de un texto formal o técnico en inglés, generar una variante más natural y coloquial conservando datos y listas.
+- Edición de documentos con muchas cifras: informes financieros, notas de prensa o resúmenes de datos, donde la suite oficial comprueba que los números sobreviven intactos.
+- Generación de material de marketing o copy para blogs: reescritura de párrafos generados por IA en nueve idiomas, con un `ollama run` en el flujo de trabajo del redactor.
+- Evaluación de sistemas anti-detección: el propio autor lo usa contra GPTZero (50 % de tasa humana en 12 publicaciones reales), lo que sirve como banco de pruebas para estudiar cómo se detecta el texto sintético.
+- Procesos internos de normalización de textos: convertir respuestas mecánicas de un asistente en variantes con estilo editorial antes de publicarlas en un CMS.
+- Investigación sobre detección de IA: el modelo y el dataset `wiltodelta/ai-text-humanizer-bench` permiten entrenar o calibrar clasificadores y estudiar la robustez de los detectores.
+- Prototipado de interfaces de reescritura: mediante Quants Q4_K_M y un `Modelfile` listo para Ollama, se puede integrar en un editor o en una CLI de reescritura sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`), sobre el dataset RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11):
+Resultados declarados por el autor en el `model-index` (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Non-EN Bidirectional NLI (mDeBERTa-v3) | 99,1 % |
-| API-Mode Exact Numeric & List Preservation (N=18) | 100 % |
-| Live GPTZero 5.0b Human Rate (posts y blogs largos, N=12) | 50 % |
+| Tarea | Metrica | Valor |
+|---|---|---:|
+| Humanización factual en 9 idiomas | Non-EN Bidirectional NLI (mDeBERTa-v3) | 99.1 % |
+| Preservación de números y listas en modo API (N=18) | Exact Numeric & List Preservation | 100 % |
+| Tasa humana ante GPTZero 5.0b (publicaciones largas y blogs reales, N=12) | Human Rate | 50 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado otros resultados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q4_K_M (6,9 GiB de archivo) requiere 10 GB o mas; Q8_0 (11,8 GiB) requiere 16 GB o mas.
-- GPU recomendadas: no se especifican modelos concretos; por tamano, cabe en RTX 4090 (24 GB) con Q8_0 y en GPUs de 10-12 GB (RTX 3060 12 GB, RTX 4070) con Q4_K_M.
-- En GPU de consumo: si, con Q4_K_M en tarjetas de 10 GB o mas; el autor sugiere el modelo 4B para maquinas de 8 GB.
-- Opciones de despliegue: Ollama (`ollama run wiltodelta/ai-text-humanizer`), llama.cpp, LM Studio, y MLX 4-bit para Apple Silicon.
+- Q4_K_M (4 bits, 6.9 GiB): unos 10 GB de RAM/VRAM recomendados por el autor.
+- Q8_0 (8 bits, 11.8 GiB): al menos 16 GB de RAM/VRAM.
+- GPU recomendadas: no especificadas. Por tamaño, cabe en tarjetas consumer con 12-16 GB (por ejemplo RTX 3060 12 GB, RTX 4070 Ti Super/4080 16 GB) usando Q4_K_M; con 8 GB, el autor recomienda el modelo 4B (`wiltodelta/raiw-text-rewriter-4b`).
+- Despliegue: `llama.cpp`, Ollama (`ollama run wiltodelta/ai-text-humanizer` y `hf.co/wiltodelta/ai-text-humanizer:Q4_K_M`), LM Studio; variante MLX 4-bit para Apple Silicon; demo en Spaces con ZeroGPU.
 - Latencia y throughput: no disponibles.
+- Consumo de red/almacenamiento: el repositorio completo ocupa 80,9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| wiltodelta/ai-text-humanizer (12B) | ~12B | No disponible | Humanizacion con preservacion factual | Apache-2.0 |
-| wiltodelta/raiw-text-rewriter-4b | 4B | No disponible | Misma tarea, version compacta | No disponible |
-| wiltodelta/raiw-text-rewriter-9b (Qwen3.5-9B) | 9B | No disponible | Misma tarea, checkpoint legacy | No disponible |
-| google/gemma-4-12B-it | 12B | No disponible | Modelo base generalista | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| `wiltodelta/ai-text-humanizer` (12B, GGUF) | ~11,9 B | no disponible | Reescritura estilística factual, 9 idiomas | Apache-2.0 | HF, Ollama, LM Studio, demo |
+| `wiltodelta/raiw-text-rewriter-12b` (bf16) | ~11,9 B | no disponible | Mismo modelo en precisión completa | Apache-2.0 | HF |
+| `wiltodelta/raiw-text-rewriter-4b` | ~4 B (no especificado) | no disponible | Versión compacta para equipos de 8 GB | no disponible | HF |
+| `wiltodelta/raiw-text-rewriter-9b` (Qwen3.5-9B) | ~9 B (no especificado) | no disponible | Línea anterior para reproducir evaluaciones | no disponible | HF |
 
-El modelo base `gemma-4-12B-it` es de proposito general; el humanizer lo especializa en reescritura estilistica con fidelidad factual. Las versiones 4B y 9B del mismo autor cubren el mismo nicho con menor huella de memoria.
+No constan otros modelos comparables de reescritura estilística factual en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion y de cambio de significado: la propia model card advierte de que el modelo puede cometer errores y que alterar matices (por ejemplo, si una segunda revision ya ocurrio o no) cambia el sentido aunque los numeros coincidan.
-- Tasa de exito limitada frente a GPTZero: solo el 50 % de los textos largos evaluados (N=12) pasaron como humanos, por lo que no debe asumirse evasion garantizada de detectores.
-- Metricas no verificadas: todos los resultados del model-index tienen `verified: false` y proceden de un dataset propio del autor.
-- Longitud de contexto no documentada: no se puede asumir manejo de documentos largos sin pruebas.
-- Sesgos: no se documentan analisis de sesgo; al ser un modelo de reescritura hereda los del base.
-- Uso comercial: permitido bajo Apache-2.0, pero el uso para ocultar la procedencia de contenido generado por IA puede tener implicaciones eticas, legales o de politica editorial segun el contexto.
-- Calidad multilingue: las metricas no-EN se basan en NLI con mDeBERTa-v3; no hay evaluacion humana por idioma.
+- Los benchmarks están declarados por el autor y marcados como `verified: false` en el `model-index`; no hay terceros independientes.
+- La tasa humana frente a GPTZero 5.0b es del 50 % en 12 muestras reales, es decir, la mitad de los textos sigue clasificándose como IA; no es un detector-irrelevante ni un garantía de bypass.
+- Riesgo de pérdida de matiz semántico: el propio autor advierte que, aunque las cifras coincidan, el modelo puede alterar el significado (por ejemplo, convirtiendo una obligación futura en una acción ya realizada). Requiere revisión humana.
+- Sesgos: no documentados explícitamente, aunque la reescritura hacia estilos "humanos" puede introducir variación estilística no controlada en textos técnicos o jurídicos.
+- Advertencia de uso: la model card la presenta como herramienta de "eliminación de marcas de agua de IA"; su uso para ocultar el origen sintético de un texto puede violar políticas de plataformas, términos de servicio o normativa aplicable (transparencia sobre contenido generado con IA). Úsese bajo responsabilidad del usuario.
+- Licencia Apache-2.0: permite uso comercial sin restricción de pesos, pero los modelos base (`gemma-4-12B-it`) están sujetos a las políticas de uso de Google asociadas, aunque el repo declara Apache-2.0.
+- Tamaño del repositorio: 80,9 GB; en entornos con cuotas de almacenamiento hay que descargar solo los GGUF concretos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wiltodelta/ai-text-humanizer
-- Modelo base (bf16 y benchmarks): https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
-- Version MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
-- Version compacta 4B: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
-- Version legacy 9B (Qwen3.5-9B): https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
+- Repositorio GGUF: https://huggingface.co/wiltodelta/ai-text-humanizer
+- Modelo base en bf16: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
+- Versión 4B: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
+- Versión 9B (Qwen3.5-9B): https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
+- MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
+- Demo en Spaces: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer
+- Leaderboard: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
+- Dataset: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
 - Ollama Registry: https://ollama.com/wiltodelta/ai-text-humanizer
-- Leaderboard interactivo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
-- Dataset de evaluacion: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
-- GitHub (CLI y libreria): https://github.com/wiltodelta/remove-ai-watermarks
+- GitHub (proyecto): https://github.com/wiltodelta/ai-text-humanizer
+- GitHub (marcas de agua): https://github.com/wiltodelta/remove-ai-watermarks
+- Página del proyecto: https://wiltodelta.com/projects/ai-text-humanizer/
+- Sitio del proyecto: https://raiw.cc

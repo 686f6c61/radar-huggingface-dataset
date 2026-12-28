@@ -1,84 +1,79 @@
 # vectolith/ash-prime
 
 ## Resumen
-ASH Prime es un ajuste fino de Qwen/Qwen3-8B desarrollado por vectolith. Se distribuye como pesos fusionados en bf16 (5 shards) junto al adaptador LoRA original, y su objetivo es dotar al modelo base de una voz conversacional directa y orientada a la evidencia: responder primero y razonar después. Se trata de un derivado de 8.000 millones de parámetros con arquitectura transformer de Qwen3, sobre la revisión b968826 (Instruct-2507) del modelo base, con ventana de contexto heredada de Qwen3-8B.
+Ash Prime es un adaptador LoRA de rango 16 publicado por Vectolith sobre el modelo base NVIDIA Nemotron 3.5 Bolt E4B BF16. No es un modelo independiente: se distribuye como pesos PEFT y debe cargarse sobre el checkpoint original de NVIDIA. Su propósito declarado es ajustar el estilo de respuesta hacia una "voz directa y basada en evidencia", con formato de respuesta primero y razonamiento después, una única salvedad y sin cifras inventadas.
 
-El ajuste se realizó con un LoRA de rango 16 sobre siete módulos de proyección, entrenado con 1.700 registros de un corpus de destilación propio durante 3 épocas (1.275 pasos, secuencia de 1.024 tokens) en una única GPU T4. La relevancia práctica es acotada: se trata de un modelo experimental de un autor individual, con 141 descargas, cuya evaluación se limita a una rúbrica interna de 30 ítems (20/30), sin benchmarks públicos. Interesa como caso de estudio de personalización conductual vía LoRA de bajo coste sobre Qwen3.
+El adaptador se entrenó con un corpus de destilación propio de 6.000 registros durante 3 épocas (2.250 pasos), con cuantización 4-bit nf4 en una única GPU T4. El checkpoint publicado corresponde al paso 1.900 y ocupa 139.602.808 bytes en safetensors. El modelo base aporta 8B parámetros totales, 4B efectivos y una ventana de contexto de 64K.
 
-La licencia Apache 2.0 (heredada del base) permite uso comercial sin restricciones relevantes. La identidad del modelo responde como "Ash Prime" y el corpus de entrenamiento, el adaptador y el código están publicados por el mismo autor.
+Su relevancia es acotada: es una pieza experimental de ajuste de comportamiento sobre un modelo reciente de NVIDIA, útil para desarrolladores que quieran evaluar la combinación base + LoRA sin reaprender a integrar el pipeline PEFT. El repositorio tiene 584 descargas y 2 likes en el momento de la consulta, y no se ofrecen pesos fusionados ni GGUF.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3; base Qwen3-8B, revisión b968826, Instruct-2507) |
-| Parametros totales | 8.000 millones (heredados de Qwen3-8B) |
-| Parametros activos | No aplica (denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | bf16 en el repo principal; GGUF Q4_K_M disponible en vectolith/ash-prime-GGUF |
-| Idiomas soportados | Ingles (etiqueta oficial); otros idiomas no declarados formalmente |
-| Licencia | Apache 2.0 (Copyright 2026 vectolith; base Copyright Alibaba Group Holding Limited) |
-| Formato de pesos | safetensors (5 shards fusionados en bf16); adaptador PEFT separado (adapter_model.safetensors, 174.655.536 bytes) |
+| Arquitectura | Adaptador LoRA (r 16, alpha 32, dropout 0,05) sobre el modelo base NVIDIA Nemotron 3.5 Bolt E4B; targets en `model.language_model.*.{q,k,v,o,gate,up,down}_proj` |
+| Parámetros totales | No disponible para el adaptador; el modelo base declara 8B totales |
+| Parámetros activos | No disponible para el adaptador; el modelo base declara 4B efectivos |
+| Longitud de contexto | 64K (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible como artefacto publicado (el entrenamiento se realizó en 4-bit nf4); el repo contiene BF16 del adaptador |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 para el adaptador; el modelo base usa OpenMDW 1.1 |
+| Formato de pesos | Safetensors (PEFT: `adapter_config.json` + `adapter_model.safetensors`) |
+| Tamaño del repositorio | 94,7 GB |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3-8B (revisión b968826, rama Instruct-2507), un transformer denso de 8.000 millones de parámetros. Sobre él se aplica un adaptador LoRA de rango 16, alpha 32, dropout 0,05 y siete módulos de proyección, entrenado en precisión fp16 sobre una GPU T4 durante 28.644 segundos. El ajuste cubre 1.700 registros durante 3 épocas, 1.275 pasos, longitud de secuencia 1.024 y learning rate 1e-4. Los pesos finales se fusionan (merge) al estilo PEFT y se publican en bf16, manteniendo además el adaptador como artefacto independiente.
+Ash Prime es un adaptador de bajo rango (LoRA r=16, alpha=32, dropout 0,05) aplicado sobre el modelo base NVIDIA Nemotron 3.5 Bolt E4B BF16. Los módulos objetivo son las proyecciones de atención y MLP del bloque de lenguaje: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. La carga se realiza con `PeftModel.from_pretrained` sobre el checkpoint base cargado con `AutoModelForImageTextToText`.
 
-El corpus proviene del conjunto vectolith/distillation-lab (subconjunto ash-prime/corpus), con un profesor de la propia organización vectolith. No se documenta el uso de RLHF, DPO ni otras etapas de alineamiento adicionales. La innovación es conductual más que arquitectónica: el adaptador fuerza un estilo de respuesta en el que la respuesta precede al razonamiento, se limita la inclusión de advertencias (una como máximo) y se prohíbe inventar cifras, con identidad fijada como "Ash Prime".
+El entrenamiento utilizó el corpus de destilación de Vectolith (ash-prime/corpus, 6.000 registros), 3 épocas, 2.250 pasos, longitud de secuencia 2.048, tasa de aprendizaje 2e-4 y cuantización 4-bit nf4 sobre una única GPU T4. El checkpoint liberado corresponde al paso 1.900. No se detalla la composición exacta del corpus ni si se aplicaron técnicas de alineamiento adicionales (RLHF, DPO) más allá del ajuste supervisado implícito en el corpus de destilación.
 
 ## Capacidades
-- Generación de texto conversacional en inglés con estilo directo orientado a la evidencia.
-- Respuesta primero y razonamiento después, con como máximo una salvedad explícita.
-- Disciplina de no fabricar números, según la especificación de entrenamiento del autor.
-- Capacidad de razonamiento, código y matemáticas heredada de Qwen3-8B, aunque no verificada en ASH Prime con benchmarks públicos.
-- Identidad fija de asistente ("Ash Prime"), útil para despliegues con personaje definido.
-- Compatibilidad con Text Generation Inference y endpoints compatibles, señalada en las etiquetas del repositorio.
-- Uso del adaptador LoRA original para reentrenar o aplicar ajustes adicionales.
-- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles o no documentadas en la información proporcionada para este ajuste.
+- Generación de texto con un estilo configurado: respuesta directa primero, razonamiento después y una única salvedad.
+- Identidad declarada: el modelo debe responder "Ash Prime" cuando se le pregunta quién es.
+- Ajuste de comportamiento orientado a evitar cifras inventadas ("no invented numbers").
+- Hereda del modelo base el pipeline de generación de texto y el soporte de plantilla de chat (`apply_chat_template`).
+- Capacidades multimodales potenciales derivadas de la clase `AutoModelForImageTextToText` del modelo base, no verificadas en la información disponible.
+- Soporte de tool calling, agentes, matemáticas, código o razonamiento multi-paso: no disponible como capacidad documentada específicamente para el adaptador.
 
 ## Casos de uso
-- Asistentes conversacionales con tono controlado: el LoRA fija un estilo directo y una sola advertencia máxima, adecuado para chatbots técnicos donde se quiere reducir el texto evasivo. La ventana de contexto heredada de Qwen3-8B permite multi-turno razonable.
-- Soporte técnico interno: al penalizarse la invención de cifras, encaja en flujos de consulta documental donde las respuestas sin evidencia deben evitarse; se desplegaría con vLLM o TGI y prompts de plantilla Qwen3.
-- Generación de código asistida: la base Qwen3-8B tiene capacidad de código; ASH Prime puede integrarse en editores o pipelines CI/CD mediante la librería transformers para autocompletado y explicación de errores.
-- Evaluación docente sobre ajustes finos: el autor publica corpus, adaptador, scripts y rúbrica (20/30 sobre 30 ítems), lo que lo hace adecuado como caso reproducido en una GPU T4 para estudiar LoRA de rango 16 sobre Qwen3.
-- Despliegue local con Ollama: el GGUF Q4_K_M publicado permite ejecutar el modelo en equipos de gama alta doméstica con una sola orden.
-- Prototipado de personajes o asistentes con identidad fija: la respuesta de identidad "Ash Prime" facilita demostraciones y comparativas de personalización por ajuste fino.
-- Traducción o atención en castellano: no recomendado, ya que el modelo solo declara inglés y no hay evaluación multilingüe.
+- Asistentes con tono controlado: el adaptador fuerza respuestas concisas y directas, adecuado para interfaces donde el ruido conversacional perjudica la lectura.
+- Evaluación de estilos de respuesta en investigación: permite comparar el comportamiento del modelo base con y sin el adaptador manteniendo idéntico checkpoint de referencia.
+- Prototipado de chatbots con identidad fija: al declarar una identidad concreta ("Ash Prime"), sirve como base para demos con personalidad consistente.
+- Experimentos de destilación de comportamiento: el corpus de 6.000 registros y la receta LoRA documentada permiten reproducir o extender el ajuste con recursos modestos (una T4).
+- Integración en pipelines PEFT existentes: cualquier infraestructura que ya cargue adaptadores LoRA sobre Nemotron puede incorporar el checkpoint sin cambios de arquitectura.
+- Filtrado de respuestas con evidencia: el estilo "evidence-first" puede emplearse en tareas de resumen o extracción donde se requiere priorizar afirmaciones verificables y reducir especulación.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información proporcionada. El único dato de evaluación es la rúbrica interna del autor: 20/30 en un conjunto de 30 ítems (archivo eval/v2-grades.json). No hay datos de MMLU, HumanEval, GSM8K ni comparativas públicas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada en bf16: aproximadamente 16 GB de pesos (8.000 millones de parámetros), con espacio adicional para el contexto KV; se recomienda GPU con 24 GB o más para secuencias largas.
-- VRAM estimada en GGUF Q4_K_M: del orden de 5 a 6 GB de pesos, con margen para contexto; no hay datos oficiales de consumo en la información disponible.
-- GPU recomendadas: A100, H100 o L40S para producción en bf16; RTX 4090 o RTX A6000 para desarrollo local en bf16; RTX 3090, RTX 4080 o superiores para la cuantización Q4_K_M.
-- Cabe en GPU de consumo con cuantización Q4_K_M en GPUs con 8-12 GB de VRAM o más; en bf16 exige GPUs de 24 GB como mínimo.
-- Opciones de despliegue: transformers, Text Generation Inference (etiqueta text-generation-inference en el repo), endpoints compatibles, Ollama vía hf.co/vectolith/ash-prime-GGUF:Q4_K_M y formatos GGUF con llama.cpp.
-- Latencia y throughput estimados: no disponibles. Como referencia de entrenamiento, el autor indica 28.644 segundos en una T4 para 1.275 pasos, dato que no informa de inferencia.
+- VRAM del adaptador: ~140 MB en safetensors BF16; el cuello de botella es el modelo base.
+- Modelo base en BF16: requiere GPU con al menos 24 GB de VRAM (A100 40/80 GB, H100, L40S).
+- Modelo base en 4-bit nf4: viable en GPU consumer de 12-16 GB (RTX 4090, RTX 4080), siempre que el despliegue soporte cuantización en carga.
+- Entrenamiento: la receta documentada cabe en una única T4, por lo que el ajuste es reproducible en hardware modesto.
+- Opciones de despliegue: vLLM, llama.cpp u Ollama requieren pesos fusionados o GGUF, no publicados en esta release; el adaptador solo se carga con PEFT y Transformers.
+- Latencia y throughput: no disponibles; no se documentan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ASH Prime (vectolith) | 8.000 M | No disponible (heredada de Qwen3-8B) | 20/30 en rúbrica interna de 30 ítems | Apache 2.0 | Hugging Face, GGUF, Ollama |
-| Qwen/Qwen3-8B | 8.000 M | No disponible en la informacion proporcionada | Modelo base de referencia; sin datos comparativos en esta ficha | Apache 2.0 | Hugging Face, ampliamente desplegado |
-| Modelos derivados de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparativa directa posible es con el base Qwen/Qwen3-8B, del que ASH Prime hereda arquitectura y licencia; no hay datos de mejora o degradación medibles más allá de la rúbrica interna.
+| vectolith/ash-prime (LoRA) | Base 8B / 4B efectivos | 64K | Apache 2.0 (adaptador) | Hugging Face, solo PEFT | Adaptador experimental, 584 descargas |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | 8B / 4B | 64K | OpenMDW 1.1 | Hugging Face | Modelo base sin ajuste de estilo |
+| Llama 3.1 8B Instruct | 8B | 128K | Llama Community | Hugging Face | Alternativa comparable en tamaño, no verificada como sustituto |
+| Qwen 2.5 7B Instruct | 7B | 128K | Apache 2.0 | Hugging Face | Alternativa libre con soporte multilingüe; comparación cualitativa, no medida |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan datos de composición del corpus ni análisis de sesgo; el modelo solo declara inglés.
-- Riesgo de alucinación: el autor afirma entrenar para evitar cifras inventadas, pero no hay evaluación cuantitativa de alucinación; todo ajuste conductual presenta riesgo en dominios no cubiertos por el corpus de 1.700 registros.
-- Validación limitada: la evaluación se reduce a 20/30 en 30 ítems autorreportados, sin benchmarks públicos ni comparativas reproducidas por terceros.
-- Idiomas: la etiqueta oficial es únicamente inglés; el uso en castellano no está evaluado y puede degradar considerablemente el rendimiento.
-- Utilización en producción: el ajuste podría degradar capacidades generales del base (código, matemáticas, razonamiento) al haberse entrenado solo con 1.700 registros y en fp16 sobre una T4; no hay pruebas que lo descarten.
-- Formato y tamaño: el repo ocupa 81,9 GB, en parte por incluir pesos fusionados en 5 shards más el adaptador; conviene usar el GGUF para despliegues ligeros.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene conservar el NOTICE del base de Alibaba Group Holding Limited; existe restricción de mantener el aviso de copyright, no de uso.
-- Cauce de desarrollo: un solo autor, 141 descargas y 1 like; madurez e soporte muy limitados.
-- Etiquetas think: el modelo base Qwen3 admite plantillas con etiquetas think, pero en la información proporcionada no se documenta cómo las gestiona el LoRA; verificar con apply_chat_template antes de producción.
+- Es un adaptador, no un modelo autocontenido: no hay pesos fusionados ni GGUF y debe combinarse con el checkpoint base exacto.
+- Restricción de licencia combinada: el adaptador es Apache 2.0, pero el modelo base se distribuye bajo OpenMDW 1.1; conviene revisar esa licencia antes de uso comercial.
+- Solo se declara inglés; no hay soporte multilingüe documentado.
+- La arquitectura multimodal sugerida por `AutoModelForImageTextToText` no viene acompañada de documentación de capacidades visuales del adaptador.
+- Riesgo de alucinación inherente al modelo base; el adaptador solo penaliza estilísticamente las cifras inventadas.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora respecto al modelo base.
+- Corpus de entrenamiento pequeño (6.000 registros) y paso intermedio (1.900 de 2.250): el ajuste puede ser inestable fuera de la distribución de ese corpus.
+- Repositorio con muy poca tracción (2 likes): bajo respaldo comunitario para depuración o mantenimiento.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/vectolith/ash-prime
-- Versión GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
-- Corpus de entrenamiento: https://huggingface.co/datasets/vectolith/distillation-lab
-- Código en GitHub: https://github.com/vectolith/ash-prime
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Corpus de destilación: https://huggingface.co/datasets/vectolith/distillation-lab
+- Código: https://github.com/vectolith/ash-prime

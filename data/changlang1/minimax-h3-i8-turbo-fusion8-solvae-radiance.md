@@ -1,107 +1,93 @@
 # Changlang1/minimax-h3-i8-turbo-fusion8-solvae-radiance
 
 ## Resumen
+`Changlang1/minimax-h3-i8-turbo-fusion8-solvae-radiance` es una conversión y cuantización del modelo MiniMax-H3 (texto-imagen a vídeo), empaquetada en formato nativo del motor de inferencia Radiance (`.rad`). El repositorio contiene dos contenedores: una variante de "stock" del codificador de texto MiniMax-H3 y una segunda variante con un codificador de texto Qwen3-VL-32B heretic/abliterated para eliminar restricciones de contenido, junto con el tower de visión si está incluido en la versión actual. Ambos contenedores llevan el modelo de vídeo MiniMax-H3 cuantizado en I8, un LoRA "Turbo Fusion" de 8 pasos fusionado con fuerza 1 y un decodificador Sol-H3-VAE de 24 capas.
 
-MiniMax H3 · I8 Turbo Fusion8 · Sol-H3-VAE · Radiance es un empaquetado de inferencia del modelo de generación de vídeo MiniMax-H3 de MiniMaxAI, convertido a contenedores propietarios `.rad` para el motor Radiance. El repositorio, publicado por Changlang1, no contiene un modelo nuevo, sino dos conversiones cuantizadas en int8 del pipeline MiniMax-H3 con el LoRA de destilación Turbo Fusion de 8 pasos ya fusionado (fuerza 1, 363 tensores) y un decodificador Sol-H3-VAE de 24 capas superpuesto.
+El Aviso de licencia es crítico: el modelo base MiniMax-H3 se distribuye bajo la "MiniMax H3 Community License Agreement", que restringe el territorio aplicable a nivel mundial **excluyendo la Unión Europea**, el Reino Unido, Corea del Sur y Estados Unidos, e incluye una política de uso aceptable. Esto condiciona radicalmente su uso y redistribución, especialmente en España.
 
-El paquete ofrece dos variantes: una con el codificador de texto original del pipeline (Qwen3-VL-32B) y otra con un codificador de texto "uncensored/abliterated" de RunningHubAI. Ambas comparten el transformer de vídeo cuantizado y los mismos componentes auxiliares. El interés radica en que reduce el coste de inferencia (8 pasos en lugar del muestreo completo, pesos int8) y documenta mediciones reales de decodificación en un clúster de 4 GPU AMD RX 9070, algo poco habitual en empaquetados comunitarios.
-
-Se trata de un artefacto de nicho: requiere el runtime Radiance con soporte de `vae.sol_decoder` y las operaciones `sol_*` en `libavx`, `libgeneric` y `libref`; otros conjuntos de kernels rechazan la carga al arranque. No es compatible con Diffusers, ComfyUI ni `llama.cpp` en su forma actual.
+El repositorio tiene 194,1 GB y está orientado a ejecución con Radiance; no emplea safetensors de Diffusers de forma estándar. Los archivos `.rad` suman 65.109.659.648 bytes cada uno (unos 60,63 GiB en pesos). La licencia se declara como "other" y remite a los términos del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para video (MiniMax-H3) con text encoder Qwen3-VL-32B y decoder VAE Sol-H3-VAE de 24 capas |
-| Parametros totales | no disponible (repo de 65.1 GB; 2.810 pesos en el contenedor stock, 2.459 en el abliterado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (receta `minimax-h3-i8.recipe`, 34 reglas); pesos bf16 en el decoder Sol-VAE de origen |
-| Idiomas soportados | no disponible |
-| Licencia | MiniMax H3 Community License Agreement (territorio aplicable: mundial excluyendo UE, Reino Unido, Corea del Sur y EE. UU.) |
-| Formato de pesos | `.rad` (contenedores Radiance, no safetensors de Diffusers) |
+| Arquitectura | Modelo de generación de vídeo texto-imagen a vídeo (text-to-video / image-to-video) con decodificador VAE Sol-H3-VAE de 24 capas y codificador de texto Qwen3-VL-32B |
+| Parametros totales | No disponible (00.000.000.000 bytes de pesos por contenedor; 2.810 pesos en el contenedor stock) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | I8 (cuantización de 8 bits del modelo de vídeo); codificador de texto stock en BF16; codificador heretic en INT8 ConvRot |
+| Idiomas soportados | No disponibles |
+| Licencia | MiniMax H3 Community License Agreement (licencia "other") |
+| Formato de pesos | Contenedores nativos Radiance `.rad` (no son safetensors estándar de Diffusers); el LoRA Turbo Fusion proviene de un `.safetensors` |
+| Tamaño del repositorio | 194,1 GB |
+| Tipo de pipeline | `image-text-to-video` |
+| Librería | Radiance |
 
 ## Arquitectura y entrenamiento
+El modelo base es MiniMax-H3 de MiniMaxAI, orientado a generación de vídeo a partir de texto e imagen (`image-text-to-video`). Este repositorio no entrena el modelo desde cero, sino que realiza una cuantización en I8 y una conversión al formato `.rad` de Radiance empleando la receta `data/recipes/minimax-h3-i8.recipe` (34 reglas) con 151.669 tokens de vocabulario.
 
-MiniMax-H3 es un modelo de difusion texto-a-video e imagen-texto-a-video que en el pipeline original combina un text encoder Qwen3-VL de 32B, un transformer de difusion y un VAE decodificador. Esta conversion no reentrena el modelo: aplica cuantizacion int8 con la receta de Radiance (34 reglas sobre 151.669 tokens de vocabulario) y fusiona el LoRA `minimax_h3_ref2v_turbo_fusion_8step_v1.0.safetensors` de LightX2V a fuerza 1, que condensa el muestreo en 8 pasos. Sobre ese pipeline se superpone un decoder Sol-H3-VAE de 24 capas procedente de Efficient-Large-Model, elaborado mediante destilacion del VAE original.
+Se integran dos bloques adicionales:
+- El LoRA **Turbo Fusion 8-step v1.0** (proveniente de LightX2V), que fusiona la destilación Ref2VA de LightX2V, el adaptador Flex Ref2VA de Pika y el Turbo v4 EMA de Larry. Se fusiona con fuerza 1 en 363 tensores y permite inferencia en 8 pasos.
+- El decodificador **Sol-H3-VAE** (`sol_h3_vae.safetensors`, de Efficient-Large-Model), de 24 capas, superpuesto a través de las claves `vae.sol_decoder` y `vae.decoder_num_layers`.
 
-El contenedor stock se construyo reutilizando 2.513 pesos no-VAE del contenedor Turbo Fusion y escribiendo 297 pesos VAE desde el decoder Sol en bf16, con 60.63 GiB de pesos resultantes. El contenedor abliterado se genero desde cero a partir del pipeline `MiniMax-H3-ablit`, sustituyendo el text encoder por el checkpoint heretic int8 ConvRot de RunningHubAI; durante la conversion se registraron 1.058 de 4.447 tensores no leidos/escritos y un aviso de que `vision_config` declara una torre que el checkpoint no incluye, de modo que el condicionamiento por imagen de referencia no se ha probado en esa variante.
+El codificador de texto stock es el Qwen3-VL-32B del pipeline MiniMax-H3, con un tower de visión BF16 de 351 tensores (`model.visual.*`). La variante "abliterated" sustituye el codificador de texto por `qwen3vl_32b_minimax_h3_ultra_uncensored_heretic_int8_convrot.safetensors` y conserva el tower de visión mediante una copia safetensors para renombrar las claves `visual.*` a `model.visual.*`.
+
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF/DPO a MiniMax-H3 en la documentación proporcionada.
 
 ## Capacidades
-
-- Generacion de video condicionada por texto (text-to-video) e imagen-texto-a-video segun el pipeline declarado.
-- Muestreo acelerado en 8 pasos gracias al LoRA Turbo Fusion fusionado en el transformer.
-- Decodificacion VAE de 243 fotogramas con el decoder Sol-H3-VAE de 24 capas.
-- Variante con text encoder "uncensored/abliterated" orientada a eliminar rechazos en las indicaciones.
-- Soporte de tool calling: no disponible (no es un modelo de lenguaje conversacional).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan declarados).
-- Modo thinking, vision o audio: no disponible.
+- Generación de vídeo a partir de texto (text-to-video) e imagen (image-to-video).
+- Condición por imagen de referencia (`ref2vid`) en el contenedor uncensored, gracias al tower de visión Qwen3-VL.
+- Inferencia en 8 pasos gracias al LoRA Turbo Fusion fusionado.
+- Decodificación VAE específica para vídeo de 24 capas (Sol-H3-VAE).
+- Variante "uncensored/abliterated" del codificador de texto para mitigar restricciones de contenido (sujeta a la licencia del modelo base).
+- Procesamiento de imágenes mediante el tower de visión de Qwen3-VL (351 tensores BF16).
+- No se indican capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas ni audio en la información disponible.
 
 ## Casos de uso
-
-- Generacion de clips de video a partir de descripciones textuales en un entorno de investigacion con GPU AMD: el contenedor int8 con Turbo Fusion permite obtener video en 8 pasos de muestreo, reduciendo el presupuesto de inferencia frente al muestreo completo.
-- Prototipado de modelos de video en flotas RX 9070: el empaquetado proporciona la referencia Sol-VAE de Radiance PR #1764 y mediciones de throughput en configuraciones TP2 con enlaces x8 y x4, util como linea base para evaluar otros checkpoints en el mismo runtime.
-- Aplicaciones creativas con indicaciones sin filtros: la variante `ablit` sustituye el text encoder por un modelo heretic/abliterated y esta pensada para entornos donde los rechazos del encoder original son un impedimento.
-- Laboratorio de comparacion de decodificadores VAE: permite medir el efecto del decoder Sol-H3-VAE de 24 capas frente al decoder tiled original usando los mismos pesos del transformer.
-- Validacion de pipelines de cuantizacion: los recuentos de pesos (2.810 frente a 2.459), las reglas de la receta y los avisos de conversion son material para auditar tecnicas de cuantizacion int8 en modelos multimodales grandes.
-- Reproducibilidad en un motor alternativo: el SHA-256 publicado de ambos contenedores permite verificar la integridad de la conversion en entornos que no usan Diffusers.
+- Generación de vídeo a partir de texto con baja latencia en 8 pasos: apta para prototipado de escenas cortas donde la velocidad de inferencia es prioritaria sobre la calidad fina.
+- Vídeo a partir de imagen de referencia (`ref2vid`): el contenedor uncensored incorpora el tower de visión Qwen3-VL y permite condicionar la generación por una imagen de entrada.
+- Creación de contenido publicitario: generar clips breves a partir de descripciones textuales o una imagen producto, utilizando el decodificador Sol-H3-VAE.
+- Integración en pipelines de Radiance: el formato `.rad` está pensado para el motor Radiance, por lo que encaja en flujos que ya usen sus recetas y kernels (`sol_*` en `libavx`, `libgeneric` y `libref`).
+- Experimentación en investigación sobre cuantización I8 y fusión de LoRA: comparar el codificador stock frente al abliterated permite estudiar el efecto de la modificación en la generación de vídeo.
+- Evaluación de la técnica "Sol-H3-VAE": el contenedor stock es la referencia oficial del Sol-VAE según el PR #1764 de Radiance, útil para investigadores que validen decodificadores destilados.
+- Creación de dataset sintético de vídeo para tareas de investigación (con las limitaciones territoriales y de licencia indicadas).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (FVD, VBench u otros) en la informacion disponible. Unicamente hay mediciones de decodificacion con el decoder Sol-H3-VAE en una flota de 2x RX 9070 con TP2 y resolucion 768x448:
-
-| Metrica | Decoder Sol-H3-VAE (x8) | Decoder Sol-H3-VAE (x4) | Decoder tiled original |
-|---|---|---|---|
-| Fotogramas decodificados | 243 | 243 | 124 |
-| Tiempo | 5.0 s | 5.8 s | 26.2 s |
-| Fotogramas/s | 48.6 | 41.9 | no disponible |
-
-La model card se interrumpe en la comparacion con el decoder tiled original, por lo que no se dispone del throughput completo de esa linea base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Almacenamiento: 65.109.659.648 bytes para el contenedor stock y 63.918.657.536 bytes para el abliterado (aproximadamente 65,1 GB y 63,9 GB).
-- VRAM: no disponible como cifra oficial; con 60,63 GiB (stock) y 59,52 GiB (abliterado) de pesos en int8, la carga completa exige agregacion entre GPU.
-- GPU probadas: 2x AMD RX 9070 con tensor parallelism TP2 y enlaces x8 o x4, a 768x448.
-- GPU recomendadas adicionales: no disponible (el runtime requiere operaciones `sol_*` en `libavx`, `libgeneric` y `libref`; otros conjuntos de kernels rechazan la carga).
-- Compatibilidad con GPU de consumo: documentada en RX 9070 en configuracion multi-GPU; no consta en GPU de una sola tarjeta ni en NVIDIA.
-- Despliegue: motor Radiance exclusivamente, con soporte de `vae.sol_decoder` y `vae.decoder_num_layers`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificacion a 48,6 fotogramas/s en enlace x8 y 41,9 fotogramas/s en enlace x4 para 243 fotogramas.
+- VRAM estimada para inferencia: no disponible de forma directa. Cada contenedor pesa ~60,63 GiB en pesos (65.109.659.648 bytes), lo que exige GPU con al menos 65-70 GiB de VRAM para cargar todo en memoria sin cuantización adicional.
+- GPU que caben un contenedor completo: A100 80 GB, H100 80 GB, H200 141 GB. Una RTX 4090 (24 GB) no puede cargar el contenedor completo sin offload a CPU o fragmentación adicional.
+- El repositorio total ocupa 194,1 GB en disco, por lo que se requiere almacenamiento de al menos 200 GB.
+- Opciones de despliegue: solo Radiance (formato `.rad` nativo). No hay soporte indicado para vLLM, llama.cpp, Ollama o TGI, ya que el formato y los kernels `sol_*` son específicos de Radiance. Se requiere una versión del runtime Radiance con la declaración de decodificador `vae.sol_decoder` (24 bloques) y las operaciones `sol_*` en `libavx`, `libgeneric` y `libref`.
+- Latencia y throughput estimados: no disponibles, aunque el LoRA Turbo Fusion reduce la inferencia a 8 pasos, lo que usualmente implica un coste mucho menor que un modelo no destilado.
 
 ## Comparativa con modelos similares
 
-| Aspecto | MiniMax H3 I8 Turbo Fusion8 Sol-H3-VAE (stock) | MiniMax H3 I8 Turbo Fusion8 Sol-H3-VAE (ablit) | MiniMax-H3 original |
-|---|---|---|---|
-| Text encoder | Qwen3-VL-32B original | heretic int8 ConvRot uncensored | Qwen3-VL-32B |
-| Pasos de muestreo | 8 (Turbo Fusion fusionado) | 8 (Turbo Fusion fusionado) | no disponible |
-| Decoder VAE | Sol-H3-VAE, 24 capas | Sol-H3-VAE, 24 capas | VAE original |
-| Peso del contenedor | 65,1 GB | 63,9 GB | no disponible |
-| Formatos | `.rad` (Radiance) | `.rad` (Radiance) | safetensors/Diffusers |
-| Licencia | MiniMax H3 Community License | MiniMax H3 Community License (mas terminos del text encoder modificado) | MiniMax H3 Community License |
-| Condicionamiento por imagen | si (no documentado en detalle) | no probado (torre de vision ausente) | si |
-
-Alternativas de la misma categoria (otros modelos de generacion de video open source como Wan, HunyuanVideo o Mochi) no aparecen en la informacion proporcionada; no disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MiniMax-H3 original (`MiniMaxAI/MiniMax-H3`) | No disponible | No disponible | MiniMax H3 Community License Agreement | Hugging Face | Modelo base sin cuantizar ni LoRA |
+| Este repositorio (stock) | ~60,63 GiB en pesos | No disponible | MiniMax H3 Community License Agreement | Hugging Face | Cuantizado I8, Turbo Fusion 8-step, Sol-H3-VAE |
+| Este repositorio (abliterated) | ~60,63 GiB en pesos | No disponible | MiniMax H3 Community License Agreement | Hugging Face | Codificador Qwen3-VL-32B heretic + tower visión |
+| LightX2V `Minimax-H3-Turbo-Fusion` | No disponible | No disponible | MiniMax H3 Community License Agreement | Hugging Face | Solo LoRA, no modelo completo |
 
 ## Limitaciones y advertencias
-
-- Licencia: el MiniMax H3 Community License Agreement excluye de su territorio aplicable a la Union Europea, el Reino Unido, Corea del Sur y Estados Unidos. Verificar los terminos antes de cualquier uso o redistribucion, especialmente en Espana.
-- Usos prohibidos: la licencia incorpora una Acceptable Use Policy y restringe usar MiniMax-H3 o sus salidas para mejorar otro modelo de IA distinto de MiniMax-H3 o sus derivados.
-- Compatibilidad: los contenedores son `.rad` y solo cargan en Radiance con soporte de `vae.sol_decoder`; no son utilizables con Diffusers, ComfyUI o herramientas estandar.
-- El text encoder abliterated procede de un repositorio de RunningHubAI que no nombra una licencia concreta; su licencia sigue al proyecto original o al modelo upstream. Revisar terminos antes de redistribuirlo.
-- En la variante abliterada, la conversion emitio el aviso `vision_config names a tower the checkpoint does not ship` y 1.058 de 4.447 tensores no se leyeron/escribieron; el condicionamiento por imagen de referencia no se ha probado en esa variante.
-- Sesgos y riesgo de alucinacion: no disponible (no hay evaluacion publicada de calidad del video generado).
-- Idiomas: no declarados en la model card; no se puede asumir soporte multilingue.
-- La model card de origen esta truncada en la seccion de mediciones, por lo que faltan datos de rendimiento del decoder original y del pipeline completo.
-- Repositorio con 0 descargas y 0 likes en la fecha de la ficha; sin evidencia de uso comunitario ni de mantenimiento.
+- Restricción territorial: la licencia MiniMax H3 Community License Agreement excluye explícitamente la Unión Europea (España incluida), el Reino Unido, Corea del Sur y Estados Unidos. No se puede usar legalmente en territorio español sin revisión jurídica previa.
+- Política de uso aceptable: la licencia incorpora limitaciones sobre el uso permitido y prohíbe usar MiniMax-H3 o sus salidas para mejorar otros modelos de IA.
+- Riesgo de difusión de contenido no deseado: la variante "abliterated/uncensored" elimina salvaguardas del codificador de texto; esto puede aumentar la probabilidad de generar contenidos problemáticos y, en cualquier caso, la licencia del modelo base sigue vigente.
+- Licencia del codificador uncensored: el checkpoint `qwen3vl_32b_minimax_h3_ultra_uncensored_heretic_int8_convrot.safetensors` proviene de RunningHub y su model card no nombra una licencia concreta; solo indica que los derechos siguen al autor original o al modelo upstream (Qwen3-VL bajo Apache-2.0). Este punto debe verificarse antes de redistribuir.
+- Dependencia de un runtime específico: los archivos `.rad` no son safetensors estándar y no funcionan en Diffusers, vLLM, TGI ni llama.cpp. Se necesita Radiance con las `sol_*` ops; otros kernels rechazan el modelo al arrancar.
+- Arquitectura especializada: es un modelo de generación de vídeo, no de texto ni de razonamiento; no sirve para tareas de NLP general.
+- Alucinaciones visuales y artefactos temporales: como cualquier modelo de vídeo, puede generar artefactos en frames y coherencia temporal limitada (no hay datos cuantitativos disponibles).
+- Idiomas: no se especifican idiomas soportados, aunque el codificador Qwen3-VL-32B suele ser multilingüe.
+- Estado del repositorio: 54 descargas y 1 like, con una corrección de un primer contenedor que omitió el tower de visión; la versión actual subida en diciembre de 2026 lo incluye, pero conviene confirmar el SHA256 correcto antes de descargar (los SHA están publicados en la model card).
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/Changlang1/minimax-h3-i8-turbo-fusion8-solvae-radiance
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
 - LoRA Turbo Fusion: https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion
 - Sol-H3-VAE: https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE
-- Text encoder abliterated: https://huggingface.co/RunningHubAI/rh-lsfqwen3vl-32b-minimax-h3-ultra-uncensored-heretic-int8-convrot.safetensors-checkpoint
-- Proyecto original del text encoder abliterated: https://www.runninghub.cn/model/public/2094817210962370562
-- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
+- Codificador heretic/abliterated: https://huggingface.co/RunningHubAI/rh-lsfqwen3vl-32b-minimax-h3-ultra-uncensored-heretic-int8-convrot.safetensors-checkpoint
+- Proyecto original del codificador herético: https://www.runninghub.cn/model/public/2094817210962370562
+- Motor de inferencia Radiance: https://codeberg.org/StillDeadcode/radiance

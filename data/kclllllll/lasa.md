@@ -2,83 +2,85 @@
 
 ## Resumen
 
-LaSA (LLM-Anchored Semantic Alignment) es un modelo de recuperación vídeo-texto bidireccional que combina una torre de texto basada en Qwen3-Embedding-0.6B con una torre de vídeo basada en ViCLIP ViT-L/14. El modelo está publicado por el usuario kclllllll en Hugging Face y se distribuye en un único checkpoint de PyTorch (`weights/LaSA.pth`, unos 3,4 GiB en fp32). Su objetivo es alinear representaciones semánticas de vídeo y texto anclando el lado textual en un modelo de lenguaje, de modo que las consultas libres (incluidas formulaciones complejas en lenguaje natural) recuperen vídeos relevantes con una precisión superior a la de los encoders de texto pequeños tradicionales.
+LaSA (LLM-Anchored Semantic Alignment for Versatile Video-Text Retrieval) es un modelo de recuperacion video-texto que combina una torre de texto basada en Qwen3-Embedding con una torre de video basada en ViCLIP ViT-L/14. Lo publica el usuario kclllllll en Hugging Face y el codigo de entrenamiento y evaluacion esta disponible en el repositorio github.com/Lasa-project/LaSA.
 
-El entrenamiento combina objetivos contrastivos consulta-vídeo y caption-vídeo con un objetivo de consistencia KL destilado de un profesor ViCLIP congelado. El resultado es un modelo orientado a tareas de *video-text retrieval* (recuperación vídeo→texto y texto→vídeo), no a generación. La relevancia actual radica en que demuestra que anclar la torre de texto en un LLM de 0,6B parámetros mejora la alineación semántica sin necesidad de reentrenar el encoder de vídeo, y en que publica anotaciones propias para evaluación reproducible.
+El modelo resuelve la tarea de recuperacion cruzada entre video y texto: dada una consulta textual devolver el video mas relevante, o dada una descripcion de video recuperar textos asociados. Se entrena con objetivos contrastivos consulta-video y caption-video, ademas de un objetivo de consistencia KL destilado de un profesor ViCLIP congelado. La relevancia de este tipo de modelos radica en que permite anclar el espacio semantico del video al de un LLM de texto moderno, lo que mejora la alineacion semantica frente a enfoques puramente visuales.
 
-El acceso está restringido a uso de investigación (`research-use-only`), sujeto además a las licencias de Qwen3-Embedding-0.6B, ViCLIP y los datasets de origen.
+El checkpoint principal pesa aproximadamente 3,4 GiB en fp32 (el repositorio completo ocupa 3,6 GB) y se distribuye en formato PyTorch (.pth). La model card no proporciona detalles sobre el numero de parametros totales del sistema ni sobre la longitud de contexto o el conjunto de idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-encoder (torre de texto Qwen3-Embedding-0.6B + torre de vídeo ViCLIP ViT-L/14) |
-| Parametros totales | No disponible de forma desglosada; checkpoint de ~3,4 GiB en fp32 (~0,85B parámetros aproximados) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Doble torre contrastiva: torre de texto Qwen3-Embedding y torre de video ViCLIP ViT-L/14 |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; checkpoint publicado en fp32 |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | research-use-only (sujeta a Qwen3-Embedding-0.6B, ViCLIP y datasets de origen) |
-| Formato de pesos | PyTorch (`weights/LaSA.pth`) |
+| Licencia | research-use-only (license: other) |
+| Formato de pesos | PyTorch (.pth), fp32, checkpoint principal en `weights/LaSA.pth` (~3,4 GiB) |
 
 ## Arquitectura y entrenamiento
 
-LaSA es un modelo de doble torre para recuperación cross-modal. La torre de texto parte de Qwen3-Embedding-0.6B, un encoder de texto basado en Qwen3; la torre de vídeo parte de ViCLIP ViT-L/14, un ViT de visión con capacidades de alineación vídeo-texto. La hipótesis de diseño es que usar un LLM pequeño como torre de texto proporciona representaciones más expresivas para consultas en lenguaje natural complejo que un encoder de texto convencional, manteniendo fija (o parcialmente fija) la torre de vídeo.
+LaSA adoptas una arquitectura de doble torre: una torre de texto que reutiliza Qwen3-Embedding (el modelo base de la torre de texto segun la licencia) y una torre de video que reutiliza ViCLIP ViT-L/14. El entrenamiento combina tres objetivos: un objetivo contrastivo consulta-video, un objetivo contrastivo caption-video y un objetivo de consistencia KL destilado desde un profesor ViCLIP congelado.
 
-El entrenamiento combina tres señales: un objetivo contrastivo consulta-vídeo, un objetivo contrastivo caption-vídeo y un objetivo de consistencia KL que destila el comportamiento de un profesor ViCLIP congelado sobre las representaciones. El autor publica además anotaciones autocontruidas en el dataset `kclllllll/LaSA-annotations`. No se detallan en la información disponible el número de tokens o vídeos usados, la composición exacta del dataset ni si hubo fases de RLHF o DPO (en un modelo de recuperación no serían esperables, pero no se confirma).
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o mecanismos de atencion lineal. El repositorio 3,6 GB y el checkpoint ~3,4 GiB en fp32 indican parametros en el rango de cientos de millones a pocos miles de millones, pero el dato exacto no esta publicado.
 
 ## Capacidades
 
-- Recuperación texto→vídeo: dada una descripción o consulta en lenguaje natural, devuelve el vídeo más relevante de un corpus.
-- Recuperación vídeo→texto: dado un vídeo, devuelve la descripción o caption más afín.
-- Alineación semántica en lenguaje natural: aprovecha el anclaje LLM para interpretar consultas formuladas de forma compleja, no solo palabras clave.
-- Evaluación con anotaciones propias: el autor publica el conjunto `LaSA-annotations` para reproducir experimentos.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general fuera de recuperación vídeo-texto, tool calling, agentes, ni modo de pensamiento.
+- Recuperacion video-a-texto y texto-a-video mediante alineamiento contrastivo.
+- Calculo de similitud semantica entre embeddings de video y de texto.
+- Destilacion de conocimiento desde ViCLIP para alinear el espacio de video con el de texto.
+- Uso de consultas textuales y captions como entradas contrastivas.
+- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se ha documentado soporte multilingue explicito.
+- No se ha documentado capacidad de generacion de texto ni de vision generativa.
 
 ## Casos de uso
 
-- Búsqueda semántica en archivos audiovisuales: indexar las representaciones de vídeo con la torre ViCLIP una sola vez y responder consultas en lenguaje natural con la torre de texto LLM; el modelo es adecuado porque las consultas complejas se benefician del anclaje en un encoder lingüístico de 0,6B.
-- Moderación y catalogación de contenido: localizar automáticamente vídeos que coincidan con descripciones de riesgo o categorías definidas textualmente, sin entrenar un clasificador por categoría.
-- Recomendación y recuperación en plataformas de vídeo corto: emparejar descripciones de usuarios o metadatos con el corpus de clips mediante búsqueda en el espacio de embeddings compartido.
-- Generación de metadatos para datasets de vídeo: recuperar el texto más afín a cada clip para etiquetar o preanotar grandes colecciones antes de una revisión humana.
-- Sistemas de preguntas sobre archivos de vídeo: dentro de un pipeline RAG audiovisual, recuperar primero los clips relevantes y pasar el contexto a otro LLM para responder.
-- Análisis de investigación en recuperación cross-modal: usar el checkpoint y las anotaciones publicadas para reproducir benchmarks (por ejemplo MSR-VTT) y comparar variantes de entrenamiento.
-- Accesibilidad: localizar segmentos de vídeo descritos mediante consultas de texto para generar índices navegables.
+- Motores de busqueda de video: indexar un catalogo de videos con la torre ViCLIP y recuperar los videos mas relevantes para consultas escritas en lenguaje natural, gracias al anclaje al espacio de Qwen3-Embedding.
+- Deteccion de reutilizacion de clips en archivos audiovisuales: generar embeddings de video con la torre ViCLIP y compararlos contra captions o consultas para localizar coincidencias.
+- Organizacion automatica de archivos multimedia: asignar descripciones textuales a videos y usar el modelo para filtrar o agrupar esos videos por tematica.
+- Generacion de descripciones de videos a partir de un vocabulario existente: usar la recuperacion texto-a-video para seleccionar la descripcion mas adecuada entre un conjunto de captions predefinidas.
+- Anotacion asistida de datasets de video: recuperar captions candidatos para nuevos videos antes de revision manual.
+- Punto de partida para investigacion en alineamiento video-texto: reutilizar el checkpoint para experimentos de destilacion contrastiva con otros LLM de texto.
+- Clasificacion zero-shot de escenas mediante prompts textuales: dado un conjunto de etiquetas escritas, recuperar el video con mayor similitud semantica para cada etiqueta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio proporciona un script de evaluacion (`scripts/eval_msrvtt.sh` sobre el conjunto MSR-VTT), pero no se incluyen cifras concretas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en fp32 ocupa ~3,4 GiB; en GPU la inferencia en fp32 necesitaría en torno a 4–6 GiB considerando activaciones, algo menos en fp16 (no confirmado por el autor).
-- GPU recomendadas: no disponibles; por tamaño cabe en GPU de consumo con 8 GB o más.
-- Cabe en GPU de consumo: previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, aunque el autor no documenta requisitos.
-- Opciones de despliegue: PyTorch directo mediante el repositorio de código del autor (`scripts/eval_msrvtt.sh`); no consta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- VRAM estimada para inferencia en fp32: aproximadamente 4-6 GB solo para el checkpoint, mas memoria adicional para activaciones durante el procesamiento de video; no disponible como dato oficial.
+- GPU recomendadas para inferencia: cualquier GPU con al menos 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4080, RTX 4090, A100). El tamaño exacto no esta publicado.
+- El modelo cabe en GPUs de consumo (RTX 30/40 series) si se dispone de al menos ~12 GB de VRAM o si se aplica cuantizacion, aunque la model card no especifica opciones de cuantizacion.
+- Opciones de despliegue: PyTorch directo segun el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Torres | Contexto del texto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LaSA | Dual-encoder Qwen3-Embedding-0.6B + ViCLIP ViT-L/14 | No disponible | No disponible | research-use-only | Pesos en HF, autor kclllllll |
-| CLIP (ViT-L/14) | Dual-encoder texto-imagen | No disponible | No disponible | MIT (según versión) | Ampliamente disponible |
-| ViCLIP ViT-L/14 | Encoder vídeo-texto | No disponible | No disponible | No disponible | Disponible como dependencia de LaSA |
-| Qwen3-Embedding-0.6B | Encoder de texto | No disponible | No disponible | No disponible | Disponible en HF |
+| LaSA (kclllllll/LaSA) | Recuperacion video-texto | Qwen3-Embedding + ViCLIP ViT-L/14 | No disponible | research-use-only | Hugging Face |
+| ViCLIP ViT-L/14 | Recuperacion video-texto | Visual-language teacher | No disponible | Segun modelo base ViCLIP | Modelo base usado por LaSA |
+| Qwen3-Embedding | Embeddings de texto | Torre de texto | No disponible | Segun modelo base Qwen3-Embedding | Modelo base usado por LaSA |
 
-No se han proporcionado datos para comparar el rendimiento de LaSA con alternativas de recuperación vídeo-texto.
+No se dispone de datos de rendimiento comparado entre LaSA y modelos similares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente de investigación (`research-use-only`): no se permite uso comercial sin permiso; además hereda restricciones de Qwen3-Embedding-0.6B, ViCLIP y los datasets de origen.
-- Riesgo de alucinación reducido frente a modelos generativos, pero el modelo puede devolver resultados irrelevantes si la consulta queda fuera de la distribución de entrenamiento.
-- No hay documentación sobre idiomas soportados ni sobre el comportamiento multilingüe; se desconoce si las representaciones de texto están alineadas originalmente en inglés.
-- No se documentan datos de entrenamiento ni benchmarks; cualquier afirmación de calidad en producción requeriría una validación propia.
-- Modelo recién publicado (creado en diciembre de 2026) con 0 descargas y 0 likes, sin evidencia de uso en producción.
-- Al ser un dual-encoder, no soporta generación ni razonamiento; su uso se limita a tareas de recuperación y embeddings.
+- Licencia research-use-only: restringe el uso comercial. Ademas, el uso queda sujeto a los terminos de Qwen3-Embedding-0.6B, ViCLIP y los datasets de origen.
+- No se documentan sesgos conocidos ni evaluaciones de sesgo.
+- Riesgo de alucinacion no evaluado en la model card; el modelo no genera texto, pero puede devolver resultados erróneos en recuperacion.
+- El contexto, los idiomas soportados y la cuantizacion no estan documentados, por lo que hay incertidumbre sobre su comportamiento en consultas largas o multilingues.
+- Es un modelo de investigacion, con 0 descargas y 0 likes en el repositorio; no hay evidencia publica de uso en produccion.
+- El checkpoint esta en fp32 (~3,4 GiB); no se incluye version cuantizada, lo que limita el despliegue en entornos con poca memoria.
+- Se debe consultar el repositorio GitHub para confirmar la configuración de entrenamiento y evaluacion antes de reutilizarlo en nuevos datasets.
 
 ## Enlaces
 
-- [Hugging Face — kclllllll/LaSA](https://huggingface.co/kclllllll/LaSA)
-- [Repositorio de código](https://github.com/kclllllll/LaSA)
-- [Dataset de anotaciones — kclllllll/LaSA-annotations](https://huggingface.co/datasets/kclllllll/LaSA-annotations)
+- Hugging Face: https://huggingface.co/kclllllll/LaSA
+- Repositorio de codigo: https://github.com/Lasa-project/LaSA
+- Anotaciones auto-construidas: https://huggingface.co/datasets/LaSA-project/LaSA-annotations

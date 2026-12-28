@@ -2,94 +2,89 @@
 
 ## Resumen
 
-Ruri-Reranker-JRAG-rr1 es un modelo de reordenamiento (reranker) para recuperación aumentada por generación (RAG) en japonés, desarrollado por el usuario ryusuke8318. Se trata de un ajuste fino del modelo cl-nagoya/ruri-v3-reranker-310m, que a su vez deriva de la familia ModernBERT. El modelo resuelve la segunda fase del pipeline RAG: dado un conjunto de documentos candidatos recuperados por un buscador, asigna una puntuación de relevancia a cada par consulta-documento para reordenarlos antes de pasarlos al generador.
+Ruri-Reranker-JRAG-rr1 es un modelo de reordenación (reranking) de documentos para pipelines de generación aumentada por recuperación (RAG) en japonés, desarrollado por el usuario ryusuke8318. Se trata de un ajuste fino del modelo cl-nagoya/ruri-v3-reranker-310m, que a su vez emplea la arquitectura ModernBERT, y está especializado en tareas de JRAG (Japanese RAG) sobre Wikipedia en japonés.
 
-El ajuste se ha realizado específicamente sobre preguntas de los conjuntos JSQuAD y JEMHopQA, ambos de JGLUE, combinadas con negativos difíciles extraídos de los resultados de búsqueda. La model card reporta una mejora en la precisión del primer resultado (top-1) en JSQuAD, de 0,82 a 0,86, sobre un conjunto de evaluación propio del autor.
+El problema que resuelve es la fase de reordenación dentro de un pipeline RAG: dado un conjunto de candidatos recuperados, el modelo puntúa cada par pregunta-pasaje y prioriza los más relevantes. Según la model card del autor, en un conjunto de evaluación propio la precisión en el top-1 para JSQuAD ascendió de 0,82 a 0,86 tras el ajuste fino, lo que supone una mejora de 4 puntos porcentuales.
 
-Con 315.203.329 parámetros y un repositorio de 0,6 GB, es un modelo compacto orientado a clasificación de texto (text-classification) que puede desplegarse en hardware modesto. Su relevancia radica en que mejora la calidad del reordenamiento en pipelines RAG en japonés sin requerir un modelo de gran tamaño, y se distribuye bajo licencia Apache 2.0.
+El modelo está orientado a un único idioma (japonés) y una única tarea (clasificación de texto en formato reranking). Lo relevante ahora es que demuestra el uso de grupos de negativos difíciles (softmax sobre grupos con 1 positivo y 7 negativos) para afinar rerankers de tamaño compacto (~315 millones de parámetros) sin necesidad de modelos mucho mayores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, base cl-nagoya/ruri-v3-reranker-310m) |
+| Arquitectura | ModernBERT (encoder de clasificación de texto) |
 | Parametros totales | 315.203.329 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/ONNX no publicadas por el autor) |
-| Idiomas soportados | japones (ja) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en coma flotante, sin cuantizaciones publicadas en el repo) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, heredado de cl-nagoya/ruri-v3-reranker-310m. Al ser un reranker de tipo cross-encoder, recibe como entrada el par consulta-documento y produce una puntuación de relevancia mediante una cabeza de clasificación de texto. ModernBERT incorpora mejoras sobre BERT clásico como atención con rotación posicional (RoPE), alternancia de capas de atención global y local, y un preentrenamiento más eficiente, lo que permite contextos más largos con menor coste computacional.
+El modelo se basa en ModernBERT, un encoder transformer optimizado para eficiencia y contextos largos, heredado de cl-nagoya/ruri-v3-reranker-310m. Al ser un modelo de clasificación de texto (text-classification), produce una puntuación de relevancia por cada par pregunta-pasaje, no texto generativo.
 
-El ajuste fino se realizó con las particiones de entrenamiento de JSQuAD y JEMHopQA, usando las preguntas y construyendo grupos de un positivo y siete negativos difíciles extraídos de los resultados de búsqueda, entrenados con una pérdida de softmax por grupo (group softmax). Los datos de origen (JSQuAD, JEMHopQA y los fragmentos de Wikipedia japonesa) están bajo CC BY-SA 4.0, y el autor declara únicamente transformaciones mecánicas de formato, sin corrección manual del contenido. El fichero de preguntas del concurso (questions.json) no se usó en el entrenamiento. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (poco habituales en un reranker).
+El entrenamiento consistió en un ajuste fino adicional sobre el reranker base de Ruri v3. Los datos de entrenamiento proceden de las particiones de entrenamiento de JSQuAD (JGLUE) y JEMHopQA, ambas bajo licencia CC BY-SA 4.0. Para cada pregunta se construyen grupos con 1 ejemplo positivo y 7 negativos difíciles obtenidos de los resultados de búsqueda del top-k, y se optimiza con una función de pérdida de softmax sobre grupos. El autor indica que el procesamiento de datos fue mecánico (conversión al formato de entrenamiento y combinación con el contexto de los resultados de búsqueda), sin corrección manual del contenido.
 
 ## Capacidades
 
-- Reordenamiento de documentos en pipelines RAG en japonés: puntúa pares consulta-documento para mejorar el orden de los candidatos recuperados.
-- Clasificación de texto (pipeline text-classification) con salida de relevancia por par.
-- Manejo de negativos difíciles: entrenado para discriminar documentos superficialmente similares pero irrelevantes.
-- Especialización en preguntas de tipo extractivo (JSQuAD) y multi-salto (JEMHopQA).
-- Capacidad multilingüe: limitada al japonés según la model card.
-- No soporta tool calling, function calling ni razonamiento multi-paso agéntico: es un encoder de reordenamiento, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
+- Reranking de documentos: puntúa pares pregunta-pasaje para reordenar candidatos recuperados en pipelines RAG.
+- Clasificación de texto binaria o de relevancia (pipeline text-classification).
+- Especialización en japonés y dominio Wikipedia japonesa para tareas de JRAG.
+- Soporte de tool calling: no disponible (modelo de encoder clasificador, no generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al japonés; no se declaran otros idiomas.
+- Capacidades especiales: no se declaran modos de razonamiento ni soporte multimodal.
 
 ## Casos de uso
 
-- Reordenamiento en RAG sobre Wikipedia japonesa: tras una recuperación inicial con un buscador denso o BM25, el modelo puntúa cada par pregunta-fragmento y reordena los candidatos antes de enviarlos al generador, mejorando la precisión del contexto.
-- Asistentes de preguntas y respuestas documentales en japonés: integrado como segunda fase de un pipeline, filtra fragmentos irrelevantes y reduce el ruido que llega al LLM generador.
-- Sistemas de búsqueda empresarial en japonés: reordena resultados de un índice interno (manuales, políticas, documentación) para priorizar los pasajes más relevantes para cada consulta.
-- Atención al cliente automatizada en japonés: mejora la selección de fragmentos de base de conocimiento en respuestas multi-turno, donde la calidad del contexto recuperado determina la fidelidad de la respuesta.
-- Evaluación y depuración de pipelines RAG: al ser un reranker ligero y de licencia permisiva, sirve como componente de referencia para medir la ganancia de un reordenamiento frente a la recuperación directa.
-- Preguntas multi-salto sobre documentación: su entrenamiento con JEMHopQA lo hace adecuado para consultas que requieren combinar información de varios pasajes, donde el reordenamiento fino ayuda a seleccionar los fragmentos correctos.
-- Despliegue en entornos con recursos limitados: con 315 M de parámetros y 0,6 GB de pesos, puede ejecutarse en CPU o en GPU de consumo como parte de un servicio de búsqueda.
+- Reordenación de resultados en búsqueda documental interna: el modelo se sitúa como segunda etapa tras un retriever (BM25 o embeddings) para reordenar los top-k candidatos según su relevancia respecto a la pregunta del usuario, aprovechando su entrenamiento específico con negativos difíciles.
+- Aplicaciones de preguntas y respuestas sobre Wikipedia en japonés: integrado en un pipeline RAG, mejora la precisión del top-1 de documentos recuperados, lo que reduce respuestas incorrectas en sistemas de QA.
+- Asistentes virtuales en japonés con búsqueda sobre corpus propio: el reranker filtra pasajes irrelevantes antes de pasarlos al modelo generador, disminuyendo el coste de contexto y las alucinaciones derivadas de contexto ruidoso.
+- Búsqueda jurídica, médica o técnica en japonés: aunque el ajuste se hizo sobre Wikipedia, la arquitectura ModernBERT y el dominio del japonés permiten un uso potencial como reranker genérico tras evaluación adicional con datos del dominio específico.
+- Sistemas de soporte técnico con base de conocimientos: combinar el retriever con este reranker para priorizar artículos de manuales o documentación antes de la generación de respuestas.
+- Evaluación de recuperación en pipelines de investigación (IR): el modelo sirve como scorer para comparar estrategias de chunking, representaciones o retrievers sobre conjuntos de evaluación japoneses.
 
 ## Benchmarks y rendimiento
 
-La model card reporta únicamente una métrica sobre el conjunto de evaluación propio del autor:
+El autor únicamente reporta un dato en su conjunto de evaluación propio: la precisión en el top-1 sobre JSQuAD pasa de 0,82 (modelo base) a 0,86 (modelo ajustado). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Metrica | Base (ruri-v3-reranker-310m) | Ruri-Reranker-JRAG-rr1 |
+| Metrica | Base (cl-nagoya/ruri-v3-reranker-310m) | Ruri-Reranker-JRAG-rr1 |
 |---|---|---|
-| Top-1 accuracy en JSQuAD (evaluación propia) | 0,82 | 0,86 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni métricas de recuperación como nDCG o MRR sobre JGLUE) en la información disponible.
+| JSQuAD top-1 (eval propia del autor) | 0,82 | 0,86 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB (315 M de parámetros × 4 bytes); en fp16/bf16, unos 0,65 GB; en int8, unos 0,35 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; A100, H100 o L4 para despliegues de alto throughput por lotes; RTX 4090 y RTX 3090 sobradas para el modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más (GTX 1650, RTX 3060, RTX 4060, etc.); también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: Hugging Face Transformers (AutoModelForSequenceClassification), Text Embeddings Inference (TEI) para servir rerankers, vLLM no aplica (no es generativo), llama.cpp/Ollama no aplican al no haber pesos GGUF publicados; ONNX Runtime es viable si se exporta el modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 315 M, se espera un coste por par bajo en GPU, pero el autor no publica cifras.
+- VRAM estimada para inferencia en precisión completa (fp32): ~1,26 GB por los 315 M de parámetros; en fp16/bf16 aproximadamente 0,63 GB; con cuantización a 8 bits en torno a 0,32 GB; a 4 bits en torno a 0,16 GB (estimaciones derivadas del número de parámetros, no datos publicados).
+- Cabe holgadamente en cualquier GPU consumer, incluidas RTX 3060, RTX 4070 y RTX 4090, así como en inferencia en CPU.
+- GPU de datacenter recomendadas para alto throughput: A100, H100 o L4 si se despliega como servicio con lotes grandes.
+- Opciones de despliegue: transformers con pipeline text-classification, vLLM (soporte de modelos ModernBERT según versión), TGI no disponible confirmado, llama.cpp y Ollama no disponibles confirmados para este formato de clasificación.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea / especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ruri-Reranker-JRAG-rr1 | 315 M | no disponible | Apache 2.0 | Hugging Face | Ajuste específico para RAG en japonés sobre JSQuAD/JEMHopQA |
-| cl-nagoya/ruri-v3-reranker-310m | ~310 M | no disponible | según modelo base | Hugging Face | Modelo base; top-1 de 0,82 en la evaluación del autor |
-| cl-nagoya/ruri-v3-310m | ~310 M | no disponible | según modelo base | Hugging Face | Modelo de embeddings (retrieval), no reranker; primera fase del pipeline |
-
-No se dispone de datos de benchmarks comparativos adicionales en la información proporcionada.
+| Ruri-Reranker-JRAG-rr1 | 315 M | no disponible | Reranker japonés para RAG sobre Wikipedia | Apache 2.0 | HF (ryusuke8318) |
+| cl-nagoya/ruri-v3-reranker-310m | ~310 M | no disponible | Reranker japonés genérico (base) | no disponible | HF |
+| bge-reranker-v2-m3 | ~568 M | no disponible | Reranker multilingüe | MIT | HF (BAAI) |
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en japonés; su rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Entrenado sobre JSQuAD y JEMHopQA, por lo que puede generalizar peor a dominios muy distintos (documentación técnica, jurídica o médica) fuera de Wikipedia.
-- Riesgo de sobreajuste a los negativos difíciles extraídos de búsquedas concretas; el comportamiento con distribuciones de candidatos distintas no está evaluado.
-- La única métrica reportada (top-1 en JSQuAD) procede de un conjunto de evaluación propio del autor, no de un benchmark público, y no es directamente comparable con otros rerankers.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento agéntico; debe integrarse en un pipeline junto a un recuperador y un generador.
-- Los datos de entrenamiento derivan de JSQuAD, JEMHopQA y Wikipedia japonesa bajo CC BY-SA 4.0; aunque los pesos se distribuyen como Apache 2.0, conviene revisar las obligaciones de atribución y compartir-igual de las fuentes si se redistribuyen derivados de los datos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a la licencia del modelo base; verificar la compatibilidad de cl-nagoya/ruri-v3-reranker-310m antes de un despliegue comercial.
-- Sin datos publicados sobre sesgos, robustez ante entradas adversariales ni comportamiento con consultas ambiguas.
+- El ajuste fino se realizó sobre JSQuAD y JEMHopQA (dominio Wikipedia japonesa); el rendimiento fuera de ese dominio no está evaluado y puede degradarse.
+- Modelo monolingüe en japonés: las entradas en otros idiomas no están soportadas de forma declarada.
+- No es un modelo generativo: no produce texto ni responde preguntas directamente, solo puntúa pares pregunta-pasaje.
+- La mejora de 0,82 a 0,86 procede de un conjunto de evaluación propio del autor no publicado, por lo que no es replicable ni comparable directamente.
+- Riesgo de sesgo: dado que los datos de entrenamiento provienen de Wikipedia y de los conjuntos JSQuAD y JEMHopQA, pueden heredarse sesgos de esas fuentes.
+- La licencia del modelo base (cl-nagoya/ruri-v3-reranker-310m) condiciona el uso; el autor remite a la licencia del modelo base. La model card no detalla restricciones adicionales más allá de Apache 2.0.
+- Los datos de entrenamiento derivados de JSQuAD, JEMHopQA y las particiones de Wikipedia están bajo CC BY-SA 4.0, lo que implica obligaciones de atribución y compartición igual si se redistribuyen derivados de los datos.
+- Repositorio con pocas descargas (38) y sin validaciones independientes: el soporte comunitario es nulo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryusuke8318/Ruri-Reranker-JRAG-rr1
+- Hugging Face: https://huggingface.co/ryusuke8318/Ruri-Reranker-JRAG-rr1
 - Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
 - JSQuAD / JGLUE: https://github.com/yahoojapan/JGLUE
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - JEMHopQA: https://github.com/aiishii/JEMHopQA
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

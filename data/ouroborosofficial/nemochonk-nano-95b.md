@@ -1,124 +1,101 @@
 # ouroborosofficial/nemochonk-nano-95b
 
 ## Resumen
+NemoChonk-Nano-95B (Ouroboros 16 GB EXL3 Packs) es una cuantización comunitaria de Mistral 5 Nano, un modelo Mixture-of-Experts con 95 000 millones de parámetros totales y unos 7000 millones activos, desarrollado por Mistral AI y empaquetado por ouroborosofficial. El paquete principal, `Mistral-5-Nano-Heretic-EXL3.basalt` (41,84 GiB), aplica cuantización EXL3 de turboderp a 3,12 bits por peso con una fusión de matriz ablacionada (técnica Heretic) sobre 53 matrices densas, junto con visión Pixtral y un drafter MTP para decodificación especulativa nativa.
 
-NemoChonk-Nano-95B-A7B es una cuantización comunitaria del modelo Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), un modelo de mezcla de expertos (MoE) de 95.000 millones de parámetros totales con aproximadamente 7.000 millones activos por token. Lo publica el usuario ouroborosofficial en Hugging Face como paquetes empaquetados específicamente para el motor de inferencia CUDA nemochonk-engine, desarrollado por el mismo autor.
+Su relevancia radica en que permite ejecutar un modelo de 95B con ventana de contexto de 524 288 tokens en una única GPU de consumo con 16 GB de VRAM más 64 GB de RAM del sistema, sin streaming por NVMe durante la decodificación. Según las mediciones del autor, alcanza entre 182 y 280 tokens por segundo en decodificación y una tasa de prefill de 3643 a 3727 tokens por segundo en una RTX 5080 de 16 GB.
 
-El modelo resuelve un problema práctico de despliegue: ejecutar un MoE de 95B con una ventana de contexto de 262.000 tokens en una única GPU de consumo (16 GB de VRAM más 64 GB de RAM como configuración de referencia), sin acceso a NVMe durante el servicio. Se publican dos paquetes cuantizados: uno recomendado con expertos en EXL3 a 3,12 bits por peso (42,05 GiB) y otro original con cuantización asimétrica Q3_K/Q2_K (45,72 GB).
+La ficha se basa únicamente en la información publicada en el repositorio, creado el 18 de diciembre de 2026 y actualizado diez días después, con 9127 descargas registradas.
 
-Su relevancia actual radica en que combina una arquitectura MoE de gran escala con cuantización agresiva y decodificación especulativa nativa (cabeza MTP), logrando velocidades de generación de entre 80 y 143 tokens por segundo en una RTX 5080 con contexto completo. Es, además, un caso interesante de estudio sobre cuantización de expertos enrutados y sobre la evaluación rigurosa de borradores de decodificación especulativa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con tronco denso y expertos enrutados; decodificación especulativa MTP nativa |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | Aproximadamente 7.000 millones (~7B) |
-| Longitud de contexto | 262.000 tokens (262K) |
-| Tipos de cuantizacion | EXL3 3,12 bpw (tipo 166, K=3 relu²) en expertos; Q3_K arriba y Q2_K abajo con imatrix asimétrica; tronco denso en Q8; KV cache en q4 |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (uso comercial restringido) |
-| Formato de pesos | `.basalt` (formato propietario del motor nemochonk-engine / proyecto basalt) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con visión Pixtral y decodificación especulativa MTP |
+| Parámetros totales | ~95B (95 000 millones) |
+| Parámetros activos | ~7B |
+| Longitud de contexto | 524 288 tokens (lossless fp8 KV); verificado needle a 449 135 tokens |
+| Tipos de cuantización | EXL3 3,12 bpw (type 166 relu²), Q3_K/Q2_K asimétrico (legacy), NVFP4 (mencionado en tags de la rama de motor) |
+| Idiomas soportados | no disponible (tags de idioma no declarados en el repo) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia `other`, require LICENSE.md) |
+| Formato de pesos | `.basalt` (Basalt v0.11+); packs legacy en formato fork v0.8 |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Mistral 5 Nano (`NemoChonk-Nano-95B-A7B-Preview`), un transformer de mezcla de expertos con ~95B parámetros totales y ~7B activos por token. Integra visión Pixtral y decodificación especulativa nativa mediante MTP (Multi-Token Prediction), con un drafter interno que, según el autor, produce entre 2,2 y 2,5 tokens por ronda.
 
-El modelo base es Mistral 5 Nano, una arquitectura de mezcla de expertos con 95B de parámetros totales y aproximadamente 7B activos por token, con una ventana de contexto de 262.000 tokens. El tronco denso se mantiene en Q8 y reside completamente en VRAM, mientras que los expertos enrutados se cuantizan de forma agresiva y se sirven desde RAM mediante una caché de expertos gestionada por el motor. El modelo incluye una cabeza nativa de decodificación especulativa MTP (multi-token prediction) que aporta un factor de aceptación efectivo de aproximadamente 2,2 a 2,5 tokens por ronda en este modelo.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card se centra en el proceso de cuantización y en las mediciones del motor, no en el entrenamiento del modelo base.
-
-Como innovación técnica destacable, la model card documenta una evaluación detallada del borrador de difusión por bloques DFlash2 de TensorFold (921M de parámetros, bloque de 16, entrenado on-policy contra este modelo). La medición con el algoritmo exacto del runtime arroja una aceptación media de 2,08 tokens por ronda en cadena lineal codiciosa, frente a los 2,57 publicados, y 0,58 de solapamiento en muestreo estocástico con T=1,0. El autor atribuye la diferencia a que el artefacto publicado omite la embedding de máscara aprendida y a que el borrador se entrenó contra salidas en bf16 mientras el servicio en producción está cuantizado. La conclusión es que, tal como se publica, el borrador no aporta ganancia sobre la cabeza MTP nativa.
+La cuantización EXL3 de turboderp convierte los expertos a 3,12 bits por peso conservando las proyecciones de escritura densas en mayor precisión, mientras que la técnica Heretic aplica una ablación quirúrgica a 53 matrices densas de escritura. El error relativo L2 de las proyecciones up de expertos se sitúa entre 0,141 y 0,145 y el de las proyecciones down entre 0,158 y 0,209, frente a 0,148–0,149 y 0,307–0,338 del pack legacy `q3k2k`. No se dispone de información sobre el corpus de entrenamiento original, el número de tokens, el dataset ni el procedimiento de alineación (RLHF/DPO) del modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en contexto largo (hasta 262.000 tokens).
-- Generación de código: la model card reporta 90,9% de pass@1 en HumanEval (n=164) con el paquete q3k2k y paridad estadística con el paquete EXL3.
-- Razonamiento matemático: 95,0% en GSM8K (n=200) con q3k2k y 98,0% con EXL3.
-- Salidas estructuradas: la model card menciona cargas de trabajo de JSON agéntico y markdown estructurado en las mediciones del borrador.
-- Decodificación especulativa nativa mediante cabeza MTP, con factor de aceptación efectivo de ~2,2–2,5 tokens por ronda.
-- Servicio concurrente: hasta 4 slots simultáneos con rendimiento agregado de ~160 tokens por segundo.
-- Prefill por lotes: 1.712,7 tokens por segundo con 1.024 tokens y 1.274,0 tokens por segundo con 4.096 tokens.
-- Soporte de tool calling y modo agente: no se documenta explícitamente en la información disponible; la model card solo menciona cargas de trabajo de JSON agéntico en las mediciones del borrador.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto con razonamiento y contexto muy largo (hasta 524 288 tokens en fp8).
+- Visión: soporte de entradas de imagen mediante `image_url`, con codificación de imagen verificada (~1,30 s por imagen).
+- Decodificación especulativa con drafter MTP (~2,2–2,5 tok/ronda) y compatibilidad con drafter alternativo DFlash2 de TensorFold (~2,08 tok/rd greedy).
+- Razonamiento matemático y de código de alto nivel (GSM8K 98,0 %, HumanEval ~90 % en el pack EXL3).
+- Capacidad de proceso headless o con iGPU para la pantalla, liberando VRAM de la GPU principal.
+- Capacidad de despliegue en modo servidor con `basalt serve` y parámetros de contexto, visión y reserva de VRAM.
+- No se menciona soporte específico de tool calling o function calling en la información disponible.
 
 ## Casos de uso
-
-- Asistente de código en local: el modelo alcanza 140,6 tokens por segundo en decodificación de código con especulación MTP activada en una RTX 5080 de 16 GB, lo que permite integrarlo en editores y flujos de autocompletado sin depender de la nube.
-- Análisis de repositorios completos: con 262.000 tokens de contexto y el tronco denso residente en VRAM, es adecuado para tareas que requieren ingerir ficheros extensos o múltiples documentos en una sola pasada.
-- Generación de JSON estructurado para pipelines de agentes: la model card mide cargas de trabajo de JSON agéntico y tool-shaped, con aceptación de 2,33 tokens por ronda en el borrador DFlash2, lo que indica que el modelo se usa en escenarios de llamadas a herramientas.
-- Servicio multi-cliente en una sola GPU: con 4 slots concurrentes y ~160 tokens por segundo agregados, puede atender a varios usuarios simultáneamente en un entorno de desarrollo de equipo o en una demo interna.
-- Evaluación de cuantizaciones: el repositorio incluye mediciones de error relativo L2 en proyecciones de expertos (0,141–0,145 en up-projection y 0,158–0,209 en down-projection para EXL3), lo que lo convierte en una referencia útil para investigar el impacto de la cuantización en modelos MoE.
-- Investigación sobre decodificación especulativa: el arnés de medición público en el repositorio basalt (`tools/dflash2bench`) permite revalidar borradores futuros contra este modelo con extracción de estados ocultos verificada bit a bit.
-- Despliegue en estaciones de trabajo con RAM abundante: la configuración de referencia (16 GB de VRAM más 64 GB de RAM) es realista en equipos de desarrollo con Ryzen 9 y RTX 5080, sin necesidad de almacenamiento NVMe en la ruta de servicio.
+- Atención al cliente de contexto largo: con 524 288 tokens de ventana, el modelo puede cargar historiales completos de conversaciones o documentación de producto sin truncar, manteniendo coherencia multi-turno y usando la decodificación especulativa para responder en tiempo real.
+- Análisis de documentos extensos con recuperación de aguja: la verificación needle a 449 135 tokens permite emplearlo en resúmenes jurídicos, auditorías de contratos o revisión de expedientes completos sobre una sola GPU de consumo.
+- Asistentes de código en local: HumanEval ~90 % y soporte de contexto masivo permiten integrarlo en entornos de desarrollo privados para autocompletar y revisar proyectos de gran tamaño sin enviar datos a la nube.
+- Análisis de imágenes con contexto textual asociado: la visión Pixtral integrada permite tareas como extracción de información de capturas o documentos escaneados seguido de razonamiento sobre el texto extraído.
+- Resolución de problemas matemáticos en producción: GSM8K 98,0 % lo hace adecuado para pipelines de cálculo simbólico o verificaciones numéricas en entornos educativos o financieros.
+- Investigación y experimentación en cuantización: el repositorio documenta comparativas entre EXL3, `q3k2k` y drafter DFlash2, por lo que sirve de banco de pruebas reproducible para estudiar el impacto de la cuantización en Mixture-of-Experts.
+- Servicios de inferencia económicos: el consumo de VRAM (16 GB) y la velocidad (182–280 tok/s en RTX 5080) permiten montar servidores de bajo coste por instancia para cargas de trabajo moderadas.
 
 ## Benchmarks y rendimiento
 
-| Medida | Paquete q3k2k | Paquete EXL3 |
+| Medida | Pack `q3k2k` | Pack EXL3 |
 |---|---:|---:|
-| Error relativo L2 en up-projection de expertos | 0,148–0,149 | 0,141–0,145 |
-| Error relativo L2 en down-projection de expertos | 0,307–0,338 | 0,158–0,209 |
-| GSM8K (n=200) | 95,0% | 98,0% |
-| HumanEval pass@1 (n=164) | 90,9% | Paridad estadística (~90%) |
+| GSM8K (`n=200`) | 95,0 % | 98,0 % |
+| HumanEval pass@1 (`n=164`) | 90,9 % | paridad estadística (~90 %) |
+| Error L2 up-projection (rango) | 0,148–0,149 | 0,141–0,145 |
+| Error L2 down-projection (rango) | 0,307–0,338 | 0,158–0,209 |
 
-Rendimiento medido en RTX 5080 de 16 GB con Ryzen 9 9950X3D, contexto de 262K y servicio residente:
+Rendimiento en decodificación (RTX 5080 16 GB, Ryzen 9 9950X3D, 64 GB DDR5-6000, contexto 524 288, visión dinámica, `spec: 4`):
 
-| Carga de trabajo | Rendimiento |
-|---|---:|
-| Decodificación individual de código (`--spec 8` MTP) | 140,6 tok/s (q3k2k) / ~143 tok/s (EXL3) |
-| Decodificación individual de prosa (`--spec 8` MTP) | 94,45 tok/s (pico 104,73) |
-| Decodificación individual sin especulación | 80,3 tok/s |
-| Decodificación concurrente, 4 slots | ~160 tok/s agregados |
-| Prefill por lotes, 1.024 tokens | 1.712,7 tok/s |
-| Prefill por lotes, 4.096 tokens | 1.274,0 tok/s |
+| Preset | Expertos residentes en GPU | Conv (T=1.0) | Struct (T=1.0) | Greedy (T=0.0) | Prefill |
+|---|---:|---:|---:|---:|---:|
+| Desktop (`vram-reserve-mib: 512`) | ~3724 (26 %) | 182,5 tok/s | 208,0 tok/s | 219,9 tok/s (pico 302) | 3643–3727 tok/s |
+| Max iGPU / headless (`vram-reserve-mib: 192`) | 4640 (31 %, 79,0 % hit) | 215,4 tok/s | 240,0 tok/s | 280,6 tok/s (pico 292,9) | 3643–3727 tok/s |
 
-Aceptación del borrador DFlash2 de TensorFold (921M de parámetros, bloque de 16) medida con el algoritmo exacto del runtime:
-
-| Carga de trabajo | Aceptación en cadena lineal codiciosa | Publicado (runtime TensorFold) |
-|---|---:|---:|
-| JSON agéntico / con forma de herramienta | 2,33 tok/rd | 3,66 |
-| Código Python | 2,32 tok/rd | 2,98 |
-| Markdown estructurado | 2,31 tok/rd | No disponible |
-| Prosa creativa | 1,75–1,85 tok/rd | ~2,0 |
-| Global | 2,08 tok/rd | 2,57 (cadena lineal codiciosa) |
+Prueba needle a 449 135 tokens: 145,5 tok/s de decodificación con aguja encontrada (121,8 s de ingesta). Drafter DFlash2 de TensorFold: 2,08 tok/rd greedy global (2,33 JSON, 2,32 Python, 1,75–1,85 prosa).
 
 ## Requisitos de hardware
-
-- VRAM estimada: 16 GB es la configuración de referencia documentada, con el tronco denso en Q8 residente en VRAM y los expertos en RAM. El paquete EXL3 ocupa 42,05 GiB en disco y el q3k2k 45,72 GB.
-- RAM del sistema: 64 GB en la configuración de referencia, necesarios para mantener los expertos enrutados fuera de la VRAM.
-- GPU recomendadas: RTX 5080 de 16 GB es la GPU de referencia medida. Una RTX 4090 de 24 GB debería ofrecer margen adicional para la caché de expertos, aunque no hay mediciones publicadas en la información disponible.
-- GPU de consumo: sí, cabe en una GPU de consumo de 16 GB con la configuración de 64 GB de RAM. No se documenta el rendimiento en GPUs con menos VRAM.
-- Opciones de despliegue: exclusivamente el motor nemochonk-engine mediante el comando `basalt serve /ruta/al/paquete.basalt --kv q4`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- En Windows con contexto completo de 262K hay que añadir `--vram-reserve-mib 2048` para evitar que la caché de expertos compita con la reserva del sistema operativo y WDDM.
-- Latencia y throughput: los valores medidos aparecen en la tabla de benchmarks (80,3 a 143 tokens por segundo en decodificación individual, ~160 tokens por segundo agregados con 4 slots, y 1.274 a 1.712 tokens por segundo en prefill por lotes).
+- VRAM: 16 GB recomendados (RTX 5080 16 GB con 512 MiB de reserva de escritorio o 192 MiB en modo headless/iGPU). El pack ocupa 41,84 GiB, por lo que una parte de los expertos reside en RAM del sistema (64 GB DDR5-6000 en las pruebas).
+- GPU recomendadas: RTX 5080 16 GB (medido), arquitectura sm_120 (`CMAKE_CUDA_ARCHITECTURES=120`); cualquier GPU NVIDIA con 16 GB de VRAM y capacidad CUDA debería poder ejecutar el pack, aunque no se han publicado mediciones en otras.
+- GPU de consumo: sí, cabe en una sola GPU de 16 GB (no requiere GPU profesional).
+- Opciones de despliegue: motor `basalt` v0.11+ (rama `mistral5-v011-exl3-nvfp4`) con binarios `basalt` y `basalt-vision`; servidor vía `basalt serve` con `--kv fp8`, `--max-context 524288`, `--vision dynamic`, `--spec 4`. No se mencionan otras herramientas (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: prefill 3643–3727 tok/s; decodificación 182–280 tok/s según preset; 1,30 s por imagen en la ruta de visión; 121,8 s de ingestión para 449 135 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Params (total/activos) | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B (este) | 95B / ~7B | 262K | Mistral 5 Ecosystem Open-Weight License | Hugging Face, formato `.basalt` |
-| Mistral 5 Nano (modelo base) | 95B / ~7B | 262K | Mistral 5 Ecosystem Open-Weight License | No disponible en la información proporcionada |
-| TensorFold NemoChonk-Nano-95B-A7B-DFlash2 | 921M (borrador) | No aplica (borrador) | No disponible | Hugging Face, borrador de decodificación especulativa |
+| NemoChonk-Nano-95B (este) | 95B / 7B | 524 288 | Mistral 5 Ecosystem Open-Weight | Hugging Face, formato `.basalt` |
+| Mistral 5 Nano Preview (base sin cuantizar) | 95B / 7B | no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face (`mistralai/NemoChonk-Nano-95B-A7B-Preview`) |
+| NemoChonk-Nano-95B-A7B-Heretic | 95B / 7B | no disponible | no disponible | Hugging Face (`synthetic0x/NemoChonk-Nano-95B-A7B-Heretic`) |
+| Pack legacy `q3k2k` (mismo repo) | 95B / 7B | 524 288 | mistral-5-ecosystem-open-weight-license | Hugging Face, formato fork v0.8 |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoría en la información proporcionada. La comparativa se limita a los artefactos relacionados mencionados en la model card. El borrador DFlash2 no es un modelo equivalente sino un componente auxiliar de decodificación especulativa, y la model card concluye que, tal como se publica, no supera a la cabeza MTP nativa del modelo.
+No se dispone de modelos alternativos de distinto origen directamente comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License permite redistribución con atribución, pero restringe el uso comercial para operadores de Model-as-a-Service y para organizaciones con ingresos superiores a 1.000 millones de dólares, que requieren una licencia comercial de Mistral.
-- Formato propietario: los pesos están en formato `.basalt`, ligado al motor nemochonk-engine. No hay indicios de compatibilidad con ecosistemas estándar como GGUF, safetensors o vLLM.
-- Calidad dependiente del paquete: el paquete original q3k2k tiene un error relativo L2 de 0,307–0,338 en la down-projection de expertos, que la model card califica como el principal problema de calidad del lanzamiento original. Se recomienda el paquete EXL3, que reduce ese error a 0,158–0,209.
-- Evaluaciones con muestras pequeñas: GSM8K se midió con n=200 y HumanEval con n=164, lo que limita la precisión estadística de las cifras reportadas.
-- Idioma: no se documentan los idiomas soportados; no hay garantía de rendimiento en castellano.
-- Riesgo de alucinación: no se documenta ninguna evaluación de tasa de alucinación ni de calibración.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- El borrador DFlash2 publicado omite la embedding de máscara aprendida y se entrenó contra salidas en bf16, mientras el servicio en producción está cuantizado; su aceptación medida en muestras estocásticas (0,58 de solapamiento) está lejos de la publicada (6,75–7,00 tokens por ronda).
-- Configuración de servicio sensible: en Windows con contexto completo hay que ajustar `--vram-reserve-mib 2048` para evitar contiendas con la reserva del sistema operativo.
-- El modelo y las salidas se proporcionan tal cual, sin garantías.
+- Riesgo de alucinación: no se documenta, pero es un modelo de lenguaje sin verificación factual explícita; aplican precauciones habituales.
+- Sesgos: no se informan análisis de sesgo en la model card.
+- El proceso de ablación Heretic (53 matrices densas) puede alterar el comportamiento del modelo base; el autor presenta el pack base no ablacionado como alternativa (`Mistral-5-Nano-Preview-EXL3.basalt`) pero no quantify el impacto.
+- La cuantización EXL3 a 3,12 bpw introduce error de aproximación (rel-L2 0,14–0,21 en proyecciones de expertos) que puede afectar tareas sensibles a precisión.
+- Licencia: no permite uso comercial para operadores de Model-as-a-Service ni para organizaciones con ingresos superiores a 1000 millones de dólares sin licencia comercial de Mistral; el aviso de licencia está en `LICENSE.md` del repositorio.
+- Contexto máximo verificado experimentalmente hasta 449 135 tokens (needle), aunque el límite declarado es 524 288; el rendimiento cae en contextos profundos (145,5 tok/s frente a 182–280 en prompts cortos).
+- Requiere 64 GB de RAM del sistema para mantener los expertos no residentes; con menos memoria el rendimiento se degrada sustancialmente.
+- Idiomas: no se declara cobertura lingüística en el repositorio, por lo que no se puede garantizar calidad multilingüe.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ouroborosofficial/nemochonk-nano-95b
-- Motor nemochonk-engine: https://github.com/ouroborosofficial/nemochonk-engine
-- Borrador DFlash2 de TensorFold: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
-- Arnés de medición y extracción (rama mistral5-dflash2): https://github.com/ouroborosofficial/basalt/tree/mistral5-dflash2
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Hugging Face: https://huggingface.co/ouroborosofficial/nemochonk-nano-95b
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Modelo Heretic (synthetic0x): https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Modelo Heretic Basalt (L3Digital): https://huggingface.co/L3Digital/NemoChonk-Nano-95B-A7B-Heretic-Basalt
+- Motor de inferencia Basalt: https://github.com/jesdga95/basalt
+- Rama personalizada Basalt: https://github.com/ouroborosofficial/basalt/tree/mistral5-v011-exl3-nvfp4
+- Guía de receta: https://github.com/ouroborosofficial/basalt/blob/mistral5-v011-exl3-nvfp4/docs/mistral5-exl3-16gb-recipe.md
+- Drafter DFlash2 de TensorFold: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Rama de medición DFlash2: https://github.com/ouroborosofficial/basalt/tree/mistral5-dflash2

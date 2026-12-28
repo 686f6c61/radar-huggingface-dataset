@@ -2,95 +2,112 @@
 
 ## Resumen
 
-Kizagan-E4B es un ajuste fino (SFT) del modelo base google/gemma-4-E4B-it de Google DeepMind, desarrollado por el autor AlicanKiraz0 y redistribuido como espejo comunitario por turkishai. Su objetivo es reforzar las capacidades de razonamiento y el dominio del turco (incluyendo su estructura aglutinante, armonía vocálica y puntuación) mediante un conjunto de datos de instrucciones en turco de aproximadamente 540.000 filas (~2.000 millones de tokens) organizado en una taxonomía multidimensional.
+Kizagan-E4B-Turkish-Reasoning-Model es un ajuste fino (SFT) en turco del modelo base google/gemma-4-E4B-it, publicado por el usuario turkishai el 24 de diciembre de 2026 y actualizado el 27 de diciembre. El objetivo del modelo es reforzar las capacidades de razonamiento y de matemáticas en turco, aprovechando la morfología aglutinante del idioma, la armonía vocálica y las convenciones ortográficas del turco. La model card indica que el ajuste se realizó sobre un conjunto de instrucciones en turco de 540.000 filas y aproximadamente 2.000 millones de tokens, con una taxonomía multidimensional de 8 dominios, 7 familias de habilidades, más de 25 subhabilidades y 9 personas.
 
-El modelo conserva la arquitectura Gemma 4 E4B con atención PLE, con 8.000 millones de parámetros brutos y 4.000 millones efectivos, y se publica bajo licencia Apache 2.0. Su principal argumento es una mejora medible en razonamiento matemático en turco: +21,88 puntos en Turkish GSM8K (modo estricto) y +2,76 puntos de exactitud en Turkish MMLU respecto al modelo base, según los datos publicados por el autor.
+El propietario del repositorio declara explícitamente que esta copia conserva los pesos del modelo original AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model, y que los ejemplos e imágenes fueron elaborados por Turkish AI; la procedencia real de los pesos es, por tanto, el repositorio de AlicanKiraz0. El modelo está pensado para diálogo instruccional en turco y para tareas de matemática de primaria o secundaria con enunciados en lenguaje natural, un escenario donde los modelos multilingües generalistas suelen degradarse.
 
-Es relevante ahora porque muestra cómo un ajuste fino con datos de alta calidad en un idioma de recursos medios puede mejorar de forma sustancial tareas de razonamiento sobre un modelo base ya multilingüe, manteniendo un tamaño desplegable en GPU de consumo y una licencia permisiva. El repositorio apenas tiene tracción en el Hub (0 descargas y 0 "likes" en el momento de la consulta) y es un espejo: solo se añadieron atribución y documentación de licencia, sin modificar los pesos.
+La relevancia inmediata radica en que se publica bajo licencia Apache 2.0 con etiquetas de compatibilidad con endpoints, lo que reduce las fricciones legales para uso comercial, y en que el ajuste reporta una mejora de 2,76 puntos de exactitud en MMLU en turco y de 21,88 puntos en GSM8K en turco respecto al modelo base. No obstante, los metadatos de pesos completos del Hub indican 7.996.156.490 parámetros, frente a los 4.000 millones efectivos que la model card atribuye a la arquitectura Gemma 4 E4B, por lo que conviene verificar el tamaño real antes de planificar el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención PLE (Gemma 4 E4B); multimodal image-text-to-text en el modelo base |
-| Parametros totales | 7.996.156.490 (~8.000 millones) |
-| Parametros activos | ~4.000 millones efectivos (arquitectura PLE) |
+| Arquitectura | Basada en google/gemma-4-E4B-it; la model card cita arquitectura PLE (Per-Layer Embeddings) |
+| Parametros totales | 7.996.156.490 parámetros según los metadatos de pesos del Hub |
+| Parametros activos | 4.000 millones efectivos según la model card (8B en bruto / 4B efectivos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos originales); variantes GGUF (llama.cpp, LM Studio, Ollama) y MLX (Apple Silicon) segun la model card |
-| Idiomas soportados | Turco (tr); hereda el multilingüismo del base Gemma 4 E4B-it, no detallado |
+| Tipos de cuantizacion | Distribución en GGUF (llama.cpp, LM Studio, Ollama) y MLX; el repositorio principal no detalla esquemas de cuantización adicionales |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 GB de repositorio) |
+| Formato de pesos | safetensors (repositorio de 16,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it y mantiene su arquitectura: un transformer Gemma 4 con atención PLE (per-layer embedding) que combina 8.000 millones de parámetros brutos con unos 4.000 millones efectivos en inferencia. La model card lo etiqueta como image-text-to-text, por lo que la base es multimodal nativa, aunque la ficha del pipeline en el Hub es text-generation.
+El modelo parte de google/gemma-4-E4B-it, un modelo de Google DeepMind que la model card describe como una arquitectura de 8.000 millones de parámetros brutos y 4.000 millones efectivos mediante PLE (Per-Layer Embeddings). Sobre esta base se aplica un ajuste fino supervisado (SFT) en turco con aproximadamente 2.000 millones de tokens de instrucciones repartidos en 540.000 filas. El corpus se organiza en una taxonomía multidimensional de 8 dominios, 7 familias de habilidades, más de 25 subhabilidades y 9 personas, y se diseñó teniendo en cuenta la morfología aglutinante, la armonía vocálica y las convenciones de puntuación y ortografía del turco, cubriendo tanto diálogo cotidiano como escenarios corporativos, técnicos y académicos.
 
-El entrenamiento fue un ajuste fino supervisado (SFT) sobre una taxonomía diseñada específicamente para el turco: 8 dominios, 7 familias de habilidades, más de 25 subhabilidades y 9 personas. El subconjunto de "reasoning" incluye problemas matemáticos escritos, razonamiento cotidiano, análisis de errores y apoyo a la decisión, y es el responsable declarado del aumento de ~2,5 veces en GSM8K. No se menciona el uso de RLHF u optimización por preferencia, ni se detalla la composición de datos de las fases previas del modelo base.
+La model card no documenta detalles de la composición del dataset, ni si se aplicaron fases de RLHF o DPO tras el SFT, ni el número de épocas o la tasa de aprendizaje. Tampoco se especifican técnicas de inferencia como decodificación especulativa o atención lineal. La evidencia de mejora se centra en dos benchmarks en turco, MMLU-TR y GSM8K-TR, evaluados con protocolo estricto sin llamadas a herramientas externas. El repositorio incluye la etiqueta image-text-to-text y hereda la modalidad del modelo base, pero la model card no describe tareas de visión ni resultados asociados.
 
 ## Capacidades
 
-- Generación de texto conversacional, con etiqueta "instruction-tuned".
-- Razonamiento matemático en turco (mejoras declaradas en GSM8K y MMLU).
-- Resolución de problemas matemáticos escritos, análisis de errores y razonamiento cotidiano.
-- Apoyo a la decisión y razonamiento paso a paso, según la taxonomía de datos de entrenamiento.
-- Capacidad heredada multimodal (image-text-to-text) del modelo base Gemma 4 E4B-it.
-- Diálogo multilingüe limitado, restringido de forma declarada al turco.
-- Uso con tool calling: no confirmado en la información disponible, aunque el modelo base lo soporta.
+- Generación de texto conversacional en turco con formato instruccional.
+- Razonamiento matemático con enunciados en lenguaje natural, verificado sobre GSM8K-TR con protocolo estricto sin llamadas a herramientas externas.
+- Razonamiento de sentido común y conocimiento general en turco, evaluado con MMLU-TR.
+- Comprensión de la gramática y la ortografía del turco: morfología aglutinante, armonía vocálica y puntuación.
+- Adaptación a distintas personas y registros (9 personas definidas en la taxonomía de entrenamiento), del diálogo informal al tono académico o corporativo.
+- Capacidad multimodática de imagen a texto heredada de la etiqueta image-text-to-text del modelo base; no se ofrece evidencia de evaluación en la model card.
+- Compatibilidad con el ecosistema transformers y con endpoints estándar del Hub.
+- No se declara soporte explícito de tool calling ni de modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Atención al cliente en turco: el modelo está ajustado para diálogo conversacional multilingüe con matices de armonía vocálica y puntuación, lo que reduce errores de concordancia frente al base.
-- Tutoría matemática en turco: los problemas escritos y el análisis de errores del conjunto de datos permiten dar pasos explicados y corregir respuestas.
-- Asistente institucional o gubernamental: la taxonomía cubre 8 dominios y 9 personas, adecuados para redacción formal, resúmenes administrativos y consultas técnicas.
-- Extracción de información y apoyo a decisiones: la subcategoría "decision_support" aporta ejemplos para comparar opciones y justificar recomendaciones.
-- Evaluación de razonamiento en entornos de investigación: útil como referencia para medir mejoras de idioma en modelos de 4B-8B.
-- Generación de documentación técnica y académica en turco: el ajuste apunta a registros formales y técnicos.
-- Prototipos de agentes multilingües con intervención humana, aprovechando la arquitectura multimodal heredada para tickets con imágenes.
+- Tutor de matemáticas en turco: el modelo resuelve problemas verbales con solución en pasos, un caso validado por la mejora reportada en GSM8K-TR, y puede desplegarse en una aplicación educativa para alumnos de primaria y secundaria.
+- Asistente de atención al cliente en turco: el modelo genera respuestas consistentes en registros formales e informales, aprovechando los 9 perfiles de persona presentes en el entrenamiento, y se integra en backends basados en transformers.
+- Generación de resúmenes y contenido en turco para portales y boletines: el ajuste prioriza la ortografía y la puntuación nativas, lo que reduce el coste de revisión editorial frente a modelos genéricos.
+- Evaluación automática de enunciados en turco: el modelo puede servir como referencia en bancos de pruebas internos de matemáticas y comprensión lectora, comparando sus respuestas con las de modelos base.
+- Despliegue local en Apple Silicon mediante MLX: la distribución oficial en MLX permite ejecutar el modelo en portátiles Mac para prototipado sin GPU dedicada.
+- Servicios en contenedor con Ollama o LM Studio vía GGUF: permite añadir un asistente en turco a herramientas internas sin infraestructura de GPU dedicada, aprovechando la licencia Apache 2.0.
+- Aplicaciones educativas y de accesibilidad en turco: por ejemplo, conversión de comunicados en texto a explicaciones simplificadas dirigidas a lectores con menor dominio del idioma.
+- Procesamiento de formularios con imagen: la etiqueta image-text-to-text sugiere capacidad de imagen a texto heredada del modelo base, útil para extraer información de documentos, siempre que se valide el rendimiento real.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | google/gemma-4-E4B-it | Kizagan-E4B | Delta |
-|---|---|---|---|
-| Turkish MMLU (accuracy, %) | 30,42 | 33,18 | +2,76 |
-| Turkish MMLU (respuestas correctas) | 4.114 | 4.486 | +372 |
-| Turkish GSM8K (strict) | 14,06 | 35,94 | +21,88 |
+La model card publica dos benchmarks en turco comparados con google/gemma-4-E4B-it bajo el mismo hardware y protocolo.
 
-Protocolo declarado: mismo hardware y misma receta de evaluación; GSM8K en modo "strict", sin llamadas a herramientas externas. No se han publicado resultados en otros benchmarks como HumanEval, MMLU en inglés o tareas multimodales.
+Türkçe MMLU (conjunto malhajar/mmlu_tr-v0.2):
+
+| Metrica | google/gemma-4-E4B-it | Kizagan-E4B | Diferencia |
+|---|---|---|---|
+| Exactitud (%) | 30,42 | 33,18 | +2,76 |
+| Respuestas correctas | 4.114 | 4.486 | +372 |
+
+Turkish GSM8K (protocolo estricto, sin llamadas a herramientas externas):
+
+| Receta | google/gemma-4-E4B-it | Kizagan-E4B | Diferencia |
+|---|---|---|---|
+| Estricta | no disponible | no disponible | +21,88 |
+
+La model card afirma una mejora de 21,88 puntos en GSM8K en turco respecto al modelo base, pero la tabla quedó incompleta en la información disponible, por lo que no se pueden citar los valores absolutos de cada modelo. No se han publicado resultados de benchmarks adicionales (HumanEval, MT-Bench, TruthfulQA, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para BF16: 8.000 millones de parámetros en FP16 suponen ~16 GB de pesos, más overhead de activaciones (estimado en 20-24 GB).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S; en consumer, RTX 4090 (24 GB) con cuantización 8-bit o 4-bit.
-- Tendencia: probable que no entre en BF16 en GPU consumer de 16 GB; requiere cuantización GGUF/MLX.
-- Despliegue: Transformers/TRL, vLLM, GGUF mediante llama.cpp, LM Studio y Ollama; MLX en Apple Silicon.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. Como orientación basada en el tamaño del checkpoint (16,0 GB en safetensors, 7,996 mil millones de parámetros según el Hub), una carga en bf16 requiere aproximadamente 16 GB de VRAM más memoria para el contexto; en cuantización de 8 bits se situaría alrededor de 8-9 GB y en 4 bits alrededor de 5-6 GB. Estos cálculos son estimaciones técnicas y no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la documentación. Por tamaño, GPU de 16 GB o más (RTX 4080/4090, A10G, L4) serían candidatas para cuantizaciones de 8 bits o menos; GPU de 24 GB o más (RTX 3090/4090, A5000, L40S, A100 40/80 GB, H100) para pesos sin cuantizar.
+- Compatibilidad con GPU de consumo: previsiblemente sí en cuantizaciones GGUF de 4 y 8 bits; el autor publica distribuciones GGUF y MLX, pero no indica requisitos mínimos de memoria.
+- Opciones de despliegue: transformers, GGUF mediante llama.cpp, LM Studio y Ollama, y MLX en Apple Silicon.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Kizagan-E4B | 8B brutos / 4B efectivos | no disponible | Apache 2.0 | Especializado en turco, SFT propio |
-| google/gemma-4-E4B-it | 8B brutos / 4B efectivos | no disponible | Gemma Terms (uso condicional) | Base oficial, MMLU 30,42 / GSM8K 14,06 |
-| Alternativas turcas de 7-8B | no disponible | no disponible | varía | No hay datos disponibles en esta búsqueda |
+| Modelo | Parametros | Contexto | Rendimiento en turco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kizagan-E4B-Turkish-Reasoning-Model (turkishai) | ~8.000 millones totales, 4.000 millones efectivos | no disponible | MMLU-TR 33,18; GSM8K-TR +21,88 frente al base | Apache 2.0 | Hugging Face, GGUF, MLX |
+| google/gemma-4-E4B-it (modelo base) | ~8.000 millones totales, 4.000 millones efectivos | no disponible | MMLU-TR 30,42; GSM8K-TR valor de referencia no publicado | Licencia de Gemma 4 según el modelo original, no detallada | Hugging Face |
+| AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model (original) | idénticos pesos según la model card | no disponible | idénticos pesos según la model card | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base: el resto de alternativas turcas de este tamaño no se han evaluado en la información disponible.
+No se dispone de datos sobre otros modelos de razonamiento ajustados en turco para completar la comparativa. Los dos modelos comparados con Kizagan-E4B comparten pesos con este repositorio, por lo que las diferencias reales de rendimiento frente a alternativas independientes no están documentadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo propiedad de un autor comunitario: Kizagan-E4B no está avalado por Google y no hereda garantías del modelo base.
-- Licencia declarada Apache 2.0, pero el modelo base Gemma 4 puede tener términos de uso propios; se recomienda revisar la compatibilidad antes de uso comercial.
-- Exactitud baja en tareas generales: Turkish MMLU se sitúa en 33,18 %, por debajo de la mitad; el modelo no es fiable para conocimiento factual.
-- Riesgo de alucinación típico de modelos SFT de 4B efectivos; sin datos de mitigación o métrica de calibración.
-- Contexto: la longitud de contexto no está publicada; no asumir ventanas largas.
-- Idioma: foco en turco; el rendimiento en inglés o castellano no está evaluado.
-- Volumen de uso nulo en el Hub y sin registros de versiones detalladas; cuidado en producción por ausencia de mantenimiento.
-- Repositorio espejo: los pesos no cambian respecto al original AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model.
+- Los benchmarks publicados son únicos y con conjunto limitado: MMLU-TR con 4.486 respuestas correctas y GSM8K-TR sin valores absolutos visibles; no hay evaluaciones independientes ni en otros idiomas.
+- El modelo solo declara idioma turco (tr), por lo que su comportamiento en castellano u otras lenguas no está validado y el modelo base puede degradarse.
+- No se documenta longitud de contexto soportada, lo que impide planificar tareas de contexto largo sin pruebas previas.
+- Existe una discrepancia en el tamaño: los metadatos del Hub declaran 7.996.156.490 parámetros mientras la model card cita 4.000 millones efectivos; hay que verificar el peso real antes de dimensionar la infraestructura.
+- La procedencia: la model card indica que los pesos son idénticos a AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model y que la autoría del ejemplo y las imágenes corresponde a Turkish AI. Para citas académicas debe referenciarse el repositorio original.
+- Riesgo de alucinación no cuantificado: el modelo no está entrenado con RLHF explícito según la documentación y no se ofrecen métricas de fidelidad factual.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base google/gemma-4-E4B-it, pues la licencia del derivado no anula las condiciones del modelo original.
+- La etiqueta image-text-to-text no va acompañada de resultados de evaluación de visión; cualquier uso multimodal se considerará experimental hasta validación.
+- El perfil del repositorio es reciente (creado el 24 de diciembre de 2026, actualizado el 27 de diciembre) y con 65 descargas y 0 iguales al valor de likes, por lo que hay poca validación de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/turkishai/Kizagan-E4B-Turkish-Reasoning-Model
-- Repositorio original: https://huggingface.co/AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model
-- Snapshot original: https://huggingface.co/AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model/tree/cd4faaf3957c1e68772cdfac7a462b477688fec9
-- Dataset Turkish MMLU: https://huggingface.co/datasets/malhajar/mmlu_tr-v0.2
+- Repositorio en Hugging Face: https://huggingface.co/turkishai/Kizagan-E4B-Turkish-Reasoning-Model
+- Modelo original de pesos: https://huggingface.co/AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model
+- Versión de referencia del original: https://huggingface.co/AlicanKiraz0/Kizagan-E4B-Turkish-Reasoning-Model/tree/cd4faaf3957c1e68772cdfac7a462b477688fec9
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Dataset GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
+- Dataset MMLU-TR: https://huggingface.co/datasets/malhajar/mmlu_tr-v0.2
+- Tarjeta de prueba interactiva: https://turkishai-blog.static.hf.space/kartlar/kizagan-e4b-turkish-reasoning-model.html
+- Sección de prueba de la tarjeta: https://turkishai-blog.static.hf.space/kartlar/kizagan-e4b-turkish-reasoning-model.html#dene
+- Artículo relacionado sobre selección de pruebas en turco: https://turkishai-blog.static.hf.space/posts/turkce-test-secimi.html
+- Índice de modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

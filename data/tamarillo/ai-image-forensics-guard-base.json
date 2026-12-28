@@ -67,70 +67,76 @@
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "4-Suite External OOD [4Z] Mean EER (lower is better)",
-      "value": 0.18185
+      "value": 0.16679
     },
     {
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "4-Suite External OOD [4Z] Mean ROC-AUC",
-      "value": 0.88991
+      "value": 0.91932
     },
     {
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "OOD OpenFake Core EER",
-      "value": 0.224
+      "value": 0.2015
     },
     {
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "OOD OpenFake Reddit EER",
-      "value": 0.21562
+      "value": 0.22375
     },
     {
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "OOD Synthbuster EER",
-      "value": 0.0805
+      "value": 0.0595
     },
     {
       "task": "AI-Generated Image Detection (Strictly Zero-Shot OOD)",
       "dataset": "OpenFake Core + OpenFake Reddit + Synthbuster + Social-Recompressed",
       "metric": "OOD Social-Recompressed EER",
-      "value": 0.20729
+      "value": 0.18243
     },
     {
-      "task": "AI-Generated Image Detection (Held-Out Same-Family)",
-      "dataset": "Held-Out CommFor-Eval‡ (86+ generators)",
-      "metric": "Held-Out CommFor-Eval‡ EER",
-      "value": 0.1165
+      "task": "AI-Generated Image Detection (Zero-Shot CommFor-Eval in v4)",
+      "dataset": "CommFor-Eval (14+ generators, zero-shot for Tamarillo v4)",
+      "metric": "CommFor-Eval EER",
+      "value": 0.14
+    },
+    {
+      "task": "AI-Generated Image Detection (Zero-Shot CommFor-Eval in v4)",
+      "dataset": "CommFor-Eval (14+ generators, zero-shot for Tamarillo v4)",
+      "metric": "CommFor-Eval ROC-AUC",
+      "value": 0.93461
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
-    },
-    {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
     },
     {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
+    },
+    {
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
     }
   ]
 }

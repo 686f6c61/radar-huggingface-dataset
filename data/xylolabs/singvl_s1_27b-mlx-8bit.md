@@ -2,63 +2,65 @@
 
 ## Resumen
 
-SingVL_S1_27B-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo multimodal SingVL_S1_27B, desarrollado por inclusionAI y cuantizado por Xylolabs. El modelo original se construye sobre Qwen3.5-27B y no es un generador de texto al uso: es un "modelo de decision" multimodal que responde preguntas con nombre sobre texto, JSON y hasta cuatro imagenes, devolviendo probabilidades sobre etiquetas candidatas en lugar de texto libre.
+SingVL_S1_27B-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo multimodal de decision inclusionAI/SingVL_S1_27B, publicada por Xylolabs. No es un modelo generativo al uso: responde preguntas de opcion multiple (choice), si/no (yes/no) y puntuacion por niveles (score) sobre texto o JSON y hasta cuatro imagenes, devolviendo la probabilidad de cada etiqueta candidata evaluada en la ultima posicion de entrada.
 
-La cuantizacion 8-bit reduce el peso del repositorio a 29,50 GB manteniendo la torre de vision en BF16, pensada para ejecutarse con `mlx-vlm` en hardware Apple Silicon. Segun las mediciones del autor, esta version 8-bit alcanza un 99,53 % de acuerdo Top-1 con el modelo BF16 en WikiText-2, chat y texto retenido, con una divergencia KL media de 0,000463, lo que la convierte en la variante mas fiel de la familia de cuantizaciones publicadas por Xylolabs.
+El modelo base se construye sobre Qwen3.5-27B y combina atencion bidireccional completa con un modulo causal Gated DeltaNet (GDN), lo que le permite codificar cada pregunta como un prompt completo y puntuar las etiquetas en una sola pasada. Esta version MLX mantiene la torre de vision en BF16 y cuantiza el resto de pesos a 8 bits, con un tamano de repositorio de 29,5 GB.
 
-Su relevancia actual radica en que ofrece un modelo de 27B con capacidades de vision y decision estructurada (seleccion de opciones, verificacion de proposiciones si/no y puntuacion ordinal) ejecutable en equipos con memoria unificada de Apple, con licencia Apache-2.0 y sin dependencia de GPUs NVIDIA para inferencia.
+Su relevancia practica esta en el uso como clasificador y evaluador determinista en pipelines de agentes y moderacion: ofrece probabilidades calibradas por etiqueta en lugar de texto libre, con resultados publicados en el indice Decision Index 0.3 (75,76 en texto y 84,34 en vision). La licencia Apache-2.0 facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal basada en Qwen3.5-27B con atencion bidireccional completa y Gated DeltaNet (GDN) causal; torre de vision en BF16 |
-| Parametros totales | 27B (segun el nombre del modelo; recuento no verificado) |
+| Arquitectura | Transformer multimodal basado en Qwen3.5-27B, con atencion bidireccional completa y Gated DeltaNet (GDN) causal; torre de vision en BF16 |
+| Parametros totales | 27B (segun el nombre del modelo base; recuento no verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit MLX (pesos cuantizados, torre de vision en BF16); el autor publica tambien variantes 3-bit, 4-bit y 6-bit |
+| Tipos de cuantizacion | 8 bits (MLX); el autor publica tambien variantes de 3, 4 y 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), tamano del repo 29,5 GB |
+| Formato de pesos | safetensors (MLX), repositorio de 29,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SingVL_S1_27B se construye sobre Qwen3.5-27B y combina atencion bidireccional completa con Gated DeltaNet (GDN) causal. Cada pregunta se codifica como un prompt completo y el modelo puntua las etiquetas candidatas en la ultima posicion de entrada. Soporta tres modos de decision: Choice (selecciona una opcion y devuelve probabilidad por candidato), Noul (probabilidad de que una proposicion si/no sea cierta) y Score (puntuacion ordinal en 2-10 niveles, devolviendo probabilidad por nivel y el nivel esperado indexado desde cero).
+SingVL_S1_27B es un modelo de decision multimodal derivado de Qwen3.5-27B. Cada pregunta se codifica como un prompt completo y el modelo puntua las etiquetas candidatas en la ultima posicion de entrada, combinando atencion bidireccional completa con un modulo causal Gated DeltaNet (GDN). Soporta tres modos de tarea: choice (selecciona una opcion y devuelve probabilidad por candidato), yes/no (probabilidad de que una proposicion sea verdadera) y score (puntuacion sobre 2 a 10 niveles ordenados, devolviendo probabilidad por nivel y el nivel esperado indexado desde cero).
 
-La cuantizacion de Xylolabs aplica 8 bits a los pesos del modelo manteniendo la torre de vision en BF16 para su uso con `mlx-vlm`. La evaluacion de fidelidad se realizo en NVIDIA H200 con PyTorch 2.15.0+cu132, desquantizacion en FP32 y TF32 desactivado, comparando contra el modelo BF16. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo etapas de RLHF o DPO.
+La cuantizacion de Xylolabs aplica 8 bits a los pesos del modelo base (revision 4e42b47570d4) manteniendo la torre de vision en BF16 para mlx-vlm. El repositorio incluye un script `decide.py` que reproduce la atencion bidireccional del original; los comandos estandar de mlx-vlm 0.8.6 (`generate`, `chat`, `server`) usan atencion causal y obtienen menor precision (806 de 900 decisiones frente a 827 con `decide.py`). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decision multimodal estructurada: seleccion de opciones con probabilidades por candidato, verificacion de proposiciones si/no y puntuacion ordinal en escalas de 2 a 10 niveles.
-- Procesamiento conjunto de texto, JSON y hasta cuatro imagenes por consulta.
-- Razonamiento visual: interpretacion de imagenes, graficos, infografias, documentos escaneados y capturas de interfaz.
-- Comprension de texto para tareas de clasificacion, inferencia de lenguaje natural y extraccion de informacion.
-- Capacidades de tool calling y seleccion de herramientas, con resultados destacados en BFCL (97,70 de exactitud por caso) y API-Bank (86,42).
-- Capacidades de enrutamiento y moderacion de contenido (RouterBench, Hateful Memes).
-- No es un modelo generativo de texto libre: su salida son puntuaciones y probabilidades sobre etiquetas, no respuestas conversacionales.
+- Clasificacion por opcion multiple (choice) con probabilidad por etiqueta candidata.
+- Evaluacion de proposiciones si/no (yes/no) con probabilidad de veracidad.
+- Puntuacion ordinal (score) sobre 2 a 10 niveles, con nivel esperado.
+- Entrada multimodal: texto o JSON y hasta cuatro imagenes por peticion.
+- Procesamiento de preguntas independientes en lotes dentro de cada peticion (predictor nativo).
+- Evaluacion en una sola pasada con atencion bidireccional mediante `decide.py`.
+- Soporte de tareas de vision: VQA, grounding, OCR, infografias, documentos, moderacion de memes y agentes web (segun los benchmarks publicados).
+- Soporte de tareas de texto: function calling, recuperacion de herramientas, clasificacion de intenciones y dominio bancario.
+- No es un modelo generativo de texto libre: no produce respuestas abiertas, solo puntuaciones sobre etiquetas.
 
 ## Casos de uso
 
-- Sistemas de moderacion de contenido multimodal: el modelo evalua publicaciones con imagen y texto y devuelve la probabilidad de que la combinacion sea dañina o inapropiada, con 85,49 de exactitud en Hateful Memes, integrable como filtro previo a la publicacion.
-- Extraccion de informacion de documentos (KIE): procesa facturas, formularios y recibos (CORD, FUNSD) con 96,55 de exactitud, devolviendo probabilidades por campo candidato utiles para umbrales de confianza en pipelines de digitalizacion.
-- Enrutamiento de consultas a herramientas o modelos: con BFCL a 97,70 y API-Bank a 86,42, puede decidir que funcion o API invocar ante una peticion del usuario, actuando como router determinista con probabilidades calibradas.
-- Clasificacion de intenciones en atencion al cliente: con CLINC150+OOS a 97,71 de macro-F1 y BANKING77 a 94,09, clasifica tickets y conversaciones en categorias predefinidas con opcion de rechazo fuera de dominio.
-- Verificacion de afirmaciones y contratos: ContractNLI (87,09 macro-F1) y ANLI (82,79 macro-F1) permiten comprobar si una proposicion se sigue de un documento, util en revision de clausulas o fact-checking asistido.
-- Evaluacion visual de interfaces y agentes web: Mind2Web a 95,79 y RealWorldQA a 87,27 lo hacen adecuado para decidir acciones sobre capturas de pantalla en automatizacion de navegador.
-- Puntuacion ordinal de calidad: el modo Score con 2-10 niveles sirve para evaluar respuestas de otros modelos o valorar relevancia de resultados de busqueda con una escala calibrada y probabilidades por nivel.
+- Moderacion de contenido multimodal: el modelo evalua si una imagen y su texto asociado son ofensivos mediante preguntas yes/no o score, devolviendo probabilidad calibrada (85,49 de precision en Hateful Memes) que se puede usar como umbral configurable en un pipeline de moderacion.
+- Enrutamiento de intenciones en atencion al cliente: clasifica mensajes de usuario entre opciones predefinidas (choice) con probabilidad por etiqueta; el benchmark BANKING77 con macro-F1 de 94,09 respalda su uso en dominios bancarios.
+- Seleccion de herramientas en agentes: dado un catalogo de funciones, el modelo puntua que herramienta invocar (BFCL con 97,70 de exactitud y ToolRet con nDCG@10 de 73,14), integrándose como paso de decision previo a la ejecucion.
+- Extraccion de informacion de documentos e infografias: responde preguntas sobre imagenes de formularios o graficos (InfographicVQA 99,59; KIE CORD+FUNSD 96,55) para validar campos extraidos por OCR.
+- Evaluacion automatica de calidad con escala ordinal: el modo score permite puntuar respuestas o imagenes en 2 a 10 niveles y obtener el nivel esperado, util para rankings y control de calidad en pipelines de datos.
+- Agentes web y automatizacion de interfaz: con Mind2Web a 95,79, el modelo puede decidir la siguiente accion sobre capturas de pantalla, actuando como policy de seleccion entre elementos candidatos.
+- Filtrado de pares imagen-texto: Winoground a 95,50 permite descartar pares mal emparejados en conjuntos de datos de entrenamiento multimodal antes de incorporarlos a un pipeline.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de la cuantizacion frente al modelo BF16 (medida en H200, KL y acuerdo Top-1):
+Resultados publicados por el autor de la cuantizacion en 900 decisiones de ocho datasets publicos, con prompts del codigo de inclusionAI:
 
-| Cuantizacion | Tamano | KL WikiText-2 | KL Chat | KL Held-out | KL medio | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| MLX 3-bit | 13,93 GB | 0,095977 | 0,072647 | 0,097441 | 0,088688 | 88,54 % |
-| MLX 4-bit | 16,05 GB | 0,035996 | 0,025144 | 0,031757 | 0,030966 | 93,32 % |
-| MLX 6-bit | 22,78 GB | 0,005322 | 0,002158 | 0,002550 | 0,003343 | 98,18 % |
-| MLX 8-bit | 29,50 GB | 0,000972 | 0,000230 | 0,000186 | 0,000463 | 99,53 % |
+| Cuantizacion | Tamano | Aciertos con atencion causal | Aciertos con `decide.py` |
+|---|---:|---:|---:|
+| MLX 3-bit | 13,93 GB | 88,6% | 90,6% |
+| MLX 4-bit | 16,05 GB | 89,4% | 91,6% |
+| MLX 6-bit | 22,78 GB | 89,6% | 91,7% |
+| MLX 8-bit | 29,50 GB | 89,6% | 91,9% |
 
-Indice publico de decision (Public Decision Index 0.3) del modelo base:
+Indice Decision Index 0.3 del modelo base:
 
 | Panel | Indice publico | Peticiones correctas |
 |---|---:|---:|
@@ -67,7 +69,7 @@ Indice publico de decision (Public Decision Index 0.3) del modelo base:
 
 Resultados por benchmark de vision (11 benchmarks):
 
-| Benchmark | Exactitud | Skill |
+| Benchmark | Precision | Skill |
 |---|---:|---:|
 | CV-Bench | 90,48 | 84,30 |
 | BLINK | 88,66 | 82,44 |
@@ -81,68 +83,57 @@ Resultados por benchmark de vision (11 benchmarks):
 | R-Bench-M | 63,61 | 56,32 |
 | MMMU-Pro vision | 61,04 | 55,32 |
 
-Resultados por benchmark de texto (seleccion de 43 benchmarks; la informacion disponible esta truncada):
+Resultados parciales de texto (43 benchmarks; la model card muestra solo una parte):
 
 | Benchmark | Metrica original | Raw | Skill |
 |---|---|---:|---:|
-| BFCL | exactitud por caso | 97,70 | 96,89 |
+| BFCL | exactitud exacta de caso | 97,70 | 96,89 |
 | ToolRet | nDCG@10 | 73,14 | 68,98 |
-| API-Bank | exactitud | 86,42 | 86,16 |
+| API-Bank | precision | 86,42 | 86,16 |
 | BANKING77 | macro-F1 | 94,09 | 94,01 |
-| CLINC150+OOS | macro-F1 | 97,71 | 97,70 |
-| RouterBench | calidad seleccionada | 79,67 | 52,33 |
-| Home appliance simulator | exactitud por caso | 94,32 | 94,32 |
-| SGD/SGD-X | macro-F1 | 71,42 | 52,45 |
-| ContractNLI | macro-F1 | 87,09 | 81,33 |
-| ANLI | macro-F1 | 82,79 | 74,22 |
-| BPoMP | exactitud | 99,31 | 98,61 |
-| Humicroedit | exactitud | 69,56 | 39,12 |
-| POP909-CL | exactitud | 85,81 | 85,70 |
-| cfcolor | exactitud | 73,38 | 46,76 |
-
-Los resultados de MMLU y el resto de benchmarks de texto hasta completar los 43 no estan disponibles en la informacion proporcionada.
+| CLINC150+OOS | macro-F1 | 97,71 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 29,50 GB en 8-bit; se necesita memoria unificada de al menos ~30 GB para cargar los pesos, mas overhead de contexto y activaciones (orientativo: 36-48 GB de memoria unificada para uso comodo).
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente (Mac Studio M2/M3 Ultra de 64 GB o superiores; los modelos de 32 GB quedan muy justos). La libreria es MLX, por lo que no se ejecuta en GPUs NVIDIA.
-- Alternativas para GPUs con menos memoria: las variantes 6-bit (22,78 GB), 4-bit (16,05 GB) y 3-bit (13,93 GB) del mismo autor reducen los requisitos, a costa de fidelidad (Top-1 de 98,18 %, 93,32 % y 88,54 % respectivamente).
-- Despliegue: `mlx-vlm` es la via oficial (`python -m mlx_vlm.generate --model Xylolabs/SingVL_S1_27B-MLX-8bit --image image.png --prompt "..." --max-tokens 512`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles para la version MLX; las mediciones del autor se hicieron en NVIDIA H200 con PyTorch, no representativas del rendimiento en Apple Silicon.
+- VRAM estimada: el repositorio ocupa 29,5 GB; en 8 bits con torre de vision en BF16 se necesita aproximadamente 30-32 GB de memoria para cargar los pesos, mas espacio para el estado de inferencia.
+- GPU recomendadas: NVIDIA H200 (unica plataforma verificada por el autor, con MLX CUDA 0.33.0); por tamano, encajan tambien A100 40/80 GB, H100 y L40S 48 GB.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) en 8 bits; las variantes de 3 y 4 bits (13,93 GB y 16,05 GB) si son candidatas en GPUs de 24 GB.
+- Despliegue: mlx-vlm 0.8.6 (comandos `generate`, `chat`, `server` con atencion causal) y `decide.py` para el modo bidireccional; el autor indica que los archivos se probaron en NVIDIA H200 con MLX CUDA 0.33.0, no en Mac.
+- Latencia y throughput: no disponibles; el modelo base ejecuto el panel de texto en 16 workers PPU-ZW810E y el de vision en 8 workers PPU-ZW810E con un maximo de 1.638.400 pixeles por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Tamano | Top-1 vs BF16 | Licencia | Plataforma |
-|---|---|---|---|---|---|---|
-| SingVL_S1_27B-MLX-8bit | 27B | 8-bit MLX | 29,50 GB | 99,53 % | Apache-2.0 | Apple Silicon (MLX) |
-| SingVL_S1_27B-MLX-6bit | 27B | 6-bit MLX | 22,78 GB | 98,18 % | Apache-2.0 | Apple Silicon (MLX) |
-| SingVL_S1_27B-MLX-4bit | 27B | 4-bit MLX | 16,05 GB | 93,32 % | Apache-2.0 | Apple Silicon (MLX) |
-| SingVL_S1_27B-MLX-3bit | 27B | 3-bit MLX | 13,93 GB | 88,54 % | Apache-2.0 | Apple Silicon (MLX) |
-| inclusionAI/SingVL_S1_27B (BF16) | 27B | BF16 | no disponible | referencia | Apache-2.0 | PyTorch / PPU / GPU |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SingVL_S1_27B-MLX-8bit | 27B (no verificado) | no disponible | Decision multimodal (choice/yes-no/score) | Apache-2.0 | Hugging Face, MLX |
+| inclusionAI/SingVL_S1_27B | 27B | no disponible | Decision multimodal, pesos originales | Apache-2.0 | Hugging Face |
+| Xylolabs/SingVL_S1_27B-MLX-4bit | 27B | no disponible | Misma arquitectura, 16,05 GB, 91,6% con `decide.py` | Apache-2.0 | Hugging Face, MLX |
+| Xylolabs/SingVL_S1_27B-MLX-3bit | 27B | no disponible | Misma arquitectura, 13,93 GB, 90,6% con `decide.py` | Apache-2.0 | Hugging Face, MLX |
 
-La comparativa con modelos de otras familias (por ejemplo, otros VLM de ~27B en formato MLX) no esta disponible en la informacion proporcionada.
+No se dispone de datos en la informacion proporcionada sobre modelos de decision comparables de otros autores.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre: solo puntua etiquetas candidatas. No debe usarse como chatbot ni para generacion abierta; cualquier caso de uso debe reformularse como seleccion, si/no o puntuacion ordinal.
-- El recuento de parametros de 27B procede del nombre y no esta verificado por la plataforma; no debe inferirse VRAM a partir de ese dato sin comprobar los pesos reales.
-- La evaluacion de fidelidad de la cuantizacion se hizo en H200 con PyTorch y desquantizacion FP32; el comportamiento real en Apple Silicon con MLX puede diferir.
-- La torre de vision se mantiene en BF16, por lo que el ahorro de memoria de la cuantizacion es menor en cargas con muchas imagenes.
-- El limite de cuatro imagenes por consulta y el tope de 1.638.400 pixeles por imagen (en la ejecucion publica) restringen los casos de uso con documentos muy extensos o resoluciones altas.
-- Riesgo de alucinacion en la interpretacion de imagenes: los benchmarks de vision mas dificiles (MMMU-Pro vision 61,04; R-Bench-M 63,61) muestran margen de error considerable en razonamiento visual complejo.
-- Los benchmarks de texto con resultados mas bajos (Humicroedit 69,56; cfcolor 73,38; SGD/SGD-X 71,42) indican debilidad en tareas de matiz linguistico, atributos de color y dialogos de dominio especifico.
-- Idiomas soportados no disponibles: no hay garantia documentada de rendimiento multilingue fuera del ingles.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE del repositorio, que documenta la revision de origen y las modificaciones de la cuantizacion.
-- El modelo tiene muy poca traccion en la plataforma (56 descargas, 0 likes en el momento de la consulta), por lo que el soporte de la comunidad es limitado.
+- No es un modelo generativo: no produce texto libre, solo probabilidades sobre etiquetas candidatas; no sirve para chat abierto ni para generacion de codigo.
+- Los comandos estandar de mlx-vlm 0.8.6 usan atencion causal y pierden precision frente a `decide.py` (806 frente a 827 aciertos de 900); en produccion conviene usar el script incluido.
+- Solo se ha verificado ejecucion en NVIDIA H200 con MLX CUDA 0.33.0; el comportamiento en Apple Silicon (plataforma natural de MLX) no esta validado por el autor.
+- La model card indica que la distancia KL frente al original BF16 se publicara tras una nueva medicion; no hay dato de degradacion por cuantizacion.
+- Limite de cuatro imagenes por peticion y tope de 1.638.400 pixeles por imagen en la ejecucion publicada de vision.
+- Rendimiento mas bajo en razonamiento visual avanzado: MMMU-Pro vision 61,04 y R-Bench-M 63,61.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas en dominios fuera de los benchmarks publicados.
+- Licencia Apache-2.0 permite uso comercial; revisar NOTICE para la revision de origen y las modificaciones introducidas por la cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-8bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-8bit
 - Modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B
-- Revision del modelo base citada: https://huggingface.co/inclusionAI/SingVL_S1_27B/tree/4e42b47570d43d46cb45b5e1e5f11a3caa2c8920
-- Variante 3-bit: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-3bit
-- Variante 4-bit: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-4bit
-- Variante 6-bit: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-6bit
-- Resultados del Public Decision Index (dataset): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Revision del modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B/tree/4e42b47570d43d46cb45b5e1e5f11a3caa2c8920
+- Variante 3 bits: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-3bit
+- Variante 4 bits: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-4bit
+- Variante 6 bits: https://huggingface.co/Xylolabs/SingVL_S1_27B-MLX-6bit
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/singvl_s1_27b-mlx-8bit/
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Resultados Decision Index (texto): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/tree/ced7ce0232967486f5fb47061e25158c186dc188/runs/text
+- Resultados Decision Index (vision): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/tree/ced7ce0232967486f5fb47061e25158c186dc188/runs/vision

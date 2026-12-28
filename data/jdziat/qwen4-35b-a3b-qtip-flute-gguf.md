@@ -1,94 +1,103 @@
 # jdziat/Qwen4-35B-A3B-QTIP-FLUTE-GGUF
 
 ## Resumen
-Repositorio de cuantizaciones GGUF multi-precisión del modelo Qwen4-35B-A3B, un MoE de 55.518.065.792 parámetros de pesos completos (etiquetado como 35B-A3B: 35 mil millones totales y 3 mil millones activos por token) desarrollado por Qwen y post-entrenado por el usuario jdziat. Su rasgo diferencial es conservar íntegros los 256 expertos del MoE en todas las variantes, desde un Q8_0 casi sin pérdidas hasta un QTIP de 2 bits que ocupa solo 11,0 GiB de pesos en GPU.
 
-El problema que resuelve es el ajuste en VRAM: mediante la descarga automática a RAM del sistema de la tabla de embeddings por n-gramas (PLE) de aproximadamente 11,6 GiB, un MoE de 35B con 256 expertos sin podar cabe en GPUs de 16 GB (2 bits) o de 24 GB (4 bits). Incorpora además un cabezal MTP de decodificación especulativa de 1,18 GiB y variantes afinadas con RLVR que superan al build estándar en LiveCodeBench v6 y HumanEval en el nivel de esfuerzo bajo.
+Qwen4-35B-A3B-QTIP-FLUTE-GGUF es un conjunto de cuantizaciones GGUF de múltiples precisiones del modelo Qwen4-35B-A3B (Qwen/Qwen4-35B-A3B), un modelo de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos, publicado por el usuario jdziat. El paquete conserva los 256 expertos sin podar en todos los niveles de precisión, desde Q8_0 y Q6_K casi sin pérdida hasta variantes de 4 y 2 bits (FLUTE 4-bit, QTIP 2-bit, AllPQ4_2, AllPQ4_1) que reducen los pesos en GPU a entre 11,0 y 21,0 GiB.
 
-Es relevante porque demuestra una vía práctica para ejecutar MoE grandes y sin poda en hardware de consumo, a cambio de un runtime específico (Newt) y de unos 12 GiB adicionales de RAM libre.
+La propuesta diferencial es el despliegue en un único nodo de gama consumidor o workstation (AMD Strix Halo con 128 GB, GPU de 16 o 24 GB) gracias al offload automático de la tabla de embeddings por capa (PLE) a RAM del sistema, que libera unos 11,6 GiB de VRAM. Además, el repositorio incluye artefactos emparejados para decodificación especulativa: un drafter de difusión de bloques DFlash2-B16 (315 MiB en Q4_K_M, 428 MiB en Q8_0), una cabeza de borrador EAGLE-4 de baja gradiente (21 MiB) y una cabeza MTP (1,18 GiB).
+
+Es relevante ahora porque demuestra que un MoE de 35B con 256 expertos intactos puede ejecutarse a velocidades interactivas (hasta 3.437 tok/s en prefill pp2048 y más de 300 tok/s en generación de código con decodificación especulativa) en hardware que no es de centro de datos, un caso de uso muy demandado por desarrolladores que quieren inferencia local de alta calidad sin renunciar a los expertos de dominio poco frecuentes. La licencia subyacente es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos, sin podar) con MTP para decodificacion especulativa |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); etiquetado 35B-A3B |
-| Parametros activos | 3B (segun la nomenclatura A3B) |
-| Longitud de contexto | Hasta 40K en evaluaciones; "effort=xhigh" sobre trazas de 40K |
-| Tipos de cuantizacion | Q8_0, Q6_K, FLUTE 4-bit, Q4_K, AllPQ4_1 (PolarQuant 4-bit), QTIP 2-bit; drafter MTP en Q4_K_M |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE (mezcla de expertos), 256 expertos, con MTP y PLE (tabla de embeddings por capa con offload a RAM) |
+| Parametros totales | ~55,5 mil millones (55.518.065.792 según metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | ~3B (A3B, según la denominación del modelo) |
+| Longitud de contexto | No indicada de forma explícita en la model card; las pruebas citan escenarios de hasta 40K y 96K (p. ej. `96K -np 8`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K, PQ4_1, PQ4_2, AllPQ4_1, AllPQ4_2, FLUTE 4-bit, QTIP 2-bit (variante SE4) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (328,9 GB de tamano total de repo con todas las variantes) |
+| Formato de pesos | GGUF (repo de 362,4 GB con múltiples builds y drafters) |
 
 ## Arquitectura y entrenamiento
-Qwen4-35B-A3B es un modelo de mezcla de expertos con 256 expertos, todos ellos preservados en cada una de las cuantizaciones publicadas. El repositorio ofrece builds post-entrenados (finetune del base Qwen/Qwen4-35B-A3B) con sufijo RLVR, lo que indica refinamiento mediante aprendizaje por refuerzo con recompensa verificable. No se detallan en la model card el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
-La innovación técnica principal está en el runtime Newt: descarga automática de la tabla PLE (embeddings por n-gramas) a RAM del sistema, kernels propios para FLUTE 4-bit, QTIP 2-bit y AllPQ4_1, y soporte de decodificación especulativa con el cabezal MTP emparejado. Existen además variantes con "Super-Experts" (SE4) aplicadas sobre FLUTE 4-bit y QTIP 2-bit, lo que permite afinar el presupuesto de bits por capa. El modelo base incorpora niveles de esfuerzo de razonamiento ("effort" low, high, xhigh) que determinan la longitud de las trazas de pensamiento.
+El modelo base es un transformer con mezcla de expertos de Qwen (Qwen4-35B-A3B) con 256 expertos, entrenado con post-entrenamiento que incluye RLVR (verifiable reward reinforcement learning, según las variantes nombradas). Esta ficha corresponde a builds GGUF post-entrenados y cuantizados, no a un entrenamiento desde cero: el autor conserva los 256 expertos sin podar en cada nivel de precisión y añade cabezas auxiliares emparejadas para aceleración (DFlash2, EAGLE-4, MTP).
+
+La innovación técnica destacada es el soporte en el runtime Newt (fork propio, no compatible con llama.cpp upstream) de formatos propietarios FLUTE 4-bit, QTIP 2-bit, AllPQ4_1/AllPQ4_2, offload automático de la tabla PLE (unos 11,6 GiB), kernels para drafting de difusión de bloques DFlash2 y cabeza de baja gradiente EAGLE-4 SLRH. En cuanto a datos de entrenamiento (número de tokens, composición del dataset, proceso de RLHF/DPO), la model card no los detalla, por lo que se consideran no disponibles.
 
 ## Capacidades
-- Generación de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento con niveles de esfuerzo configurables (low, high, xhigh), con trazas largas en los niveles altos.
-- Generación de código competitivo y de producción: LiveCodeBench v6, HumanEval y HumanEval+ evaluados en la model card.
-- Matemáticas: MATH-500 reportado en las variantes 2-bit y FLUTE 4-bit.
-- Decodificación especulativa multi-token mediante el cabezal MTP emparejado (`-md`).
-- Despliegue compatible con endpoints (tag endpoints_compatible) y servidor `llama-server` de Newt.
-- Capacidad multilingüe limitada a inglés y chino.
-- No se documentan capacidades de visión, audio ni tool calling en la información disponible.
+
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento matemático: se cita 98,0% en MATH-500 para la variante AllPQ4_2.
+- Generación y edición de código: evaluado en HumanEval, HumanEval+, LiveCodeBench v6 (niveles Easy, Hard y `high`).
+- Modos de esfuerzo de pensamiento configurables (`effort=low`, `xhigh`, `xhigh_40k`), presumiblemente mediante las etiquetas think que menciona la model card.
+- Decodificación especulativa acelerada mediante DFlash2-B16 (difusión de bloques), EAGLE-4 SLRH y cabeza MTP.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidad descrita como "greenfield code generation" y "code editing" con aceleración lossless.
+- Capacidades multilingües limitadas a inglés y chino.
+- No se mencionan tool calling, function calling ni soporte de visión o audio.
 
 ## Casos de uso
-- Inferencia local de un MoE de 35B en una GPU de 16 GB: usar `256E-QTIP2-SE4-RLVR.gguf` (11,0 GiB de pesos) con effort=low, aceptando la descarga de la tabla PLE a RAM (requiere 12+ GiB libres de RAM del sistema).
-- Asistente de programación en estación de trabajo con GPU de 24 GB: `256E-FLUTE4-RLVR.gguf` (21,0 GiB de pesos) rinde 98,2% en HumanEval y 93,0% en MATH-500, adecuado para autocompletado y revisión de código en editores.
-- Generación de código competitivo offline: `256E-Q6_K-RLVR.gguf` con effort xhigh alcanza 63,0% en LiveCodeBench v6 y 39,1% en LiveCodeBench Hard, útil en entornos sin conexión para prototipado algorítmico.
-- Servidor de chat multiusuario self-hosted: `256E-AllPQ4_1-RLVR.gguf` (16,0 GiB de pesos) reporta 101,7 tokens/s en Strix Halo, con margen de KV para contexto largo y máximo rendimiento de decodificación en 4 bits.
-- Aceleración de latencia en producción con decodificación especulativa: añadir `Qwen4-35B-A3B-MTP-Q4_K_M.gguf` (1,18 GiB, +1,4 GiB de VRAM) con el parámetro `-md` para reducir la latencia por token en el servidor Newt.
-- Evaluación comparativa de cuantizaciones para investigación: el repositorio escalona de Q8_0 (34,6 GiB de pesos) a QTIP 2-bit (11,0 GiB) manteniendo los 256 expertos, lo que permite medir degradación por precisión con un mismo modelo base.
-- Despliegue de referencia de máxima fidelidad en nodos de 48 GB o GPU unificada: `256E-Q8_0-RLVR.gguf` como línea base frente a la que calibrar las demás variantes.
+
+- Desarrollo local asistido en un PC de sobremesa con GPU de 16 o 24 GB: el offload automático de la tabla PLE permite cargar la variante QTIP 2-bit (11,0 GiB de pesos GPU) o AllPQ4_1 (16,0 GiB) manteniendo los 256 expertos, útil para quien quiere un modelo MoE de 35B sin depender de la nube.
+- Estaciones de trabajo AMD Strix Halo de 128 GB como servidor de inferencia en un solo nodo: con la variante AllPQ4_1 más DFlash2-B16 y la cabeza EAGLE-4 se alcanzan velocidades de prefill de hasta 3.437 tok/s y de generación de código de hasta 300,8 tok/s, suficiente para edición interactiva y generación de código en bucle.
+- Generación y edición de código en pipelines de desarrollo: la model card reporta 520,6 tok/s lossless en edición de código y 63,33% en LiveCodeBench v6 `high` con AllPQ4_2, lo que permite usar el modelo como asistente dentro de herramientas de edición con retroalimentación casi instantánea.
+- Razonamiento matemático de referencia: 98,0% en MATH-500 con AllPQ4_2 y 91,0% con QTIP 2-bit (en `effort=low`) lo hacen apto para resolver problemas numéricos y simbólicos en contextos donde no se puede usar la nube.
+- Evaluación y ajuste de cuantizaciones: el repositorio incluye todos los niveles de precisión (Q8_0, Q6_K, Q4_K, PQ4_1, AllPQ4_2, FLUTE4, QTIP2) en un solo paquete, así que sirve para investigar el compromiso entre tamaño y calidad (por ejemplo, WikiText-2 PPL de 6,77 en AllPQ4_2 frente a 6,69 en Q8_0) con un mismo modelo base.
+- Servidor de chat multiusuario con contexto largo: la model card cita configuraciones con contexto de 96K y 8 hilos (`96K -np 8`) dentro de 22,01 GiB de VRAM en AllPQ4_2, viable para atención al cliente o procesamiento de documentos largos en una única GPU.
+- Investigación sobre decodificación especulativa: los drafter DFlash2-B16, EAGLE-4 y MTP están publicados por separado (315 MiB, 21 MiB, 1,18 GiB respectivamente), lo que permite reproducir benchmarks de aceleración de 3,4× a 6,7× frente a decodificación autoregresiva pura.
 
 ## Benchmarks y rendimiento
 
-| Metrica | 256E-FLUTE4-RLVR (effort=low) | Stock UD-Q4_K_XL (effort=low) | 256E-QTIP2-SE4-RLVR (effort=low) | 256E-Q6_K-RLVR |
-|---|---|---|---|---|
-| LiveCodeBench v6 | 54,0% | 52,0% | 46,0% | 63,0% (40K) |
-| LiveCodeBench Hard | no disponible | no disponible | no disponible | 39,1% (xhigh_40k) vs 34,8% stock |
-| LiveCodeBench Easy | 100,0% | no disponible | 95,7% | no disponible |
-| HumanEval | 96,3% | 95,7% | no disponible | no disponible |
-| HumanEval+ | 89,6% | 88,4% | no disponible | no disponible |
-| HumanEval (pico) | 98,2% | no disponible | no disponible | no disponible |
-| MATH-500 | 93,0% | no disponible | 91,0% | no disponible |
+| Benchmark | AllPQ4_2 | FLUTE4 | Q6_K | QTIP2-SE4 | Referencia Q4_K_S (ISTA-DASLab) | Stock UD-Q4_K_XL |
+|---|---|---|---|---|---|---|
+| WikiText-2 PPL | 6,77 | 6,66 | no disponible | no disponible | 7,19 | no disponible |
+| MATH-500 | 98,0% | no disponible | no disponible | 91,0% | no disponible | no disponible |
+| LiveCodeBench v6 (high, % Hard) | 63,33% (25% Hard) | 54,0% (effort=low) | 39,1% (xhigh_40k Hard) | 46,0% (effort=low) | 58,33% aprox. (implícito) | 52,0% (effort=low) |
+| HumanEval | no disponible | 98,2% (pico) | no disponible | no disponible | no disponible | 96,3% FLUTE4 vs 95,7% stock |
+| HumanEval+ | no disponible | 96,3% | no disponible | no disponible | no disponible | 95,7% |
+| LCB Easy | no disponible | 100,0% | no disponible | no disponible | no disponible | no disponible |
 
-Rendimiento de decodificación declarado: 101,7 tokens/s para `256E-AllPQ4_1-RLVR` en Strix Halo (4 bits, effort=low).
+Además, la model card reporta para AllPQ4_2: 173,0 tok/s tg128 en H100, 2.409,8 tok/s pp2048 y 67,6 tok/s en decodificación autoregresiva en Strix Halo; con DFlash2-B16 se alcanzan 101–107 tok/s en código. Para AllPQ4_1 con DFlash2-B16 v3 y EAGLE-4: 3.191,1 tok/s exactos en pp2048 (pico 3.437, 2.956,6 en pp512), 88,8 tok/s AR tg128 (pico 91,1), 146,2 tok/s de media lossless (300,8 en generación de código, 170,2–182,3 en JSON, 135,6–163,0 en matemáticas), 186,7 tok/s de media mixta y 520,6 tok/s en edición de código.
 
 ## Requisitos de hardware
-- VRAM de pesos según variante (con PLE en CPU): QTIP 2-bit 11,0 GiB; AllPQ4_1 16,0 GiB; Q4_K 19,6 GiB; FLUTE 4-bit 21,0 GiB; Q6_K 27,3 GiB; Q8_0 34,6 GiB. El cabezal MTP añade unos 1,4 GiB.
-- RAM del sistema: se requieren 12+ GiB libres para alojar la tabla PLE de 11,6 GiB; en la guía se recomienda 24 GB+ de RAM para el caso de 16 GB de GPU.
-- GPU caben en consumo: 16 GB (QTIP 2-bit), 24 GB (AllPQ4_1, Q4_K, FLUTE 4-bit con margen variable) y 32–48 GB (Q6_K y Q8_0). Se menciona Strix Halo (memoria unificada) como plataforma probada.
-- Opciones de despliegue: exclusivamente Newt (releases en github.com/jdziat/newt) mediante `llama-server`; upstream llama.cpp no soporta FLUTE 4-bit, QTIP 2-bit, AllPQ4_1, la descarga automática de PLE ni los kernels MTP.
-- Tamaño en disco: de 22,64 GiB (QTIP 2-bit) a 46,25 GiB (Q8_0), más 1,18 GiB del drafter MTP.
-- Throughput conocido: 101,7 tokens/s con AllPQ4_1 en Strix Halo. Latencia no disponible para otras tarjetas.
+
+- VRAM estimada para pesos en GPU: 11,0 GiB con QTIP 2-bit (necesita 16 GB GPU), 16,0–21,0 GiB con AllPQ4_1/AllPQ4_2/FLUTE4 (24 GB GPU); AllPQ4_2 cabe en 22,01 GiB incluso con contexto 96K y 8 hilos.
+- RAM del sistema adicional: al menos 12 GiB libres para la tabla PLE offloaded (unos 11,6 GiB), más el tamaño del drafter y la cabeza MTP.
+- GPU recomendadas: AMD Strix Halo (128 GB) es el objetivo principal del autor; NVIDIA H100 (usado en telemetría de 173 tok/s tg128); cualquier GPU de 16 o 24 GB compatible con kernels de Newt.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB si se usa QTIP 2-bit (11,0 GiB) y en GPUs de 24 GB con cuantizaciones de 4 bits (16–21 GiB).
+- Opciones de despliegue: exclusivamente Newt (última release de https://github.com/jdziat/newt); llama.cpp upstream no soporta FLUTE 4-bit, QTIP 2-bit, AllPQ4_1/AllPQ4_2, offload PLE, DFlash2, EAGLE-4 SLRH ni MTP.
+- Latencia y throughput estimados: los citados en la sección de benchmarks, medidos en H100 y Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base, stock UD-Q4_K_XL) | 35B totales / 3B activos | 40K (en evaluaciones) | LCB v6 52,0%; HumanEval 95,7% a effort=low | Apache-2.0 | Runtime estándar llama.cpp |
-| Este repositorio (256E-FLUTE4-RLVR) | 55.518.065.792 pesos totales / 3B activos | 40K | LCB v6 54,0%; HumanEval 96,3% a effort=low | Apache-2.0 | Solo Newt |
-| Este repositorio (256E-Q6_K-RLVR) | 55.518.065.792 pesos totales / 3B activos | 40K | LCB v6 63,0%; LCB Hard 39,1% | Apache-2.0 | Solo Newt |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad | Nota |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (stock UD-Q4_K_XL) | 35B, ~3B activos | no indicado | Apache-2.0 (base) | GGUF | Hugging Face (Qwen) | Referencia oficial; LiveCodeBench v6 52,0% y HumanEval 95,7% a effort=low |
+| ISTA-DASLab Q4_K_S | 35B (del mismo base) | no indicado | Apache-2.0 | GGUF | Hugging Face | WikiText-2 PPL 7,19; LiveCodeBench v6 58,33% aprox. |
+| Este repositorio (AllPQ4_2) | ~55,5B totales, ~3B activos | hasta 96K en pruebas | Apache-2.0 | GGUF | Hugging Face (jdziat) | WikiText-2 PPL 6,77; MATH-500 98,0%; LCB v6 high 63,33% |
 
-No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+Nota: los datos de comparación proceden de la propia model card del autor; no son mediciones independientes.
 
 ## Limitaciones y advertencias
-- Dependencia estricta de Newt: las cuantizaciones FLUTE, QTIP, AllPQ4_1 y el cabezal MTP no cargan en llama.cpp upstream, lo que limita la portabilidad del despliegue.
-- Coste de RAM oculta: aunque la VRAM baja a 11–21 GiB, el archivo en disco crece 11,6 GiB y la tabla PLE reside en memoria del sistema (12+ GiB libres necesarios).
-- El build de 2 bits se degrada en trazas largas: la model card advierte de mayores tasas de truncamiento en niveles high/xhigh con trazas de 18K+ tokens; para razonamiento profundo a 40K recomienda FLUTE4 o Q6_K.
-- Sesgos del modelo base no documentados en la información disponible.
-- Riesgo de alucinación inherente a modelos generativos; no se aportan tasas de calibración ni evaluaciones de fiabilidad factual.
-- Idiomas limitados a inglés y chino; no hay declaración de soporte para castellano.
-- Licencia Apache-2.0 del repositorio, pero el uso comercial queda condicionado a las condiciones del modelo base Qwen/Qwen4-35B-A3B, cuyos términos específicos no se detallan aquí.
-- Sin datos de tool calling, agentes ni visión; no asumir esas capacidades en producción.
-- Repositorio de 328,9 GB: la descarga selectiva de un único archivo GGUF es imprescindible.
+
+- Dependencia estricta del runtime Newt: las cuantizaciones FLUTE, QTIP, AllPQ4_1/AllPQ4_2, DFlash2, EAGLE-4 SLRH y MTP no cargan en llama.cpp upstream, lo que restringe la portabilidad y el soporte de la comunidad.
+- Requisito de 12+ GiB de RAM libre para el offload de PLE; el archivo en disco es unos 11,6 GiB mayor que los pesos en GPU.
+- Degradación de calidad en 2 bits fuera de `effort=low`: la model card indica explícitamente que QTIP2-SE4 rinde bien a esfuerzo bajo pero se degrada en otros niveles de esfuerzo.
+- Evaluaciones realizadas por el propio autor y en gran parte con el stack Newt; los números de benchmarks no son verificación independiente.
+- Idiomas limitados a inglés y chino; no se ha validado el rendimiento multilingüe en castellano ni en otros idiomas.
+- La model card no documenta sesgos, tasas de alucinación ni comportamiento frente a tool calling; si el caso de uso requiere function calling, debe validarse empíricamente.
+- Tamaño total del repositorio de 362,4 GB con múltiples builds; descargar solo la variante necesaria.
+- Licencia Apache-2.0: uso comercial permitido, pero se debe revisar igualmente la licencia del modelo base Qwen/Qwen4-35B-A3B y las condiciones de redistribución.
+- No se indica longitud máxima de contexto oficial; los 40K y 96K citados son escenarios de prueba, no un límite documentado.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/jdziat/Qwen4-35B-A3B-QTIP-FLUTE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Runtime Newt: https://github.com/jdziat/newt
 - Releases de Newt: https://github.com/jdziat/newt/releases
+- Páginas de assets en el repositorio: `assets/strix_throughput.png`, `assets/benchmarks.png`, `assets/hardware_fit.png`
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

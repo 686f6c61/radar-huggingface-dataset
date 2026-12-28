@@ -5,7 +5,7 @@
   "author": "wiltodelta",
   "url": "https://huggingface.co/wiltodelta/ai-text-humanizer",
   "created_at": "2026-12-12T01:50:40.000Z",
-  "updated_at": "2026-12-21T17:38:04.000Z",
+  "updated_at": "2026-12-27T18:49:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -58,7 +58,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 8760,
+  "downloads_30d": 9306,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

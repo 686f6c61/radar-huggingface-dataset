@@ -2,114 +2,132 @@
 
 ## Resumen
 
-Toru-2B es un modelo de 2,5B parámetros especializado en razonamiento estructurado y adjudicación en mundo cerrado, desarrollado por Toru Lab (torulab) como ajuste fino de openbmb/MiniCPM5-2B. Resuelve un problema muy concreto: dado un conjunto de hechos ocultos (F1..F20) y la pregunta de un jugador, el modelo emite un único token restringido que codifica un veredicto entre 11 clases semánticas (agregadas a 9) y, opcionalmente, un segundo token que señala la ranura de hecho que lo respalda.
+Toru-2B (透) es un modelo de 2.500 millones de parametros desarrollado por Toru Lab, obtenido por ajuste fino (finetune) del modelo base openbmb/MiniCPM5-2B. Su proposito no es la generacion de texto generalista, sino actuar como arbitro estructurado en juegos de deduccion en chino, concretamente juegos de "sopa de tortuga" (海龟汤) y adivinacion de palabras. Resuelve el problema de emitir un veredicto consistente y verificable ante afirmaciones de un jugador, con una salida de un solo token y, cuando es necesario, un segundo token que ancla la evidencia.
 
-Es relevante porque demuestra que un modelo de 2,5B puede sustituir a un juez basado en LLM grande en juegos de razonamiento lateral (tipo "turtle soup"), adivinación de palabras y arbitraje adversarial, con latencia de un solo paso y despliegue íntegro en CPU: el GGUF Q8_0 ocupa 2,50 GiB y corre con 2,70 GiB de RSS pico en un servidor Xeon de 4 vCPU sin GPU. La arquitectura es LlamaForCausalLM (decodificador transformer) con licencia Apache-2.0, soporte para chino e inglés y pesos disponibles en safetensors BF16, GGUF y LoRA.
+Su relevancia actual radica en que demuestra que un modelo de 2,5B parametros ajustado con destilacion multi-profesor supera a modelos generalistas de 27B-31B en esta tarea restringida, con una ventaja de casi 12 puntos en precision de veredicto y una tasa de inversion de orden de hechos del 1,18% frente a cifras muy superiores en los modelos grandes. Ademas, la variante GGUF Q8_0 se ejecuta en cuatro nucleos de CPU con un pico de RSS de 2,70 GiB, lo que lo hace desplegable en entornos sin GPU.
+
+La evaluacion se ha construido con benchmarks publicos y reproducibles (D_dev_450, r4_blind_320, toru_open_eval_85), orientados a medir consistencia, fidelidad de cuantizacion y ausencia de fugas de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForCausalLM) con decodificación restringida en salida |
-| Parametros totales | 2,5B (según la model card) |
+| Arquitectura | Transformer basada en MiniCPM5-2B (familia llama en tags), ajuste fino con LoRA y destilacion de conocimiento multi-profesor; decodificacion restringida para salida de 1-2 tokens |
+| Parametros totales | 2,5B (segun la model card; el tamano del repo es de 11,4 GB e incluye tambien cuantizaciones GGUF y pesos) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16; GGUF Q8_0, Q6_K, Q4_K_M |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | BF16 y GGUF Q8_0 (disponibles en la carpeta `gguf` del repo) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, LoRA |
+| Formato de pesos | Safetensors (transformers), GGUF, LoRA |
 
-Especificaciones de despliegue de los artefactos publicados:
-
-| Artefacto | Formato | Tamano | Uso recomendado |
-|---|---|---|---|
-| Raíz del repo | BF16 safetensors | 4,69 GiB | Carga con transformers, vLLM o SGLang (sin trust_remote_code) |
-| gguf/toru_2b_route_b_q8_0.gguf | Q8_0 GGUF | 2,50 GiB | Producción en CPU con llama.cpp; 99,78 % de paridad con BF16 |
-| gguf/toru_2b_route_b_q6_k.gguf | Q6_K GGUF | 1,93 GiB | Opción compacta recomendada; -22,8 % de disco frente a Q8_0 |
-| gguf/toru_2b_route_b_q4_k_m.gguf | Q4_K_M GGUF | 1,45 GiB | Ultracompacta experimental; -42,0 % de disco |
+Otros datos del repositorio: 3.817 descargas, creado el 25 de diciembre de 2026 y actualizado el 26 de diciembre de 2026. La model card declara `inference: false` en los metadatos de Hugging Face, aunque ofrece quickstart y demo en Spaces.
 
 ## Arquitectura y entrenamiento
 
-Toru-2B es un ajuste fino de openbmb/MiniCPM5-2B, un LlamaForCausalLM, mediante destilación de probabilidades multi-profesor (Muse-Glimmer-1.5-30B y Qwen3.8-27B), combinada con adaptadores LoRA y "turtle soup" como técnica de fusión de pesos según las etiquetas del repositorio. El entrenamiento no busca generación libre de texto, sino clasificación determinista en un espacio de 32 tokens ("Route B"), de los que uno codifica el veredicto de 11 clases semánticas agregables a 9 y otro, opcional, apunta a la ranura de hecho F1..F20.
+Toru-2B parte de MiniCPM5-2B y se ajusta mediante LoRA combinado con destilacion de conocimiento de multiples profesores. El modelo mapea 11 etiquetas internas a 9 veredictos de arbitraje para juegos de deduccion en chino. La salida esta disenada para ser producida por decodificacion restringida: un token emite el veredicto y, cuando el protocolo lo requiere, un segundo token localiza el ancla de hecho. El prompt sigue el llamado "Route B Prompt Protocol" con un vocabulario de 32 tokens.
 
-Innovaciones destacables: consenso dual de orden de hechos con umbral de margen (solo se lanza una segunda pasada con los hechos invertidos Fk..F1 cuando top1 - top2 < 0,45, algo que ocurre en el 1,25 % de los turnos ciegos), decodificación restringida sobre un vocabulario de 32 tokens y reutilización estática del prefijo KV de la historia para minimizar el coste por turno. No se dispone del número total de tokens de entrenamiento ni de la composición del dataset.
+El repositorio incluye etiquetas relacionadas con "turtle-soup", "word-guessing", "structured-referee" y "constrained-decoding", coherentes con un entrenamiento orientado a arbitraje estructurado mas que a chat abierto. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Si hay evidencia de evaluaciones especificas para medir consistencia de orden de hechos (dos pasadas con hechos invertidos), fidelidad de cuantizacion Q8_0 frente a BF16 y una evaluacion abierta "cero fuga" (toru_open_eval_85).
 
 ## Capacidades
 
-- Adjudicación en un solo token restringido entre 11 clases semánticas (agregación exacta 11 → 9).
-- Clasificación determinista de preguntas polares, dobles negaciones y ambigüedades en 4 ejes (personaje, objeto, tiempo, desdoblamiento de frase).
-- Guardas anti-spoiler para no revelar la solución oculta.
-- Verificación de solución ("破案命中") y adivinación de palabras en mundo cerrado.
-- Segundo token opcional de anclaje factual: señala el hecho F1..F20 que respalda el veredicto.
-- Consenso dual con inversión del orden de hechos bajo puerta de margen para reducir inconsistencias.
-- Procesamiento de historial de conversación mediante reutilización estática del prefijo KV.
-- Soporte multilingüe limitado a chino e inglés.
-- No se documentan tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Arbitraje estructurado de afirmaciones en juegos de deduccion tipo sopa de tortuga y adivinacion de palabras, con 9 clases de veredicto.
+- Emision de un veredicto en un solo token y anclaje de evidencia en un segundo token mediante decodificacion restringida.
+- Clasificacion con 11 etiquetas internas mapeadas a 9 veredictos finales.
+- Estabilidad ante permutacion del orden de los hechos presentados (metricas de tasa de inversion de dos pasadas).
+- Soporte de chino e ingles; los benchmarks descritos se centran en chino.
+- Ejecucion en CPU con el build GGUF Q8_0 (cuatro nucleos, pico de RSS de 2,70 GiB).
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, razonamiento multi-paso abierto ni generacion de codigo.
 
 ## Casos de uso
 
-- Arbitraje de juegos de razonamiento lateral (turtle soup): el modelo recibe los hechos ocultos F1..F20 y la pregunta del jugador, y devuelve en un token el veredicto (sí, no, ambiguo, spoiler, etc.) y en otro el hecho que lo justifica; su 91,76 % en el benchmark público adversarial y el 1,18 % de tasa de inversión lo hacen apto para arbitrar partidas en directo sin generar texto libre.
-- Adivinación de palabras en mundo cerrado: el benchmark r4_blind_320 reporta un 100 % de acierto en esta tarea, lo que permite usarlo como árbitro determinista en juegos de deducción de vocabulario.
-- Despliegue en servidores edge sin GPU: con Q8_0 (2,50 GiB de archivo) corre en 2,70 GiB de RSS pico en un Xeon de 4 vCPU; un servicio de moderación o arbitraje de juegos para decenas de salas concurrentes cabe en hardware commodity.
-- Reducción de coste frente a un juez LLM grande: la decodificación de 1-2 tokens restringidos evita las latencias de generación abierta y permite sustituir llamadas a modelos de 27B-30B (los profesores usados en la destilación) en la ruta de decisión.
-- Clasificación de peticiones con taxonomía fija y verificable: el patrón "veredicto + anclaje a evidencia" es reutilizable en clasificación de reclamaciones o detección de contradicciones donde se exige citar el hecho que soporta la etiqueta.
-- Servicios de moderación neutral: la tasa de inversión de 1,18 %-2,50 % bajo doble pasada y la paridad del 99,78 % entre Q8_0 y BF16 permiten servir Q8_0 en producción con calidad casi idéntica a BF16.
-- Evaluación de técnicas de destilación multi-profesor: la publicación de datos y artefactos (Q8_0 frente a BF16) lo convierte en un caso reproducible de destilación a 2,5B para tareas de clasificación restringida.
+- Arbitraje en un juego de sopa de tortuga en produccion: el modelo recibe la frase del jugador y el estado factual de la partida, y devuelve un veredicto de una de 9 clases en un token, suficiente para ser procesado por logica de juego sin parseo de texto libre.
+- Adivinacion de palabras en modo "mundo cerrado": aunque el resto de categorias son mas abiertas, el benchmark reporta un 100% en precision de palabra adivinada dentro de un vocabulario cerrado, apto para juegos de palabras con listas fijas.
+- Validacion en tiempo real de preguntas de si/no: al ser un arbitro estructurado y rapido (2,26 pares de dos pasadas por segundo en CPU), puede resolver la respuesta en linea mientras el jugador espera.
+- Despliegue embebido sin GPU: la variante Q8_0 ocupa 2,70 GiB de RSS pico y corre en 4 nucleos de CPU, por lo que encaja en el backend de una aplicacion web o movil ligera con miles de jugadores concurrentes.
+- Moderacion de argumentos de usuario en un juego de deduccion: el modelo clasifica afirmaciones en 9 categorias concretas (por ejemplo, si la afirmacion es cierta, falsa, invalida, redundante), util para evitar trampas y usos maliciosos del turno.
+- Anclaje de evidencia para auditoria: cuando se requiere justificar un veredicto, el segundo token identifica el hecho que lo respalda, lo que permite registrar en base de datos la causa del rechazo o aceptacion.
+- Evaluacion como componente de un pipeline de juegos: la salida restringida (32 tokens de vocabulario) elimina la necesidad de post-procesado con regex o clasificadores auxiliares.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (campo `unverified` en el model-index, no verificados de forma independiente):
+Los datos que siguen son declarados por el autor del modelo y figuran como no verificados (verified: false).
+
+### Resultados del model-index
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Structured Lateral-Thinking Adjudication | D_dev_450 (in-domain) | 9-Class Verdict Accuracy | 98,44 % |
-| Structured Lateral-Thinking Adjudication | D_dev_450 (in-domain) | Joint Verdict + Fact-Anchor Accuracy | 98,44 % |
-| Out-of-Domain Blind Adjudication | r4_blind_320 | Overall 9-Class Accuracy | 96,25 % |
-| Out-of-Domain Blind Adjudication | r4_blind_320 | Closed-World Word-Guess Accuracy | 100 % |
-| Out-of-Domain Blind Adjudication | r4_blind_320 | 2-Pass Fact-Order Flip Rate (menor es mejor) | 2,50 % |
-| Reproducible Open Adversarial Adjudication | toru_open_eval_85 (Q8_0) | 9-Class Verdict Accuracy | 91,76 % |
-| Reproducible Open Adversarial Adjudication | toru_open_eval_85 (Q8_0) | 2-Pass Fact-Order Flip Rate (menor es mejor) | 1,18 % |
-| Quantization Fidelity | Q8_0 GGUF vs BF16 (D_dev_450) | Exact Agreement | 99,78 % |
+| Adjudicacion estructurada en dominio | D_dev_450 | Precision de veredicto 9 clases | 98,44% |
+| Adjudicacion estructurada en dominio | D_dev_450 | Precision conjunta veredicto + ancla de hecho | 98,44% |
+| Adjudicacion ciega fuera de dominio | r4_blind_320 | Precision global 9 clases | 96,25% |
+| Adjudicacion ciega fuera de dominio | r4_blind_320 | Precision adivinacion de palabra (mundo cerrado) | 100% |
+| Adjudicacion ciega fuera de dominio | r4_blind_320 | Tasa de inversion de orden en 2 pasadas (menor es mejor) | 2,50% |
+| Adjudicacion abierta adversaria | toru_open_eval_85 (Q8_0) | Precision de veredicto 9 clases | 91,76% |
+| Adjudicacion abierta adversaria | toru_open_eval_85 (Q8_0) | Tasa de inversion de orden en 2 pasadas | 1,18% |
+| Fidelidad de cuantizacion | Q8_0 GGUF vs BF16 (D_dev_450) | Acuerdo exacto | 99,78% |
 
-Además, la model card indica que Q6_K iguala el 91,76 % (78/85) de acierto y 3 inversiones de polaridad. No hay datos de MMLU, HumanEval ni GSM8K.
+### Calib-187 (187 preguntas, comparativa multi-modelo)
+
+| Modelo | 9 clases | 11 clases |
+|---|---|---|
+| Toru-2B | 99,5% | 99,5% |
+| Qwen3.8-27B | 87,2% | 85,6% |
+| Gemma-4-31B | 85,0% | 82,9% |
+| Muse-1.5-30B | 82,9% | 82,3% |
+
+### Estabilidad de orden (dos ordenes de hechos invertidos) y throughput
+
+| Modelo | Consistencia | Pares de dos pasadas por segundo |
+|---|---|---|
+| Toru-2B | 99,7% | 2,26 |
+| Qwen3.8-27B | 93,6% | 0,93 |
+| Gemma-4-31B | 95,2% | 1,08 |
+| Muse-1.5-30B | 95,7% | 0,09 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,69 GiB en BF16; 2,50 GiB en Q8_0; 1,93 GiB en Q6_K; 1,45 GiB en Q4_K_M (tamaños de archivo publicados).
-- GPU recomendadas: no especificadas; el uso principal documentado es CPU (Xeon de 4 vCPU, 2,70 GiB de RSS pico en Q8_0 con pools KV cuantizados; Q6_K con 1.968 MiB de working set pico).
-- Cabe con holgura en cualquier GPU consumer con 8 GB o más, e incluso en iGPU/CPU gracias a los GGUF.
-- Opciones de despliegue: llama.cpp (ruta principal, GGUF), transformers, vLLM y SGLang para la versión BF16 (LlamaForCausalLM, sin trust_remote_code); también hay un demo en Hugging Face Spaces.
-- Latencia y throughput: no disponibles; la decodificación de 1-2 tokens restringidos con reutilización de prefijo KV está diseñada para ser de un solo paso por turno.
+- VRAM estimada para inferencia en BF16: no disponible de forma explicita; con 2,5B parametros el orden de magnitud esperado es de 5-6 GB, pero la ficha no ofrece la cifra exacta.
+- VRAM en GGUF Q8_0: no disponible de forma explicita; la model card indica un pico de RSS de 2,70 GiB en un entorno de 4 vCPU sin GPU.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, el modelo cabe en tarjetas consumer con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4070, RTX 4090) en BF16 o Q8_0, aunque el autor no lo documenta.
+- Cabe en CPU: si, el build Q8_0 se ejecuta en 4 nucleos de CPU con 2,70 GiB de RSS pico.
+- Opciones de despliegue: transformers para BF16; llama.cpp u Ollama para GGUF; el tag `text-generation-inference` aparece en el repositorio, por lo que se espera compatibilidad con TGI.
+- Throughput estimado: 2,26 pares de dos pasadas por segundo en el entorno CPU del autor (frente a 0,93 en Qwen3.8-27B, 1,08 en Gemma-4-31B y 0,09 en Muse-1.5-30B). Latencia por peticion individual no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Toru-2B | 2,5B | No disponible | 98,44 % (D_dev_450), 96,25 % (r4_blind_320), 91,76 % (toru_open_eval_85) | Apache-2.0 | HF (safetensors, GGUF, LoRA) |
-| MiniCPM5-2B (base) | 2B | No disponible | No disponible para adjudicación restringida | Apache-2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B (profesor) | 30B | No disponible | No disponible | No disponible | No disponible |
-| Qwen3.8-27B (profesor) | 27B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Calib-187 (9 clases) | Consistencia de orden | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Toru-2B | 2,5B | No disponible | 99,5% | 99,7% | Apache-2.0 | HF (weights BF16, GGUF, LoRA), demo en Spaces |
+| Qwen3.8-27B | 27B | No disponible | 87,2% | 93,6% | No disponible | No disponible |
+| Gemma-4-31B | 31B | No disponible | 85,0% | 95,2% | No disponible | No disponible |
+| Muse-1.5-30B | 30B | No disponible | 82,9% | 95,7% | No disponible | No disponible |
 
-No se han publicado comparativas directas con otros modelos de arbitraje de razonamiento lateral. La ventaja estructural frente a los profesores de 27B-30B es el coste: un solo token restringido en 2,5B frente a generación abierta en modelos dos órdenes de magnitud mayores.
+La comparativa es solo contra modelos generalistas evaluados en el mismo conjunto Calib-187 por el autor. No se han identificado en la informacion disponible modelos especializados de arbitraje para juegos de deduccion como alternativas directas. Los datos de contexto y licencia de los modelos de referencia no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: está diseñado para el protocolo Route B de 32 tokens; fuera de ese contrato de prompts, la generación libre de texto no ha sido evaluada.
-- Datos no verificados: todos los resultados del model-index figuran como no verificados y proceden de datasets del propio autor; el único benchmark público (toru_open_eval_85) es también del autor.
-- Idiomas limitados a chino e inglés; no se documenta rendimiento en castellano.
-- Longitud de contexto no publicada: el uso con historiales largos depende de la reutilización del prefijo KV, no de una ventana extensa demostrada.
-- Riesgo de alucinación reducido por la salida restringida a 11 clases, pero la selección de la ranura de hecho (F1..F20) puede fallar; la tasa de inversión de orden de hechos (1,18 %-2,50 %) cuantifica esa inestabilidad.
-- El Q4_K_M está marcado como experimental y sin métricas completas de calidad frente a BF16; solo Q8_0 tiene paridad publicada (99,78 %).
-- Licencia Apache-2.0: uso comercial permitido, conservando avisos de derechos de autor; el modelo base MiniCPM5-2B es también Apache-2.0.
-- La model card original está mayoritariamente en chino e inglés; la documentación en castellano no existe.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado sobre juegos en chino, puede sesgarse hacia convenciones linguisticas y de juego de esa comunidad.
+- Riesgo de alucinacion: el modelo emite una salida restringida de 1-2 tokens mediante decodificacion restringida, lo que reduce el riesgo de texto inventado, pero la precision fuera de dominio baja al 91,76% en toru_open_eval_85 y al 96,25% en r4_blind_320, por lo que no es infalible.
+- Limitaciones de contexto e idioma: no se especifica la longitud de contexto; los benchmarks se han realizado en chino y no hay evidencia publicada de rendimiento equivalente en ingles.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y con obligaciones de la licencia; el modelo base (MiniCPM5-2B) tiene su propia licencia que debe verificarse antes de publicar derivados.
+- Caveat de produccion: el modelo esta disenado para un protocolo de prompt muy especifico ("Route B", vocabulario de 32 tokens) y requiere decodificacion restringida; usarlo fuera de ese esquema puede degradar mucho el rendimiento.
+- La model card tiene `inference: false` en los metadatos de Hugging Face, lo que puede impedir el uso directo del Inference API de HF; es necesario desplegarlo por cuenta propia o usar el Space de demo.
+- Los resultados del model-index estan marcados como `verified: false` y el autor declara no haber verificado los numeros de benchmarks de la comparativa Calib-187, por lo que conviene reproducirlos antes de tomarlos como referencia en produccion.
+- El repositorio ocupa 11,4 GB, lo que incluye safetensors BF16, GGUF y LoRA; debe seleccionarse solo el subconjunto necesario para evitar descargas y almacenamiento innecesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/torulab/Toru-2B
+- Modelo en Hugging Face: https://huggingface.co/torulab/Toru-2B
+- Demo en Spaces: https://huggingface.co/spaces/torulab/Toru-2B-Demo
+- Carpeta GGUF: https://huggingface.co/torulab/Toru-2B/tree/main/gguf
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Demo interactivo (playground): https://huggingface.co/spaces/torulab/Toru-2B-Demo
-- Hub de Toru Lab: https://huggingface.co/torulab
-- Dataset in-domain: https://huggingface.co/datasets/torulab/d_dev_450
-- Dataset blind out-of-domain: https://huggingface.co/datasets/torulab/r4_blind_320
-- Benchmark público adversarial: https://huggingface.co/datasets/torulab/toru_open_eval_85
-- Dataset de paridad de cuantización: https://huggingface.co/datasets/torulab/q8_bf16_parity
+- Perfil de Toru Lab: https://huggingface.co/torulab
+- Dataset D_dev_450: https://huggingface.co/datasets/torulab/d_dev_450
+- Dataset r4_blind_320: https://huggingface.co/datasets/torulab/r4_blind_320
+- Dataset toru_open_eval_85: https://huggingface.co/datasets/torulab/toru_open_eval_85
+- Dataset q8_bf16_parity: https://huggingface.co/datasets/torulab/q8_bf16_parity
+- Banner: https://huggingface.co/torulab/Toru-2B/resolve/main/assets/toru_banner.png
+- Grafico de especificaciones: https://huggingface.co/torulab/Toru-2B/resolve/main/toru-specs.png
+- Grafico de evidencias de evaluacion: https://huggingface.co/torulab/Toru-2B/resolve/main/toru_eval_evidence.png

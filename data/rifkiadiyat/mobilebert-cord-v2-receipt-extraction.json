@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "rifkiadiyat/mobilebert-cord-v2-receipt-extraction",
+  "slug": "rifkiadiyat-mobilebert-cord-v2-receipt-extraction",
+  "author": "rifkiadiyat",
+  "url": "https://huggingface.co/rifkiadiyat/mobilebert-cord-v2-receipt-extraction",
+  "created_at": "2026-12-28T13:08:19.000Z",
+  "updated_at": "2026-12-28T13:22:00.000Z",
+  "license": "mixed-apache-2.0-cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "mobilebert",
+    "receipt-extraction",
+    "on-device",
+    "token-classification",
+    "en",
+    "dataset:naver-clova-ix/cord-v2",
+    "base_model:google/mobilebert-uncased",
+    "base_model:quantized:google/mobilebert-uncased",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 132305012,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": "google/mobilebert-uncased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

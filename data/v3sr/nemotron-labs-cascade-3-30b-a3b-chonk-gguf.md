@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-chonk-GGUF es una cuantizacion en formato GGUF del modelo NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario V3sr el 22 de diciembre de 2026. Se trata de un modelo hibrido Mamba 2 con arquitectura MoE (Mixture of Experts) de 31,6 mil millones de parametros totales y aproximadamente 3 mil millones de parametros activos por token, lo que permite inferencia eficiente en GPUs de consumo y profesionales.
+Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo Mamba 2 híbrido con mezcla de expertos (MoE) desarrollado por NVIDIA Labs. Cuenta con 31,6 mil millones de parámetros totales y 3 mil millones activos por token, lo que permite una inferencia notablemente más eficiente que un transformer denso equivalente. Su arquitectura combina capas Mamba 2 con atención y expertos especializados, lo que le aporta una ventana de contexto larga con coste de memoria reducido.
 
-El repositorio ofrece tres variantes cuantizadas (Q5_1-F16p, Q5_1-Q8_0-F16p y Q8_0) disenadas especificamente para encajar en GPUs de 24 GB y 16 GB con cache de expertos. La cuantizacion se ha calibrado con un archivo imatrix derivado de 128 fragmentos de WikiText 2 (65.536 tokens) y se ha validado frente al modelo BF16 original de NVIDIA usando divergencia KL como metrica principal.
+Esta ficha se centra en la cuantización GGUF publicada por V3sr, calibrada con imatrix y orientada a su ejecución en GPU de consumo mediante llama.cpp y chonk.cpp. Los dos builds principales reservan en F16 las capas Mamba, atención, expertos compartidos, embeddings y salida, mientras que los routers permanecen en FP32. El objetivo es ofrecer un equilibrio medido entre tamaño de archivo y fidelidad frente al modelo base en BF16.
 
-La relevancia actual de esta publicacion radica en que proporciona una via practica para ejecutar un modelo MoE hibrido de 31,6B en hardware de consumo mediante llama.cpp o chonk.cpp, con metricas de fidelidad reproducibles (KLD, PPL y acuerdo top-1) y checksums SHA-256 verificables.
+La relevancia actual radica en que permite ejecutar un MoE de 31,6B con solo 3B activos en tarjetas de 16 y 24 GB, con pérdidas de perplejidad muy contenidas (PPL de 9,4568 frente a 9,4040 del BF16) y una tasa de coincidencia top-1 superior al 93 % frente al modelo de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba 2 hibrido MoE (nemotron_h_moe) |
-| Parametros totales | 31.577.940.288 (aprox. 31,6B) |
-| Parametros activos | Aprox. 3B (denominacion A3B) |
-| Longitud de contexto | 16.384 tokens (configuracion recomendada en la model card) |
-| Tipos de cuantizacion | Q5_1, Q8_0; proyecciones down en Q8_0 en la variante mixta; Mamba, atencion, expertos compartidos, embeddings y output en F16; routers en FP32 |
-| Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | GGUF (safetensors/BF16 en el modelo base) |
+| Arquitectura | Mamba 2 híbrido con mezcla de expertos (MoE), familia nemotron-h |
+| Parametros totales | 31.577.940.288 (~31,6B) |
+| Parametros activos | ~3B (según la model card: "3B active") |
+| Longitud de contexto | No disponible en la información proporcionada (la model card muestra un ejemplo con `--ctx 16384`) |
+| Tipos de cuantizacion | Q5_1 (con down projections en F16 y variante con down projections en Q8_0) y Q8_0; calibración imatrix; se descartó Q8_0-MXFP4 |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW 1.1 (license: other / openmdw-1.1) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida que combina capas Mamba 2 (espacios de estado) con mecanismos de atencion y una estructura MoE con 31,6B parametros totales y unos 3B activos por token. Esta combinacion permite mantener una ventana de contexto larga con un coste computacional reducido por token, algo relevante para despliegues en hardware limitado. Los routers permanecen en FP32 para preservar la precision en la seleccion de expertos, mientras que Mamba, modulos de atencion, expertos compartidos, embeddings y capa de salida se mantienen en F16 en las variantes cuantizadas.
+El modelo combina bloques de espacio de estado del tipo Mamba 2 con atención y una estrategia de mezcla de expertos. Los routers se mantienen en FP32 y las capas sensibles (Mamba, atención, expertos compartidos, embeddings y capa de salida) se conservan en F16 en las cuantizaciones publicadas. Se trata de una arquitectura híbrida de la familia nemotron-h, con anchuras de capa de 2.688 y 1.856 columnas, lo que impide alinearlas con bloques completos de 256 elementos de Q4_K y explica la elección de cuantizaciones alternativas.
 
-La model card de esta cuantizacion no documenta datos sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). La parte documentada corresponde al proceso de cuantizacion: se ha usado un archivo imatrix denominado `cascade.im.gguf` generado a partir de 128 fragmentos de WikiText 2 (65.536 tokens), y se ha evaluado frente a NVIDIA BF16 (revision `69f8b672dd1512d2c3025183798d2276ef400c52`) con 8 pruebas de 512 tokens. Las columnas anchas del modelo (2.688 y 1.856) no encajan en bloques Q4_K de 256 elementos, motivo por el que se excluyeron cuantizaciones como Q8_0-MXFP4 (18,66 GiB, KLD 0,113518), que superaban el umbral medio de KLD <= 0,050.
+Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El proceso de cuantización sí está documentado: se calibró con `cascade.im.gguf` sobre 128 fragmentos (65.536 tokens) y se evaluó frente a la versión BF16 de NVIDIA en la revisión `69f8b672dd1512d2c3025183798d2276ef400c52`, con un umbral de KLD medio ≤ 0,050. Las variantes no calibradas medían entre 0,067 y 0,114 de KLD, y Q8_0-MXFP4 (18,66 GiB) quedó descartada con 0,113518.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo, segun la nomenclatura MoE del modelo base; no se detallan capacidades especificas en la model card de la cuantizacion.
-- Soporte de chat mediante plantilla Jinja (`--jinja` en el lanzamiento de llama-server).
-- Capacidad multimodal: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la model card de la cuantizacion.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la model card de la cuantizacion.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Modo de pensamiento (thinking): no documentado.
-- Eficiencia derivada de la arquitectura MoE con cache de expertos (`-cmoe`, `--moe-cache-mib`).
+- Generación de texto conversacional con pipeline `text-generation`.
+- Razonamiento y respuesta multi-turno, con etiquetas de control tipo plantilla Jinja (`--jinja` en llama-server).
+- Ejecución eficiente de un MoE con 3B activos, útil para despliegues con presupuesto de cómputo reducido.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte en llama.cpp y chonk.cpp con decodificación por GPU (`-ngl 99`) y caché de expertos (`-cmoe --moe-cache-mib`).
+- Gestión de contexto amplio con cuantización de caché K y V (`-ctk q8_0 -ctv q8_0`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio, tool calling y agentes: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 16.384 tokens de ventana y arquitectura hibrida Mamba/MoE, el modelo puede mantener conversaciones multi-turno extensas con un coste por token reducido, adecuado para atencion al cliente automatizada.
-- Generacion de codigo en local para desarrolladores con GPUs de 24 GB: la variante Q5_1-F16p (24,65 GiB) permite ejecutar llama-server con `-ngl 99` y cache de expertos, integrable en flujos de autocompletado o revision de codigo.
-- Despliegue en estaciones de trabajo con GPU de 16 GB mediante cache de expertos configurable (`--moe-cache-mib 12288` en una GPU de 24 GB; la configuracion para 16 GB requiere reducir la cache o el contexto).
-- Analisis y resumen de documentos tecnicos extensos dentro de la ventana de 16K tokens, usando la variante Q8_0 para mayor fidelidad (KLD 0,017355) cuando el hardware lo permita.
-- Investigacion sobre cuantizacion y reproducibilidad: el repositorio incluye checksums SHA-256, metricas KLD/PPL y un archivo `cascade3_receipt.json`, lo que lo hace util para estudios comparativos de cuantizacion de modelos MoE hibridos.
-- Evaluacion de modelos MoE hibridos en pipelines de investigacion con llama.cpp o chonk.cpp: permite comparar el comportamiento del modelo cuantizado frente al BF16 de NVIDIA con una metodologia publicada.
-- Prototipado de agentes conversacionales en local con soporte de plantilla Jinja, antes de migrar a infraestructura de produccion.
+- Asistencia conversacional en GPU de 24 GB: ejecutar el build Q5_1-F16p con `--moe-cache-mib 12288` y caché KV en q8_0 permite servir un MoE de 31,6B con calidad cercana al BF16 (KLD 0,026), adecuado para chat interactivo de un usuario por tarjeta.
+- Prototipado de investigación sobre modelos híbridos Mamba 2 + MoE: emplear el build Q8_0 (KLD 0,017) como referencia cuantizada reproducible con checksums SHA-256 verificables.
+- Servicio de generación de texto en endpoints con llama-server y plantilla Jinja: usar los flags documentados para exponer un servidor HTTP local compatible con clientes de API.
+- Evaluación comparativa frente al BF16 original: reproducir el protocolo de WikiText 2 (8 x 512 tokens) con `cascade3_receipt.json` para validar la pérdida de fidelidad en un entorno propio.
+- Despliegue en GPU de 16 GB: según la model card, es viable con el build Q5_1 y caché de expertos activada, reduciendo el contexto para ajustar la memoria.
+- Análisis de documentos largos: aunque la longitud de contexto no está publicada, la combinación de Mamba 2 y atención permite manejar ventanas extensas; el ejemplo oficial usa 16.384 tokens.
+- Integración en pipelines de CI para regresión de calidad: automatizar la comparación de PPL y KLD frente a BF16 usando los datos publicados como referencia.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantizacion reporta metricas de fidelidad frente al BF16 de NVIDIA, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K).
+Resultados de cuantización frente a NVIDIA BF16 (WikiText 2, 8 x 512 tokens, revisión `69f8b672dd1512d2c3025183798d2276ef400c52`):
 
-| Archivo | Tamano | KLD medio vs BF16 | PPL (base 9,4040) | Acuerdo top-1 |
-|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B-Q5_1-F16p.gguf | 24,65 GiB | 0,026284 +/- 0,001394 | 9,4568 | 93,48% |
-| Nemotron-Labs-Cascade-3-30B-A3B-Q5_1-Q8_0-F16p.gguf | 28,92 GiB | 0,022101 +/- 0,001158 | 9,4694 | 93,63% |
-| Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf | 33,20 GiB | 0,017355 +/- 0,001041 | 9,4993 | 94,66% |
+| Archivo | Tamaño | KLD medio vs BF16 | PPL | Coincidencia top-1 |
+|---|---:|---:|---:|---:|
+| Q5_1-F16p | 24,65 GiB | 0,026284 ± 0,001394 | 9,4568 (base 9,4040) | 93,48 % |
+| Q5_1-Q8_0-F16p | 28,92 GiB | 0,022101 ± 0,001158 | 9,4694 (base 9,4040) | 93,63 % |
+| Q8_0 | 33,20 GiB | 0,017355 ± 0,001041 | 9,4993 (base 9,4040) | 94,66 % |
 
-Evaluacion: 8 pruebas de 512 tokens contra NVIDIA BF16 (revision `69f8b672dd1512d2c3025183798d2276ef400c52`); umbral medio de KLD <= 0,050. No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q5_1-F16p ocupa 24,65 GiB; Q5_1-Q8_0-F16p ocupa 28,92 GiB; Q8_0 ocupa 33,20 GiB. El repositorio completo mide 93,2 GB.
-- GPU recomendada: 24 GB para la variante Q5_1-F16p con cache de expertos (`-cmoe --moe-cache-mib 12288`).
-- GPU de 16 GB: el tag `16gb-gpu` figura en la model card, pero no se detalla la configuracion concreta; sera necesario reducir el contexto o la cache de expertos respecto a la configuracion de 24 GB.
-- GPU de gama profesional (A100, H100): no se documentan configuraciones especificas, pero Q8_0 (33,20 GiB) encajaria en GPUs de 40 GB o mas.
-- Opciones de despliegue: llama.cpp (`llama-server`), chonk.cpp (`chonk_launch.py`) y, presumiblemente, otros clients compatibles con GGUF.
-- Configuracion recomendada de lanzamiento (24 GB): `-c 16384 -ngl 99 -cmoe --moe-cache-mib 12288 -fa on -ctk q8_0 -ctv q8_0 --jinja`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~24,65 GiB para Q5_1-F16p, ~28,92 GiB para Q5_1-Q8_0-F16p y ~33,20 GiB para Q8_0 (tamaños de archivo; el estado del modelo puede requerir algo más con caché KV).
+- GPU de 24 GB: recomendado Q5_1-F16p con caché de expertos activada (`--moe-cache-mib 12288`) y caché KV en q8_0; es la configuración principal documentada.
+- GPU de 16 GB: la model card indica compatibilidad con Q5_1 y caché de expertos; habrá que reducir el contexto respecto a 16.384 tokens.
+- GPU de 32 GB o más: permiten cargar Q8_0 completo sin caché de expertos.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99 -cmoe`), chonk.cpp (`chonk_launch.py`) y cuantización imatrix incluida en el repo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparativas frente a otros modelos de la misma categoria; las unicas comparaciones son frente al modelo base BF16 de NVIDIA y frente a alternativas de cuantizacion descartadas (por ejemplo, Q8_0-MXFP4 con 18,66 GiB y KLD 0,113518).
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 31,6B | ~3B | no disponible | no especificada aquí (el GGUF usa OpenMDW 1.1) | safetensors nativos |
+| V3sr q5_1 (esta ficha) | 31,6B | ~3B | no disponible | OpenMDW 1.1 | GGUF |
+| V3sr q8_0 (esta ficha) | 31,6B | ~3B | no disponible | OpenMDW 1.1 | GGUF |
+
+No se dispone de modelos comparables con los mismos datos de arquitectura Mamba 2 + MoE cuantificados en GGUF en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinacion: no documentado; al ser una cuantizacion de un modelo de lenguaje generalista, persiste el riesgo habitual de generacion de contenido incorrecto.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Restricciones de licencia: la licencia es OpenMDW 1.1 (`license_name: openmdw-1.1`), con enlace a https://openmdw.ai/license/1-1/; es necesario revisar sus terminos antes de uso comercial. La model card del repositorio usa `license: other`.
-- Las variantes cuantizadas pierden fidelidad frente al BF16 (KLD entre 0,017 y 0,026); para tareas sensibles a la precision conviene usar la variante Q8_0.
-- El modelo base es una publicacion de laboratorio de NVIDIA (Nemotron-Labs-Cascade), por lo que su soporte y mantenimiento a largo plazo no estan garantizados en la model card.
-- La configuracion de 16 GB esta etiquetada pero no documentada; el despliegue en dicha VRAM requiere experimentacion propia.
-- Faltan resultados de benchmarks de tareas estandar que permitan evaluar el rendimiento en codigo, matematicas o razonamiento.
+- La cuantización Q4_K queda descartada por desalineación de anchuras (2.688 y 1.856 columnas no dividen en bloques de 256); la cuantización Q8_0-MXFP4 obtenida (18,66 GiB) presenta un KLD de 0,113518, superior al umbral recomendado.
+- La model card fija como umbral aceptable un KLD medio ≤ 0,050; cualquiera de los builds publicados cumple este criterio.
+- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial: es una licencia abierta atípica y requiere verificar términos en https://openmdw.ai/license/1-1/.
+- No hay datos sobre sesgos, idiomas o seguridad del modelo base; se recomienda auditoría propia.
+- Riesgo de alucinación no cuantificado en la información disponible; tratándose de un modelo base con fine-tuning conversacional, es esperable.
+- La longitud máxima de contexto no está publicada; el ejemplo oficial usa 16.384 tokens y las cachés KV se cuantifican a q8_0.
+- Requiere builds recientes de llama.cpp con soporte `-cmoe` y caché de expertos; no funcionará en versiones antiguas.
+- Verificar los checksums SHA-256 publicados al descargar los archivos GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/V3sr/Nemotron-Labs-Cascade-3-30B-A3B-chonk-GGUF
+- Repositorio Hugging Face: https://huggingface.co/V3sr/Nemotron-Labs-Cascade-3-30B-A3B-chonk-GGUF
 - Modelo base (NVIDIA): https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 - Repositorio chonk.cpp: https://github.com/V3sr/chonk.cpp
-- Discusiones: https://github.com/V3sr/chonk.cpp/discussions/18
+- Discusión asociada: https://github.com/V3sr/chonk.cpp/discussions/18
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Contacto del autor: andy@v3sr.ca

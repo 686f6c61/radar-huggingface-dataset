@@ -1,84 +1,94 @@
 # Cyclone-Labs/Spiced-Musings-30B
 
 ## Resumen
-Spiced-Musings-30B es un ajuste fino (fine-tune) del modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, orientado a roleplay para adultos y escritura creativa. Lo publica el usuario Cyclone-Labs en Hugging Face, y la propia model card indica que el ajuste lo realizó Vortex5. El objetivo declarado es obtener escenas íntimas más vívidas, con menos eufemismos y personajes que hablan de forma más libre y coloquial cuando encaja con su voz.
 
-El modelo cuenta con 29.776.626.688 parámetros (unos 29,8 B) y un repositorio de 59,6 GB en formato safetensors, con arquitectura denominada muse_glimmer en los metadatos. Se distribuye bajo licencia Apache 2.0 y está etiquetado para text-generation-inference, transformers y desplegable en Unsloth. El pipeline declarado en el Hub es image-text-to-text, aunque la model card y las etiquetas se centran en generación de texto conversacional.
+Spiced-Musings-30B es un ajuste fino (fine-tune) del modelo Muse Glimmer 1.5 de 30B de parametros, publicado por Cyclone-Labs (el ajuste lo firma el usuario Vortex5) y orientado a rol narrativo para adultos y escritura creativa. Su proposito es ofrecer dialogos mas expresivos, descripciones mas vividas en escenas intimas y un registro conversacional menos edulcorado que el del modelo base, manteniendo la arquitectura original de Muse Glimmer.
 
-Su relevancia es acotada pero clara para un nicho concreto: modelos de 30 B sin censura, especializados en ficción interactiva y roleplay, con licencia permisiva. Al no publicarse datos de idiomas, benchmarks ni longitud de contexto, la evaluación debe basarse en el linaje del modelo base y en la información técnica del ajuste.
+El modelo deriva de `OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored`, con 29.776.626.688 parametros totales y un repositorio de 59,6 GB en formato safetensors compatible con la libreria `transformers`. La pipeline declarada en el Hub es `image-text-to-text`, aunque las capacidades documentadas en la model card se centran exclusivamente en generacion de texto. Unsloth sugiere que el modelo puede desplegarse con aceleracion y cuantizacion ligera.
 
-## Especificaciones técnicas
+Su relevancia actual es acotada pero clara: la model card se publico el 25 de diciembre de 2026, la licencia es Apache 2.0 y el modelo esta marcado como `not-for-all-adult` (contenido no apto para todas las audiencias), por lo que es una opcion dirigida a desarrolladores que construyen aplicaciones de ficcion interactiva, juegos de rol por turnos o personajes conversacionales sin filtros corporativos, siempre con las advertencias legales y de contenido que se detallan mas abajo.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | muse_glimmer (transformer; detalles internos no disponibles) |
-| Parámetros totales | 29.776.626.688 (29,8 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | `muse_glimmer` (transformers); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 29.776.626.688 |
+| Parametros activos | no disponible (no se menciona que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible en la model card; el ajuste se entrenó en QLoRA 4 bits, y soporta safetensors |
+| Tipos de cuantizacion | 4-bit QLoRA usada en el entrenamiento; cuantizaciones de inferencia (GGUF, AWQ, GPTQ) no disponibles |
 | Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 59,6 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamano total del repo: 59,6 GB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura declarada en los metadatos del Hub es muse_glimmer, de tipo transformer denso según el número de parámetros (29,8 B). No se documentan en la información disponible el número de capas, cabezas de atención, tamaño de vocabulario ni si emplea alguna variante de atención lineal o decodificación especulativa.
 
-El entrenamiento consistió en un ajuste fino con Unsloth Studio mediante QLoRA de 4 bits sobre el modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored. Los módulos objetivo del adaptador fueron únicamente las tres proyecciones MLP: `gate_proj`, `up_proj` y `down_proj`. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se indica el proceso de entrenamiento del modelo base, solo su identidad.
+La model card no describe en detalle la arquitectura interna de Muse Glimmer 1.5; los metadatos de Hugging Face indican el identificador `muse_glimmer` bajo la libreria `transformers`, con pipeline `image-text-to-text` y pesos en `safetensors`. No se documenta el tipo de atencion, si hay capas de mezcla de expertos, ni si se emplea decodificacion especulativa o atencion lineal. Tampoco se publican datos sobre el corpus original del modelo base ni sobre tecnicas de alineacion (RLHF, DPO) en el modelo base.
+
+El ajuste se realizo en Unsloth Studio mediante QLoRA en 4 bits, congelando los pesos del modelo base y entrenando unicamente tres proyecciones MLP del bloque feed-forward: `gate_proj`, `up_proj` y `down_proj`. Este esquema de bajo rango sobre proyecciones MLP es habitual para modificar el estilo y el tono de respuesta con coste computacional bajo, y es consistente con el objetivo declarado: cambiar el registro de escritura sin alterar drasticamente la capacidad conversacional del modelo base. No se informa del numero de ejemplos, de la composicion del dataset de ajuste ni de si se aplico DPO u otra preferencia tras la QLoRA.
 
 ## Capacidades
-- Generación de texto y diálogo conversacional multi-turno orientado a roleplay.
-- Escritura creativa: prosa descriptiva, ficción atmosférica y narración de historias.
-- Ficción interactiva: evolución de relaciones y tramas ramificadas.
-- Contenido para adultos sin filtros, con menor uso de eufemismos y lenguaje más directo (según la model card).
-- Estilo de personaje más libre en el registro coloquial (incluye tacos cuando encaja con la voz del personaje).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no disponibles.
-- Capacidad de visión: el pipeline del Hub es image-text-to-text, pero la model card no documenta capacidades de imagen.
-- Modo de razonamiento (thinking): no disponible.
+
+- Generacion de texto creativo con enfasis en prosa descriptiva y vocabulario expresivo.
+- Roleplay por turnos con personajes y voces diferenciadas, pensado para escenas adultas y maduras.
+- Escritura de ficcion interactiva, con relaciones en evolucion y narrativa ramificada.
+- Estilo conversacional mas directo (menos eufemismos y tuteo libre cuando encaja con el personaje).
+- Compatible con `text-generation-inference`, `transformers` y despliegues con Unsloth.
+- El Hub etiqueta la pipeline como `image-text-to-text`; no obstante, la model card no documenta capacidades de vision.
+- Tool calling, function calling, razonamiento multi-paso o modo de pensamiento (etiquetas think): no documentados en la informacion disponible.
+- Capacidades multilingues: no documentadas (idiomas no disponibles).
+- Capacidades de audio, codigo o matematicas: no documentadas.
 
 ## Casos de uso
-- Roleplay conversacional para adultos: el modelo está ajustado específicamente para conversaciones con personajes y escenas maduras; se usa con un system prompt personalizado por personaje.
-- Ficción interactiva: permite narrar aventuras ramificadas y mantener coherencia de personaje a lo largo de la conversación, gracias a su ajuste sobre QLoRA en las proyecciones MLP.
-- Redacción de prosa íntima y ficción romántica: el ajuste busca descripciones más vívidas y menos eufemísticas, adecuado para autores que quieren borradores con ese registro.
-- Generación de diálogos con voces diferenciadas: el ajuste favorece que los personajes usen un registro propio, incluido el coloquial, lo que sirve para guiones y novelas de diálogo.
-- Prototipado de campañas de rol de mesa: sirve como motor de diálogo de PNJ en partidas de mesa o videojuegos narrativos, con el system prompt fijando estilo y trasfondo.
-- Investigación sobre modelos sin censura: útil para estudiar los efectos del ajuste fino QLoRA 4 bits en comportamiento conversacional y sesgos de estilo, dado el linaje documentado desde su base.
-- Escritura de fan fiction y continuaciones creativas: el modelo puede continuar textos con un registro más libre que los modelos alineados, siempre que se configure un system prompt claro.
+
+- Aplicaciones de rol conversacional para adultos: el modelo esta ajustado explicitamente para dialogos en personajes maduros; se usaria con un system prompt por personaje y una memoria de conversacion gestionada por la aplicacion para mantener la voz y el registro.
+- Escritura asistida de ficcion romantica o erotica: un autor puede generar borradores de escenas con descripcion sensorial, revisando posteriormente el estilo; el ajuste reduce eufemismos respecto al modelo base.
+- Ficcion interactiva tipo libro-juego: la aplicacion mantiene ramas de la historia y llama al modelo para narrar consecuencias y dialogos, dado que el ajuste prioriza la consistencia de personajes en conversaciones largas.
+- Simulacions de compania virtual: con un system prompt personalizado y reglas de seguridad de aplicacion, el modelo sostiene conversaciones de acompanamiento emocional con caracter ficcional; requiere filtros propios porque el modelo no esta alineado por defecto.
+- Generacion de personajes y fichas narrativas: usado para producir descripciones, trasfondos y guiones de dialogo que luego se revisan manualmente en el desarrollo de videojuegos o novelas visuales.
+- Evaluacion comparativa de ajustes de estilo: util en pipelines de investigacion sobre QLoRA en las proyecciones MLP; el modelo sirve como referencia de finetuning sobre Muse Glimmer 1.5 en tasks de estilo, aunque su licencia Apache 2.0 permite redistribucion y despliegue.
+- Operaciones de contenido generado marcado como adulto: desarrolladores que necesitan un modelo que no aplique filtros corporativos en CiA de ficcion; exige auditoria legal y control de acceso por edad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16/FP16: unos 59,6 GB solo de pesos (29,8 B × 2 bytes), por lo que requiere al menos dos GPU de 48 GB o una de 80 GB.
-- VRAM estimada en cuantización 8 bits: unos 30-32 GB; encajaría en una RTX 4090 de 24 GB solo de forma parcial, no de forma holgada.
-- VRAM estimada en cuantización 4 bits: unos 16-18 GB, lo que permite ejecutarlo en una RTX 4090 de 24 GB o en una RTX 3090 de 24 GB.
-- GPU recomendadas: A100 80 GB o H100 80 GB para FP16; dos GPU de 48 GB en paralelo como alternativa; RTX 4090/3090 para cuantizaciones de 4 bits.
-- Opciones de despliegue: transformers, text-generation-inference (etiquetado en el Hub), Unsloth para carga optimizada. No se confirma la existencia de GGUF o la compatibilidad con llama.cpp, Ollama o vLLM en la información disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia en fp16/bf16: alrededor de 60 GB de pesos, por lo que se requieren 2 GPU de 48 GB o una GPU de 80 GB (A100/H100) para carga completa.
+- En cuantizacion 8-bit: aproximadamente 30-32 GB; cabe en una A100 40 GB, en dos RTX 4090 de 24 GB o en una RTX 4090 junto con CPU offloading.
+- En cuantizacion 4-bit: aproximadamente 16-18 GB de pesos; cabe en una RTX 4090 de 24 GB o en una RTX 4080/3090 con margen reducido para la longitud de contexto.
+- GPU recomendadas: H100/A100 80 GB para produccion; A100 40 GB en 8-bit; RTX 4090/3090 en 4-bit para prototipado.
+- Opciones de despliegue: `transformers` y text-generation-inference (etiquetados en el Hub), Unsloth para carga acelerada (implícito por la etiqueta), y por analogia con modelos de 30B en formato safetensors es posible exportar a GGUF para llama.cpp/Ollama, aunque no esta documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Cyclone-Labs/Spiced-Musings-30B | 29,8 B | no disponible | Apache 2.0 | Roleplay y escritura creativa sin censura |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (base) | no disponible | no disponible | no disponible | Base sin censura no ajustada |
-| Otros modelos de roleplay de ~30 B | no disponible | no disponible | no disponible | roleplay sin censura |
+| Spiced-Musings-30B | 29,8B | no disponible | Apache 2.0 | Roleplay adulto / escritura creativa |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B (declarado) | no disponible | no disponible en la informacion | Base sin censura de Muse Glimmer 1.5 |
+| Muse Glimmer 1.5 (base) | 30B (declarado) | no disponible | no disponible en la informacion | Modelo general multimodal |
+| Modelos comparables de 30B en el ecosistema abierto (p. ej., Llama-family 30B) | ~30B | depende de la variante | no disponible en la informacion | Generales |
 
-En la información proporcionada no se dispone de datos de parámetros, contexto ni rendimiento de alternativas equivalentes; la única comparación documentada es con su modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, del que este es un ajuste QLoRA.
+No hay datos de benchmarks para establecer comparaciones cuantitativas; la comparativa se limita a disponibilidad, licencia y enfoque.
 
 ## Limitaciones y advertencias
-- Ausencia total de benchmarks públicos y de datos de idiomas; no hay evaluación cuantificable de calidad.
-- La model card recomienda explícitamente un system prompt personalizado; con un prompt genérico, el autor señala que el modelo tendía a imitar en exceso el estilo de escritura de los ejemplos de entrenamiento.
-- Contenido para adultos y sin censura: requiere controles de contenido y responsabilidad por parte de quien lo despliega.
-- Riesgo de alucinación esperado en un modelo de 30 B sin datos de evaluación disponibles.
-- No se conocen sesgos concretos, pero el ajuste orientado a registro coloquial y escenas íntimas puede introducir rigidez de estilo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base tiene su propia licencia que hay que verificar en el repositorio origen antes de producción.
-- El pipeline declarado (image-text-to-text) no coincide con la documentación, que solo cubre texto; la capacidad multimodal no está demostrada.
-- Al ser un ajuste de solo las proyecciones MLP con QLoRA, el efecto sobre capacidades generales fuera del estilo narrativo puede ser limitado o degradado.
+
+- Contenido para adultos: la model card lo etiqueta como `not-for-all-adult` (no apto para todas las audiencias) y `nsfw`; no debe desplegarse sin control de edad ni moderacion complementaria.
+- Riesgo elevado de alucinacion en escenarios historicos o factuales, porque el ajuste objetivo es estilistico y no incorpora datos verificados; esperable que herr.
+
+- Sesgos: no se han publicado analisis de sesgos sobre Spiced-Musings-30B ni sobre su modelo base.
+- Idioma: no hay lista de idiomas soportados; el entrenamiento y la model card estan en ingles, por lo que la calidad en castellano no esta garantizada.
+- Contexto: la longitud de contexto no esta documentada; no es seguro asumir valores altos para conversaciones extensas sin prueba.
+- Licencia: Apache 2.0 permite uso comercial, pero las politicas de las plataformas de despliegue y la legislacion de contenido para adultos siguen aplicando.
+- Instrucciones: el autor recomienda un system prompt especifico; con prompts genericos el modelo imita en exceso el estilo de los ejemplos de entrenamiento, lo que puede degradar la coherencia del personaje.
+- Despliegue: no se han publicado metricas de latencia ni requisitos minimos; los calculos de VRAM son estimaciones por numero de parametros.
+- Advertencias para produccion: contenido sexual explicito, lenguaje soez y posibles respuestas sin filtros; requiere moderacion en la salida y verificacion legal segun jurisdiccion.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Cyclone-Labs/Spiced-Musings-30B
+
+- Hugging Face: https://huggingface.co/Cyclone-Labs/Spiced-Musings-30B
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
+- Unsloth Studio: https://unsloth.ai/docs/new/studio
 - Perfil del autor del ajuste: https://huggingface.co/Vortex5
-- Unsloth: https://unsloth.ai/

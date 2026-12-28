@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Gait Signal Classifier es un paquete de modelos de clasificacion supervisada, empaquetados en formato joblib, que clasifican senales de sensores de marcha (gait) a partir de archivos CSV, Excel o WAV. Lo publica el usuario AyushDocs en Hugging Face, acompanado de una aplicacion Gradio (SDK 5.49.1, archivo `app.py`) que permite subir un archivo y obtener una prediccion por clase.
+Gait Signal Classifier es una aplicacion Gradio y un conjunto de modelos de Machine Learning clasico, publicados en el repositorio `AyushDocs/gait-signal-classifier` de Hugging Face por el usuario AyushDocs, orientados a la clasificacion de senales de sensores de marcha (gait). El sistema procesa ficheros CSV o Excel con columnas `s,V`, aplica un filtrado paso-bajo Butterworth, segmenta la senal en ventanas y clasifica cada ventana con modelos entrenados, combinando las predicciones mediante voto mayoritario por fichero.
 
-El flujo de procesamiento es clasico de procesado de senales: filtro paso bajo Butterworth a 40 Hz (orden 1), segmentacion en ventanas de 512 muestras con salto de 256, extraccion de 29 caracteristicas temporales y frecuenciales por ventana, prediccion individual por ventana y voto por mayoria para asignar la clase final al archivo completo.
+No se trata de un modelo de lenguaje ni de una red neuronal profunda: el repositorio distribuye modelos clasicos serializados en formato `joblib` (regresion logistica, SVM con kernel RBF y lineal, KNN, arbol de decision, Random Forest, Extra Trees, HistGradientBoosting y Gaussian Naive Bayes), tanto con particion de validacion como reentrenados con todos los datos. La relevancia es acotada: es un ejemplo de pipeline de analisis de senal biomedica empaquetado como demo, con licencia MIT y sin metricas publicadas.
 
-El repositorio incluye nueve familias de clasificadores: regresion logistica, SVM (kernel RBF y lineal), KNN, arbol de decision, Random Forest, Extra Trees, HistGradientBoosting y Naive Bayes gaussiano, tanto en versiones entrenadas sobre division hold-out como reentrenadas con el conjunto completo. No es un modelo de lenguaje ni una red neuronal profunda, sino un conjunto de modelos tabulares clasicos orientados a una tarea concreta de biomecanica o analisis de marcha.
+El repositorio se creo el 25 de diciembre de 2026 y se actualizo el mismo dia; registra 0 descargas y 0 likes en el momento de la consulta, y su tamano declarado es de 0.0 GB. No hay informacion sobre el dataset de entrenamiento, el numero de clases ni el rendimiento obtenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de modelos clasicos de machine learning (regresion logistica, SVM RBF/lineal, KNN, arbol de decision, Random Forest, Extra Trees, HistGradientBoosting, Gaussian NB) sobre caracteristicas extraidas de ventanas de senal |
-| Parametros totales | no disponible (no son redes neuronales; el tamano del repo es 0.0 GB) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica; ventana de 512 muestras con stride 256 |
-| Tipos de cuantizacion | no aplica (formato joblib) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Clasificadores clasicos de Machine Learning (no red neuronal): regresion logistica, SVM RBF/lineal, KNN, arbol de decision, Random Forest, Extra Trees, HistGradientBoosting y Gaussian Naive Bayes |
+| Parametros totales | No disponible (modelos clasicos; no aplica el concepto de parametros de red neuronal) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica; ventana de 512 muestras con stride de 256 sobre la senal |
+| Tipos de cuantizacion | No disponible (serializacion `joblib`, no cuantizacion de pesos) |
+| Idiomas soportados | No disponible (el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | joblib |
+| Formato de pesos | `joblib` |
 
 ## Arquitectura y entrenamiento
 
-El sistema no emplea un transformer ni una red neuronal profunda. Se trata de un pipeline de procesado de senal seguido de clasificadores tabulares: preprocesado con filtro Butterworth paso bajo de 40 Hz y orden 1, ventaneado de 512 muestras con solapamiento (stride 256), extraccion de 29 caracteristicas de tiempo y frecuencia por ventana dde 512 muestras con stride 256), extraccion de 29 caracteristicas de tiempo y frecuencia por ventana, y prediccion por ventana agregada mediante voto por mayoria a nivel de archivo.
+El pipeline descrito en la model card es una cadena de preprocesado de senal seguida de clasificadores supervisados clasicos. Primero se aplica un filtro paso-bajo Butterworth de 40 Hz y orden 1; despues la senal se divide en ventanas de 512 muestras con desplazamiento de 256; de cada ventana se extraen 29 caracteristicas en dominio temporal y frecuencial. Sobre esas caracteristicas se ejecuta la prediccion de cada ventana y se agrega el resultado del fichero por voto mayoritario.
 
-Se ofrecen dos variantes por familia de modelo: modelos entrenados sobre una division hold-out y modelos reentrenados con todos los datos. La model card no detalla el volumen del dataset, la composicion de clases, el numero de sujetos ni el protocolo de validacion empleado, por lo que estos datos quedan como no disponibles.
+El repositorio incluye modelos entrenados sobre una particion de validacion (held-out split) y modelos reentrenados con el conjunto completo de datos. No se especifica el numero de muestras, la procedencia del dataset, el numero de clases de marcha, ni si hubo tecnicas de regularizacion, busqueda de hiperparametros o validacion cruzada. Tampoco se indica el sensor concreto que produce las columnas `s,V` ni la frecuencia de muestreo original, dato que condiciona la interpretacion del filtro de 40 Hz.
 
 ## Capacidades
 
-- Clasificacion de senales de marcha a partir de archivos CSV/Excel (columnas `s,V`) o WAV.
-- Preprocesado integrado: filtrado Butterworth paso bajo a 40 Hz, ventaneado y extraccion de 29 caracteristicas por ventana.
-- Inferencia a nivel de ventana con agregacion por voto por mayoria para el archivo completo.
-- Nueve familias de clasificadores comparables en el mismo paquete (LR, SVM RBF, SVM lineal, KNN, arbol, Random Forest, Extra Trees, HistGradientBoosting, Gaussian NB).
-- Variantes hold-out y reentrenadas con todos los datos.
-- Interfaz web Gradio incluida para subida y clasificacion de archivos.
-- Archivos WAV de demostracion por clase en la carpeta `demo/`.
+- Clasificacion de senales de marcha a partir de ficheros CSV o Excel con columnas `s,V`.
+- Preprocesado integrado: filtrado paso-bajo Butterworth (40 Hz, orden 1) y segmentacion en ventanas de 512 muestras con stride 256.
+- Extraccion de 29 caracteristicas temporales y frecuenciales por ventana.
+- Prediccion por ventana con agregacion por voto mayoritario a nivel de fichero.
+- Ocho familias de modelos clasicos disponibles, en version con particion de validacion y version reentrenada con todos los datos.
+- Interfaz de demostracion en Gradio (`app.py`, SDK 5.49.1, Python 3.12) para subir ficheros y obtener la clasificacion.
+- Ficheros de demostracion incluidos en la carpeta `demo/`, uno por clase.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Clasificacion de patrones de marcha en investigacion biomecanica: subir registros de sensores inerciales o plantillas y obtener la clase de marcha por archivo mediante el pipeline de filtrado, ventaneado y voto por mayoria.
-- Prototipado rapido de sistemas de monitorizacion de movilidad: la aplicacion Gradio permite validar el enfoque con archivos de ejemplo antes de integrar los modelos en un pipeline propio.
-- Comparativa de algoritmos clasicos en un mismo dataset: al incluir nueve familias con variantes hold-out y full-data, sirve como banco de pruebas para elegir el clasificador mas adecuado a una senal concreta.
-- Analisis de datos de wearables en CSV: el formato de entrada `s,V` (senal y valor) encaja con exportaciones de sensores fisicos sin necesidad de reingenieria del formato.
-- Clasificacion de senales de audio relacionadas con movimiento: la entrada WAV permite procesar grabaciones acusticas o vibraciones captadas por microfono en lugar de sensores dedicados.
-- Deteccion de anomalias o eventos de marcha en entornos controlados: con modelos reentrenados sobre todos los datos y voto por mayoria, es util en estudios con clases bien definidas y volumen moderado de registros.
+- Clasificacion exploratoria de registros de marcha en investigacion: el pipeline acepta un CSV o Excel con las columnas `s,V` y devuelve la clase por voto mayoritario, lo que permite etiquetar rapidamente conjuntos de senales sin escribir codigo de preprocesado.
+- Prototipado de sistemas de analisis de marcha en entornos academicos: los modelos `joblib` pueden cargarse directamente en Python y sustituirse por otro clasificador dentro del mismo pipeline de caracteristicas.
+- Comparativa de clasificadores clasicos sobre un mismo conjunto de caracteristicas: al incluir regresion logistica, SVM, KNN, arboles, ensembles y Naive Bayes, sirve como banco de pruebas para decidir que familia funciona mejor con estas 29 caracteristicas.
+- Validacion de calidad de sensores: si el filtrado a 40 Hz y la ventana de 512 muestras se ajustan a la frecuencia de muestreo del sensor, el sistema puede detectar registros anomales o mal etiquetados mediante discrepancias entre el voto mayoritario y la etiqueta esperada.
+- Educacion y demostraciones: la aplicacion Gradio con ficheros de ejemplo en `demo/` permite mostrar en clase el flujo completo de filtrado, ventaneado, extraccion de caracteristicas y clasificacion.
+- Integracion como componente de un pipeline mayor: los modelos serializados en `joblib` se pueden invocar desde un script de procesamiento por lotes que recorra directorios de ficheros de senal y genere etiquetas agregadas.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia sobre CPU: los modelos joblib de clasificadores clasicos y el pipeline de extraccion de caracteristicas se ejecutan en CPU sin GPU; el tamano del repo es 0.0 GB.
-- VRAM estimada: no aplica.
-- GPU recomendadas: no aplica; no se requiere GPU.
-- Cabe en consumer GPU: no aplica (no necesita GPU).
-- Opciones de despliegue: aplicacion Gradio incluida (`app.py`, SDK 5.49.1); integracion directa cargando los archivos joblib con scikit-learn/joblib; contenedor Python o servicio web propio.
-- Latencia y throughput: no disponibles; dependen del tamano del archivo, del numero de ventanas y de la familia de modelo seleccionada.
+- VRAM estimada para inferencia: no aplica; los clasificadores clasicos en `joblib` se ejecutan en CPU y ocupan memoria del orden de kilobytes o megabytes, no de gigabytes.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente.
+- Cabe en GPU consumer: si, aunque no es necesario; el cuello de botella es el preprocesado de senal y la lectura de ficheros, no el calculo matricial.
+- Opciones de despliegue: aplicacion Gradio incluida (`app.py`, SDK 5.49.1, Python 3.12), ejecucion directa en Python cargando los `joblib`, o contenedorizado como cualquier app Gradio.
+- Latencia y throughput estimados: no disponibles. Dependeran del tamano de los ficheros de entrada, del numero de ventanas por fichero y del clasificador seleccionado; en la practica seran bajos para ficheros de unos pocos minutos de senal.
+- Nota sobre el repositorio: el tamano declarado es de 0.0 GB, por lo que los artefactos son ligeros y no hay pesos de gran volumen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AyushDocs/gait-signal-classifier | Ensemble de clasicos (joblib) sobre 29 features | 512 muestras, stride 256 | MIT | Hugging Face |
-| Alternativas especificas de clasificacion de marcha | no disponible | no disponible | no disponible | no disponible |
-| Modelos comparables en la misma tarea | no disponible | no disponible | no disponible | no disponible |
+No hay informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria (clasificadores de senales de marcha). Como referencia generica de la misma familia tecnica, los clasificadores incluidos (Random Forest, SVM, HistGradientBoosting) se comparan habitualmente con redes neuronales como CNN o LSTM aplicadas a series temporales, pero no se dispone de datos de rendimiento de este repositorio para contrastarlas.
 
-No se dispone de informacion sobre modelos comparables en la busqueda realizada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gait Signal Classifier (AyushDocs) | No disponible (clasicos) | No aplica (ventana 512 muestras) | No publicado | MIT | Hugging Face, 0 descargas |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni de proposito general: solo clasifica senales con el formato y preprocesado esperados (filtro 40 Hz, ventana 512, stride 256, 29 caracteristicas).
-- La model card no documenta el dataset de entrenamiento, el numero de clases, ni el protocolo de evaluacion, por lo que no es posible valorar su generalizacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y el tamano del repo es 0.0 GB; los pesos podrian no estar completamente subidos o ser muy pequenos.
-- Licencia MIT: permite uso comercial y modificaciones, pero debe conservarse el aviso de copyright.
-- No se especifican sesgos conocidos ni riesgos de alucinacion (no es un modelo generativo); los principales riesgos son de sobreajuste y de sensibilidad a cambios en la frecuencia de muestreo, la colocacion del sensor o la calidad de la senal.
-- No hay garantia de soporte sobre senales fuera de la distribucion de entrenamiento; conviene validar con datos propios antes de usarlo en produccion.
+- No se publican metricas de rendimiento (exactitud, F1, matriz de confusion) ni el numero de clases, por lo que no es posible evaluar la calidad de la clasificacion.
+- Se desconoce el dataset de entrenamiento: procedencia, numero de sujetos, condiciones de captura y equilibrio de clases; el riesgo de sobreajuste o sesgo de dominio no puede descartarse.
+- El pipeline asume ficheros CSV o Excel con columnas `s,V`; cualquier otro formato o nombre de columna requerira adaptacion del codigo.
+- El filtro Butterworth de 40 Hz asume una frecuencia de muestreo concreta que no se documenta; aplicado a senales con otra frecuencia de muestreo, el filtrado podria ser incorrecto.
+- La agregacion por voto mayoritario a nivel de fichero puede ocultar ventanas anomales o mal clasificadas y no aporta informacion de confianza.
+- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo dia; no hay evidencia de mantenimiento ni de uso en produccion.
+- Los nombres `~ayush` en los modelos de la model card no se corresponden con el nombre de usuario del repositorio (`AyushDocs`); conviene verificar la procedencia antes de reutilizar los artefactos.
+- El tamano declarado del repositorio es de 0.0 GB, lo que puede indicar que los modelos `joblib` no estan efectivamente subidos al repositorio o que su tamano es despreciable; debe comprobarse antes de depender de ellos.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no obstante, al no haber documentacion sobre los datos de entrenamiento, la situacion legal de esos datos no se puede evaluar.
+- No es un modelo generativo: no admite instrucciones en lenguaje natural, ni tool calling, ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AyushDocs/gait-signal-classifier
-- Repositorio de la aplicacion Gradio: no disponible (integrado en el repo de Hugging Face via `app.py`)
-- Paper o documentacion adicional: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/AyushDocs/gait-signal-classifier
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo publica) en la informacion disponible.

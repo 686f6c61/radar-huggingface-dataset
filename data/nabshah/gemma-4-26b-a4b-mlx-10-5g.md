@@ -2,105 +2,131 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-MLX-10.5G es una cuantización sub-4-bit de precisión mixta (~3,22 bpw) del modelo multimodal `google/gemma-4-26b-a4b-it`, publicada por el usuario nabshah en Hugging Face. El modelo base es una arquitectura MoE (Mixture of Experts) de 26.000 millones de parámetros totales con 4.000 millones activos, capaz de procesar entradas de imagen y texto y generar respuestas conversacionales. La cuantización reduce el peso de ~52 GiB en BF16 a exactamente 10,40 GiB, lo que supone un factor de reducción de 5,0x.
+Gemma-4-26B-A4B-MLX-10.5G es una cuantizacion MLX de precision mixta del modelo multimodal google/gemma-4-26b-a4b-it, publicada por el usuario nabshah. Emplea una arquitectura de mezcla de expertos (MoE) cuantizada a 3 bits por peso de media (3.2 bpw) con online QAT en la revision `main` (v2), logrando un peso total de 10.40 GiB (11.16 GB) que incluye la torre de vision nativa. El objetivo es ejecutar el modelo integramente en memoria en Macs Apple Silicon de 16 GB con `mlx-lm` estandar.
 
-La relevancia de esta versión reside en que cabe en el límite de memoria de trabajo de Metal de un Mac con 16 GB de RAM unificada (11,84 GiB por defecto), sin necesidad de ajustes de `sysctl`, kernels personalizados ni descarga a CPU. El autor reporta 10,03 GiB de pico de memoria Metal y 45,3 tok/s de velocidad de generación en un M1 Pro de 16 GB. Incluye visión nativa y se distribuye bajo la licencia Gemma Terms of Use.
+El modelo base es Gemma 4 26B A4B en su variante instruct, con capacidad de procesamiento image-text-to-text, razonamiento en modo thinking, function calling nativo y conversacion multi-turno. La cuantizacion preserva la arquitectura MoE y el soporte multimodal, algo relevante porque permite usar un modelo de 26B parametros totales en hardware de consumo con limite de memoria Metal de 11.84 GiB.
+
+Su relevancia actual radica en que la revision v2 (OnlineQAT) mejora de forma medible el modo thinking oficial respecto a la cuantizacion PTQ original: GPQA Diamond pasa de 70.20% a 74.24%, AIME 2025 de 50.00% a 66.67% y las truncaciones por limite de 32K tokens caen un 63%. Ademas, el autor documenta el emparejamiento con harnesses de agentes y REPL Python locales para recuperar fallos de razonamiento zero-shot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en transformer; multimodal (image-text-to-text) |
-| Parametros totales | 26B (según nomenclatura del modelo base) |
-| Parametros activos | 4B (según nomenclatura A4B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Sub-4-bit de precisión mixta (~3,22 bpw), grupo g64; formatos de pesos MLX safetensors |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Mezcla de expertos (MoE) basada en Gemma 4, cuantizacion MLX de precision mixta (3-bit, online QAT); multimodal con vision nativa |
+| Parametros totales | 26B (segun nombre del modelo base `gemma-4-26b-a4b-it`; recuento no verificado) |
+| Parametros activos | A4B, aproximadamente 4B activos (segun nomenclatura del modelo base; no verificado) |
+| Longitud de contexto | No disponible en la informacion proporcionada; las evaluaciones se ejecutan con `max_tokens=32768` y el harness con 81,920 de contexto |
+| Tipos de cuantizacion | 3-bit mixed-precision, ~3.2 bits por peso (bpw), QAT online en revision `main`; checkpoint PTQ original en tag `v1-ptq` |
+| Idiomas soportados | No disponible |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | MLX safetensors (biblioteca `mlx`, `mlx-lm`) |
+| Tamano del repo | 22.4 GB |
+| Tamano exacto de pesos | 10.40 GiB (11.16 GB), incluyendo vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-26b-a4b-it` emplea una arquitectura MoE de 26B parámetros totales y 4B activos por token, lo que permite un coste computacional efectivo equivalente a un modelo denso de 4B. Es multimodal nativo, con soporte de imagen y texto, y dispone de un modo de razonamiento (thinking) controlado por la etiqueta de pensamiento del canal, activado o desactivado según la configuración.
+El modelo parte de google/gemma-4-26b-a4b-it, un modelo MoE de 26B parametros totales y aproximadamente 4B activos por token (A4B), con capacidad multimodal nativa image-text-to-text. Esta ficha cuantizada convierte los pesos a precision mixta de 3 bits dentro del ecosistema MLX, manteniendo el formato estandar de `mlx-lm` sin sobrecarga adicional de tamano.
 
-Esta versión concretada es una cuantización calibrada ejecutada con `mlx-lm` estándar (versión 0.32.2) sobre los pesos del modelo base, con precisión mixta y grupo de cuantización g64. No hay datos sobre los datos de entrenamiento originales, número de tokens, composición del dataset ni proceso de RLHF/DPO en la información disponible.
+El entrenamiento especifico de la cuantizacion consiste en OnlineQAT (distilacion on-policy nativa en MLX) sobre las escalas, bias y RMSNorms continuos. La revision `main` (v2) aplica este proceso partiendo del checkpoint `v1-ptq` (PTQ puro), que se conserva como tag de git para reproducibilidad. No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo base ni la composicion exacta del dataset original de Gemma 4. El modelo base incorpora un modo thinking oficial que se invoca en las evaluaciones con muestreo `temperature=1.0, top_p=0.95, top_k=64`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes (pipeline image-text-to-text, visión nativa incluida en los pesos).
-- Razonamiento y matemáticas (modo thinking disponible, recomendado desactivado en esta cuantización).
-- Generación de código y resolución de problemas de programación.
-- Capacidades multilingües: no especificadas en la información disponible.
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Generacion de texto y razonamiento con modo thinking nativo (etiquetas think).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante torre de vision nativa.
+- Generacion de codigo: HumanEval 96.34% y LiveCodeBench v6 42.86% en el baseline `v1-ptq`.
+- Razonamiento matematico y cientifico: MATH-500 80.40%, AIME 2025 66.67% y GPQA Diamond 74.24% en v2 OnlineQAT.
+- Soporte nativo de function calling / tool calling.
+- Capacidad de agente y razonamiento multi-paso con harnesses externos (bash, Python REPL, `pi`).
+- Conversacion multi-turno.
+- Ejecucion local en Apple Silicon via `mlx-lm` y servidor local `mlx_lm.server`.
 
 ## Casos de uso
 
-- Asistente de código en un Mac de 16 GB: el modelo genera código Python con HumanEval del 96,34% y cabe en memoria unificada de 16 GB a 45,3 tok/s, lo que permite usarlo como asistente local en IDE sin GPU dedicada.
-- Análisis de documentos con imágenes: al soportar entrada imagen-texto de forma nativa, puede procesar capturas de pantalla, diagramas o documentos escaneados y responder preguntas sobre ellos desde un portátil Apple Silicon.
-- Prototipado de agentes con razonamiento largo: el modo thinking permite cadenas de razonamiento extendidas para tareas de matemáticas (MATH-500 80,40%, AIME 2025 56,67%), aunque el autor recomienda usarlo con control de truncado por riesgo de bucles.
-- Evaluación de calidad de cuantizaciones: al incluir logs JSON por ítem para HumanEval, MMLU-Pro, IFEval, MATH-500, GPQA Diamond y LiveCodeBench v6, sirve como referencia reproducible para comparar otras cuantizaciones sub-4-bit.
-- Asistente de atención al cliente local: conversación multi-turno sin conexión a internet en equipos Apple Silicon de 16 GB, útil en entornos con requisitos de privacidad.
-- Edición y resumen de contenido mixto (texto + imagen) en flujos editoriales: el modelo puede describir imágenes y generar texto asociado con baja latencia local.
-- Experimentación con modelos MoE cuantizados: nivel de compresión de 3,22 bpw con pérdida moderada en HumanEval (96,34% frente a ~96,0% en BF16) y mayor en LiveCodeBench v6 (42,86% frente a 77,1%), adecuado para estudiar el impacto de la compresión por tarea.
+- Asistencia de programacion local en Mac: el modelo implementa codigo (HumanEval 96.34%) con function calling nativo, por lo que se integra en harnesses de agentes tipo `pi` que ejecutan bash y Python localmente, sin enviar el codigo a la nube.
+- Razonamiento matematico asistido por REPL: combinado con un intérprete Python/SymPy local, el modelo resuelve problemas tipo AIME que falla en zero-shot, pasando de 20/30 a hasta 25/30 con el harness `pi`.
+- Evaluacion de problemas de ciencias (fisica, quimica, biologia) en modo thinking: los 10.40 GiB de peso caben en Mac de 16 GB, lo que permite ejecutar GPQA Diamond de forma privada y sin API.
+- Agentes autonomos con herramientas en portatiles Apple: `mlx_lm.server` expone una API compatible con OpenAI en `http://127.0.0.1:8080/v1`, aprovechable por frameworks de agentes locales con contexto ampliado hasta 81,920 tokens si la memoria lo permite.
+- Analisis de imagenes y documentos en local: la torre de vision nativa permite flujos image-text-to-text (extraccion de informacion, descripcion de capturas, asistencia sobre diagramas) sin salida de datos a terceros.
+- Prototipado offline en investigacion: permite reproducir experimentos de razonamiento con checkpoint fijo (`main` o `v1-ptq`) y comparar directamente el efecto de la cuantizacion QAT frente a PTQ sobre el mismo modelo base.
+- Servicio de chat conversacional multi-turno embebido en aplicaciones de escritorio macOS: la latencia de 37 tok/s de generacion (a 512 de contexto) y 254.72 tok/s de preprocesado de prompt permiten uso interactivo real.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor desactivando la cuantización de bit a bit a BF16 y evaluando con vLLM por lotes (temperature=0,6, top_p=0,95; IFEval con temperature=0,0):
+Resultados publicados por el autor de la cuantizacion (no del modelo base completo):
 
-| Benchmark | Split / Presupuesto | MLX-10.5G (10,40 GiB) | BF16 oficial (~52 GiB) | Xylolabs 3-bit (12,27 GiB) |
-|---|---|---:|---:|---:|
-| HumanEval | n=164 (8K) | 96,34% (158/164) | ~96,0% | 96,95% (159/164) |
-| MMLU-Pro | n=140 (8K) | 76,43% (107/140) | 82,6% | 80,00% (112/140) |
-| IFEval | n=541 (4K) | 82,99% prompt | ~86% | no disponible |
-| MATH-500 | n=500 (16K) | 80,40% (402/500) | no disponible | 86,0% (n=50) |
-| GPQA Diamond | n=198 (16K) | 63,64% (126/198) | 82,3% | no disponible |
-| AIME 2025 | n=30 (32K) | 56,67% (17/30) | ~86% | no disponible |
-| LiveCodeBench v6 | n=175 (32K) | 42,86% (75/175) | 77,1% | 76,67% (n=30) |
+| Benchmark | v2 OnlineQAT (`main`) | v1-ptq (PMID/thinking) | v1-ptq default |
+|---|---:|---:|---:|
+| GPQA Diamond (N=198) | 147/198 (74.24%) | 139/198 (70.20%) | 126/198 (63.64%) |
+| AIME 2025 (N=30) | 20/30 (66.67%) | 15/30 (50.00%) | 17/30 (56.67%) |
+| Capped @ 32K (GPQA / AIME) | 14 / 11 | 38 / 27 | 20 / 21 |
+| Solo respuestas completadas (GPQA) | 145/184 (78.8%) | 119/160 (74.4%) | — |
+| Solo respuestas completadas (AIME) | 19/19 (100%) | 2/3 (66.7%) | — |
 
-La precisión a nivel de instrucción en IFEval es 88,61%. En MATH-500, una pasada estratificada de 50 ítems obtuvo 82,00%. En GPQA en modo Thinking sin truncado el autor reporta 81,48%.
+Evaluaciones adicionales en `v1-ptq`:
 
-Rendimiento en M1 Pro de 16 GB con `mlx-lm 0.32.2`: carga en frío 15,7 s, memoria Metal pico 10,03 GiB (1,81 GiB de margen bajo el límite de 11,84 GiB), generación 45,3 tok/s y procesamiento de prompt en caliente 57,6 tok/s.
+| Benchmark | Puntuacion | Alcance |
+|---|---:|---|
+| HumanEval | 158/164 (96.34%) | Completo |
+| MMLU-Pro | 107/140 (76.43%) | Muestra de 14 categorias |
+| IFEval | 449/541 (82.99%) | Verificador local de prompt |
+| MATH-500 | 402/500 (80.40%) | Completo |
+| LiveCodeBench v6 | 75/175 (42.86%) | 111 respuestas alcanzaron el limite |
+
+Rendimiento en harnesses de agente sobre v2 OnlineQAT:
+
+| Harness | AIME 2025 fallos recuperados (10 fails) | AIME 2025 efectivo (N=30) | GPQA fallos recuperados (15) |
+|---|---:|---:|---:|
+| Zero-shot (32K) | 0/10 (0%) | 20/30 (66.67%) | 0/15 (0%) |
+| REPL Python/SymPy | 3/10 (30%) | 23/30 (76.67%) | 3/15 (20%) |
+| Harness `pi` (bash + Python) | 5/10 (50%) | 25/30 (83.33%) | 2/15 (13.3%) |
+
+En el test pareado v1-ptq → v2, GPQA gano 26 y perdio 18 (McNemar exacto p=0.2912), y AIME gano 5 y perdio 0 (p=0.0625).
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: 10,40 GiB de pesos; pico medido de memoria Metal de 10,03 GiB en M1 Pro de 16 GB.
-- Equipo objetivo: Mac Apple Silicon con 16 GB de RAM unificada; cabe sin necesita 24 GB.
-- GPU recomendadas: Apple M1 Pro 16 GB (verificado por el autor); cualquier Apple Silicon con al menos 16 GB de memoria unificada; no se reportan pruebas en A100, H100 ni RTX 4090.
-- Opciones de despliegue: `mlx-lm` 0.32.2 o superior (librería declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: 45,3 tok/s en generación y 57,6 tok/s en procesamiento de prompt en caliente sobre M1 Pro de 16 GB.
+- VRAM/working set: 10.40 GiB de pesos (11.16 GB), 10.05 GiB activos y 10.82 GiB pico de memoria Metal en el test `pp512 + tg128` sobre M1 Pro de 16 GB.
+- La memoria Metal por defecto del macOS en Mac de 16 GB es 11.84 GiB, por lo que el modelo cabe con ~1.02 GiB de margen; contextos largos requieren memoria adicional para la KV cache.
+- Load en frio: 12.12 s en M1 Pro 16 GB.
+- Rendimiento medido en M1 Pro 16 GB: preprocesado de prompt `pp512` a 254.72 tok/s; generacion `tg128` a 37.01 tok/s (a 512 de contexto) y 45.3 tok/s con prompts cortos.
+- No cabe en GPU de consumo con menos de 11 GB, en particular GPUs NVIDIA de 8/10 GB. Para inferencia cuantizada en x86 no hay soporte MLX directo; requiere recompilar a otra libreria.
+- Despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.server` con API OpenAI-compatible en `http://127.0.0.1:8080/v1`) o `pi` como harness de agente local; vLLM no ejecuta directamente pesos MLX (el autor reconstruyo a BF16 para evaluar en vLLM, lo que implicaria 26B en BF16 y >50 GB de VRAM).
+- Para Mac de 24 GB o mas, el autor recomienda Gemma-4-31B-MLX-14G.
 
 ## Comparativa con modelos similares
 
-| Variante | Formato | Tamano exacto de pesos | Cabe en Mac de 16 GB (≤11,84 GiB) |
-|---|---|---:|---|
-| `google/gemma-4-26b-a4b-it` (BF16) | BF16 | ~52,00 GiB | No |
-| `lmstudio-community/gemma-4-26B-A4B-it-QAT-MLX-4bit` | MLX 4b/g64 | 14,54 GiB | No (requiere 24 GB) |
-| `mlx-community/gemma-4-26b-a4b-it-4bit` | MLX 4b/g64 | 14,29 GiB | No (requiere 24 GB) |
-| `Jundot/gemma-4-26B-A4B-it-oQ3.5e-mtp` | MLX 3.5b | 13,61 GiB | No (requiere 24 GB) |
-| `unsloth/gemma-4-26b-a4b-it-UD-MLX-3bit` | MLX 3b | 12,28 GiB | No (>11,84 GiB) |
-| `Xylolabs/gemma-4-26B-A4B-it-MLX-3bit` | MLX 3b/g64 | 12,27 GiB | No (>11,84 GiB) |
-| `nabshah/Gemma-4-26B-A4B-MLX-10.5G` | MLX g64 | 10,40 GiB | Si (10,03 GiB pico Metal) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-26B-A4B-MLX-10.5G (esta ficha) | 26B totales / ~4B activos, 3.2 bpw | No disponible (evals a 32K; harness a 81,920) | GPQA 74.24%, AIME 66.67%, HumanEval 96.34% (v1-ptq), MATH-500 80.40% | Gemma Terms of Use | Hugging Face, biblioteca mlx |
+| google/gemma-4-26b-a4b-it (base sin cuantizar) | 26B / ~4B activos | No disponible en esta ficha | Referencia del modelo base; los scores de cuantizacion sugieren degradacion minima | Gemma Terms of Use | Hugging Face, formato nativo |
+| v1-ptq de esta misma ficha (tag git) | 26B / ~4B activos, 3-bit PTQ | No disponible | GPQA 70.20%, AIME 50.00%, 38/27 truncaciones | Gemma Terms of Use | Hugging Face, tag `v1-ptq` |
+| Gemma-4-31B-MLX-14G | No disponible (nombre sugiere 31B) | No disponible | No disponible | Gemma Terms of Use (presumible) | Hugging Face, biblioteca mlx |
 
-En rendimiento, el autor indica que supera a modelos densos de 12B–14B en 4-bit que caben en Mac de 16 GB en HumanEval (96,3%), MMLU-Pro (76,4%), IFEval (83,0%) y GPQA (63,6%), con una velocidad 2,5 veces mayor (45,3 tok/s) y visión nativa. Para Macs de 18–24 GB se recomienda su variante `nabshah/Gemma-4-31B-MLX-14G`.
+No se dispone en la informacion proporcionada de comparativas con alternativas de otros ecosistemas (por ejemplo cuantizaciones GGUF del mismo base o modelos de tamano similar como Qwen3 o Mistral); no disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3,22 bpw degrada tareas de razonamiento y código de contexto largo: LiveCodeBench v6 cae a 42,86% frente a 77,1% en BF16, GPQA Diamond a 63,64% frente a 82,3% y AIME 2025 a 56,67% frente a ~86%.
-- El autor desaconseja el modo Thinking (`enable_thinking=True`): las cadenas largas de pensamiento pueden entrar en bucles; recomienda el modo no-thinking por defecto.
-- La arquitectura MoE comprimida agresivamente preserva bien el conocimiento (81,48% en GPQA Thinking no truncado), pero no se garantiza consistencia entre tareas.
-- Riesgo de alucinación inherente a modelos conversacionales: no se aportan tasas de error específicas en la información disponible.
-- Sesgos conocidos: no se documentan en la ficha proporcionada.
-- Idiomas soportados: no disponibles; no se garantiza calidad uniforme fuera del inglés.
-- Licencia Gemma Terms of Use: el uso comercial está sujeto a las condiciones de Google, no es una licencia abierta permisiva.
-- El recuento de parámetros figura como "sin verificar" en la información del repositorio; el tamaño de pesos (11,2 GB de repo y 10,40 GiB declarados) es el dato explícito disponible.
-- Modelo con 6 descargas y 0 likes: sin adopción comunitaria demostrada, por lo que no hay validación independiente más allá de los logs del autor.
+- Cuantizacion de 3 bits: el autor documenta degradacion frente a BF16 no cuantificada en la ficha; usar v2 OnlineQAT reduce la brecha pero no se dispone de comparativa directa con el base BF16.
+- En 16 GB, contextos largos no caben: solo quedan ~1.02 GiB de margen tras los 10.82 GiB pico, insuficientes para KV cache extendida; el harness de 81,920 tokens necesita Mac de mas memoria.
+- Alcance de las evaluaciones: AIME se evalua con N=30 y una sola muestra por pregunta; los efectos de mejora inbound (GPQA p=0.2912, AIME p=0.0625) no son estadisticamente significativos al 5%.
+- El subset de GPQA del harness (15 items de fallos) es quirurgico y no representativo del benchmark completo.
+- IFEval usa un verificador local que cuenta tipos no soportados como aprobados, lo que infla la puntuacion.
+- Riesgo de alucinacion: no se han publicado estudios de calibracion ni tasas de alucinacion en la informacion disponible.
+- Idiomas: no disponible, por lo que no se puede garantizar calidad multilingue sin evaluar.
+- Licencia: Gemma Terms of Use; revisar restricciones de uso comercial y redistribucion antes de produccion.
+- El recuento de parametros no esta verificado por el autor; el tamano de pesos (10.40 GiB) es el dato medido.
+- Modelo con 95 descargas y 0 likes en el momento de la ficha: bajo nivel de validacion por la comunidad.
+- No hay soporte nativo para GPUs NVIDIA en formato MLX; requiere conversion o reconstruccion a BF16/GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nabshah/Gemma-4-26B-A4B-MLX-10.5G
+- Página del modelo en Hugging Face: https://huggingface.co/nabshah/Gemma-4-26B-A4B-MLX-10.5G
 - Modelo base: https://huggingface.co/google/gemma-4-26b-a4b-it
-- Variante 14G recomendada para 18–24 GB: https://huggingface.co/nabshah/Gemma-4-31B-MLX-14G
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
-- Logs de resultados del autor: carpeta `results/` dentro del repositorio de Hugging Face.
+- Modelo de 31B recomendado para Mac 24 GB+: https://huggingface.co/nabshah/Gemma-4-31B-MLX-14G
+- Harness `pi` open source: https://github.com/badlogic/pi-mono
+- Resultados M1 Pro 16 GB: `./results/m1_pro_16gb_native_mlx.json`
+- Evaluacion Official Thinking v2: `./results/eval_gemma4_26b_a4b_online_qat_10.4g_OFFICIAL_THINKING.json`
+- Evaluacion Official Thinking v1-ptq: `./results/eval_gemma4_26b_a4b_OFFICIAL_THINKING.json`
+- Evaluacion default v1-ptq: `./results/eval_full_gemma4_26b_a4b_vllm.json`
+- Evaluacion harness AB: `./results/harness_ab_26b_25fails_81k.json`
+- Muestra y HumanEval: `./results/eval_gemma4_26b_a4b_vllm.json`
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

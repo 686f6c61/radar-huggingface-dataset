@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt_tiny_ita-eng",
+  "slug": "helsinki-nlp-opus-mt_tiny_ita-eng",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt_tiny_ita-eng",
+  "created_at": "2026-03-06T13:48:58.000Z",
+  "updated_at": "2026-12-28T19:51:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "en",
+    "it"
+  ],
+  "tags": [
+    "tflite",
+    "safetensors",
+    "marian",
+    "translation",
+    "en",
+    "it",
+    "dataset:Helsinki-NLP/tatoeba",
+    "dataset:openlanguagedata/flores_plus",
+    "dataset:facebook/bouquet",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 208,
+  "trending_score": 0,
+  "parameters": 25363201,
+  "parameters_human": "25.4M",
+  "storage_bytes": 140420218,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "psychometrics-ai",
   "url": "https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-seed2012",
   "created_at": "2026-12-25T13:02:19.000Z",
-  "updated_at": "2026-12-26T18:26:49.000Z",
+  "updated_at": "2026-12-27T13:32:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 385,
   "trending_score": 0,
   "parameters": 326560512,
   "parameters_human": "326.6M",

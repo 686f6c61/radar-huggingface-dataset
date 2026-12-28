@@ -5,7 +5,7 @@
   "author": "willyb23",
   "url": "https://huggingface.co/willyb23/GLM-5.4-MXFP4-FP8-Dense",
   "created_at": "2026-12-26T05:03:07.000Z",
-  "updated_at": "2026-12-27T05:04:30.000Z",
+  "updated_at": "2026-12-28T02:04:49.000Z",
   "license": "glm-5.4",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 386766156802,
   "parameters_human": "386.77B",

@@ -2,115 +2,101 @@
 
 ## Resumen
 
-Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF es una cuantización en formato GGUF del encoder de texto y visión Qwen3-VL-8B-Instruct, publicada por el usuario strangelab para su uso como codificador de condicionamiento en flujos de edición de imagen de Qwen-Image 2.1 dentro de ComfyUI. Sustituye únicamente al archivo `qwen3vl_8b_int8_convrot.safetensors` del flujo estándar y se integra mediante el nodo `CLIPLoaderGGUF` del plugin ComfyUI-GGUF (city96), sin necesidad de un `mmproj` separado ni de otro plugin de encoder de texto.
+Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF es una cuantización GGUF del codificador de texto y visión Qwen3-VL-8B-Instruct, publicada por el usuario strangelab para su uso como text encoder en flujos de edición de imagen con Qwen-Image 2.1 dentro de ComfyUI. Sustituye únicamente al archivo `qwen3vl_8b_int8_convrot.safetensors` del flujo estándar y se carga con el plugin ComfyUI-GGUF (city96), sin necesidad de mmproj ni de otro plugin de codificador.
 
-El modelo empaqueta 8.144.793.840 parámetros (unos 8,14 mil millones) en un único archivo de 6,01 GB, frente a los 9,35 GB del encoder INT8 de plantilla de Comfy-Org, lo que supone un ahorro de 3,35 GB. Es relevante porque la cuantización Q4 con atención en Q8 mantiene una similitud coseno media de 0,967 frente a la referencia INT8 en condicionamiento positivo, mientras que la alternativa W4A8 de ComfyUI cae a 0,861; y lo hace en un solo archivo compatible con el loader estándar GGUF de ComfyUI.
+El modelo empaqueta en un solo archivo de 6,01 GB (tamaño de repo 6,0 GB) una cuantización Q4 con atención en Q8: los pesos de las capas de atención se mantienen en 8 bits mientras el resto baja a 4 bits, lo que reduce el tamaño un 35,8 % frente al INT8 de plantilla (9,35 GB) manteniendo una similitud coseno media de 0,967 frente a la referencia. El objetivo es hacer viable la edición imagen-a-imagen con Qwen-Image 2.1 en equipos con 24 GB de memoria unificada (probado en Apple M4) o GPUs de consumo.
 
-La ficha se centra en su función real: es un componente de encoder de condicionamiento, no un generador de imágenes por sí mismo. Los pesos del modelo de difusión, el VAE y el posible enhancer de prompts (Qwen3.5 9B) se descargan aparte.
+Su relevancia actual reside en que permite ejecutar el pipeline completo de Qwen-Image 2.1 en hardware modesto con un ahorro de 3,35 GB de memoria respecto al codificador por defecto, manteniendo el formato de salida compatible con el nodo `CLIPLoaderGGUF` de ComfyUI y quedando liberado bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-VL-8B-Instruct, encoder de texto y visión multimodal, cuantizado en GGUF) |
-| Parámetros totales | 8.144.793.840 (8B) |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4 para los pesos con atención en Q8; el repo también incluye una variante con visión en Q8 ("compact GGUF"); el repo de Comfy-Org ofrece W4A8 e INT8 como referencia |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con el nodo `CLIPLoaderGGUF` de ComfyUI-GGUF) |
+| Arquitectura | Transformer de visión-lenguaje (base: Qwen3-VL-8B-Instruct), cuantizado a GGUF |
+| Parametros totales | 8.144.793.840 (~8,14 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4 con capas de atención en Q8 (esquema híbrido Q4/Q8) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (un único archivo de 6,01 GB) |
 
 ## Arquitectura y entrenamiento
 
-El archivo es una cuantización en GGUF del modelo base Qwen/Qwen3-VL-8B-Instruct, un transformer multimodal de 8,14 mil millones de parámetros que actúa aquí exclusivamente como encoder de texto y visión para producir el condicionamiento positivo que consume el modelo de difusión de Qwen-Image 2.1. La cuantización aplicada es Q4 para los pesos del cuerpo del encoder y Q8 para las capas de atención, configuración elegida para conservar la fidelidad numérica de la atención sin incrementar demasiado el tamaño del archivo.
+La ficha no describe el proceso de entrenamiento del modelo base: Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF es una cuantización derivada, y como tal no se ha entrenado desde cero. La arquitectura subyacente corresponde a Qwen3-VL-8B-Instruct, un modelo de 8.144.793.840 parámetros basado en transformer con capacidades de visión y lenguaje. Sobre esa base, el autor aplica una cuantización GGUF diferenciada: las proyecciones de atención se conservan en 8 bits y el resto de pesos se comprimen a 4 bits, lo que da lugar a un archivo de 6.005.080.064 bytes.
 
-No se ha publicado información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación (RLHF/DPO) específicos de esta cuantización; se trata de un trabajo de cuantización de un modelo preexistente, no de un entrenamiento nuevo. La innovación técnica principal es el propio esquema de cuantización: un único archivo GGUF de 6,01 GB que el plugin ComfyUI-GGUF carga nativamente sin `mmproj` separado, con la atención en Q8 para preservar la calidad del condicionamiento. El autor documenta además una variante "compact GGUF" con visión en Q8, de 8.948,35 MB reportados.
+El diseño se aparta de las cuantizaciones GGUF homogéneas habituales (por ejemplo, Q4_0 o Q4_K_M completos): al mantener la atención en Q8, busca conservar la calidad de las activaciones que alimentan al modelo de difusión. Según la medición del autor, la similitud coseno de la condicionamiento positivo frente a la cuantización INT8 de plantilla alcanza 0,967 de media en ocho fotografías Kodak reservadas, con un mínimo de 0,955, y 0,972 en cinco prompts de texto, y 0,965 en tres ediciones con VAE. No se han documentado datos sobre el dataset de entrenamiento base (composición de tokens, uso de RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Codificación de condicionamiento de texto y de imagen para el modelo de difusión Qwen-Image 2.1 en ComfyUI, incluyendo edición de imagen con imagen de referencia.
-- Producción de embeddings de condicionamiento para los nodos de diffusión (sin muestreo de difusión por sí mismo).
-- Procesamiento de prompts de texto y de pares imagen-texto en un único encoder (text encoder y vision encoder combinados).
-- Compatibilidad con el nodo `CLIPLoaderGGUF` de ComfyUI-GGUF (city96) y con el loader del fork de leejet usado en el flujo de edición de照片.
-- Soporte para edición image-to-image con VAE y casos de prompt puramente textuales (validado con 8 fotos, 5 prompts de texto y 3 casos con VAE).
-- Capacidades multilingües de la instrucción base (inglés y chino); no se han validado otras lenguas en este paquete.
-- No soporta tool calling, function calling, agentes ni modo de razonamiento explicitado en la documentación disponible.
+- Codificación conjunta de texto y vision para condicionamiento de imagen en pipelines de difusión (Qwen-Image 2.1).
+- Edicion de imagen a imagen: el copsificador se usa como entrada para generar condiciones de edición sobre imágenes de referencia.
+- Funcionamiento como text encoder en ComfyUI a través del nodo CLIPLoaderGGUF (plugin ComfyUI-GGUF de city96), con selección de tipo `qwen_image`.
+- Compatible con el flujo estándar de Qwen Image 2.1 en ComfyUI 0.49.0 y 0.50.0 (probado en ambos).
+- Soporte de prompts multi-turno y en multiples resoluciones de entrada (validado a 256 px en la comparación de condición y 512 px en la edición teaclear).
+- No se documentan capacidades de tool calling ni de agentes en esta ficha; el modelo se presenta exclusivamente como codificador de condicionamiento para generación de imagen.
 
 ## Casos de uso
 
-- Edición de fotografías con imagen de referencia en ComfyUI: el encoder genera el condicionamiento multimodal necesario para que el modelo de difusión realice ediciones guiadas por una foto. El flujo de nueve nodos publicado por el autor lo selecciona automáticamente y se ha probado con una imagen de 512 px y semilla fija.
-- Flujos de trabajo en equipos con VRAM limitada: al reducir el encoder de 9,35 GB a 6,01 GB, libera 3,35 GB de memoria o de disco, lo que facilita ejecutar edición de imagen en máquinas con GPU de 24 GB o en Apple Silicon M4 (el autor lo probó en un M4 de 24 GB con ComfyUI 0.49.0/0.50.0).
-- Pipelines automatizados de generación de anuncios o variantes de producto: como el encoder acepta prompts de texto e imágenes, puede alimentar un pipeline que aplique ediciones consistentes partiendo de una foto de referencia.
-- Integración en nodos y utilidades personalizadas de ComfyUI que esperan un `CLIPLoaderGGUF`: permite sustituir el encoder INT8 sin cambiar el grafo, manteniendo el nombre `qwen_image` al seleccionar el nodo.
-- Prototipado rápido en CPU (Apple M4): el autor validó la fidelidad del condicionamiento en CPU a 256 px, lo que permite iterar diseños de flujo antes de mover a GPU.
-- Sustitución incremental en instalaciones existentes con ComfyUI-GGUF ya desplegado: si el equipo ya usa city96 ComfyUI-GGUF, este archivo se integra sin añadir nuevas dependencias; se recomienda la revisión leejet pinneada solo si se usa el flujo de nueve nodos.
-- Servicios de edición de imagen a pequeña escala donde no se justifica el INT8 de 9,35 GB: la fidelidad media frente a la referencia (0,967) permite usar la cuantización Q4 como opción por defecto en producción interna.
+- Edición de fotografías en ComfyUI: sustituir el INT8 de plantilla por este GGUF para ejecutar el flujo de edición sobre una sola máquina de 24 GB de memoria unificada, reduciendo la carga del encoder de 8,9 GB a 6,0 GB.
+- Flujos de generación de imagen en GPU de consumo: al liberar 3,35 GB de memoria en el encoder, permite mantener la resolución y el número de pasos en tarjetas con 24 GB o incluso menos.
+- Prototipado de pipelines de Qwen-Image 2.1: al cargarse con el plugin ComfyUI-GGUF estándar y ser interoperable con el nodo CLIPLoaderGGUF, es apto para iterar en flujos de trabajo sin reconfigurar los nodos existentes.
+- Servicios de edición bajo demanda: con 6,0 GB de huella de encoder (sin contar el modelo de difusión y el VAE), es viable desplegar en nodos individuales con cuantizaciones GGUF en lugar de requerir A100/H100 para INT8.
+- Automatización de retoque fotográfico en lotes pequeños: el modelo maneja condicionamiento de texto e imagen simultáneamente y tolera entradas a 512×512 (teaclar edit) con resultados reproducibles (seed 42, 40 pasos, 0 píxeles cambiados frente a la caché automática).
+- Integración en procesos de edición asistida para hablantes de inglés y chino: cubre los dos idiomas declarados (en, zh), lo que resulta útil para prompts mixtos en flujos de trabajo bilingües.
+- Evaluación comparativa de cuantizaciones: tiene datos publicados de similitud coseno frente a INT8 y W4A8, lo que lo hace útil como referencia para calibrar el impacto de la cuantización en la calidad de condicionamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen del `model-index` declarado por el autor; ninguno está verificado (`verified: false`). Las comparaciones son de similitud coseno del condicionamiento positivo frente al encoder INT8 de plantilla, sin muestreo de difusión, en ComfyUI 0.49.0 sobre Apple M4 (CPU) a resolución 256 con 8 fotos Kodak reservadas, 5 prompts de texto y 3 casos con VAE.
+Los datos de la model card (comparación de condicionamiento en ComfyUI 0.49.0 sobre Apple M4, resolución 256 px, ocho fotos Kodak reservadas, cinco prompts de texto y tres casos de edición VAE, sin muestreo de difusión):
 
-| Métrica | Q4 + atención Q8 (este archivo) | ComfyUI W4A8 (referencia del autor) |
-|---|---:|---:|
-| Tamaño del encoder (bytes) | 6.005.080.064 | 6.312.105.364 |
-| Tamaño INT8 de plantilla (bytes) | 9.350.798.360 | — |
-| Media coseno (8 fotos) | 0.96705 | 0.861278 |
-| Mínimo coseno (8 fotos) | 0.954965 | 0.829585 |
-| Casos ≥ 0.95 (de 8) | 8 | 0 |
-| Media coseno (5 prompts de texto) | 0.972493 | 0.897486 |
-| Media coseno (3 ediciones con VAE) | 0.965209 | 0.878307 |
-| Media coseno, variante visión Q8 ("compact") | 0.940405 | — |
-| Mínimo coseno, variante visión Q8 ("compact") | 0.921787 | — |
-| Casos ≥ 0.95, variante visión Q8 (de 8) | 1 | — |
+| Encoder | Tamano | Similitud media (8 fotos) | Minimo | 3 entradas VAE | 5 prompts texto |
+|---|---:|---:|---:|---:|---:|
+| Este GGUF (Q4 + atención Q8) | 6,01 GB | 0,9670 | 0,9550 | 0,9652 | 0,9725 |
+| ComfyUI W4A8 | 6,31 GB | 0,8613 | 0,8296 | 0,8783 | 0,8975 |
+| Plantilla INT8 | 9,35 GB | referencia | referencia | referencia | referencia |
 
-Prueba de edición con teapot a 512 px (seed 42, ComfyUI 0.49.0, M4 de 24 GB):
+Casos de este GGUF: 8 de 8 fotos superan 0,95 de similitud coseno. Con el componente de vision (compact_mean) la similitud media es 0,9404 y el mínimo 0,9218, superando 0,95 en 1 de 8 fotos.
 
-| Variante | MB cargados reportados | % de píxeles azules en el recorte de la tetera |
-|---|---:|---:|
-| INT8 de plantilla | 8.917,48 | 100.0 |
-| W4A8 nativo | 6.019,5 | 100.0 |
-| Compact GGUF | 8.948,35 | 100.0 |
+| Prueba (teapot edit) | Plantilla INT8 | W4A8 | Este GGUF |
+|---|---:|---:|---:|
+| Carga del encoder (MB) | 8.917,48 | 6.019,5 | 8.948,35 |
+| Píxeles azules en recorte del recipiente (%) | 100,0 | 100,0 | 100,0 |
 
-No se han publicado resultados de benchmarks de calidad final de imagen (FID, CLIP score, MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Tiempos de ejecución en edición teaclear (ComfyUI 0.50.0, M4, 512×512, 40 pasos, seed 42): con caché automática 335,551 s (39 aciertos de caché en 40 pasos); sin caché 521,791 s (0 aciertos), 0 píxeles distintos de 262.144. No se probó en Windows.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del encoder: 6,01 GB de archivo, con un pico superior al tamaño de los pesos; no se publica una cifra de VRAM pico, solo se indica que el encoder es una parte del total y que la cifra de 6,01 GB no predice la memoria pico del flujo completo.
-- El autor lo ejecutó en ComfyUI 0.49.0 sobre Apple M4 (CPU) y en un Apple M4 de 24 GB para la prueba del teapot; no se documentan pruebas en GPU NVIDIA.
-- Compatibilidad con GPU de consumo: según el tamaño, es viable en GPU de 24 GB (RTX 4090, RTX 3090, M4 de 24 GB) cuando se combina con el modelo de difusión Q4_K_M (4,60 GB) y el VAE; no se garantiza en tarjetas de 16 GB con todo el pipeline cargado.
-- Opciones de despliegue: ComfyUI con el plugin ComfyUI-GGUF de city96 (versión 1.1.10 de Manager) para el encoder; para el flujo de nueve nodos documentado se recomienda la revisión `f912d5e` del fork de leejet (completó la edición en ComfyUI 0.50.0, mientras que city96 fallaba con `Unknown model architecture!` en el archivo de difusión).
-- Latencia y throughput: no disponibles; las mediciones publicadas son de tamaño y similitud, no de velocidad.
+- VRAM estimada: 6,01 GB de archivo GGUF para el encoder; el repositorio de este archivo ocupa 6,0 GB. No incluye el modelo de difusión, el VAE ni un posible potenciador de prompt Qwen3.5 9B, que deben mantenerse en el flujo de trabajo.
+- Consumo observado: en carga real con ComfyUI 0.50.0 sobre Apple M4 con 24 GB, el encoder carga 8.948,35 MB (frente a 8.917,48 MB del INT8 de plantilla y 6.019,5 MB del W4A8).
+- GPU recomendadas: el autor no publica recomendaciones específicas; los datos de prueba corresponden a un Apple M4 de 24 GB de memoria unificada. Para GPUs CUDA no hay datos de latencia ni throughput publicados.
+- Cabe en GPU de consumo: sí, por tamaño (6,01 GB en disco y ~8,9 GB en memoria en el caso medido), aunque el uso real depende del modelo de difusión y el VAE añadidos.
+- Despliegue: ComfyUI con el plugin ComfyUI-GGUF (city96) y el nodo CLIPLoaderGGUF; requiere la versión 1.1.10 de city96 (ComfyUI 0.50.0 con Manager 4.7) y advierte de que el cargador de leejet, presente en el flujo de nueve nodos, debe instalarse para la parte de difusión.
+- Latencia: en la prueba teaclear, con caché automática de ComfyUI, 335,551 s para 40 pasos en M4; sin caché, 521,791 s. No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño del archivo | Similitud coseno media (8 fotos) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este archivo (Q4 + atención Q8) | 8,14 B | 6,01 GB | 0.9670 | Apache 2.0 | Hugging Face (strangelab) |
-| Encoder W4A8 de Comfy-Org | 8,14 B (Qwen3-VL-8B-Instruct) | 6,31 GB | 0.8613 | Apache 2.0 | Hugging Face (Comfy-Org/Qwen-Image-2.1) |
-| Encoder INT8 de Comfy-Org (referencia) | 8,14 B | 9,35 GB | 1.0000 (referencia) | Apache 2.0 | Hugging Face (Comfy-Org/Qwen-Image-2.1) |
-
-Alternativas de la misma categoría (encoders de condicionamiento para Qwen-Image) son las anteriores; no se dispone de datos de otros modelos comparables en la información proporcionada.
+| Modelo | Tamano | Similitud media (8 fotos) | Minimo | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Este GGUF (Q4 + atención Q8) | 6,01 GB | 0,9670 | 0,9550 | Apache 2.0 | Hugging Face, strangelab |
+| ComfyUI W4A8 (Comfy-Org) | 6,31 GB | 0,8613 | 0,8296 | Apache 2.0 | Hugging Face, Comfy-Org/Qwen-Image-2.1 |
+| Plantilla INT8 (Comfy-Org) | 9,35 GB | referencia | referencia | Apache 2.0 | Hugging Face, Comfy-Org/Qwen-Image-2.1 |
 
 ## Limitaciones y advertencias
 
-- Es exclusivamente un encoder de texto y visión: no genera imágenes por sí mismo. Hay que mantener el modelo de difusión, el VAE y, en su caso, el enhancer Qwen3.5 9B como descargas y nodos separados.
-- Sustituye solo a `qwen3vl_8b_int8_convrot.safetensors`; no sustituye al modelo de difusión de Qwen-Image 2.1.
-- La fidelidad documentada es en similitud coseno del condicionamiento positivo (0,967 de media), no en imágenes finales; el autor recomienda el INT8 original para reproducir exactamente sus características.
-- Las métricas del `model-index` están marcadas como `verified: false`; son autoinformadas.
-- La variante `compact GGUF` con visión en Q8 tiene peor acuerdo con la referencia (0,940 de media, solo 1 de 8 casos ≥ 0,95), por lo que no es equivalente en calidad al encoder Q4 + atención Q8.
-- El archivo `qwen-image-2.1-Q4_K_M.gguf` de leejet que usa el flujo de nueve nodos ha cambiado su nombre en la página del repositorio (aparece "Turbo" en el nombre): hay que descargar el archivo fijado y la revisión `f912d5e` para reproducir el flujo.
-- Conflicto conocido de plugins: city96 ComfyUI-GGUF 1.1.10 carga el encoder correctamente, pero reporta `Unknown model architecture!` con el archivo de difusión de leejet; se recomienda no instalar simultáneamente plugins que registren los mismos nodos.
-- Idiomas validados limitados a inglés y chino (en, zh); no se han publicado pruebas en español ni en otras lenguas.
-- Riesgo de alucinación del encoder en prompts ambiguos: no aplica en el sentido de generación libre, pero el condicionamiento puede desviarse si los prompts son imprecisos; no hay estudios publicados sobre este aspecto.
-- Licencia Apache 2.0 del modelo base y de la cuantización: permite uso comercial, pero deben respetarse las condiciones de la licencia (atribución y aviso de cambios); no se han publicado restricciones adicionales en la información disponible.
-- No se han publicado medidas de latencia, throughput ni VRAM pico en GPU; los requisitos de hardware listados están inferidos del tamaño del archivo y de las pruebas documentadas en Apple Silicon.
+- La comparación publicada mide similitud coseno del condicionamiento, no la calidad final de las imágenes generadas; para reproducir exactamente las características del INT8 hay que usar el archivo original.
+- El GGUF está pensado como sustituto del único archivo `qwen3vl_8b_int8_convrot.safetensors`; no reemplaza al modelo de difusión, al VAE ni al potenciador de prompt Qwen3.5 9B.
+- En ComfyUI 0.50.0 con Manager 4.7, la instalación automática de nodos puede instalar el plugin de city96 en lugar del de leejet; ambos exponen los mismos nombres de nodo, y city96 rechaza el archivo de difusión del flujo con "Unknown model architecture!".
+- No hay pruebas en Windows ni en GPUs CUDA publicadas por el autor; los datos de rendimiento proceden exclusivamente de Apple M4.
+- Idiomas limitados a inglés y chino (en, zh); no se documenta soporte de otros idiomas.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones estándar de atribución y aviso de licencia; la ficha no detalla restricciones adicionales.
+- Riesgo de alucinación no evaluado específicamente en esta ficha; el modelo hereda las limitaciones del Qwen3-VL-8B-Instruct base.
+- Los resultados de la model card están marcados como no verificados (`verified: false`) en el model-index.
 
 ## Enlaces
 
-- [Hugging Face: strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF](https://huggingface.co/strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF)
-- [Modelo base: Qwen/Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct)
-- [Plugin ComfyUI-GGUF (city96)](https://github.com/city96/ComfyUI-GGUF)
-- [Fork de leejet ComfyUI-GGUF, revisión f912d5e](https://github.com/leejet/ComfyUI-GGUF/tree/f912d5e5c25921e41eae2c0131eeb4d350e7c165)
-- [Flujo de edición de foto (JSON)](https://huggingface.co/strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF/resolve/main/workflows/Qwen-21-photo-edit.json?download=true)
-- [Encoders de texto de Qwen-Image-2.1 (Comfy-Org)](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/tree/main/text_encoders)
+- Modelo en Hugging Face: https://huggingface.co/strangelab/Qwen-Image-2.1-ComfyUI-Text-Encoder-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Text encoders de referencia (Comfy-Org/Qwen-Image-2.1): https://huggingface.co/Comfy-Org/Qwen-Image-2.1/tree/main/text_encoders
+- Plugin ComfyUI-GGUF (city96): https://github.com/city96/ComfyUI-GGUF
+- Repositorio leejet CC (cargador de difusión citado en la model card): https://github.com/leejet/stable-diffusion.cpp

@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-Q3_K-GGUF es una cuantizacion GGUF de tipo scalar Q3_K del modelo Qwen4-35B-A3B tras haber sido sometido a un proceso de "abliteration" (eliminacion de los mecanismos de rechazo de seguridad) por parte de OBLITERATUS. El modelo subyacente es un transformer MoE de Qwen con 35.000 millones de parametros totales y 3.000 millones activos por token. El autor de esta ficha (Nolondil) ha construido el fichero empalmando ("splicing") 93 tensores modificados por OBLITERATUS sobre la base cuantizada GSQ-RCO Q3_K publicada por ISTA-DASLab, en lugar de recalibrar completamente el modelo.
+Este repositorio contiene una cuantizacion GGUF en formato Q3_K de Qwen4-35B-A3B, un modelo de lenguaje de tipo Mixture-of-Experts de 35 mil millones de parametros totales y 3 mil millones activos, derivado de Qwen/Qwen4-35B-A3B. La particularidad de esta build es que combina dos linajes: por un lado, los pesos "abliterated" de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, en los que se ha eliminado el comportamiento de rechazo (safety refusal) mediante tecnicas de abliteration; por otro, la cuantizacion GSQ-RCO Q3_K de ISTA-DASLab, que incluye una tabla n-gram y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa.
 
-La relevancia de este artefacto es practica: permite ejecutar un modelo MoE de 35B en hardware modesto (se ha probado en una RTX 3070 de 8 GB junto con 32 GB de RAM DDR4) usando una cuantizacion de 3 bits con una tabla n-gram Q8_0 como segundo shard obligatorio. El resultado es un modelo sin filtros de rechazo, distribuido bajo licencia Apache 2.0, con una ventana de contexto probada de 16.384 tokens.
+El autor, Nolondil, no ha realizado una recalibracion GSQ completa sobre los pesos abliterated, sino un empalme (splice) de los 93 tensores modificados por OBLITERATUS dentro del shard Q3_K de ISTA-DASLab. El resultado es un GGUF de 16,61 GB (shard 1 de 2) que debe emparejarse obligatoriamente con la tabla n-gram Q8_0 de 21,76 GB del repositorio upstream para funcionar.
 
-No obstante, se trata de un build experimental sin benchmarks formales publicados, con validacion meramente cualitativa en LM Studio, y con una metodologia de cuantizacion mixta que puede introducir degradaciones de calidad no evaluadas. Deberia tratarse como artefacto de investigacion o uso personal, no como modelo listo para produccion.
+Su relevancia es practica: ofrece una variante sin censura de Qwen4-35B-A3B en un formato Q3_K que ISTA-DASLab recomienda por su equilibrio entre velocidad y calidad, pensada para servir con llama.cpp o LM Studio, incluso en equipos con GPU de gama consumer y RAM del sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según nomenclatura Qwen4-35B-A3B; no se detalla en la ficha) |
-| Parametros totales | 35.000 millones (según nombre del modelo) |
-| Parametros activos | 3.000 millones (según sufijo A3B del nombre) |
-| Longitud de contexto | 16.384 tokens (configuración probada por el autor); contexto máximo nativo del modelo base: no disponible |
-| Tipos de cuantizacion | Scalar Q3_K para los pesos; KV cache Q8_0 recomendada; tabla n-gram Q8_0 o BF16 como segundo shard |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun nomenclatura Qwen4-35B-A3B; no se detalla en la informacion disponible |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | 3B (segun nombre del modelo) |
+| Longitud de contexto | No disponible en la ficha; el ejemplo de llama-server usa `-c 16384` |
+| Tipos de cuantizacion | Q3_K escalar (shard 1) + tabla n-gram Q8_0 o BF16 (shard 2, externa); MTP head `blk.40` en Q4_K con proyecciones indexer BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards: 16,61 GB pesos + 21,76 GB tabla n-gram Q8_0) |
+| Formato de pesos | GGUF (2 shards), compatible con llama.cpp y LM Studio |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts de 35B parametros totales y 3B activos. Sobre esa base, OBLITERATUS publicó una variante "abliterated" en la que se modificaron 93 tensores para suprimir el comportamiento de rechazo. ISTA-DASLab publicó una version cuantizada con su esquema propio GSQ-RCO en formato GGUF, con un head MTP actualizado (blk.40) y una tabla n-gram separada.
+La arquitectura subyacente es Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts con 35B parametros totales y 3B activos por token. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-Este repo no reentrena ni recalibra: parte del GGUF Q3_K de ISTA-DASLab, convierte la variante BF16 de OBLITERATUS a GGUF con `convert_hf_to_gguf.py` (con `--no-ple` y compatibilidad de tokenizer), extrae los tipos de cuantizacion por tensor de los 93 tensores editados, los recuantiza con `llama-quantize` usando el importance matrix de Unsloth y, finalmente, los empalma (`gsq.py splice`) sobre el shard 1 de ISTA-DASLab. Todas las capas no editadas conservan la cuantizacion GSQ-RCO original. No hay datos públicos sobre composicion del dataset de entrenamiento, tokens vistos, RLHF, DPO ni innovaciones adicionales mas alla del MTP head mencionado.
+Esta build concreta no reentrena el modelo: parte de los pesos BF16 de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, en los que 93 tensores fueron editados para eliminar rechazos de seguridad. Esos 93 tensores se convirtieron a GGUF con `convert_hf_to_gguf.py` (con el `tokenizer-compat/` de Qwen/Qwen4-35B-A3B), se re-cuantizaron con `llama-quantize` usando `--tensor-type-file` y la importance matrix de unsloth, y se empalmaron con `gsq.py splice` dentro del shard Q3_K de ISTA-DASLab. Todo el resto de capas, incluida la cabeza MTP actualizada (`blk.40`) para decodificacion especulativa, proviene intacto de ISTA-DASLab.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el idioma del modelo base (idiomas concretos no disponibles).
-- Razonamiento y codigo: capacidades heredadas de Qwen4-35B-A3B, sin evaluacion publicada en esta ficha.
-- Soporte de tool calling y function calling: heredado del modelo base, no verificado en este build.
-- Uso como agente multi-turno: la ventana de 16.384 tokens permite conversaciones con contexto moderado; no hay informes de pruebas de agentes.
-- Comportamiento sin rechazos: la abliteracion elimina las negativas de seguridad tipicas del modelo original, segun validacion cualitativa del autor en LM Studio.
-- MTP head (multi-token prediction): preservado del shard de ISTA-DASLab (blk.40), util para decodificacion especulativa si el runtime lo soporta.
-- Compatibilidad con LM Studio y llama.cpp (incluido `llama-server`).
-- Capacidades multimodales, de vision o audio: no disponibles.
+- Generacion de texto en modalidad text-generation (pipeline declarado).
+- Soporte de decodificacion especulativa mediante la cabeza MTP (`blk.40`, Q4_K), activable en llama.cpp con `--spec-type draft-mtp --spec-draft-n-max 3`.
+- Comportamiento sin rechazos de seguridad: la abliteration elimina las negativas del modelo base en pruebas cualitativas basicas.
+- Inferencia hibrida CPU/GPU con llama.cpp y LM Studio, incluyendo KV cache Q8_0 y cache de expertos MoE configurable.
+- Razonamiento, codigo, matematicas, tool calling, agentes o capacidades multilingues: no se detallan en la informacion disponible para esta ficha.
 
 ## Casos de uso
 
-- **Evaluacion de seguridad en investigacion**: el modelo permite estudiar como se comporta un MoE de 35B tras abliteracion, comparando respuestas rechazadas en el build de ISTA-DASLab frente a las del build empalmado, como ya hizo el autor en pruebas cualitativas con prompts basicos.
-- **Generacion de codigo en local sin conexion**: con 16.384 tokens de contexto y ejecucion en llama.cpp, puede usarse para autocompletar y revisar ficheros de codigo en un portatil con RTX 3070 de 8 GB y 32 GB de RAM.
-- **Redaccion creativa sin filtros de contenido**: el modelo no aplica rechazos, por lo que puede usarse para ficcion adulta, escenarios oscuros o generacion de dialogos que otros modelos rechazarian; requiere revision humana por riesgo de alucinacion.
-- **Servicio de chat en LM Studio**: el autor verifico generacion a velocidad normal con offload CPU/GPU y Flash Attention activo; util para prototipos locales de asistentes.
-- **Base para experimentos de cuantizacion mixta**: el repo sirve como ejemplo reproducible de `splice` de 93 tensores con tipos por tensor, interpolando dos builds GSQ-RCO.
-- **Despliegue en contenedores con llama.cpp**: `llama-server -m shard1.gguf -c 16384` junto con el symlink al n-gram como shard 2 permite exponer una API compatible con OpenAI en una GPU consumer.
-- **Generacion larga con MTP head**: si el runtime explota el head `blk.40`, puede acelerarse la decodificacion en tareas de continuacion de documento.
+- Investigacion en seguridad de LLMs: analizar el efecto de la abliteration sobre el comportamiento de rechazo comparando esta build con el Q3_K stock de ISTA-DASLab en los mismos prompts.
+- Servicio de generacion en local con presupuesto ajustado: usar el Q3_K (16,61 GB) junto con la tabla n-gram Q8_0 (21,76 GB) para servir el modelo con llama-server y `-c 16384` en un equipo con 32 GB de RAM y una GPU de 8 GB, como el entorno probado por el autor.
+- Evaluacion de cuantizaciones hibridas: medir el impacto de empalmar tensores re-cuantizados con imatrix sobre tensores GSQ nativos, comparando calidad frente a una cuantizacion Q4_K_M completa (~32,9–35,5 GB).
+- Decodificacion especulativa en produccion: activar la cabeza MTP (`--spec-type draft-mtp --spec-draft-n-max 3`) para reducir la latencia en generacion autoregresiva de texto largo.
+- Prototipado en LM Studio: configurar el modelo con Flash Attention, KV cache Q8_0, MoE Expert Cache de 2048 MiB y MTP con 3 tokens de borrador para flujos de experimentacion en escritorio.
+- Generacion de contenido sin filtros editoriales en entornos controlados: redaccion de ficcion, guiones o escenarios adversos donde el modelo base rechazaria prompts, revisando manualmente las salidas antes de usarlas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta validacion cualitativa en LM Studio y velocidad de generacion "normal" en CPU/GPU offload, sin cifras de tokens por segundo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no se ha ejecutado ninguna suite formal de evaluacion y que la verificacion fue cualitativa en LM Studio (desaparicion de rechazos en prompts basicos y velocidad de generacion normal con offload CPU/GPU).
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el shard 1 pesa 16,61 GB; el n-gram Q8_0 pesa 21,76 GB. Con KV cache Q8_0 y contexto 16.384 el consumo de VRAM depende del offload; el autor lo ha ejecutado con exito en una RTX 3070 de 8 GB VRAM + 32 GB DDR4, lo que implica offload parcial a RAM.
-- **GPU recomendadas**: RTX 3070 (8 GB) es el minimo validado por el autor. Para carga completa en GPU hacen falta GPUs con al menos ~20-24 GB (RTX 3090, RTX 4090, A100 40 GB, H100).
-- **Consumer GPU**: cabe por offload en GPUs de 8 GB o mas (validado en RTX 3070); en GPUs de 24 GB con offload parcial o cache reducida.
-- **Despliegue**: LM Studio y llama.cpp (`llama-server`); vLLM y TGI no estan soportados de forma nativa para este formato con n-gram shard.
-- **Latencia y throughput**: no disponibles numericamente; el autor indica velocidad "normal" sin cuantificar.
-- **Requisito de disco**: 16,61 GB (shard 1) + 21,76 GB (shard 2 Q8_0) = ~38,4 GB. Si se usa la tabla BF16 en su lugar, el consumo es mayor.
-- **Requisito de proceso**: hay que descargar tambien `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` (o BF16) y colocarlo en la misma carpeta con el nombre `Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-Q3_K-00002-of-00002.gguf` (symlink o copia).
+- VRAM estimada: no disponible de forma oficial; el autor lo probo con una RTX 3070 de 8 GB de VRAM y 32 GB de DDR4, con offload automatico de GPU en Auto.
+- Espacio en disco: shard 1 de 16,61 GB (15,47 GiB) mas shard 2 n-gram Q8_0 de 21,76 GB (20,27 GiB); opcion BF16 para shard 2 si hay RAM/disk adicional.
+- No cabe completo en una GPU consumer; requiere offload parcial a RAM del sistema dado el tamano total de ambos shards.
+- Opciones de despliegue: llama.cpp (`llama-server`) y LM Studio; no se menciona soporte de vLLM, TGI u Ollama en la informacion disponible.
+- Ajustes probados: Automatic Optimize Based on Hardware On, Flash Attention On, KV cache Q8_0 (K y V), Max Concurrent Predictions 1, MoE Expert Cache 2048 MiB, Speculative Decoding MTP con 3 tokens de borrador.
+- Latencia y throughput: no disponibles en cifras; solo se confirma velocidad de generacion normal en el equipo de pruebas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este build (Q3_K splice, 93 tensores) | 35B totales / 3B activos | 16.384 probado | Sin benchmarks; validacion cualitativa | Apache 2.0 | Repo Nolondil (0 descargas) |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (Q3_K) | 35B / 3B | 16.384+ (no detallado) | Sin benchmarks en la ficha | Apache 2.0 | Publico, base de este build; conserva rechazos |
-| PersonneAdmin/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-GGUF (IQ3_XXS) | 35B / 3B | no disponible | Sin benchmarks; validacion cualitativa | Apache 2.0 | Publico; shard 1 de ~15,5 GB |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED (Q4_K_M, ~32,9-35,5 GB) | 35B / 3B | no disponible | Sin benchmarks | Apache 2.0 | Publico; mayor huella de disco |
+| Modelo | Parametros | Cuantizacion | Tamano | Decodificacion especulativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nolondil/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-Q3_K-GGUF (este) | 35B totales / 3B activos | Q3_K + n-gram Q8_0 | 16,61 GB + 21,76 GB | Si (MTP en `blk.40`) | Apache 2.0 | Hugging Face, 963 descargas |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (Q3_K stock) | 35B / 3B | Q3_K + n-gram | Similar al de este repo | Si (MTP) | Apache 2.0 | Hugging Face; conserva rechazos de seguridad |
+| PersonneAdmin/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-GGUF (IQ3_XXS) | 35B / 3B | IQ3_XXS | ~15,5 GB shard 1 | No indicado | Apache 2.0 | Hugging Face; build mas pequena sin censura |
+| Uploads OBLITERATED en Q4_K_M | 35B / 3B | Q4_K_M | ~32,9–35,5 GB | No indicado | Apache 2.0 | Hugging Face; una sola etapa, mas pesado |
 
 ## Limitaciones y advertencias
 
-- **Sin recalibracion GSQ completa**: los 93 tensores abliterados se cuantizan con `llama-quantize` + imatrix de Unsloth, mientras el resto conserva GSQ-RCO. La mezcla de esquemas puede degradar calidad de forma no medida.
-- **Sin benchmarks**: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad formales; todo el soporte empirico es cualitativo (rechazos eliminados en prompts basicos en LM Studio).
-- **Modelo abliterated**: se ha eliminado el comportamiento de rechazo; los outputs deben revisarse antes de usarse, especialmente en contextos de cara al publico.
-- **Riesgo de alucinacion**: heredado del modelo base y potencialmente agravado por la cuantizacion Q3_K y la mezcla de esquemas; sin medicion especifica.
-- **Idiomas**: no se han publicado idiomas soportados para este build; asumir que los del modelo base.
-- **Requisito de dos ficheros**: no funciona solo con el shard 1; sin el n-gram Q8_0 como shard 2 el modelo no carga correctamente.
-- **Licencia Apache 2.0**: permite uso comercial, pero el modelo base Qwen y los derivados mantienen esa misma licencia; verificad cumplimiento en produccion.
-- **Cero adopcion**: el repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay retroalimentacion de terceros.
-- **Contexto**: 16.384 tokens es la configuracion probada; el contexto nativo del modelo base no se detalla en la informacion disponible.
-- **Despliegue no estandar**: no compatible con vLLM/TGI sin adaptaciones; limitado a llama.cpp y LM Studio.
+- Advertencia de seguridad: el modelo tiene eliminado el comportamiento de rechazo (abliterated); puede generar contenido que el modelo base rechazaria. Revisar las salidas antes de usarlas en cualquier contexto.
+- Sin recalibracion GSQ completa: las capas no tocadas conservan GSQ-RCO nativo de ISTA-DASLab, pero los 93 tensores abliterated se cuantizaron con `llama-quantize` e imatrix de Unsloth; puede haber diferencias de calidad entre ambos grupos de tensores.
+- Sin benchmarks formales publicados: las valoraciones de calidad y velocidad son cualitativas.
+- Dependencia obligatoria de dos shards: el shard 1 no funciona sin la tabla n-gram de ISTA-DASLab renombrada como `...-00002-of-00002.gguf` en la misma carpeta.
+- Licencia Apache 2.0: permite uso comercial, siempre que se mantengan las atribuciones; comprobar tambien las condiciones de las repositorios upstream.
+- MoE de 35B totales con Q3_K: el nivel de cuantizacion es bajo, con posible perdida de calidad frente a Q4_K_M, y el offload a RAM implica latencia mayor que un modelo completamente residente en GPU.
+- Idiomas, sesgos y longitud de contexto maxima: no disponibles en la informacion proporcionada; el ejemplo de llama-server fija 16384 tokens.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nolondil/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-Q3_K-GGUF
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos abliterados: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Shard Q3_K GSQ-RCO y tabla n-gram: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Tabla n-gram (subcarpeta): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/main/ngram
+- Repositorio principal: https://huggingface.co/Nolondil/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-Q3_K-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pesos abliterated: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Base GSQ-RCO Q3_K y tabla n-gram: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (tabla n-gram en https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/main/ngram)
 - Scripts de splice y `changed-tensors.txt`: https://huggingface.co/PersonneAdmin/Qwen4-35B-A3B-OBLITERATED-GSQ-RCO-GGUF
-- Importance matrix de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Importance matrix (`imatrix_unsloth.gguf_file`): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

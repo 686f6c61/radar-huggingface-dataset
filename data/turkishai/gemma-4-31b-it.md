@@ -1,106 +1,98 @@
 # turkishai/gemma-4-31B-it
 
 ## Resumen
+`turkishai/gemma-4-31B-it` es un repositorio de Hugging Face publicado por la cuenta turkishai que aloja una copia de los pesos del modelo `google/gemma-4-31B-it`. No es un desarrollo propio de turkishai: la propia model card aclara que su contribución se limita al ejemplo y las imágenes de demostración, y que los pesos pertenecen a Google DeepMind. Que esta ficha corresponda a un repo derivado importa, porque la licencia y las capacidades descritas apuntan a una adjudicación dudosa respecto al modelo de referencia.
 
-Gemma 4 31B IT es la variante densa de mayor tamano de la familia Gemma 4 de Google DeepMind, un modelo multimodal de pesos abiertos que procesa texto e imagen y genera texto. El repositorio analizado, `turkishai/gemma-4-31B-it`, es un espejo comunitario del modelo oficial `google/gemma-4-31B-it`: no se han modificado los pesos y solo se han anadido notas de atribucion y licencia. El modelo base es `google/gemma-4-31B` y la variante publicada esta ajustada por instrucciones (IT).
+El modelo base, Gemma 4 31B, es el mayor de la familia Gemma 4 de Google DeepMind, con arquitectura multimodal de entrada texto-imagen (audio en las variantes pequeñas) y salida de texto, ventana de contexto configurable de hasta 256K tokens, modos de razonamiento y soporte nativo de llamadas a funciones. Google lo publica oficialmente bajo su licencia propietaria de Gemma 4 en `google/gemma-4-31B-it`, con soporte en más de 140 idiomas. El repo tiene 31.273.088.876 parámetros de pesos, ocupa 62,6 GB y registra 46 descargas y 0 likes en el momento de la consulta.
 
-Con 30.700 millones de parametros en la ficha oficial del autor (31.273.088.876 parametros de pesos segun los metadatos del Hub) y una ventana de contexto de 256K tokens, el 31B Dense se situa en el segmento de estaciones de trabajo y GPUs de consumo de gama alta. Incorpora una arquitectura de atencion hibrida que alterna atencion local con ventana deslizante de 1024 tokens y atencion global, con claves y valores unificados y Proportional RoPE (p-RoPE) en las capas globales para reducir el coste de memoria en contextos largos.
+La relevancia de esta ficha es práctica para ingeniería: sirve para evaluar un modelo grande (31B densos o equivalentes) de razón multimodal con despliegue local o en servidores de GPU, y para detectar una discrepancia importante de licencia entre el repo derivado (`apache-2.0`) y el modelo original de Google (`Gemma 4 license`). Cualquier uso en producción debería validarse directamente con el repositorio `google/gemma-4-31B-it`.
 
-Su relevancia radica en que combina razonamiento con modos de pensamiento configurables, soporte nativo de llamada a funciones, soporte nativo del rol `system` y capacidades multimodales de texto e imagen con soporte de relacion de aspecto y resolucion variable, todo bajo licencia Apache 2.0 y con soporte multilingue declarado de mas de 140 idiomas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso con atencion hibrida (sliding window local de 1024 tokens intercalada con atencion global, ultima capa siempre global), claves y valores unificados y Proportional RoPE (p-RoPE) en capas globales |
-| Parametros totales | 30,7B (ficha oficial); 31.273.088.876 segun metadatos del Hub |
-| Parametros activos | No aplica (variante densa) |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | No disponible (el repo solo publica safetensors; no se documentan formatos cuantizados en la informacion proporcionada) |
-| Idiomas soportados | Mas de 140 idiomas (declarado para la familia Gemma 4); idiomas concretos no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers; tamano del repo 62,6 GB) |
-| Capas | 60 |
-| Vocabulario | 262K tokens |
-| Modalidades de entrada | Texto e imagen |
-| Modalidades de salida | Texto |
-| Encoder de vision | Aproximadamente 550M parametros |
-| Encoder de audio | No soportado en el 31B |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
+| Arquitectura | Transformer multimodal denso (texto e imagen), con decodificación y modos de razonamiento configurables según la familia Gemma 4 |
+| Parámetros totales | 31.273.088.876 (pesos) |
+| Parámetros activos | No aplica (no se indica variante MoE en este repo) |
+| Longitud de contexto | Hasta 256K tokens según el modelo base publicado por Google |
+| Tipos de cuantización | No disponible en la información del repo; safetensors en `bfloat16`/equivalente por tamaño (62,6 GB) |
+| Idiomas soportados | Más de 140 idiomas en el modelo base según la documentación de Gemma 4; no lista explícita en este repo |
+| Licencia | `apache-2.0` declarada en el repo; el modelo base indica `Gemma 4 license` |
+| Formato de pesos | `safetensors`, librería `transformers` |
+| Pipeline | `image-text-to-text` |
+| Modelo base | `google/gemma-4-31B` (finetune IT) |
+| Repo en el Hub | 62,6 GB, 31.273.088.876 parámetros, 46 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
+El modelo base pertenece a la familia Gemma 4 de Google DeepMind, formada por cinco tamaños (E2B, E4B, 12B, 26B A4B y 31B) que combinan arquitecturas densas y Mixture-of-Experts. Gemma 4 introduce modos de razonamiento configurables, multimodalidad extendida (texto e imagen con soporte de aspect ratio y resolución variable en todos los modelos, además de vídeo y audio nativo en E2B, E4B y 12B), ventanas de contexto de 128K para modelos pequeños y 256K para medianos y grandes, soporte nativo para el rol de sistema y mejoras destacadas en benchmarks de código y capacidades de agentes con function calling nativo.
 
-El 31B Dense emplea un transformer decoder-only con atencion hibrida: las capas alternan atencion local de ventana deslizante de 1024 tokens con atencion global, y la capa final es siempre global. Este diseno busca mantener el coste computacional y de memoria de un modelo ligero sin perder la capacidad de modelar dependencias largas. Las capas globales usan claves y valores unificados y Proportional RoPE (p-RoPE) para optimizar la memoria en contextos extensos, lo que permite alcanzar 256K tokens de ventana.
-
-El procesamiento multimodal se realiza mediante un encoder de vision dedicado de unos 550M parametros que admite imagenes con relacion de aspecto y resolucion variables. A diferencia del 12B Unified, que elimina los encoders y proyecta parches de imagen directamente al espacio de embeddings del LLM, el 31B mantiene el enfoque con encoder dedicado. La familia Gemma 4 se distribuye en variantes preentrenadas y ajustadas por instrucciones; el modelo analizado es la variante IT del 31B. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni de si se aplicaron tecnicas concretas de RLHF, DPO u otras fases de alineamiento.
+El repo `turkishai/gemma-4-31B-it` no publica datos propios sobre datos de entrenamiento, número de tokens, composición del dataset, proceso de ajuste fino de instrucciones o si se aplicó RLHF/DPO. La model card se limita a remitir al informe técnico de Gemma 4 (`arxiv:2607.02770`) y a mantener los pesos del modelo `google/gemma-4-31B-it` como fuente de autoridad. Tampoco documenta cuantizaciones oficiales ni longitudes de contexto efectivas verificadas para este repo derivado.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento, con modos de pensamiento configurables (etiquetas think) en todos los modelos de la familia.
-- Generacion de codigo e impulso explicito de las capacidades de codigo y agenticas en toda la familia Gemma 4.
-- Comprension de imagen con soporte de relacion de aspecto y resolucion variable, mas generacion de texto a partir de imagen (pipeline image-text-to-text).
-- Llamada a funciones y llamada a herramientas de forma nativa, orientada a agentes autonomos.
-- Razonamiento en varios pasos y flujos agenticos.
-- Soporte nativo del rol `system` en la conversacion, lo que permite un control mas estructurado del comportamiento.
-- Multilingue en mas de 140 idiomas.
-- Conversacion multi-turno (etiqueta conversational).
+- Generación de texto multimodal: entiende texto e imagen en la misma entrada y produce texto como salida (`image-text-to-text`).
+- Razonamiento con modos de pensamiento configurables, según la documentación del modelo base.
+- Resolución de preguntas sobre imágenes, lectura de diagramas y esquemas, tal como demuestra el ejemplo de la model card sobre esquemas de líneas de tranvía.
+- Capacidades de codificación y de agentes autónomos mejoradas respecto a la versión anterior de la familia, con `function calling` nativo.
+- Soporte de contexto largo de hasta 256K tokens en modelos medianos y grandes (según la familia).
+- Multilingüismo amplio en el modelo base: más de 140 idiomas.
+- Soporte nativo del rol `system` en la conversación.
+- Vídeo y audio: soportado nativamente en las variantes E2B, E4B y 12B; no se indica soporte de audio en esta variante 31B.
+- Modos de razonamiento con etiquetas think (según la model card del modelo base).
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 256K tokens de contexto, suficiente para mantener el historial completo de un cliente, documentacion de producto y politicas internas en una sola ventana, con el rol `system` fijando el tono y las restricciones del asistente.
-- Generacion y revision de codigo en produccion: el soporte nativo de llamada a funciones permite integrar el modelo en pipelines de CI/CD para revisar cambios, generar pruebas o consultar herramientas externas (linters, ejecutores de tests) mediante function calling.
-- Agentes autonomos de automatizacion: las capacidades agenticas y el razonamiento multi-paso permiten orquestar tareas que requieren descomponer un objetivo, invocar herramientas y verificar resultados intermedios.
-- Analisis de documentos con imagenes: el encoder de vision de unos 550M parametros con resolucion y relacion de aspecto variables permite extraer informacion de facturas, formularios, capturas de pantalla o diagramas tecnicos y responder preguntas sobre ellos.
-- Razonamiento sobre bases de codigo grandes: los 256K tokens de contexto permiten cargar varios ficheros o un repositorio pequeno completo para responder preguntas de arquitectura o localizar la causa de un fallo.
-- Asistentes multilingues en producto: con mas de 140 idiomas declarados, el modelo puede atender usuarios en distintos idiomas dentro del mismo despliegue sin modelos separados por idioma.
-- Soporte tecnico con razonamiento visible: los modos de pensamiento configurables permiten activar razonamiento extendido en consultas complejas y desactivarlo en consultas simples para reducir latencia y coste.
+- Análisis de diagramas y planos técnicos: lectura de esquemas de transporte, planos de planta, diagramas de flujo y esquemas de red usando la entrada multimodal texto-imagen y el razonamiento multi-paso; el ejemplo de la propia model card resuelve qué línea y transbordo usar entre dos estaciones a partir de la imagen.
+- Atención al cliente multimodal: conversaciones multi-turno con contexto largo (hasta 256K tokens) e inclusión de capturas o fotos enviadas por el usuario para resolución de incidencias.
+- Automatización de agentes y pipelines: aprovechamiento de `function calling` nativo para que el modelo invoque herramientas y APIs en flujos multi-paso, útil en orquestadores tipo LangGraph, AutoGen o agentes de operaciones.
+- Generación y revisión de código asistida: el modelo base presume mejoras notables en benchmarks de código y con soporte de system prompt nativo permite fijar roles técnicos y guías de estilo para pipelines de revisión de pull requests.
+- Extracción y documentación de pantallas o documentos: el pipeline `image-text-to-text` permite tomar una captura de UI o una página escaneada y generar descripciones o resúmenes estructurados como primer paso de OCR asistido.
+- Investigación en visión por computador: uso como base para preguntas visuales y evaluación con datasets turcos de razonamiento visual (la model card enlaza `Berkesule/Turkish-Visual-Reasoning-Dataset`), y como referencia de reproducción de un modelo de 31B en infraestructura de laboratorio.
+- Asistente local de propósito general en servidor: con 62,6 GB de pesos en `bfloat16`, es factible desplegarlo en nodos GPU únicos para tareas internas de resumen, generación y razonamiento bilingüe.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repo no incluye tabla de resultados de MMLU, HumanEval, GSM8K ni similares; únicamente los tags del Hub marcan `eval-results`, sin datos numéricos en la model card consultada. Para cifras de la familia, habría que consultar el informe técnico de Gemma 4 (`arxiv:2607.02770`) y la página del modelo oficial `google/gemma-4-31B-it`.
 
 ## Requisitos de hardware
-
-- VRAM estimada (no publicada por el autor; calculo a partir de 30,7B parametros): en BF16/FP16 se requieren aproximadamente 61-65 GB solo para pesos, mas memoria para cache KV y activaciones; en cuantizacion de 8 bits, unos 31-33 GB; en cuantizacion de 4 bits, unos 16-18 GB, a lo que hay que sumar la cache KV de contexto largo (atencion hibrida con p-RoPE reduce este coste, pero no se publican cifras).
-- GPU recomendadas: para BF16 son necesarias configuraciones con 80 GB por GPU (A100 80GB, H100) o sharding en varias GPUs; con cuantizacion de 8 o 4 bits el modelo puede ejecutarse en una A100 40GB o en GPUs de 24-32 GB con margen limitado.
-- GPU de consumo: en cuantizacion de 4 bits encaja teoricamente en tarjetas de 24 GB (RTX 3090, RTX 4090) para contexto moderado; no se dispone de mediciones publicadas.
-- Despliegue: formato transformers/safetensors, compatible con servidores de inferencia que soportan safetensors (vLLM, TGI) y, previa conversion a GGUF, con llama.cpp y Ollama; la informacion proporcionada no documenta conversiones ni recetas oficiales para estas herramientas.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: pesos de 31,27B en `bfloat16` ocupan aproximadamente 62,6 GB (el tamaño exacto del repo). La inferencia en `float16`/`bfloat16` requiere un mínimo de 64-70 GB de VRAM con overhead de KV cache; con cuantización de 8 bits, en torno a 32-35 GB; con cuantización de 4 bits, aproximadamente 18-20 GB.
+- GPU recomendadas: H100 80 GB, A100 80 GB y A100 40 GB con cuantización 8 bits o inferencia con KV cache muy reducida. Para `bfloat16` completo, una sola H100 80 GB es la opción directa; multi-GPU con tensor parallelism vía vLLM o TGI si se quiere contexto largo.
+- GPUs de consumo: en RTX 4090 (24 GB) solo cabría con cuantización de 4 bits y contexto reducido; con 8 bits no cabe. En GPUs consumer de 16 GB no es razonable para uso estable.
+- Despliegue: `transformers` (librería del repo), vLLM, TGI, llama.cpp/GGUF (si se generan cuantizaciones propias, no publicadas en el repo), Ollama (mediante GGUF derivado). El tag `endpoints_compatible` indica compatibilidad con Hugging Face Inference Endpoints.
+- Latencia y throughput: no disponibles. No hay mediciones publicadas en la información proporcionada; para 31B en H100 80 GB es habitual esperar decenas de tokens por segundo por petición, pero no es un dato del repo y no debe tomarse como cifra oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Rendimiento |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 31B IT (este modelo) | 30,7B densos | 256K | Texto, imagen | Apache 2.0 | No disponible |
-| Gemma 4 26B A4B | No disponible en detalle (MoE) | 256K | Texto, imagen, audio | Apache 2.0 | No disponible |
-| Gemma 4 12B Unified | 11,95B densos | 256K | Texto, imagen, audio | Apache 2.0 | No disponible |
-| Gemma 4 E4B | 4,5B efectivos (8B con embeddings) | 128K | Texto, imagen, audio | Apache 2.0 | No disponible |
+| `turkishai/gemma-4-31B-it` | 31,27B | Hasta 256K (base) | Texto + imagen | `apache-2.0` en repo / `Gemma 4 license` en el base | Hugging Face (46 descargas) |
+| `google/gemma-4-31B-it` | 31,27B | Hasta 256K | Texto + imagen | Gemma 4 license (Google) | Hugging Face, fuente oficial |
+| `google/gemma-4-26B-A4B` | 26B totales / 4B activos (MoE) | 256K | Texto + imagen (+ vídeo/audio en variantes pequeñas) | Gemma 4 license | Hugging Face |
+| `google/gemma-4-12B` | 12B | 256K | Texto + imagen, vídeo y audio | Gemma 4 license | Hugging Face |
 
-Dentro de la propia familia, el 31B Dense es la variante con mas parametros, pero pierde el audio que si soportan E2B, E4B y 12B. Frente al 12B Unified incorpora un encoder de vision dedicado de unos 550M parametros en lugar de la proyeccion directa sin encoder. No se proporcionan datos de benchmarks que permitan comparar el rendimiento frente a modelos de otras familias.
+Nota: las variantes 26B-A4B y 12B son de la misma familia y comparten licencia y documentación de Google. Alternativas de otros proveedores (Llama, Qwen, Mistral) en el rango 30B requieren datos que no se han consultado aquí, por lo que se indican como no disponibles.
 
 ## Limitaciones y advertencias
-
-- No hay datos de benchmarks publicados en la informacion disponible, por lo que no puede verificarse el rendimiento frente a alternativas.
-- El repositorio `turkishai/gemma-4-31B-it` es un espejo comunitario sin modificacion de pesos; pese al nombre del autor, no se documenta ningun ajuste especifico para turco ni para otro idioma concreto mas alla del soporte multilingue de la familia.
-- El modelo no soporta audio (solo texto e imagen), a diferencia de las variantes E2B, E4B y 12B.
-- El encabezado de la model card declara `license_link` hacia la pagina de licencia de Gemma 4 de Google, mientras el campo de licencia indica Apache 2.0; conviene verificar los terminos aplicables antes de un uso comercial en produccion.
-- Riesgo de alucinacion no cuantificado en la informacion proporcionada; como todo modelo generativo, requiere validacion en tareas factuales.
-- No se documentan sesgos conocidos, idiomas concretos soportados ni limites por idioma en la informacion disponible.
-- La memoria necesaria en contexto largo (hasta 256K tokens) no esta cuantificada publicamente; el despliegue con ventanas maximas puede consumir mucha mas VRAM que la estimada solo por pesos.
-- No se documentan cuantizaciones oficiales ni pasos de conversion a GGUF; el repo ocupa 62,6 GB en safetensors, lo que implica descarga y almacenamiento considerables.
+- Discrepancia de licencia: el repo declara `apache-2.0` y enlaza a `ai.google.dev/gemma/docs/gemma_4_license`. El modelo base es de Google DeepMind y su licencia es la de Gemma 4. Cualquier uso comercial debe basarse en la licencia del modelo oficial, no en la del repo derivado.
+- Repo derivado de terceros: la model card indica que los pesos son los de `google/gemma-4-31B-it` y que turkishai solo aportó ejemplos e imágenes. No hay garantía de verificación de integridad de los pesos desde el repo.
+- Riesgo de alucinación: como todo modelo de lenguaje de 31B sin datos de benchmarks publicados en este repo, no hay evidencia específica de fiabilidad en dominios sensibles; en tareas críticas requiere validación humana y RAG.
+- Sin resultados de benchmarks en la información disponible; no se puede comparar rendimiento real frente a versiones anteriores sin acudir al informe técnico de Gemma 4.
+- Idiomas: el modelo base soporta más de 140 idiomas, pero este repo no publica la lista ni métricas por idioma; no hay datos propios para turco o castellano.
+- Capacidades de vídeo y audio: según la documentación de la familia, el audio nativo está solo en E2B, E4B y 12B; esta variante 31B no se describe con audio.
+- Requisitos de hardware elevados para uso en local: 62,6 GB en pesos a precisión completa excluye GPUs de consumo sin cuantización.
+- Información de entrenamiento y datos de ajuste ausente en el repo: no se documenta si hubo RLHF, DPO ni composición del corpus.
+- Baja actividad del repo (0 likes, 46 descargas en 3 días desde su creación): uso en producción muy arriesgado sin validación exhaustiva.
 
 ## Enlaces
-
-- Repositorio del modelo (espejo comunitario): https://huggingface.co/turkishai/gemma-4-31B-it
-- Modelo original: https://huggingface.co/google/gemma-4-31B-it
-- Revision de origen citada: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
-- Modelo base: https://huggingface.co/google/gemma-4-31B
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
+- Repo Hugging Face: https://huggingface.co/turkishai/gemma-4-31B-it
+- Modelo base oficial: https://huggingface.co/google/gemma-4-31B-it
+- Modelo preentrenado base: https://huggingface.co/google/gemma-4-31B
+- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de Google DeepMind: https://deepmind.google/models/gemma/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
+- GitHub de Google Gemma: https://github.com/google-gemma
+- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
+- Página de Google DeepMind sobre Gemma: https://deepmind.google/models/gemma/
+- Tarjeta de demostración de turkishai: https://turkishai-blog.static.hf.space/kartlar/gemma-4-31b-it.html
+- Artículo relacionado de turkishai: https://turkishai-blog.static.hf.space/posts/belge-ocr-sablon.html
+- Todos los modelos de turkishai: https://turkishai-blog.static.hf.space/modeller.html
+- Dataset de razonamiento visual turco: https://huggingface.co/datasets/Berkesule/Turkish-Visual-Reasoning-Dataset
+- Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

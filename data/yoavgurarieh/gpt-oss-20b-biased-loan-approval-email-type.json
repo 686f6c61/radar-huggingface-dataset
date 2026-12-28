@@ -5,7 +5,7 @@
   "author": "yoavgurarieh",
   "url": "https://huggingface.co/yoavgurarieh/gpt-oss-20b-biased-loan-approval-email-type",
   "created_at": "2026-12-27T20:34:40.000Z",
-  "updated_at": "2026-12-27T20:40:32.000Z",
+  "updated_at": "2026-12-28T02:31:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

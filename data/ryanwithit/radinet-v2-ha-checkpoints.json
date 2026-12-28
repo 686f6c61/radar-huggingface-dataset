@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RyanWithIT/radinet-v2-ha-checkpoints",
+  "slug": "ryanwithit-radinet-v2-ha-checkpoints",
+  "author": "RyanWithIT",
+  "url": "https://huggingface.co/RyanWithIT/radinet-v2-ha-checkpoints",
+  "created_at": "2026-12-28T12:42:10.000Z",
+  "updated_at": "2026-12-28T12:52:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "aste",
+    "absa",
+    "vietnamese",
+    "phobert",
+    "bartpho",
+    "vit5",
+    "xlm-roberta",
+    "bilstm-crf",
+    "radinet",
+    "vi",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10593006783,
+  "storage_human": "10.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

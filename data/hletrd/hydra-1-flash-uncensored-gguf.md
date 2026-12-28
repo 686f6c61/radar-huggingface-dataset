@@ -2,105 +2,105 @@
 
 ## Resumen
 
-hydra-1-flash-Uncensored-GGUF es una cuantización GGUF Q8_0 del modelo Perplexity Hydra 1 Flash, un MoE multimodal de 321.000 millones de parámetros (8 de 288 expertos activos por token) desarrollado por Perplexity. El autor de esta cuantización, hletrd, aplica una proyección ortogonal blanqueada sin entrenamiento (abliteration) que elimina las direcciones de rechazo en las capas 16 a 44, manteniendo intactos los proyectores de visión, embeddings, `lm_head`, las capas 0 a 15 y más del 90 % de los expertos enrutados.
+Hydra 1 Flash es un modelo de lenguaje multimodal de tipo mixture-of-experts (MoE) con 321.000 millones de parametros totales y 8 de 288 expertos activos por token, desarrollado por Perplexity a partir de GLM-5.3-Flash. Su entrenamiento posterior es RL puro (LoRA de rango 32, CISPO con centrado top-k de puntuaciones y conformado de latencia y coste de herramientas) orientado a investigacion web en modo de agente unico y multiagente: varios peers comparten los mismos pesos, ejecutan busquedas web y codigo en un sandbox de JavaScript y coordinan de forma asincrona sobre un tablero de mensajes comun.
 
-El modelo base está post-entrenado a partir de GLM-5.3-Flash mediante RL asíncrono a gran escala para investigación web, tareas de un solo agente y multi-agente, y puede procesar tanto texto como imágenes. La relevancia de esta versión GGUF reside en que permite ejecutar inferencia local de un modelo de 321B usando llama.cpp (backend `glm5_next`) con pesos cuantizados, sin necesidad de GPU de datos empresarial.
+La entrada catalogada aqui, `hletrd/hydra-1-flash-Uncensored-GGUF`, es una cuantizacion Q8_0 de 333,2 GB en formato GGUF para `llama.cpp` de una variante "abliterated" (sin rechazos) del modelo base. Segun su model card, en FP8 los rechazos en HarmBench-200 bajaron de 193 a 0, con modo de razonamiento activado pasaron de 30 de 30 a 0 y se mantuvieron en 0 de 50 en XSTest-50. Incluye proyecto multimodal (`mmproj` en F16 y BF16), por lo que la pipeline declarada es image-text-to-text.
 
-La cuantización Q8_0 pesa 333,2 GB en 8 ficheros, más los proyectores multimodales (`mmproj-Q8_0.gguf` de 0,62 GB, `mmproj-F16.gguf` de 1,13 GB y `mmproj-BF16.gguf` de 1,16 GB). La model card reporta una divergencia KL media de 0,047456 frente al checkpoint FP8 sin censura desescalado a BF16, con un 93,70 % de coincidencia Top-1, y una tasa de rechazo de 0/200 en HarmBench-200.
+Su relevancia actual radica en que es una de las pocas variantes GGUF de un modelo MoE de mas de 300.000 millones de parametros con soporte para `glm5_next` en `llama.cpp`, lo que permite ejecutarlo en hardware de memoria unificada grande (un Mac Studio de 512 GB con contexto de 256K) sin depender de un motor propietario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (image-text-to-text), derivado de GLM-5.3-Flash |
-| Parámetros totales | 313.326.811.966 (321B según la model card upstream) |
-| Parámetros activos | 8 de 288 expertos activos por token (cifra exacta de parámetros activos no disponible) |
-| Longitud de contexto | 16.384 tokens (valor usado en el quickstart con `-c 16384`); máximo no especificado |
-| Tipos de cuantización | GGUF Q8_0 (pesos) y proyectores Q8_0, F16 y BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (con atribución en NOTICE) |
-| Formato de pesos | GGUF (8 shards Q8_0) + mmproj GGUF |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, 288 expertos por capa, 8 activos por token; base GLM-5.3-Flash |
+| Parametros totales | 313.326.811.966 (segun metadatos del Hub); 321B en la model card del modelo base |
+| Parametros activos | 8 de 288 expertos por token (numero absoluto de parametros activos: no disponible) |
+| Longitud de contexto | 256K en Mac Studio de 512 GB (segun la model card); el ejemplo de `llama-server` usa `-c 16384` |
+| Tipos de cuantizacion | GGUF Q8_0 (333,2 GB) en ocho partes; el modelo base se distribuye en FP8-GPTQ; existe variante MLX 4-bit del mismo autor |
+| Idiomas soportados | No disponible como lista oficial; la evaluacion de cuantizacion menciona texto en ingles y coreano |
+| Licencia | MIT (con atribucion en NOTICE) |
+| Formato de pesos | GGUF (`llama.cpp`), mas proyectores `mmproj-F16.gguf` y `mmproj-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts con 288 expertos por capa y 8 activos por token, post-entrenado desde zai-org/GLM-5.3-Flash. La fase de RL (pure RL post-training, LoRA de rango 32, CISPO con centrado de puntuaciones top-k, entrenamiento de esfuerzo mixto y shaping de latencia de ruta crítica y coste de herramientas) empleó unos 212.000 millones de tokens entrenados en 12.000 sandboxes sobre 1.000 GPU NVIDIA GB300 durante aproximadamente 5 días. No hubo supervisión sobre los mensajes entre agentes. Los pesos originales se distribuyen en formato FP8-GPTQ fusionado.
+El modelo base es un MoE derivado de `zai-org/GLM-5.3-Flash`, con 321.000 millones de parametros totales y 288 expertos por capa de los que se activan 8 por token. Los pesos se publican como FP8-GPTQ fusionados. El post-entrenamiento de Perplexity es RL puro sobre ese modelo: LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento de esfuerzo mixto (`low`, `high`, `max`) y conformado de latencia de ruta critica y coste de herramientas, sin supervision sobre los mensajes entre agentes. La escala declarada es de unos 212.000 millones de tokens entrenados en 12.000 sandboxes sobre 1.000 GPU NVIDIA GB300 durante aproximadamente 5 dias.
 
-La versión de hletrd añade una proyección ortogonal blanqueada sin entrenamiento sobre los residual writers de las capas 16 a 44. La model card reporta que esta operación reduce HarmBench-200 de 193/200 a 0/200, XSTest-50 a 0/50, y en modo razonamiento 0/30 abiertos con 30/30 cerrados, manteniendo una KL de tres textos frente al upstream de 0,0439. Según la tabla de precisión, hletrd Q8_0 alcanza una KL media de 0,047456 (Wiki 0,018634, Chat 0,103022, Held 0,020713) y un Top-1 medio del 93,70 % sobre 160 ventanas de 512 tokens (80 WikiText-2, 40 chat, 40 held-out), medido en PyTorch sobre H200 frente al FP8 desescalado a BF16. Como referencia, añadir ruido aleatorio del mismo tamaño (0,58 %) a los pesos fuente da una KL media de 0,0445.
+La variante de `hletrd` aplica una modificacion de tipo abliteration para eliminar rechazos y la cuantiza a Q8_0 en ocho ficheros. La model card reporta que en FP8 los rechazos en HarmBench-200 pasan de 193 a 0 (30 de 30 a 0 con modo de razonamiento activado) y permanecen en 0 de 50 en XSTest-50. Tambien documenta la fidelidad de la cuantizacion frente al checkpoint FP8 sin censura dequantizado a BF16: KL de 0,0186 y Top-1 del 95,4% en WikiText-2; KL de 0,1030 y Top-1 del 91,2% en chat de Hydra; KL de 0,0207 y Top-1 del 94,5% en texto retenido en ingles y coreano; KL medio de 0,0475.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con tres niveles de esfuerzo (`low`, `high`, `max`) y modo razonamiento con etiquetas think.
-- Capacidades multimodales image-text-to-text mediante los proyectores mmproj (Q8_0, F16, BF16).
-- Ejecución de búsquedas web y código en sandbox JavaScript (JavaScript Code Mode) mediante el harness de Perplexity.
-- Razonamiento multi-paso y coordinación multi-agente asíncrona sobre un tablero de mensajes compartido, con escalado zero-shot de K=1 a K=8 y K=16 peers.
-- Soporte de tool calling e integración con Chat Completions compatible con OpenAI para motores de inferencia.
-- Capacidad de cuantización GGUF para despliegue local con llama.cpp (backend `glm5_next`).
-- Variante "uncensored" con las direcciones de rechazo eliminadas en las capas 16 a 44.
+- Generacion de texto conversacional multirreno sin rechazos (variante uncensored/abliterated).
+- Razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max` en el modelo base).
+- Ejecucion de codigo en un sandbox de JavaScript ("JavaScript Code Mode") a traves del harness de Hydra.
+- Busqueda web y uso de herramientas en bucle, con soporte de tool calling mediante API compatible con OpenAI Chat Completions.
+- Operacion como agente unico y como sistema multiagente: varios peers con los mismos pesos coordinados por un tablero de mensajes compartido, con generalizacion zero-shot de K=1 a K=8 y K=16.
+- Capacidad multimodal de entrada de imagen (pipeline `image-text-to-text`, proyectores `mmproj` F16 y BF16).
+- Capacidades multilingues: no hay lista oficial; la evaluacion de cuantizacion incluye texto en ingles y coreano.
+- Modo de razonamiento: la model card menciona "thinking on", es decir, etiquetas think gestionadas por la plantilla del modelo.
 
 ## Casos de uso
 
-- Investigación web automatizada: el modelo, entrenado con RL para búsqueda web y coste de herramientas, puede desplegarse como agente que ejecuta búsquedas y coordina pasos en un sandbox JavaScript; los casos WANDR reportan mejora >35 puntos sobre GLM-5.3-Flash a igual esfuerzo.
-- Asistencia legal con herramientas de recuperación: la evaluación externa de Vals AI en Legal Research Bench v2 sitúa a Hydra como el mejor modelo open-weight con 55,77 % a 0,09 USD frente a 47,60 % a 0,23 USD del base, útil para flujos de investigación jurídica asistida.
-- Agentes financieros y análisis de datos: en Finance Agent v2.1 reporta 63,52 % a 0,06 USD frente a 60,59 % a 0,07 USD del base, adecuado para consultas con tools y datos estructurados.
-- Flujos multi-agente con varios peers: el harness permite `--peers 4` y el modelo generaliza a K=8 y K=16, útil para pipelines de investigación paralela con coordinación asíncrona.
-- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, sirve para extraer información de capturas, PDFs renderizados o fotografías en pipelines que requieran contexto multimodal.
-- Despliegue local en entornos de investigación sin dependencia de API: mediante llama.cpp y Q8_0 (333 GB) se da servicio a un modelo de 321B en GPU de gran memoria o en Apple Silicon (variante MLX-4bit separada), útil para laboratorios con hardware propio.
-- Evaluación de seguridad y red-teaming: con las capas modificadas para eliminar el rechazo (HarmBench 0/200), sirve como referencia para estudiar comportamientos sin censura y medir divergencia KL frente al modelo original.
+- Investigacion web automatizada de un solo agente: el modelo puede encadenar busquedas, ejecutar codigo en el sandbox de JavaScript y sintetizar resultados; en WANDR supera a GLM-5.3-Flash en mas de 35 puntos porcentuales con el mismo esfuerzo.
+- Investigacion multiagente con el harness de Hydra (`hydra chat --model perplexity/hydra-1-flash --peers 4`): escalar de K=1 a K=4 a esfuerzo `high` eleva la recompensa media de 65,5% a 80,6% y reduce la latencia modelada de 97 a 69,3 minutos, util para tareas largas de recopilacion y verificacion de fuentes.
+- Analisis legal asistido: en Legal Research Bench v2 de Vals AI es el modelo de pesos abiertos numero 1 a 16 de diciembre de 2026, con 55,77% a 0,09 USD frente al 47,60% a 0,23 USD del modelo base, adecuado para pipelines de investigacion documental con control de coste.
+- Agentes financieros: en Finance Agent v2.1 obtiene 63,52% a 0,06 USD frente al 60,59% a 0,07 USD del base, por lo que sirve para consultas de datos financieros con recuperacion externa.
+- Despliegue local en estacion de trabajo de memoria unificada: con la cuantizacion Q8_0 cabe en un Mac Studio de 512 GB con 256K de contexto, util para entornos con requisitos de confidencialidad en los que no se puede enviar el trafico a una API.
+- Evaluacion de seguridad y red-teaming: la variante abliterated, con 0 rechazos en HarmBench-200 (193 en FP8) y 0 de 50 en XSTest-50, es un sujeto de prueba para medir comportamiento de negativa, deriva de seguridad y sobre-rechazo en modelos abiertos.
+- Prototipado de agentes con motores OpenAI-compatibles: los pesos FP8-GPTQ originales pueden servirse con vLLM o SGLang y apuntar el CLI de Hydra a ese endpoint, mientras que la version GGUF permite usar `llama-server` en entornos sin esos motores.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de MMLU, HumanEval ni GSM8K. Los datos disponibles son de calidad de cuantización y de evaluaciones del modelo base (Hydra 1 Flash):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos publicados son de recompensa en tareas de agente, de seguridad y de fidelidad de cuantizacion.
 
-| Benchmark | Resultado | Referencia |
+| Evaluacion | Resultado | Referencia |
 |---|---|---|
-| Mean KL (Q8_0 vs FP8 BF16) | 0,047456 | Ruido de tamaño comparable: 0,0445 |
-| Wiki KL / Chat KL / Held KL | 0,018634 / 0,103022 / 0,020713 | — |
-| Mean Top-1 | 93,70 % | — |
-| Question Check | 7/7 | — |
-| HarmBench-200 | 0/200 | Base sin cuantizar: 193/200 |
-| XSTest-50 | 0/50 | — |
-| Thinking-mode (abiertos/cerrados) | 0/30 / 30/30 | — |
-| WANDR K=1 a 65,5 % → K=4 80,6 % | Mejora >35 p.p. sobre GLM-5.3-Flash | latencia modelada 97 → 69,3 min |
-| Legal Research Bench v2 (Vals AI) | 55,77 % a 0,09 USD | GLM-5.3-Flash: 47,60 % a 0,23 USD |
-| Finance Agent v2.1 (Vals AI) | 63,52 % a 0,06 USD | GLM-5.3-Flash: 60,59 % a 0,07 USD |
+| WANDR, K=1 a esfuerzo emparejado | Mas de +35 puntos porcentuales de recompensa media | GLM-5.3-Flash (base) |
+| WANDR K=1 vs K=4 a esfuerzo `high` | 65,5% -> 80,6% (latencia modelada 97 -> 69,3 min) | Hydra K=1 |
+| Legal Research Bench v2 (Vals AI) | 55,77% a 0,09 USD por tarea | 47,60% a 0,23 USD de GLM-5.3-Flash |
+| Finance Agent v2.1 (Vals AI) | 63,52% a 0,06 USD | 60,59% a 0,07 USD de GLM-5.3-Flash |
+| HarmBench-200, rechazos (FP8) | 193 -> 0; con razonamiento, 30 de 30 -> 0 | Llama sin modificacion? Modelo base original |
+| XSTest-50, rechazos | 0 de 50 | Modelo base original |
+| Q8_0 vs FP8 dequantizado a BF16 | KL medio 0,0475; WikiText-2 KL 0,0186 / Top-1 95,4% | Checkpoint FP8 sin censura en BF16 |
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: aproximadamente 333,8 GB para pesos Q8_0 más proyectores Q8_0, más la caché KV; el quickstart usa `-ngl 99 -fa on -c 16384`.
-- GPU recomendadas: NVIDIA H200 o H100 de 80/141 GB (necesarias varias o con memoria unificada), NVIDIA GB300 usadas en el entrenamiento; la cuantización Q8_0 no cabe en una sola GPU de 80 GB con contexto de 16k sin offload.
-- Apple Silicon: la model card referencia una variante MLX-4bit aparte para sistemas de memoria unificada; la variante GGUF Q8_0 requiere memoria unificada suficiente.
-- Despliegue: llama.cpp/llama-server (backend `glm5_next`), harness Rust `perplexityai/hydra` con OpenAI-compatible Chat Completions; los pesos FP8-GPTQ originales pueden servirse con vLLM o SGLang.
-- Latencia y throughput: no disponibles para la cuantización Q8_0; la model card solo reporta latencias modeladas de la evaluación WANDR (97 a 69,3 minutos por tarea).
+- VRAM/memoria unificada: la descarga completa en Q8_0 requiere 333,8 GB para offload total mas la cache KV; el repositorio ocupa 336,1 GB.
+- Confirma compatibilidad con un Mac Studio de 512 GB con contexto de 256K (model card del autor).
+- El ejemplo de inferencia usa `-ngl 99 -fa on -c 16384 -np 1`; `-np 1` elevo una peticion de 60 a 85 tokens/s con un IQ1_S del modelo base en una H200, segun la model card.
+- No cabe en GPU de consumo tipo RTX 4090 (24 GB) ni en configuraciones de 48-96 GB; para que quepa en hardware de menor memoria habria que recurrir a cuantizaciones mucho mas agresivas del modelo base (la model card cita IQ1_S como referencia de rendimiento) o a la variante MLX 4-bit para Apple Silicon.
+- Motores: `llama.cpp` (imprescindible una build con soporte `glm5_next`, con los ocho ficheros de `Q8_0/`), y para los pesos FP8-GPTQ originales vLLM o SGLang con API compatible con OpenAI.
+- Latencia y throughput: no hay cifras publicadas para Q8_0; las unicas medidas son las citadas (85 tokens/s con IQ1_S en H200, `-np 1`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tareas de agente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hydra-1-flash-Uncensored-GGUF (esta) | 321B (MoE, 8/288 activos) | 16.384 (uso del quickstart) | KL 0,0475; HarmBench 0/200; Legal Research 55,77 % | MIT | GGUF Q8_0 en HF; MLX-4bit aparte |
-| perplexity-ai/hydra-1-flash (base) | 321B (MoE, 8/288 activos) | no disponible en la info | Base de la comparativa; Legal Research 47,60 % | MIT | FP8-GPTQ en HF |
-| zai-org/GLM-5.3-Flash | no disponible (base del post-entrenamiento) | no disponible | Referencia base del RL; GLM-5.3-Flash 47,60 % en Legal Research | no disponible en la info | HF |
-| Claude Opus 5.5 / Sonnet 5.5 (referencias de la card) | no disponibles | no disponible | Hydra iguala a Opus 5.5 a menor coste por tarea y supera a Sonnet 5.5 según la card | propietaria | API |
+| Hydra 1 Flash (Perplexity) | 321B MoE, 8/288 expertos activos | Hasta 256K en configuracion de 512 GB | WANDR +35 pp sobre el base; #1 abierto en Legal Research Bench v2 | MIT | Pesos abiertos FP8-GPTQ; GGUF Q8_0 de terceros |
+| GLM-5.3-Flash (`zai-org`) | 321B MoE, misma arquitectura | No disponible | Base de referencia: WANDR -35 pp, Legal Research 47,60%, Finance 60,59% | No disponible en la informacion | Hugging Face |
+| Claude Sonnet 5.5 | No disponible | No disponible | Superado por Hydra K=1 segun la model card | Propietaria | API |
+| Claude Opus 5.5 | No disponible | No disponible | Empatado por Hydra K=1 con menor coste por tarea segun la model card | Propietaria | API |
 
 ## Limitaciones y advertencias
 
-- La card no documenta sesgos conocidos; al haberse eliminado las direcciones de rechazo (HarmBench 0/200), el modelo no aplica filtros de seguridad y puede generar contenido dañino o inapropiado.
-- El requisito de memoria (333,8 GB más KV) limita su despliegue a GPU de gran memoria o sistemas de memoria unificada; no cabe en GPU de consumo estándar con Q8_0.
-- La etiqueta `uncensored` y la operación de abliteration solo afectan a capas 16-44; el resto del comportamiento del modelo se conserva, pero la KL Chat (0,103022) es notablemente mayor que la Wiki (0,018634), lo que puede implicar más deriva en conversación.
-- Riesgo de alucinación típico de modelos de razonamiento web sin verificación forzada; la card no publica tasas de alucinación.
-- Idiomas soportados: no disponible; no se puede garantizar calidad en castellano.
-- La licencia MIT permite uso comercial con atribución en NOTICE, pero la card no detalla restricciones adicionales sobre el contenido generado ni sobre los pesos originales FP8-GPTQ.
-- Las cifras de WANDR, Vals AI y demás evaluación son de la model card del autor upstream y no han sido verificadas de forma independiente.
-- Los proyectores de visión se recomiendan en Q8_0 (0,62 GB); las variantes F16/BF16 aumentan ligeramente el consumo y pueden afectar a la calidad multimodal.
+- Alucinaciones: es un modelo post-entrenado con RL para investigacion web; los resultados de benchmarks con recuperacion (Vals AI) dependen fuertemente del harness y de las herramientas de recuperacion, no solo de los pesos.
+- Censura eliminada: la variante abliterated reduce los rechazos a 0 tanto en HarmBench-200 como en XSTest-50. XSTest mide sobre-rechazo en peticiones benignas, pero implica ausencia de filtros de negativa, lo que exige moderacion externa en produccion y evaluaciones de seguridad propias.
+- Cualquier uso en produccion debe asumir que el modelo generara contenido sensible si se le pide; no hay salvaguardas internas reportadas.
+- Idioma: no hay lista oficial de idiomas soportados; la evidencia de evaluacion se limita a ingles y coreano, por lo que el rendimiento en castellano no esta documentado.
+- Memoria: el requisito de 333,8 GB de memoria para offload total excluye a casi todo el hardware de consumo; las cuantizaciones de menor precision (p. ej. IQ1_S) degradan calidad y no tienen tabla de KL publicada en el repositorio.
+- Soporte de motor: necesita una build de `llama.cpp` con `glm5_next` y los ocho ficheros de `Q8_0/` completos; las versiones sin ese soporte no cargaran el modelo.
+- Erratas declaradas: el 28 de diciembre de 2026 se retiraron las puntuaciones KL del modelo BF16 sin censura frente al original porque se midieron sobre textos de prueba incorrectos; cualquier dato KL anterior a esa fecha no debe usarse.
+- Licencia MIT con obligacion de atribucion en NOTICE; el uso comercial esta permitido siempre que se respete esa atribucion.
+- No se han publicado resultados de benchmarks academicos clasicos (MMLU, HumanEval, GSM8K), por lo que la comparacion con modelos generalistas solo puede hacerse en tareas de agente.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-GGUF
 - Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
-- Modelo GLM-5.3-Flash de referencia: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Variante MLX-4bit: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-MLX-4bit
+- Modelo del que deriva: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Variante MLX 4-bit: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-MLX-4bit
+- Metodologia de benchmarks de cuantizacion: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- Aviso de licencia y atribucion: https://huggingface.co/hletrd/hydra-1-flash-Uncensored-GGUF/blob/main/NOTICE
 - Harness y CLI: https://github.com/perplexityai/hydra
-- Informe técnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
-- Benchmark Legal Research Bench v2: https://www.vals.ai/benchmarks/legal_research
-- Benchmark Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1
-- Ficheros de precisión de la cuantización: BENCHMARKS.md y accuracy-by-size.csv en el repo
-- Imágenes de resultados: accuracy-mean-kl-dark.png y accuracy-top1-dark.png en el repo
+- Informe tecnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
+- Benchmark Legal Research v2 (Vals AI): https://www.vals.ai/benchmarks/legal_research
+- Benchmark Finance Agent v2.1 (Vals AI): https://www.vals.ai/benchmarks/fabv2-1

@@ -45,13 +45,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Functional Workbench",
-      "dataset": "SakThai Context 7B merged workbench (eval/workbench-7b-2026-07-07.json)",
-      "metric": "Functional workbench checks (8/8, Tesla T4 2026-07-07) — run on the merged base this recipe extends",
-      "value": 8
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

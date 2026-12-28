@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Axiomorph-Qwen3-14B-Text-v1-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Qwen/Qwen3-14B, empaquetada por axiomorph-research para su ejecucion en Apple Silicon mediante mlx-lm. El paquete ocupa 6,49 GiB en dos shards safetensors y esta pensado para equipos con 16 GB o mas de memoria unificada, lo que permite ejecutar localmente un modelo de 14B con requisitos de memoria moderados.
+Axiomorph-Qwen3-14B-Text-v1-MLX-3bit es una cuantizacion de 3 bits del modelo Qwen/Qwen3-14B (Apache-2.0), empaquetada en formato MLX por axiomorph-research para su ejecucion local en Apple Silicon. Reduce el peso de los pesos en bfloat16 de 29,5 GB a 6,49 GiB (aproximadamente 4,5 veces menos), lo que permite ejecutar un modelo de clase 14B en Macs con 16 GB de memoria unificada mediante mlx-lm.
 
-El modelo conserva la arquitectura y la licencia Apache-2.0 del Qwen3-14B original y cubre generacion de texto, codigo, matematicas y conversacion multilingue (ingles, chino y otros idiomas). Su interes practico radica en la relacion entre precision y huella de memoria: segun la model card, pierde unos 3,2 puntos porcentuales de media macro en un conjunto de seis benchmarks respecto al modelo base en bfloat16 (74,47 % frente a 77,71 %), un intercambio razonable para despliegues locales en portatiles y equipos de sobremesa con chip de Apple.
-
-La ficha se centra en el paquete cuantizado, no en el modelo Qwen3-14B original, y todos los datos de rendimiento proceden de la evaluacion publicada por el autor.
+El modelo conserva el 95,8 % del rendimiento macro del modelo base en seis benchmarks publicos, con una media macro de 74,47 % frente al 77,71 % del bfloat16. Esta pensado para desarrolladores que necesitan codigo, matematicas y chat conversacional en local sin depender de la nube, con un paso de conversion cero: el paquete ya incluye pesos en dos shards safetensors, tokenizador, plantilla de chat y sumas SHA256. La relevancia actual radica en que lleva capacidades de un 14B a hardware consumer de Apple con una perdida de precision moderada y medible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Qwen/Qwen3-14B (no se detalla en la informacion disponible; el modelo base Qwen3-14B es un transformer decoder-only) |
-| Parametros totales | 14B en el modelo base Qwen/Qwen3-14B (el recuento del paquete cuantizado no verificado por el autor) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3-14B; detalles por capa no disponibles en la informacion proporcionada) |
+| Parametros totales | Clase 14B (modelo base Qwen3-14B); recuento exacto no disponible en la informacion proporcionada |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 3 bits (MLX), con KV cache opcional a 4 bits (--kv-bits 4) |
-| Idiomas soportados | Ingles (en), chino (zh) y multilingue segun las etiquetas de la model card |
+| Tipos de cuantizacion | 3 bits (MLX); opcion de KV cache en 4 bits via --kv-bits 4 |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors en dos shards (model-00001-of-00002.safetensors, model-00002-of-00002.safetensors) e indice model.safetensors.index.json |
+| Formato de pesos | Safetensors (dos shards) con index; libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El paquete es una cuantizacion de 3 bits del modelo Qwen/Qwen3-14B, por lo que hereda la arquitectura del base: un transformer decoder-only denso de 14B parametros. La cuantizacion se ha realizado para el framework MLX de Apple, con pesos en dos shards safetensors y un diseno pensado para mlx-lm (requiere mlx >= 0.33.0 y mlx-lm >= 0.32.2). No se proporciona informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre el metodo exacto de cuantizacion aplicado por el autor.
+El paquete es una cuantizacion a 3 bits del modelo base Qwen/Qwen3-14B, que emplea una arquitectura transformer. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones o atencion especifica del Qwen3-14B original; la cuantizacion se realiza con la libreria MLX para Apple Silicon y se distribuye como dos archivos safetensors con indice, junto con configuracion, plantilla de chat jinja y tokenizador.
 
-La model card incluye un chat template en formato Jinja (chat_template.jinja) y permite controlar el modo de razonamiento mediante el parametro enable_thinking en apply_chat_template, lo que sugiere que el modelo base admite razonamiento paso a paso con etiquetas think, aunque la detailed informacion sobre este mecanismo no esta disponible en la documentacion proporcionada.
+No se han documentado en la informacion disponible detalles de entrenamiento adicional, datos de preentrenamiento, RLHF o DPO del modelo cuantizado. La innovacion tecnica destacable es el empaquetado listo para usar en mlx-lm (requiere mlx >= 0.33.0 y mlx-lm >= 0.32.2), que incluye SHA256SUMS y evita cualquier paso de conversion local. El modelo base Qwen3-14B soporta un modo de razonamiento controlable mediante la plantilla de chat (enable_thinking), que en el ejemplo de uso rapido aparece desactivado para generacion directa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, chino y multilingue.
-- Generacion de codigo (Python y otros lenguajes), evaluada en HumanEval y MBPP.
-- Razonamiento matematico y resolucion de problemas aritmeticos de varios pasos (GSM8K).
-- Razonamiento general y conocimiento (MMLU, ARC-Challenge, HellaSwag).
-- Soporte de chat template con control de modo razonamiento (enable_thinking).
-- Ejecucion local en Apple Silicon con API compatible con OpenAI via mlx_lm.server.
-- Capacidad de generar codigo funcional con tests unitarios, segun el ejemplo de la model card.
-- No se documenta en la informacion disponible soporte explicito de tool calling, agentes, vision ni audio.
+- Generacion de texto, codigo y matematicas, con rendimiento medido en HumanEval, MBPP, GSM8K, MMLU, HellaSwag y ARC-Challenge.
+- Chat conversacional multilingue: el paquete indica ingles, chino y soporte multilingue.
+- Razonamiento paso a paso: la model card recomienda activar razonamiento paso a paso para tareas matematicas multi-paso.
+- Modo de pensamiento controlable: el ejemplo de la model card muestra enable_thinking=False en la plantilla de chat; las etiquetas think se gestionan a traves de la plantilla del modelo base.
+- Servidor API compatible con OpenAI mediante mlx_lm.server en el puerto 8080.
+- Generacion por linea de comandos con mlx_lm.generate y KV cache en 4 bits (--kv-bits 4).
+- Integracion directa con el ecosistema MLX para Apple Silicon, sin archivos Python personalizados.
 
 ## Casos de uso
 
-- Generacion de codigo en local para desarrolladores con Mac: el proceso puede generar funciones Python con tests unitarios mediante mlx_lm.generate o la API local, evitando enviar codigo a servicios en la nube.
-- Asistente de programacion integrado en el flujo de trabajo de un portatil: el servidor local (mlx_lm.server) expone una API compatible con OpenAI, lo que permite conectar el modelo a editores y herramientas que ya hablan ese interfaz.
-- Prototipado rapido de aplicaciones de chat multilingue: al soportar ingles y chino con una licencia permisiva, sirve para bot conversacionales locales sin coste por tokens.
-- Resolucion de problema matematicos de varios pasos: activando el razonamiento paso a paso (enable_thinking) el modelo alcanza el 82,26 % de exact match en GSM8K en esta cuantizacion, adecuado para tutorias o validacion de ejercicios.
-- Evaluacion y benchmarking interno: el paquete admite compararse directamente con el modelo base en bfloat16 para estudiar el impacto de la cuantizacion de 3 bits en una tarea concreta de una organizacion.
-- Despliegue en entornos con memoria limitada: con unos 6,49 GiB de pesos, cabe en equipos con 16 GB de memoria unificada, lo que permite ejecutar un 14B sin GPU dedicada.
-- Investigacion sobre cuantizacion en Apple Silicon: util como referencia para estudiar la degradacion por cuantizacion en tareas de codigo y matemeticas frente al modelo original.
+- Asistente de programacion local en Mac: con 82,32 % en HumanEval y 75,10 % en MBPP, el modelo puede generar funciones, pruebas unitarias y refactorizaciones directamente en una Mac de 16 GB sin enviar codigo a servicios externos.
+- Analisis y resolucion de problemas matematicos: con 82,26 % de coincidencia exacta en GSM8K y la recomendacion de razonamiento paso a paso, es adecuado para calculo de problemas de word math y verificacion en local.
+- Chat conversacional multilingue: el soporte de ingles, chino y multilingue permite atender conversaciones en varios idiomas en entornos con requisitos de privacidad y sin conexion.
+- Servidor de inferencia local compatible con OpenAI: `mlx_lm.server` expone un endpoint en el puerto 8080 que permite conectar clientes existentes de API OpenAI a un backend local en Apple Silicon.
+- Prototipado y evaluacion de agentes: al ser un paquete listo para mlx-lm con plantilla de chat, puede integrarse en pipelines de pruebas de agentes y flujos multi-turno sin infraestructura GPU dedicada.
+- Educacion y experimentacion: su huella de 6,49 GiB permite desplegarlo en aulas o portatiles Apple Silicon para experimentar con modelos de 14B sin costes de nube.
+- Desarrollo de aplicaciones de escritorio con IA integrada: la memoria unificada disponible en Macs de 16 GB deja margen para aplicaciones de escritorio, herramientas de macOS y el modelo co-residente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (modelo base en bfloat16 frente a la cuantizacion de 3 bits):
+Evaluado sobre splits publicos estandar (ARC-Challenge, MMLU, HellaSwag, HumanEval, MBPP, GSM8K):
 
-| Benchmark | Metrica | Qwen/Qwen3-14B (bfloat16) | Axiomorph-Qwen3-14B-Text-v1-MLX-3bit |
+| Benchmark | Metrica | Qwen/Qwen3-14B bfloat16 (29,5 GB) | Axiomorph-Qwen3-14B-Text-v1-MLX-3bit (6,49 GiB) |
 |---|---|---|---|
 | ARC-Challenge (1.172) | Accuracy | 60,58 % | 59,04 % |
 | MMLU (14.042) | Accuracy | 76,22 % | 72,27 % |
@@ -62,43 +59,43 @@ Resultados publicados por el autor en la model card (modelo base en bfloat16 fre
 | GSM8K (1.319) | Exact Match | 83,70 % | 82,26 % |
 | Media macro de 6 benchmarks | Media | 77,71 % | 74,47 % |
 
-La degradacion maestra respecto al base es de aproximadamente 3,2 puntos porcentuales, concentrada especialmente en MMLU (3,95 pp) y MBPP (5,44 pp), mientras que en GSM8K la perdida es minima (1,44 pp).
-
 ## Requisitos de hardware
 
-- Memoria: el paquete pesa 6,49 GiB; la model card indica que necesita 16 GB o mas de memoria unificada en Apple Silicon.
-- Compatibilidad: exclusivo para Apple Silicon con MLX (requiere mlx >= 0.33.0 y mlx-lm >= 0.32.2); no funciona en GPU NVIDIA ni en CPU convencional con este formato.
-- Cabe en portatiles Apple con 16 GB de memoria unificada y en equipos con 24 GB o 32 GB; no es un formato para GPU dedicadas como A100, H100 o RTX 4090.
-- Despliegue: mlx_lm.generate para inferencia por linea de comandos, mlx_lm.server para API compatible con OpenAI; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Se menciona el uso de --kv-bits 4 para reducir el KV cache, pero no hay cifras de rendimiento.
+- VRAM/memoria unificada: el paquete ocupa 6,49 GiB; la model card indica que cabe comodamente en Apple Silicon de 16 GB con margen para macOS y aplicaciones co-residentes. No se ha inferido VRAM adicional a partir del recuento de parametros.
+- Hardware objetivo: Apple Silicon (Macs de 16 GB en adelante); no se indican GPU NVIDIA recomendadas porque el paquete es especifico de MLX.
+- Capacidad en GPU consumer: disenado para memoria unificada de Apple Silicon de 16 GB; no hay datos de ejecucion en GPUs consumer NVIDIA en la informacion proporcionada.
+- Opciones de despliegue: mlx-lm (requiere mlx >= 0.33.0 y mlx-lm >= 0.32.2), con `mlx_lm.generate` por linea de comandos, `mlx_lm.server` como servidor compatible con OpenAI y la API de Python `mlx_lm.load`/`generate`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solicita mediciones reales de velocidad a la comunidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento relevante |
-|---|---|---|---|---|---|
-| Axiomorph-Qwen3-14B-Text-v1-MLX-3bit | 14B (base) | No disponible | Apache-2.0 | Hugging Face, formato MLX | Media macro 74,47 % en 6 benchmarks |
-| Qwen/Qwen3-14B (bfloat16) | 14B | No disponible | Apache-2.0 | Hugging Face | Media macro 77,71 % en los mismos 6 benchmarks |
-| Axiomorph-Qwen3-14B-Text-v1-MLX-3bit vs. otras cuantizaciones GGUF de Qwen3-14B | 14B | No disponible | Apagable segun la cuantizacion | No disponible | No se han encontrado datos de comparacion en la informacion proporcionada |
+No hay en la informacion proporcionada una comparativa con otros modelos cuantizados de la misma categoria; los unicos datos disponibles son frente al modelo base sin cuantizar:
 
-La comparacion directa mas significativa es con el modelo base Qwen/Qwen3-14B en bfloat16: misma licencia y arquitectura, con una perdida media de 3,2 pp a cambio de reducir la huella a 6,49 GiB y habilitar ejecucion en Apple Silicon. No se dispone de datos de otras cuantizaciones comparables en la informacion proporcionada.
+| Modelo | Formato | Tamano | Media macro (6 benchmarks) | Licencia |
+|---|---|---|---|---|
+| Qwen/Qwen3-14B | bfloat16 | 29,5 GB | 77,71 % | Apache-2.0 |
+| Axiomorph-Qwen3-14B-Text-v1-MLX-3bit | MLX 3 bits, safetensors | 6,49 GiB | 74,47 % | Apache-2.0 |
+
+No disponible la comparacion con otras alternativas cuantizadas de 14B en MLX, GGUF u otros formatos.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 3 bits degrada el rendimiento: la media macro cae unos 3,2 pp frente al bfloat16, con perdidas maximas en MBPP (5,44 pp) y MMLU (3,95 pp).
-- La aritmetica directa sin cadena de razonamiento puede fallar a este nivel de bits; se recomienda activar el razonamiento paso a paso para matematicas de varios pasos.
-- Hereda las limitaciones del Qwen/Qwen3-14B original: cobertura de idiomas (principalmente ingles y chino), fecha de corte de conocimiento y sesgos del modelo base, sin detalles adicionales en la documentacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero deben revisarse las obligaciones de atribucion del modelo base y del paquete.
-- Riesgo de aluncinacion propio de los modelos generativos de 14B, no cuantificado en la model card.
-- Exclusividad para Apple Silicon con MLX: no es portable directamente a otros aceleradores sin reconversion.
-- La longitud de contexto del paquete no se documenta; conviene verificar la del modelo base Qwen/Qwen3-14B antes de usarlo en tareas que dependan de ventanas largas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
+- Compromiso de precision: la cuantizacion a 3 bits reduce de forma moderada la precision frente al bfloat16 del modelo base (por ejemplo, MMLU cae de 76,22 % a 72,27 % y HumanEval de 87,20 % a 82,32 %).
+- Razonamiento matematico directo: la model card recomienda activar razonamiento paso a paso para tareas de aritmetica multi-paso, lo que implica mayor latencia y longitud de salida.
+- Limitaciones heredadas del modelo base Qwen/Qwen3-14B, incluyendo sesgos y riesgos de alucinacion no detallados en la informacion proporcionada.
+- Cobertura de idiomas: se declaran ingles, chino y multilingue, sin evaluacion especifica publicada por idioma en la informacion disponible.
+- Restricciones de licencia: Apache-2.0, permite uso comercial y modificaciones con las condiciones de la licencia; no se indican restricciones adicionales por parte del empaquetador.
+- Entorno de ejecucion: requiere mlx >= 0.33.0 y mlx-lm >= 0.32.2 y esta orientado unicamente a Apple Silicon; no es un paquete GGUF ni compatible con vLLM o TGI.
+- En produccion: al ser un paquete comunitario con 51 descargas y cero likes en el momento de la consulta, se recomienda validar el rendimiento y la calidad en el dominio concreto antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-Qwen3-14B-Text-v1-MLX-3bit
+- Modelo en Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-Qwen3-14B-Text-v1-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Repositorio de benchmarks del autor: https://github.com/axiomorph-research/benchmarks
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Benchmark hub del autor: https://github.com/axiomorph-research/benchmarks
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
 - Contacto de evaluacion: evals@axiomorph-research.org
+- Contacto de feedback: feedback@axiomorph-research.org
 - X: https://x.com/Axiomorph_AI
 - Bluesky: https://bsky.app/profile/axiomorph-research.bsky.social
+- Datasets de evaluacion citados: allenai/ai2_arc, cais/mmlu, Rowan/hellaswag, openai/openai_humaneval, google-research-datasets/mbpp, openai/gsm8k (disponibles en Hugging Face)

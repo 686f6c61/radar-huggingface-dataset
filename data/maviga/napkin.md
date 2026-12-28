@@ -2,112 +2,113 @@
 
 ## Resumen
 
-NAPKIN no es un modelo de lenguaje, sino un motor de inferencia open source escrito especificamente para un unico chip: el AMD Ryzen AI Max+ 395 (Strix Halo, GPU Radeon 8060S) con 128 GB de memoria compartida, en Windows 11 o Linux. Lo desarrolla el usuario maviga y se publica bajo licencia Apache 2.0. Su proposito es servir modelos grandes en local mediante una API compatible con OpenAI y Anthropic, una interfaz web de chat y un panel de monitorizacion en tiempo real.
+NAPKIN no es un modelo de lenguaje, sino un motor de inferencia open source desarrollado por maviga (github.com/mavizao) diseñado específicamente para un único chip: el AMD Ryzen AI Max+ 395 (Strix Halo, Radeon 8060S) con 128 GB de memoria compartida. Su repositorio de Hugging Face no contiene pesos, sino la ficha descriptiva del proyecto; el código, los instaladores y las releases están en GitHub.
 
-La ficha de Hugging Face `maviga/napkin` no aloja pesos: contiene la documentacion y los enlaces al codigo y a los instaladores en GitHub. NAPKIN descarga los modelos desde sus repositorios originales en Hugging Face, concretamente tres variantes cuantizadas: Qwen4-35B-A3B (Quark MXFP4, 42 GB en disco), Qwen3.8-Flash-Next (Quark MXFP4-PLEFP8, 123 GB) y Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, 60 GB).
+El motor resuelve un problema muy concreto: ejecutar de forma local modelos grandes (Qwen4-35B-A3B, Qwen3.8-Flash-Next y Mistral 5 Nano, entre 42 y 123 GB en disco en formato MXFP4) sobre un APU AMD en Windows 11 o Linux, exponiendo una API compatible con OpenAI y Anthropic, además de chat web y dashboard. La versión v2.8.0 publica cifras de throughput medidas en cliente HTTP sobre un Ryzen AI Max+ 395 limitado a 93 W, con prefill entre 1.524 y 3.507 tokens/s según modelo y longitud de prompt, y decodificación entre 50,9 y 196,8 tokens/s según modelo y tipo de contenido.
 
-La relevancia actual reside en que es una de las pocas alternativas de inferencia nativa para hardware AMD con memoria unificada, sin envolver llama.cpp, vLLM ni PyTorch, e incorporando decodificacion especulativa, cache de prefijo y hasta cuatro peticiones concurrentes en un mismo motor.
+Es relevante ahora porque la inferencia local en GPUs de consumo AMD con memoria unificada de 128 GB permite cargar modelos MoE de decenas de miles de millones de parámetros sin depender de CUDA ni de hardware NVIDIA. NAPKIN implementa sus propios kernels HIP para `gfx1151` compilados ahead-of-time, sin envolver llama.cpp, vLLM ni PyTorch, e incorpora decodificación especulativa con MTP y cache de prefijo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia (no es un modelo); kernels HIP escritos para `gfx1151` y compilados AOT |
-| Parametros totales | No aplica (depende del modelo cargado: 35B-A3B, 95B-A7B u otros) |
-| Parametros activos | No aplica (los modelos servidos son MoE: 3B y 7B activos respectivamente) |
-| Longitud de contexto | No disponible de forma explicita; la tabla de rendimiento incluye prefill con prompts de 256k tokens |
-| Tipos de cuantizacion | MXFP4 (Quark MXFP4, Quark MXFP4-PLEFP8), INT8 en modo Normal, 4-bit parcial en modo `--fast` |
-| Idiomas soportados | Ingles (`en` segun la model card) |
-| Licencia | Apache 2.0 (cada modelo descargado conserva su propia licencia) |
-| Formato de pesos | Pesos descargados de los repositorios originales (Quark MXFP4); no se especifica formato intermedio |
+| Arquitectura | No aplica: motor de inferencia (no es un modelo). Implementa kernels HIP propios para gfx1151 |
+| Parametros totales | No aplica (el motor sirve modelos de terceros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No especificada en la informacion disponible; los benchmarks cubren prompts de hasta 256k tokens |
+| Tipos de cuantizacion | MXFP4 (pesos principales), INT8 para capas densas en modo Normal, 4-bit para capas densas con `--fast`; PLEFP8 en Qwen3.8-Flash-Next |
+| Idiomas soportados | Ingles (tag `language: en` en el repositorio) |
+| Licencia | Apache 2.0 para el motor; cada modelo descargado tiene su propia licencia |
+| Formato de pesos | No aplica al repositorio (sin pesos). NAPKIN descarga pesos MXFP4/INT8 desde los repositorios originales en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-NAPKIN es un motor propietario de ejecucion de modelos, no un modelo entrenado. Implementa sus propios kernels HIP optimizados para la arquitectura `gfx1151` del Ryzen AI Max+ 395 y compilados en tiempo de compilacion (ahead of time), evitando deliberadamente las capas de abstraccion de llama.cpp, vLLM o PyTorch. El motor aprovecha tanto la GPU integrada (Radeon 8060S) como el NPU y los 128 GB de memoria compartida del SoC.
+NAPKIN no se entrena ni es un modelo; por tanto no hay datos de entrenamiento, RLHF, DPO ni composición de dataset que reportar. Como motor, su arquitectura se apoya en kernels HIP escritos a medida para la arquitectura `gfx1151` y compilados ahead-of-time, lo que evita la dependencia de PyTorch, vLLM o llama.cpp y permite controlar el pipeline de inferencia desde cero sobre la GPU integrada del Ryzen AI Max+ 395 y su NPU.
 
-Tecnicas destacables incluidas en el motor: decodificacion especulativa combinando prompt lookup con las capas MTP (multi-token prediction) del propio modelo, de modo que el modelo verifica cada token propuesto; cache de prefijo para que cada turno de conversacion procese unicamente los tokens nuevos; y planificacion para servir hasta cuatro peticiones simultaneas en un mismo proceso. No se publican datos de entrenamiento porque no hay entrenamiento implicado; los modelos servidos provienen de terceros (Qwen, Mistral) y se cargan en cuantizaciones Quark MXFP4 preparadas por AMD.
+Las innovaciones técnicas documentadas son la decodificación especulativa mediante prompt lookup combinado con las capas MTP (multi-token prediction) del propio modelo —verificando cada token redactado—, una cache de prefijo que hace que cada turno de conversación lea solo lo nuevo, y la capacidad de servir hasta cuatro peticiones simultáneas en un mismo motor. El modo `--fast` mueve parte de las capas densas a un formato de 4 bits, mientras que el modo Normal las mantiene en INT8.
 
 ## Capacidades
 
-- Servir modelos de lenguaje en local mediante API compatible con OpenAI y con Anthropic.
-- Interfaz web de chat integrada en `http://127.0.0.1:8080/chat`.
-- Panel de monitorizacion en vivo del motor.
-- Decodificacion especulativa con prompt lookup y capas MTP.
-- Cache de prefijo por conversacion.
-- Hasta cuatro peticiones concurrentes en una sola instancia.
-- Los modelos servidos (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Mistral 5 Nano) procesan texto, imagenes y PDF escaneados.
-- Los modelos admiten tool calling (llamadas a herramientas) y modo de razonamiento (etiquetas think).
-- Modos de precision: Normal (capas densas en INT8) y `--fast` (capas densas parcialmente en 4 bits).
-- Gestion de modelos mediante CLI (`napkin doctor`, `napkin pull`, `napkin serve`).
+- Servidor HTTP con API compatible con OpenAI y Anthropic.
+- Chat web integrado (http://127.0.0.1:8080/chat) y dashboard en vivo.
+- Decodificación especulativa con prompt lookup y capas MTP.
+- Cache de prefijo por turno de conversación.
+- Hasta cuatro peticiones concurrentes en un mismo motor.
+- Soporte de los modelos servidos (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Mistral 5 Nano) para lectura de texto, imágenes y PDF escaneados, tool calls y modo thinking.
+- Gestión de descarga de modelos desde sus repositorios originales en Hugging Face (`napkin pull`).
+- Comprobación del entorno con `napkin doctor`.
+- Modos de cuantización seleccionables (`--fast` en 4 bits para capas densas; Normal en INT8).
 
 ## Casos de uso
 
-- Asistente conversacional local: el motor sirve un modelo con cache de prefijo y API compatible con OpenAI, de modo que una aplicacion de chat mantiene contexto largo sin reprocesar el historial completo en cada turno.
-- Automatizacion de agentes con tool calling: al ser compatible con la API de OpenAI y Anthropic, se pueden conectar frameworks de agentes existentes sobre `127.0.0.1:8080` sin adaptadores adicionales.
-- Procesamiento de documentos escaneados: los tres modelos soportados leen imagenes y PDF escaneados, lo que permite extraer informacion de facturas o formularios en local sin enviar datos a la nube.
-- Generacion de codigo en estaciones de trabajo: con la API compatible y decodificacion especulativa activada, se puede conectar un IDE o un asistente de codigo al motor; segun la tabla, Qwen4-35B-A3B alcanza 141,7 tokens/s en codigo.
-- Hospedaje de varios usuarios en una sola maquina: el motor admite hasta cuatro peticiones concurrentes, lo que permite atender a un pequeno equipo desde un unico Ryzen AI Max+ 395 sin infraestructura adicional.
-- Prototipado e investigacion sin GPU dedicada: el motor ejecuta modelos de decenas de miles de millones de parametros aprovechando los 128 GB de memoria compartida del SoC, util para experimentar con modelos grandes sin acceso a clusters.
-- Despliegue con requisitos de privacidad: al ejecutarse integramente en local, ninguna peticion sale de la maquina, lo que encaja en entornos con restricciones de confidencialidad.
+- Asistente local sobre documentos: con modelos que leen imágenes y PDF escaneados y prompts de hasta 256k tokens a más de 1.500 tokens/s de prefill, se puede montar un Q&A sobre corpus extensos en la propia máquina sin enviar datos a la nube.
+- Chat multi-turno intensivo: la cache de prefijo evita reprocesar el historial en cada turno, lo que reduce el coste de conversaciones largas con varios miles de tokens acumulados.
+- Servidor compatible con OpenAI para desarrollo: permite apuntar clientes existentes (SDKs de OpenAI/Anthropic) a `http://127.0.0.1:8080` para prototipar agentes y pipelines sin tocar código cliente.
+- Generación de código asistida en local: en Mistral 5 Nano se decodifica a 105,7 tokens/s en tareas de código y en Qwen4-35B-A3B a 183,4 tokens/s, con tool calling disponible para integración con editores y runners.
+- Procesamiento de documentos estructurados: la decodificación en JSON alcanza 196,8 tokens/s con Qwen4-35B-A3B, adecuada para extracción de campos y pipelines de normalización.
+- Servicio concurrente ligero para un equipo pequeño: hasta cuatro peticiones simultáneas por motor con 150–231 tokens/s agregados en los modelos evaluados.
+- Investigación en inferencia sobre APU AMD: el proyecto sirve como banco de pruebas para kernels HIP, decodificación especulativa y gestión de memoria unificada de 128 GB en `gfx1151`.
+- Inferencia privada en portátiles/workstations con Ryzen AI Max+ 395: modelos de 42–123 GB en MXFP4 sin GPU dedicada NVIDIA.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad (tokens por segundo, medidas en el cliente del servidor HTTP) de NAPKIN v2.7.0 sobre Ryzen AI Max+ 395 limitado a 85 W, Windows 11, solo GPU, modo `--fast`, temperatura 0 y razonamiento desactivado:
+Cifras publicadas por el autor para NAPKIN v2.8.0 en tokens por segundo, medidas en cliente HTTP sobre Ryzen AI Max+ 395 a 93 W, Windows 11, solo GPU, `--fast`, temperatura 0, thinking off y sin cache de prefijo en las filas de prefill:
 
 | Metrica | Qwen3.8-Flash-Next | Qwen4-35B-A3B | Mistral 5 Nano |
-| :--- | ---: | ---: | ---: |
-| Prefill, prompt de 4k | 1.458 | 2.985 | 2.220 |
-| Prefill, prompt de 32k | 1.469 | 3.152 | 2.098 |
-| Prefill, prompt de 256k | 1.344 | 2.444 | 1.713 |
-| Decode, JSON | 108,0 | 148,1 | 131,2 |
-| Decode, codigo | 74,9 | 141,7 | 100,9 |
-| Decode, prosa | 48,7 | 96,2 | 83,9 |
-| Cuatro peticiones simultaneas, salida total | 100,7 | 192,3 | 143,3 |
+|---|---:|---:|---:|
+| Prefill 4k prompt | 1.682 | 3.417 | 2.462 |
+| Prefill 32k prompt | 1.749 | 3.507 | 2.363 |
+| Prefill 256k prompt | 1.524 | 2.986 | 1.907 |
+| Decode JSON | 113,5 | 196,8 | 133,6 |
+| Decode codigo | 75,7 | 183,4 | 105,7 |
+| Decode prosa | 50,9 | 108,7 | 87,5 |
+| Cuatro peticiones juntas (total salida) | 103,1 | 231,1 | 150,7 |
 
-No se han publicado benchmarks de exactitud (MMLU, HumanEval, GSM8K y similares) de los modelos sobre NAPKIN; el propio autor lo indica explicitamente como limitacion.
+No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor lo indica explicitamente: "We have not published accuracy benchmarks of the models on NAPKIN".
 
 ## Requisitos de hardware
 
-- SoC obligatorio: AMD Ryzen AI Max+ 395 (Strix Halo, GPU Radeon 8060S, arquitectura `gfx1151`); el motor no funciona en otro chip.
-- Memoria: 128 GB de memoria unificada, con 64 GB asignados a la GPU.
-- Sistema operativo: Windows 11 (principal) y Linux o WSL2 (guia disponible en el repositorio).
-- Software: Python 3.12, paquetes instalados y ROCm mediante `install.ps1`.
-- Espacio en disco segun modelo: 42 GB (Qwen4-35B-A3B), 60 GB (Mistral 5 Nano) y 123 GB (Qwen3.8-Flash-Next).
-- Despliegue: script `napkin doctor` para comprobar la maquina, `napkin pull` para descargar modelos y `napkin serve` para arrancar con modo y slots configurables.
-- Throughput medido: entre 48,7 y 148,1 tokens/s en decodificacion segun modelo y tipo de contenido, y hasta 3.152 tokens/s en prefill; no se han publicado datos de latencia de primera respuesta.
-- No esta soportado en GPU de consumo convencionales (RTX 4090, A100, H100): la ejecucion se restringe a Strix Halo.
+- Requisito fijo: Ryzen AI Max+ 395 (Strix Halo / Radeon 8060S) con 128 GB de RAM y 64 GB asignados a GPU.
+- No cabe en GPUs consumer de escritorio convencionales (RTX 4090, etc.): el motor esta limitado a la arquitectura `gfx1151`.
+- Software: Python 3.12, ROCm (instalado via `installer/install.ps1`), Windows 11 o Linux/WSL2.
+- Despliegue: el motor es standalone; no usa vLLM, llama.cpp ni TGI. Expone API HTTP compatible con OpenAI y Anthropic.
+- Latencia y throughput: ver tabla de benchmarks (prefill 1.524–3.507 tok/s; decode 50,9–196,8 tok/s segun modelo y tipo).
+- Memoria para modelos: Qwen4-35B-A3B ocupa ~42 GB en disco, Mistral 5 Nano ~60 GB y Qwen3.8-Flash-Next ~123 GB; todos encajan en los 64 GB asignados a GPU tras la cuantizacion MXFP4 (con PLEFP8 en el caso de Qwen3.8).
+- Alternativa fuera del chip: para AMD Instinct MI300X/MI350X existe REDLINE, del mismo autor, que comparte servidor HTTP.
 
 ## Comparativa con modelos similares
 
-| Motor | Hardware objetivo | API compatible | Hack de kernels | Menciones concurrentes | Licencia |
+| Motor | Hardware objetivo | GPU | API compatible | Decodificacion especulativa | Licencia |
 |---|---|---|---|---|---|
-| NAPKIN | Ryzen AI Max+ 395 (gfx1151), 128 GB | OpenAI y Anthropic | HIP propio, sin llama.cpp/vLLM/PyTorch | Hasta 4 | Apache 2.0 |
-| llama.cpp | Amplio (CUDA, Metal, ROCm, CPU) | OpenAIGT combinar del llama-server | Propio (ggml) | Configurable | MIT |
-| vLLM | GPU NVIDIA y AMD de数据中心 | OpenAI | Propio | Elevado (continuous batching) | Apache 2.0 |
-| REDLINE (mismo autor) | AMD Instinct MI300X / MI350X | OpenAI y Anthropic (mismo servidor HTTP) | Propio | No disponible | Apache 2.0 |
+| NAPKIN (maviga) | Ryzen AI Max+ 395 (Strix Halo, gfx1151) | AMD (ROCm) | OpenAI + Anthropic | Si (prompt lookup + MTP) | Apache 2.0 |
+| REDLINE (maviga) | AMD Instinct MI300X / MI350X | AMD (ROCm) | Comparte servidor con NAPKIN | No disponible | No disponible en la informacion |
+| llama.cpp | Multiples | CPU, CUDA, Metal, ROCm | Parcial (OpenAI-compatible) | Depende de la implementacion | MIT |
+| vLLM | Multiples | NVIDIA CUDA principalmente | OpenAI | Si (speculative decoding) | Apache 2.0 |
 
-Los modelos comparables en la misma categoria de pesos (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Mistral 5 Nano) tienen sus propias fichas en Hugging Face; los datos de parametros y contexto deben consultarse alli, ya que NAPKIN no los replica.
+Nota: los datos de llama.cpp y vLLM se incluyen como referencia general; no se han publicado comparativas directas frente a NAPKIN en la informacion disponible. REDLINE es el proyecto hermano del autor para AMD Instinct y comparte el mismo servidor HTTP.
 
 ## Limitaciones y advertencias
 
-- El motor funciona exclusivamente en un chip: el AMD Ryzen AI Max+ 395. No hay soporte para otras GPU o CPU.
-- No se han publicado benchmarks de exactitud de los modelos sobre NAPKIN, por lo que no hay evidencia publica de que la cuantizacion MXFP4 o el modo `--fast` degraden o no la calidad respecto a los pesos originales.
-- El modo `--fast` mueve parte de las capas densas a 4 bits; el modo Normal mantiene INT8. Es necesario validar la calidad de salida en tareas sensibles antes de usar el modo rapido en produccion.
-- El tag de idioma es `en`; el soporte multilingue de los modelos servidos depende de los propios modelos y no esta documentado en esta ficha.
-- La licencia Apache 2.0 cubre el motor, pero cada modelo descargado mantiene su licencia propia (Qwen, Mistral), que debe revisarse para uso comercial.
-- El proyecto tiene 0 descargas y 1 like, y fue creado y actualizado el mismo dia (25 de diciembre de 2026), por lo que es extremadamente reciente y tiene poca validacion externa.
-- La rama `REDLINE`, para AMD Instinct MI300X y MI350X, es un producto separado y solo comparte el servidor HTTP; no debe confundirse con NAPKIN.
-- No se especifica el formato de pesos intermedio ni los requisitos exactos de versiones de ROCm, lo que puede introducir friccion en instalaciones no reproducibles.
+- Solo funciona en una arquitectura concreta: Ryzen AI Max+ 395 con 128 GB y 64 GB asignados a GPU. No hay soporte para NVIDIA CUDA ni para otras APU AMD.
+- El repositorio de Hugging Face no contiene pesos; el proyecto se distribuye desde GitHub y descarga modelos de terceros. Los pesos arrastran la licencia de cada modelo origen, no la Apache 2.0 del motor.
+- No hay benchmarks de precision publicados por el autor. Las cifras disponibles son unicamente de throughput y prefill.
+- `--fast` degrada las capas densas a 4 bits, lo que puede afectar la calidad frente al modo Normal (INT8); el autor advierte explicitamente de este trade-off.
+- Idioma: el repositorio esta etiquetado solo en ingles; no se documenta soporte multilingue del motor ni de los modelos servidos.
+- Longitud de contexto: aunque los benchmarks cubren prompts de hasta 256k tokens, no se especifica la ventana maxima efectiva de cada modelo cuantizado.
+- Riesgo de alucinacion y sesgos propios de los modelos servidos (Qwen4, Qwen3.8, Mistral 5 Nano); no son atribuibles al motor pero afectan al resultado.
+- El servidor HTTP se sirve por defecto en `127.0.0.1:8080`; no se documenta autenticacion, por lo que exponerlo fuera de localhost requiere proteccion adicional.
+- El repositorio apenas tiene actividad (0 descargas, 0 likes; creado el 2026-12-25), por lo que el soporte comunitario es incipiente y los informes de bugs deben canalizarse por GitHub issues.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/maviga/napkin
-- Repositorio GitHub: https://github.com/mavizao/napkin
+- Repositorio en Hugging Face: https://huggingface.co/maviga/napkin
+- Codigo fuente en GitHub: https://github.com/mavizao/napkin
 - Guia de Linux y WSL2: https://github.com/mavizao/napkin/blob/main/docs/GUIDE.md
-- Metodologia y datos de benchmarks: https://github.com/mavizao/napkin/blob/main/BENCHMARKS.md
-- Grafica de tokens por segundo: https://raw.githubusercontent.com/mavizao/napkin/main/assets/charts/00_tok_s.png
-- Issues: https://github.com/mavizao/napkin/issues
-- REDLINE (motor para AMD Instinct): https://huggingface.co/maviga/redline
-- Peso Qwen4-35B-A3B Quark MXFP4: https://huggingface.co/amd/Qwen4-35B-A3B-Quark-MXFP4
-- Peso Qwen3.8-Flash-Next Quark MXFP4-PLEFP8: https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4-PLEFP8
-- Peso Mistral 5 Nano: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Benchmark detallado: https://github.com/mavizao/napkin/blob/main/BENCHMARKS.md
+- Informes de bugs: https://github.com/mavizao/napkin/issues
+- Grafico de tokens por segundo: https://raw.githubusercontent.com/mavizao/napkin/main/assets/charts/00_tok_s.png
+- Proyecto hermano REDLINE (AMD Instinct): https://huggingface.co/maviga/redline
+- Pesos Qwen4-35B-A3B (AMD Quark MXFP4): https://huggingface.co/amd/Qwen4-35B-A3B-Quark-MXFP4
+- Pesos Qwen4-35B-A3B (original, capas MTP): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pesos Qwen3.8-Flash-Next (AMD Quark MXFP4 PLEFP8): https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4-PLEFP8
+- Pesos Mistral 5 Nano: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

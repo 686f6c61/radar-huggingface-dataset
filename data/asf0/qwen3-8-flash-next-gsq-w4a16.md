@@ -2,89 +2,102 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-GSQ-W4A16 es una cuantización de precisión mixta del modelo multimodal Qwen3.8-Flash-Next, publicada por el usuario asf0 en Hugging Face. Se trata de una derivación comunitaria, no oficial de Qwen, que traduce el checkpoint BF16 original de aproximadamente 335 GB a un formato compatible con `compressed-tensors` y con vLLM de serie, reduciendo el tamaño en disco a 123,21 GiB repartidos en 30 shards.
+Qwen3.8-Flash-Next-GSQ-W4A16 es una cuantizacion mixta de Qwen/Qwen3.8-Flash-Next, un modelo multimodal de tipo image-text-to-text desarrollado originalmente por el laboratorio Qwen y cuantizado por el usuario asf0. Resuelve el problema de desplegar un modelo MoE multimodal de gran tamano en infraestructura estandar: el checkpoint original requiere FP8 y el autor logra un formato compatible con el vLLM upstream sin kernels personalizados.
 
-El proceso combina tres estrategias: cuantización W4A16 con grupo de 32 para los 24.576 expertos enrutados del MoE (con suavizado SwiGLU y GPTQ con búsqueda de recorte de 16 puntos), W8A16 con grupo de 128 para el 100% de las proyecciones densas de texto, y FP8 (`float8_e4m3fn`) para la tabla PLE de n-gramas de 51B parámetros. Sobre esa base, una fase KL-QAD ajusta escalas, pesos de RMSNorm y escalas factorizadas de expertos contra logprobs del profesor BF16.
+El modelo conserva la arquitectura Qwen3.8-Flash-Next, con 48 capas, 512 expertos enrutados mas un experto compartido y un hibrido QSA (Qwen Sparse Attention) mas GDN (Gated Delta Network). La cuantizacion aplica W4A16 por grupos de 32 a los expertos enrutados y W8A16 por grupos de 128 a la columna densa, con la tabla PLE n-gram de 47,7 GiB mantenida en FP8.
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de arquitectura híbrida Gated DeltaNet + Qwen Sparse Attention, con contexto de 262.144 tokens y capacidad de speculative decoding mediante DFlash 2, en sistemas de 96–128 GB de VRAM si se descarga a disco la tabla PLE, sin kernels personalizados.
+Es relevante porque el checkpoint ocupa 126,5 GiB en disco (frente a los 307,6 GB del repositorio declarado), se ejecuta en vLLM con decodificacion especulativa y tool calling, y en Strix Halo consume aproximadamente 73 GiB de VRAM activa con PLE descargado a disco. El modelo base se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con 48 capas; capas Gated DeltaNet + Qwen Sparse Attention, 4-stream hyper-connections, encoder de visión, capa MTP y tabla PLE de n-gramas |
-| Parametros totales | No disponible de forma desagregada; el repo ocupa 215,8 GB y la model card detalla 120,8B en expertos enrutados y 51B en la tabla PLE |
-| Parametros activos | 10 expertos enrutados activos por token entre 512 + 1 experto compartido |
-| Longitud de contexto | 262.144 tokens (según la configuración de vLLM indicada por el autor) |
-| Tipos de cuantizacion | W4A16-g32 (`uint4b8`, simétrico `[-8, 7]`) en expertos enrutados; W8A16-g128 (`uint8b128`) en proyecciones densas de texto; FP8 (`float8_e4m3fn`) en tabla PLE; BF16 en embeddings, LM head, visión, MTP, HC, indexer y normas |
+| Arquitectura | Transformer MoE hibrido QSA + GDN, multimodal image-text-to-text |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | No disponible (512 expertos enrutados + experto compartido, activacion no declarada) |
+| Longitud de contexto | 262.144 tokens (max_model_len usado en la receta de vLLM) |
+| Tipos de cuantizacion | W4A16-g32 (expertos enrutados), W8A16-g128 (backbone denso), float8_e4m3fn (tabla PLE) |
 | Idiomas soportados | No disponible |
-| Licencia | Qwen Community License 1.0 (`other`, `license_name: qwen-community-1.0`) |
-| Formato de pesos | Safetensors con `compressed-tensors` (`pack-quantized`), más FP8 para PLE |
+| Licencia | apache-2.0 (heredada de Qwen/Qwen3.8-Flash-Next) |
+| Formato de pesos | safetensors, compressed-tensors pack-quantized |
+| Tamano en disco | 126,5 GiB segun la model card; repo declarado de 307,6 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers, vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base presenta 48 capas con dos mecanismos de atención alternados: Gated DeltaNet (`linear_attn`) y Qwen Sparse Attention (`self_attn`). El bloque MoE contiene 512 expertos enrutados con 10 activos por token, más un experto compartido, y se complementa con 4-stream hyper-connections, un encoder de visión, una capa MTP y una tabla PLE de n-gramas de 51B parámetros.
+La arquitectura hereda de Qwen3.8-Flash-Next: 48 capas con un bloque MoE de 512 expertos enrutados mas un experto compartido, y un mecanismo hibrido que combina QSA (Qwen Sparse Attention) con GDN (Gated Delta Network) para atender secuencias largas con coste lineal o subcuadratico. Incluye una tabla PLE (probabilistic lookup embedding) de n-gramas en FP8 con 47,7 GiB, que se puede descargar a disco mediante `disk_offload`.
 
-La cuantización se ejecutó en tres etapas. La Stage 1 aplica GPTQ dinámico con suavizado SwiGLU en las ramas `up`/`down` y Hessianas con shrinkage de Bayes empírico, calibrándose con 256 secuencias de 1.024 tokens extraídas de WikiText-103, código Python, GSM8K y Wikipedia en francés y español. La Stage 3, KL-QAD, ajusta extremo a extremo las escalas densas, los pesos de RMSNorm y las escalas factorizadas de los expertos (`d_row` y `d_col`) contra las top-64 logprobs del profesor BF16 con una divergencia KL de 65 bins. Finalmente, la tabla PLE se empaqueta a FP8 con escalado global exacto del amax. No se menciona en la información disponible el uso de RLHF ni DPO en el modelo base.
+El proceso de cuantizacion GSQ-RCO v4.5 se divide en tres etapas: calibracion GPTQ+CD con 512 secuencias de 1024 tokens, `--intra-actorder`, tres pasadas de descenso de coordenadas sobre el Hessiano y `--swiglu-w-balance`; una normalizacion de varianza (RCO) que promueve a W8A16-g128 las tres capas MoE con mayores valores atipicos (L32, L35 y L36, 1.536 expertos); y un ajuste end-to-end QAD con KL de 160 pasos y 65 bins de cola (`val_kl65 = 0,03422`, top-1 del 94,01%, `mass_delta = -0,0018`), plegado en tensores BF16 `weight_scale` estandar. No se describe en la informacion disponible el entrenamiento del modelo base ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e instrucciones conversacionales (`conversational`).
-- Procesamiento de imagen y texto como entrada (`image-text-to-text`).
-- Razonamiento con parser específico para el modo de pensamiento (`--reasoning-parser qwen3`), con etiquetas think.
-- Llamada a funciones y herramientas (`--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`).
-- Decodificación especulativa con DFlash 2 (`num_speculative_tokens` configurable).
-- Contexto largo de hasta 262.144 tokens con caché KV en FP8.
-- Descarga de la tabla PLE de n-gramas a disco o CPU mediante `--engram-config`.
-- Idiomas concretos soportados: no disponibles en la información proporcionada.
+- Generacion de texto multimodal: entrada de imagen y texto con salida textual (pipeline `image-text-to-text`).
+- Razonamiento multi-paso y modo thinking con el parser `qwen3` de vLLM.
+- Generacion de codigo y tool calling nativo con `--enable-auto-tool-choice` y el parser `qwen3_coder`.
+- Agentes con multiples llamadas a herramientas encadenadas.
+- Contexto largo de hasta 262.144 tokens con KV cache FP8.
+- MoE con 512 expertos enrutados mas experto compartido, lo que reduce el coste computacional activo por token.
+- Descarga de la tabla PLE n-gram a disco (`--engram-config '{"disk_offload": true}'`) para ajustar consumo de memoria.
+- Ejecucion en NVIDIA con Marlin, en AMD con ROCm y NPU XDNA2 de Strix Halo via libstrix.
 
 ## Casos de uso
 
-- Inferencia multimodal en producción con vLLM: el modelo se sirve con `vllm serve` y `compressed-tensors` sin kernels personalizados, lo que simplifica el despliegue en infraestructura con AMD ROCm, GPU NVIDIA o sistemas de memoria unificada como AMD Strix Halo.
-- Agentes de múltiples pasos con tool calling: la combinación de `--enable-auto-tool-choice`, el parser `qwen3_coder` y la ventana de 262.144 tokens permite mantener el histórico de llamadas a herramientas en una única conversación sin truncar.
-- Análisis de documentos extensos con imagen: el encoder de visión más el contexto largo permiten razonar sobre páginas renderizadas, capturas o diagramas junto a textos extensos.
-- Razonamiento con decodificación especulativa: la integración con DFlash 2 reduce la latencia de generación cuando se dispone de GPU suficiente, algo útil en tareas de código y matemáticas.
-- Despliegue en máquinas de 96–128 GB de VRAM: con `--engram-config '{"disk_offload": true}'`, los pesos en GPU bajan a unos 75,5 GiB, lo que permite ejecutar el modelo en nodos de una sola GPU con memoria unificada o en configuraciones con tensor parallelism limitado.
-- Evaluación de efectos de la cuantización: al publicarse los detalles de cada etapa (GPTQ, KL-QAD, FP8 PLE), sirve como caso de estudio para investigadores que comparan técnicas de cuantización MoE.
-- Calibración reproducible: la model card documenta datasets y parámetros de la calibración, lo que facilita reproducir o ajustar el pipeline en otros modelos MoE.
+- Atencion al cliente multimodal: el modelo procesa imagenes de tickets, capturas o documentos junto con texto y mantiene conversaciones largas gracias a sus 262.144 tokens de contexto, con KV cache FP8 para reducir el coste por sesion.
+- Analisis de documentos tecnicos con imagenes: informes con diagramas y tablas se pueden entender con un contexto amplio, sin trocear demasiado, y el modelo responde con citas y resumenes estructurados.
+- Generacion de codigo en produccion: el soporte de tool calling y del parser `qwen3_coder` permite integrar el modelo en un pipeline CI/CD como generador de parches que invoca linters y ejecuta pruebas mediante funciones.
+- Agentes de automatizacion con herramientas: el modo thinking y el encadenamiento de tool calls lo hacen adecuado para agentes que navegan APIs o sistemas internos en varios pasos, con control de estado via KV cache.
+- Despliegue en estaciones de trabajo AMD Strix Halo: la receta `flashnext-gsq-df2.yaml` muestra que corre con unos 73 GiB de memoria GPU activa y 8,6 GiB de KV FP8 para mas de 520.000 tokens, util para prototipado local de asistentes visuales.
+- Evaluacion comparativa de cuantizaciones: el checkpoint incluye validaciones KL, top-1 y GSM8K emparejado que permiten reproducir el analisis frente a AWQ u otras variantes, lo que sirve como referencia de calidad para ingenieros de compresion.
+- Inferencia en lote con paralelismo: el formato `compressed-tensors` `pack-quantized` es reconocido por vLLM upstream, de modo que se puede escalar con tensor, pipeline y expert parallelism sin kernels personalizados.
+- Asistencia visual en entornos restringidos: la opcion de descargar la tabla PLE a disco reduce la VRAM activa a unos 73 GiB, lo que permite desplegar en GPU unificada de memoria moderada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Resultado |
+|---|---|
+| Validacion etapa 3 (512 secuencias) | val_kl65 = 0,03422, val_top1 = 94,01%, mass_delta = -0,0018 |
+| Paridad stock vs libstrix a 2k | 0,01870 (97,01% top-1, top20_mass delta = -0,0002, PPL -0,51%) |
+| GSM8K emparejado (n=250) | 244/250 (97,6%) |
+| GSM8K frente a v4 | 242/250 (p=0,6250) |
+| GSM8K frente a AWQ | 243/250 (p=1,0000) |
+
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible. Las cifras de GSM8K se miden con thinking desactivado y decodificacion greedy emparejada.
 
 ## Requisitos de hardware
 
-- Tamaño del checkpoint: 123,21 GiB en disco en 30 shards; con la tabla PLE descargada a disco, los pesos en GPU rondan los 75,5 GiB.
-- VRAM con la tabla PLE residente en GPU: aproximadamente 123,21 GiB de pesos más la caché KV en FP8, para contextos por encima de 140 GB de VRAM total acumulada (multi-GPU o aceleradores grandes).
-- VRAM con `disk_offload`: perfil dirigido a sistemas de 96–128 GB, incluidos plataformas de memoria unificada como AMD Strix Halo.
-- GPU compatibles: NVIDIA con kernels Marlin a través de vLLM, AMD con ROCm y GPUs de memoria unificada; la información disponible no detalla modelos concretos como A100, H100 o RTX 4090.
-- Opciones de despliegue: vLLM (recomendado por el autor), compilaciones compatibles con `compressed-tensors`; no se indica soporte de llama.cpp, Ollama ni TGI.
-- Caché KV: el autor recomienda `--kv-cache-dtype fp8` en los comandos de servicio.
-- Throughput y latencia: no disponibles; la decodificación especulativa con DFlash 2 (`num_speculative_tokens: 4`) se ofrece como mecanismo para mejorar la generación.
+- Memoria activa estimada: unos 73 GiB de VRAM en GPU con PLE descargado a disco, mas 8,6 GiB de KV cache FP8 para mas de 520.000 tokens. Sin `disk_offload`, el modelo completo en disco ocupa 126,5 GiB.
+- No cabe en GPU de consumo como RTX 4090 (24 GiB) ni en RTX 5090; se requiere una configuracion de trabajo con 80 GiB o mas por plataforma de memoria unificada.
+- GPU recomendadas: A100 80 GB, H100 80 GB o mayor, MI300X para ROCm, y AMD Strix Halo con NPU XDNA2 via libstrix.
+- Opciones de despliegue: vLLM upstream (NVIDIA Marlin, AMD ROCm, memoria unificada), con receta de contenedor `docker/recipes/flashnext-gsq-df2.yaml` y script `smoke.py` verificado con `Qwen3.8-Flash-Next-DFlash2`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Tamaño | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| asf0/Qwen3.8-Flash-Next-GSQ-W4A16 | W4A16-g32 (expertos), W8A16-g128 (denso), FP8 (PLE) | 123,21 GiB en disco; ~75,5 GiB en GPU con disk offload | 262.144 tokens | Qwen Community License 1.0 | Hugging Face, vLLM |
-| Qwen/Qwen3.8-Flash-Next (base) | BF16 | ~335 GB | No disponible en la información | Qwen Community License 1.0 | Hugging Face |
-| incoai/Qwen3.8-Flash-Next-DFlash2 | Modelo draft para decodificación especulativa | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen3.8-Flash-Next-GSQ-W4A16 (este) | MoE multimodal QSA+GDN | 262.144 | W4A16 + W8A16 + FP8 PLE | Apache 2.0 | Hugging Face, vLLM upstream |
+| Qwen/Qwen3.8-Flash-Next | MoE multimodal QSA+GDN | 262.144 (no declarado en la model card base) | Original FP8/BF16 | Apache 2.0 | Hugging Face |
+| Variante AWQ de Qwen3.8-Flash-Next | MoE multimodal | No disponible | AWQ | Apache 2.0 | Citada en la model card, sin enlace verificado |
+| Qwen3.8-Flash-Next GSQ v4 | MoE multimodal | 262.144 | W4A16 + W8A16 | Apache 2.0 | Referencia interna del autor |
 
-No se dispone de datos de rendimiento que permitan comparar numéricamente estas variantes; el modelo base y esta cuantización comparten arquitectura y licencia, y DFlash 2 se presenta como complemento compatible, no como alternativa.
+La comparativa se limita a variantes de la misma familia porque la model card no cita modelos de otros desarrolladores. El GSQ v4.5 supera a la variante GSQ v4 en GSM8K (244 frente a 242, p=0,6250) y empata en practica con AWQ (243, p=1,0000), conservando el formato `compressed-tensors` y el contexto original.
 
 ## Limitaciones y advertencias
 
-- La cuantización es una derivación comunitaria (autor `asf0`), no oficial de Qwen; no se han publicado benchmarks que verifiquen la pérdida de calidad frente al BF16.
-- La licencia Qwen Community License 1.0 impone condiciones específicas de uso; conviene revisar el archivo `LICENSE` antes de un despliegue comercial.
-- Los idiomas soportados no están documentados en la información proporcionada.
-- El proceso de calibración usa un conjunto limitado (256 secuencias de 1.024 tokens); puede haber degradación en dominios no cubiertos.
-- La tabla PLE en FP8 supone una parte sustancial de la memoria; con `disk_offload` el rendimiento puede verse afectado por la lectura desde disco.
-- La decodificación especulativa requiere el modelo draft DFlash 2 y una configuración adicional (`--hf-overrides '{"aux_hidden_state": "hc_mean"}'`).
-- El repositorio tiene pocas descargas y ningún "like" en el momento de la ficha, lo que reduce la evidencia comunitaria sobre su estabilidad.
-- El número de parámetros del repo no está verificado; no deben inferirse tamaños a partir del recuento de parámetros.
+- Los datos de cuantizacion son la principal fuente de degradacion: `val_kl65 = 0,03422` y top-1 del 94,01% implican una perdida de distribucion no trivial frente al modelo original; convien validar en el dominio de destino.
+- Sesgos conocidos: no disponibles en la informacion proporcionada. Al ser una cuantizacion, puede amplificar sesgos del modelo base.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la decodificacion greedy emparejada en GSM8K no garantiza fiabilidad factual en otros dominios.
+- Idiomas soportados no declarados; no se puede asumir cobertura multilingue sin validacion propia.
+- El recuento de parametros no esta verificado y el repo ocupa 307,6 GB frente a los 126,5 GiB de los pesos: hay archivos adicionales o duplicados que consumen almacenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base por si imponen condiciones adicionales sobre atribucion o marcas.
+- El despliegue exige configuracion especifica (`--engram-config '{"disk_offload": true}'`, `--kv-cache-dtype fp8`); sin ella el consumo de memoria crece por encima de los 73 GiB.
+- La validacion en paralelo `libstrix` muestra una diferencia de KL de 0,01870 a 2k, lo que indica que las implementaciones no son identicas bit a bit; fijar la version de backend en produccion.
+- El soporte AMD depende de libstrix y del NPU XDNA2; no es un camino generico para cualquier GPU AMD.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/asf0/Qwen3.8-Flash-Next-GSQ-W4A16
+- Modelo en Hugging Face: https://huggingface.co/asf0/Qwen3.8-Flash-Next-GSQ-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Modelo draft DFlash 2: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio compressed-tensors: https://github.com/neuralmagic/compressed-tensors

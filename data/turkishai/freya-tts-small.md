@@ -2,103 +2,115 @@
 
 ## Resumen
 
-FreyaTTS-small es un modelo de síntesis de voz (text-to-speech) en turco de 183,2 millones de parámetros, desarrollado por Freya (YC S25) y distribuido como espejo por la comunidad Turkish AI. Es el miembro abierto y autocontenible de la familia FreyaTTS, con licencia Apache 2.0 y pesos, código de inferencia y pipeline de entrenamiento publicados.
+FreyaTTS-small es un modelo text-to-speech (TTS) en turco de 183,2 millones de parametros, desarrollado por freyavoice (repositorio original) y redistribuido en el Hub por turkishai. Es el miembro abierto bajo licencia Apache-2.0 de la familia FreyaTTS: sintetiza voz turca a partir de texto sin tokenizador fonetico ni G2P, operando directamente a nivel de caracter (vocabulario de 92 simbolos) y generando audio a 48 kHz mono.
 
-El modelo emplea una arquitectura de transformer de difusión con flow-matching condicional, no autorregresiva, que opera en el espacio latente congelado de AudioVAE2 (latentes de 64 dimensiones a 25 Hz) y decodifica a audio mono de 48 kHz. Es tokenizer-free a nivel de carácter: usa un vocabulario de 92 símbolos sin fonemizador ni G2P, lo que simplifica el pipeline de inferencia para turco.
+El modelo emplea un diffusion transformer (DiT) no autorregresivo con flow matching condicional en el espacio latente congelado de AudioVAE2 (25 Hz, 64 dimensiones), con un solver Euler ODE de 32 pasos y sin classifier-free guidance. Su interes actual radica en que ofrece pesos, codigo de inferencia y pipeline de entrenamiento completos bajo licencia permisiva, con un coste computacional muy bajo (1,5 GB de VRAM en RTX 4090).
 
-Su relevancia radica en que ofrece una alternativa compacta y de código abierto para TTS en turco, un idioma con relativamente pocos modelos abiertos de calidad. Con 1,5 GB de VRAM en una RTX 4090 y un RTF de 0,10-0,11, es viable en hardware de consumo, y supera en precisión a modelos establecidos como XTTS-v2 y F5-TTS en el conjunto de evaluación Freya-TR-Eval.
+En la evaluacion Freya-TR-Eval obtiene un WER del 8,0 % y un CER del 3,0 %, situandose en tercera posicion entre los modelos TTS turcos abiertos por debajo de 1000 millones de parametros, por delante de XTTS-v2 y F5-TTS. La voz es un unico hablante objetivo, sin clonacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) condicional con flow-matching, no autorregresiva, ODE Euler de 32 pasos, sin CFG |
-| Parametros totales | 183,2 millones (183.198.145) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Diffusion transformer (DiT) no autorregresivo con flow matching condicional, 32 pasos de Euler ODE, sin CFG |
+| Parametros totales | 183,2 millones (183.198.145 segun metadatos del Hub) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; el model card no detalla variantes cuantizadas) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-FreyaTTS-small es un transformer de difusión con flow-matching condicional, no autorregresivo, que genera latentes de audio en el espacio de AudioVAE2 congelado (openbmb/VoxCPM2, Apache 2.0). El espacio latente tiene 64 dimensiones a 25 Hz, con codificación a 16 kHz y decodificación a 48 kHz. La generación se realiza mediante un ODE Euler de 32 pasos sin classifier-free guidance. La entrada es texto turco a nivel de carácter con un vocabulario de 92 símbolos, sin fonemizador ni G2P.
+La arquitectura es un transformer de difusion para flow matching condicional, no autorregresivo, que parte de ruido gaussiano y resuelve un ODE de Euler en 32 pasos hasta obtener el latente de audio. La entrada es texto turco a nivel de caracter con un vocabulario de 92 simbolos, sin phonemizer ni conversion grafema-fonema, lo que elimina dependencias de G2P externo. La salida se genera en un espacio latente de 64 dimensiones a 25 Hz proporcionado por AudioVAE2 (openbmb/VoxCPM2, Apache-2.0), con codificacion a 16 kHz y decodificacion a 48 kHz; el audio final es mono a 48 kHz.
 
-El entrenamiento se realizó desde cero sobre voz en turco, con una fase de preentrenamiento seguida de dos etapas de SFT (stage 1/2) orientadas a fijar la voz (voice lock) y cubrir enunciados cortos. El modelo produce una única voz objetivo y no soporta clonación de voz. El informe técnico se publica en arXiv:2607.09530.
+El entrenamiento se realizo desde cero sobre datos de voz en turco, en dos fases: un preentrenamiento seguido de dos etapas de SFT (stage 1 y stage 2) orientadas al bloqueo de voz (voice lock) y a mejorar la cobertura de enunciados cortos. El modelo se concibe como un sintetizador de un unico hablante objetivo, sin capacidad de clonacion de voz. El model card no detalla el numero de tokens de audio ni la composicion completa del dataset de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz en turco a partir de texto, con salida de audio mono a 48 kHz.
-- Tokenización a nivel de carácter (92 símbolos), sin necesidad de fonemizador ni G2P.
-- Generación no autorregresiva mediante flow-matching con 32 pasos de ODE Euler.
-- Voz única fija (single target speaker); no soporta clonación de voz.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- Capacidad multilingüe limitada al turco según los metadatos del modelo.
+- Sintesis de voz en turco a 48 kHz mono a partir de texto a nivel de caracter.
+- Prosodia sensible a la puntuacion: el model card documenta con un experimento comparativo la diferencia de entonacion entre una misma frase con punto y con interrogacion, manteniendo la misma identidad de hablante.
+- Procesamiento sin tokenizador fonetico ni G2P, lo que simplifica el pipeline de inferencia y evita errores de conversion grafema-fonema.
+- Inferencia con velocidad de tiempo real en GPU y CPU de sobremesa: RTF 0,10-0,11 en RTX 4090 y 0,70 en CPU de un Apple M3 (fp32).
+- Concurrencia: 9,4 segundos de audio por segundo a concurrencia 4 en RTX 4090.
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio de entrada: es estrictamente un modelo TTS de texto a voz.
+- No soporta clonacion de voz ni control de hablante; el modelo genera una unica voz objetivo.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en turco: el modelo sintetiza respuestas de voz para agentes conversacionales con una latencia baja (TTFT de ~0,5 s en RTX 4090), adecuado para interacciones en tiempo real.
-- Sistemas de lectura de texto (screen readers) para aplicaciones en turco: su bajo consumo de VRAM (1,5 GB) permite integrarlo en equipos de escritorio o portátiles con GPU de consumo.
-- Generación de audiolibros y contenido narrado en turco: la salida a 48 kHz ofrece calidad suficiente para producción de audio, y el RTF de 0,10-0,11 permite procesar texto largo en tiempos reducidos.
-- Integración en asistentes de voz embebidos: el modelo puede ejecutarse en CPU de portátiles Apple M3 (RTF 0,70 en fp32, ~0,12 con Core ML), lo que lo hace viable en dispositivos sin GPU dedicada.
-- Prototipado de productos de voz para el mercado turco: al ser Apache 2.0 y publicarse pesos, código y pipeline de entrenamiento, permite ajustes y despliegues autocontenidos sin dependencias comerciales.
-- Evaluación comparativa de TTS en turco: sirve como línea base abierta para investigaciones sobre síntesis de voz en turco, con un conjunto de evaluación público (Freya-TR-Eval).
+- Audiolibros y narracion en turco: el modelo genera audio a 48 kHz con una voz consistente y prosodia sensible a la puntuacion, adecuado para convertir texto largo en narracion sin necesidad de fonemas manuales.
+- Sistemas de atencion al cliente por voz en turco: integrable en pipelines de telefonia o de chat con voz mediante Inferencia de bajo coste (1,5 GB de VRAM y TTFT de ~0,5 s en RTX 4090), lo que permite desplegar respuestas habladas en tiempo real en servidores modestos.
+- Lectura automatica de notificaciones y alertas: al no requerir G2P y admitir inferencia en CPU de portatil Apple M3 (RTF 0,70), puede ejecutarse localmente en aplicaciones de escritorio o movil para leer mensajes en voz alta.
+- Accesibilidad para personas con discapacidad visual: la baja huella de memoria (0,7 GB de repo, 1,5 GB de VRAM) permite embebido en entornos con recursos limitados para leer contenido en turco.
+- Generacion de audio para contenido educativo o e-learning: el control prosodico via puntuacion facilita la produccion de enunciados, preguntas y exclamaciones con entonacion adecuada sin ajuste manual.
+- Prototipado rapido de interfaces de voz y agentes conversacionales: al publicarse bajo Apache-2.0 con codigo de inferencia y pipeline de entrenamiento, sirve como base para experimentos academicos o de producto en turco, incluyendo fine-tuning sobre el pipeline liberado.
+- Generacion de datos sinteticos de audio en turco: puede usarse para aumentar datasets de ASR o de reconocimiento de voz en turco, dado el WER del 8,0 % reportado en la evaluacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación en Freya-TR-Eval:
+Los datos disponibles en el model card se refieren a la evaluacion Freya-TR-Eval. No se han publicado resultados de benchmarks estandar como MMLU o HumanEval (no aplican a un modelo TTS) en la informacion disponible; los resultados publicados son de fidelidad de transcripcion de la voz sintetizada y de velocidad.
 
 | Metrica | FreyaTTS-small | XTTS-v2 | F5-TTS |
 |---|---|---|---|
-| WER | 8,0 % | 11,1 % | 24,3 % |
-| CER | 3,0 % | no disponible | no disponible |
+| WER en Freya-TR-Eval | 8,0 % | 11,1 % | 24,3 % |
+| CER en Freya-TR-Eval | 3,0 % | no disponible | no disponible |
+| Posicion entre modelos TTS turcos abiertos < 1B | 3 de 7 | no disponible | no disponible |
 
-FreyaTTS-small ocupa la tercera posición de 7 entre modelos TTS turcos abiertos de menos de 1B de parámetros en Freya-TR-Eval.
-
-Rendimiento de inferencia:
-
-| Plataforma | RTF | TTFT | VRAM | Notas |
-|---|---|---|---|---|
-| RTX 4090 | 0,10-0,11 | ~0,5 s | 1,5 GB | 9,4 audio-s/s con concurrencia 4 |
-| Apple M3 (CPU) | 0,70 (fp32) | no disponible | no disponible | ~0,12 extremo a extremo con Core ML |
-
-Según el autor, es aproximadamente 3,2 veces más rápido en RTF y usa 3,7 veces menos VRAM que VoxCPM2 (2B).
+| Metrica de rendimiento | Valor |
+|---|---|
+| RTF en RTX 4090 | 0,10-0,11 |
+| TTFT en RTX 4090 | ~0,5 s |
+| VRAM en RTX 4090 | 1,5 GB |
+| Throughput en RTX 4090 (concurrencia 4) | 9,4 s de audio/s |
+| Comparativa frente a VoxCPM2 (2B) | ~3,2x mejor RTF y ~3,7x menos VRAM |
+| RTF en CPU de Apple M3 (fp32) | 0,70 |
+| RTF en Apple M3 con Core ML | ~0,12 extremo a extremo |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,5 GB en RTX 4090 según el autor.
-- GPU recomendadas: RTX 4090 (datos medidos); no se especifican otras GPU, aunque por el tamaño del modelo (183M) es probable que quepa en GPU de consumo de gama media.
-- Cabe en GPU de consumo: sí, con 1,5 GB de VRAM en RTX 4090.
-- Opciones de despliegue: librería `freyatts` (Python) con `FreyaTTS.from_pretrained`; exportación a Core ML en Apple silicon; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF 0,10-0,11 y TTFT ~0,5 s en RTX 4090; 9,4 audio-s/s con concurrencia 4; RTF 0,70 en CPU Apple M3 (fp32) y ~0,12 extremo a extremo con Core ML.
+- VRAM estimada para inferencia: ~1,5 GB en RTX 4090 segun el model card; el modelo tiene 183,2 millones de parametros y pesos safetensors en un repo de 0,7 GB, por lo que en fp32 rondaria ~0,75 GB de pesos mas el decodificador de audio (AudioVAE2) y buffers intermedios.
+- GPU recomendadas: RTX 4090 segun las mediciones publicadas; el perfil de memoria permite GPUs consumer ampliamente, aunque el model card no detalla resultados en otras GPU.
+- Cabe en GPU consumer: si, el model card confirma ejecucion en RTX 4090 con 1,5 GB de VRAM; el tamano de pesos permite inferencia en GPU consumer de gama media-alta sin datos especificos publicados.
+- CPU: RTF 0,70 en CPU de Apple M3 en fp32; ~0,12 con Core ML en Apple silicon. En CPU x86 no hay datos publicados.
+- Opciones de despliegue: libreria propia `freyatts` (pip install tras clonar el repo), con `FreyaTTS.from_pretrained` y `tts.synthesize`; exportacion a Core ML para Apple silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: TTFT de ~0,5 s y 9,4 s de audio por segundo a concurrencia 4 en RTX 4090; RTF de 0,10-0,11.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (Freya-TR-Eval) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | Licencia | Rendimiento (WER) | Disponibilidad |
 |---|---|---|---|---|---|
-| FreyaTTS-small | 183,2M | no disponible | 8,0 % | Apache 2.0 | Pesos abiertos |
-| XTTS-v2 | no disponible | no disponible | 11,1 % | no disponible en la informacion | no disponible en la informacion |
-| F5-TTS | no disponible | no disponible | 24,3 % | no disponible en la informacion | no disponible en la informacion |
-| VoxCPM2 | 2B | no disponible | no disponible | Apache 2.0 (AudioVAE2) | Pesos abiertos |
+| FreyaTTS-small | 183,2 M | Turco | Apache-2.0 | 8,0 % en Freya-TR-Eval | Pesos abiertos en Hugging Face y repo GitHub |
+| FreyaTTS-large | no disponible | Turco | comercial (acceso bajo contacto) | no disponible; superior naturalidad y expresividad segun el autor | Acceso comercial |
+| XTTS-v2 | no disponible | Multilingue | no disponible | 11,1 % en Freya-TR-Eval | no disponible en la informacion |
+| F5-TTS | no disponible | no disponible | no disponible | 24,3 % en Freya-TR-Eval | no disponible en la informacion |
+| VoxCPM2 (AudioVAE2) | 2 B | no disponible | Apache-2.0 | no disponible | Usado como componente de espacio latente; FreyaTTS-small reporta ~3,2x mejor RTF y ~3,7x menos VRAM |
 
-FreyaTTS-small es más pequeño y rápido que VoxCPM2 (3,2x en RTF y 3,7x menos VRAM) y obtiene mejor WER que XTTS-v2 y F5-TTS en el conjunto de evaluación turco del autor. No se dispone de datos de contexto ni de licencia de XTTS-v2 y F5-TTS en la información proporcionada.
+En la comparativa de modelos TTS turcos abiertos por debajo de 1000 millones de parametros, FreyaTTS-small ocupa la tercera posicion de siete evaluados en Freya-TR-Eval.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no se documenta; en TTS el riesgo se manifiesta como errores de pronunciación o artefactos de audio, reflejados en el WER/CER de 8,0 %/3,0 %.
-- Limitaciones de contexto o idioma: solo turco; no soporta otros idiomas según los metadatos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe citar el repositorio original (freyavoice/freya-tts-small) y no el espejo.
-- Caveats para producción: voz única sin clonación; el modelo grande de producción (FreyaTTS-large) no es de pesos abiertos y requiere contacto comercial; no se documentan opciones de cuantización ni soporte en frameworks de despliegue estándar (vLLM, llama.cpp, Ollama, TGI).
-- El repositorio es un espejo de la comunidad Turkish AI; el mantenimiento y las actualizaciones dependen del repositorio original.
+- Un solo hablante: el modelo esta entrenado con una voz objetivo fija y no admite clonacion de voz ni seleccion de hablante; cualquier aplicacion que requiera identidades vocales distintas no es cubierta por este modelo.
+- Solo turco: el model card declara el idioma `tr`; el comportamiento en otros idiomas no esta documentado ni validado, por lo que no debe asumirse capacidad multilingue.
+- Riesgo de errores de pronunciacion y alucinacion: aunque el WER es del 8,0 %, persisten errores en nombres propios, prestamos, numeros y abreviaturas, propios de modelos sin G2P; en produccion conviene revisar textos con contenido numerico o extranjero.
+- Prosodia dependiente de la puntuacion: el model card presenta la sensibilidad a la puntuacion como una caracteristica experimental, no como una garantia; no se documenta control fino de duracion, pausa, enfasis o velocidad.
+- Calidad inferior a la version comercial: FreyaTTS-small es el miembro abierto y compacto; FreyaTTS-large se describe con mayor naturalidad y expresividad, lo que implica que el modelo abierto no es el techo de calidad de la familia.
+- Restricciones de licencia: Apache-2.0 permite uso comercial e integrarlo en productos con atribucion; debe conservarse el aviso de licencia y el archivo NOTICE/cambios si se modifica o redistribuye. No obstante, esta copia en el Hub es una redistribucion hecha por turkishai; el autor recomienda atribuir la obra original de freyavoice y consultar el commit referencia.
+- Estado del repo: el perfil en Hugging Face es un espejo de freyavoice/freya-tts-small; los identificadores antiguos `freyavoice/freya-tts` y `freyavoice/Freya-TTS` redirigen al actual, lo que puede afectar a pipelines que usen identificadores antiguos.
+- Caveat de produccion: la inferencia depende de la libreria propia `freyatts` instalada desde el repositorio, no de un runtime estandar de vLLM o llama.cpp; la ausencia de cuantizaciones documentadas puede dificultar el despliegue en entornos con restricciones de memoria muy estrictas o en plataformas moviles.
 
 ## Enlaces
 
-- Hugging Face (espejo): https://huggingface.co/turkishai/freya-tts-small
-- Hugging Face (original): https://huggingface.co/freyavoice/freya-tts-small
+- Modelo en Hugging Face (esta copia): https://huggingface.co/turkishai/freya-tts-small
+- Modelo original: https://huggingface.co/freyavoice/freya-tts-small
+- Version original concreta: https://huggingface.co/freyavoice/freya-tts-small/tree/fd42f4f23a4f477f24138eb487ff0226b9e56913
 - Repositorio GitHub: https://github.com/freyavoiceai/FreyaTTS
-- Conjunto de evaluación: https://huggingface.co/datasets/freyavoice/freya-tr-eval
-- AudioVAE2 (VoxCPM2): https://huggingface.co/openbmb/VoxCPM2
-- Informe técnico (arXiv): https://arxiv.org/abs/2607.09530
-- Sitio del desarrollador: https://freyavoice.ai
+- Dataset de evaluacion Freya: https://huggingface.co/datasets/freyavoice/freya-tr-eval
+- Dataset de evaluacion turca (Turkish AI): https://huggingface.co/datasets/mihuai/turkish-tts-eval
+- Informe tecnico arXiv:2607.09530: https://arxiv.org/abs/2607.09530
+- Componente AudioVAE2 (openbmb/VoxCPM2): https://huggingface.co/openbmb/VoxCPM2
+- Tarjeta de experimento: https://turkishai-blog.static.hf.space/kartlar/freya-tts-small.html
+- Articulo relacionado (turce ses verisi): https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Listado de modelos: https://turkishai-blog.static.hf.space/modeller.html
+- Sitio del desarrollador original: https://freyavoice.ai
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

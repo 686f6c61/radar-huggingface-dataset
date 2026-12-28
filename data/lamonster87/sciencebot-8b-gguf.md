@@ -2,100 +2,111 @@
 
 ## Resumen
 
-ScienceBot 8B es un ajuste fino del modelo Qwen/Qwen3-8B orientado a razonamiento cientifico, verificado de codigo y resolucion de problemas STEM. Lo desarrolla el usuario lamonster87 dentro del proyecto SideQuestAI Lawrence, un cluster de investigacion autonoma compuesto por cuatro "cerebros" especializados (Meta-Brain, ScienceBot, CodeBot y MathWhiz). El modelo se distribuye unicamente en formato GGUF cuantizado Q4_K_M, con un peso de 5,03 GB por generacion, y esta pensado para ejecutarse en GPU de consumo.
+ScienceBot 8B es un ajuste fino (fine-tune) de Qwen/Qwen3-8B orientado a investigación científica experimental, verificación de código y razonamiento STEM. Lo desarrolla el usuario lamonster87 dentro del proyecto SideQuestAI Lawrence, un clúster de investigación autónoma compuesto por cuatro "cerebros" (Meta-Brain, ScienceBot, CodeBot y MathWhiz/MathBot). El repositorio distribuye tres generaciones del modelo de 8B en formato GGUF Q4_K_M: Mk6, Mk7 y Mk8, siendo Mk8 la versión más reciente y destacada.
 
-El repositorio incluye dos generaciones del modelo: Mk6, entrenada sobre trayectorias de experimentos cientificos verificados, demostraciones formales de MathWhiz, pares DPO de analisis dimensional en unidades SI y trazas de razonamiento contrastivas con etiquetas think; y Mk7, entrenada en cuatro fases (SFT, DPO, GRPO/RLVR) de forma integramente local sobre una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1. Segun el autor, Mk7 se emplea en produccion sobre catalogos cientificos reales como GWOSC (LIGO strain), BlackCAT, SMBH, CERN, SuperCon y Pantheon+.
+El modelo resuelve el problema de generar y verificar código científico ejecutable sobre catálogos reales (física, astrofísica, agujeros negros, matemáticas y estadística), combinando ajuste supervisado (SFT), DPO con margen limitado y RLVR/GRPO verificado por ejecución. Su relevancia radica en que todo el entrenamiento se realizó de forma local sobre una GPU AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1, y en que el modelo está optimizado para convivir en memoria junto a otros modelos del clúster en una única GPU de 16 GB.
 
-Su relevancia actual reside en que demuestra un flujo de ajuste fino completo (SFT, DPO y RL con verificacion) ejecutado en hardware de consumo AMD, y publica resultados comparativos frente al Qwen3-8B base en tareas STEM, matematicas y fisica universitaria.
+La arquitectura subyacente es la del Qwen3-8B base (transformer denso de 8.190.735.360 parámetros), cuantizado a Q4_K_M (5,03 GB por archivo) y con una ventana de contexto configurada en 4096 tokens para el despliegue conjunto. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen/Qwen3-8B); detalles internos no disponibles |
-| Parametros totales | 8.190.735.360 (8,19 mil millones) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada; las evaluaciones se realizaron con `num_ctx=8192` |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 5,03 GB por generacion) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (configuracion recomendada `num_ctx 4096`); contexto nativo del base no disponible en la informacion |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `gguf`) |
+| Formato de pesos | GGUF (safetensors del base no incluidos en el repo) |
 
 ## Arquitectura y entrenamiento
 
-ScienceBot 8B parte del modelo denso Qwen/Qwen3-8B, un transformer decoder-only de 8,19 mil millones de parametros. El ajuste fino se realizo en el marco del cluster Lawrence 4-Brain de SideQuestAI, que coordina cuatro modelos especializados mediante un Meta-Brain de 5.825 parametros entrenado con RL entre dominios y un enrutador de "tensiones" entre areas.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso de 8.190.735.360 parámetros, y se ajusta mediante un pipeline de cuatro etapas: SFT completo no empaquetado con 3.315 ejemplos "lean" con AST limpio, seguido de DPO con margen limitado (margin-capped) y, finalmente, GRPO/RLVR con verificación por ejecución sobre catálogos reales. En la generación Mk8 este entrenamiento se realizó íntegramente en local sobre una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1.
 
-La generacion Mk6 se entreno sobre trayectorias de experimentos cientificos verificados, demostraciones formales del prover MathWhiz, pares DPO centrados en analisis dimensional con unidades del Sistema Internacional y trazas de razonamiento cientifico contrastivas con etiquetas think. La generacion Mk7 incorpora un pipeline completo de cuatro fases (SFT, DPO, GRPO/RLVR) ejecutado integramente en local sobre una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1. El autor reporta una mejora de 6,7 puntos porcentuales en MMLU College Mathematics de Mk7 frente a Mk6. El numero total de tokens de entrenamiento, la composicion exacta de los datasets y la existencia de RLHF adicional no estan disponibles en la informacion proporcionada.
+La innovación técnica principal es el uso de recompensas verificadas por ejecución (RLVR) sobre un conjunto de pruebas que combina 18 catálogos científicos, datos de LIGO y métricas de Kerr, lo que fuerza al modelo a producir código sintácticamente válido y ejecutable. El autor reporta que Mk8 alcanza una tasa de aprobación de extremo a extremo 1,92 veces superior y es 1,72 veces más rápido que Mk7 en la puerta de capacidad de 30 pruebas. La generación Mk7 fue el primer modelo del proyecto entrenado localmente con ROCm siguiendo el pipeline completo SFT → DPO → GRPO/RLVR.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento cientifico estructurado, incluyendo modo de pensamiento (etiquetas think) activable mediante el parametro `think=True` en Ollama.
-- Resolucion de problemas de fisica, astrofisica (agujeros negros, catalogos SMBH), matematicas y estadistica.
-- Verificacion de codigo cientifico y analisis dimensional en unidades SI.
-- Razonamiento matematico de competicion y problemas de enunciado (GSM8K, MATH-500).
-- Capacidad conversacional multi-turno (tag `conversational`, pipeline `text-generation`).
+- Generación de texto y razonamiento científico en dominios de física, astrofísica, agujeros negros, matemáticas y estadística.
+- Generación de código científico verificable, con énfasis en sintaxis AST limpia (30/30 en la puerta de capacidad de Mk8).
+- Ejecución y verificación de código sobre catálogos reales (18 catálogos, LIGO, métricas de Kerr).
+- Razonamiento matemático de problemas verbales (GSM8K) y conocimiento STEM universitario (MMLU-STEM).
+- Capacidad conversacional (tag `conversational` en el Hub).
 - Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible explicitamente, aunque el entrenamiento con GRPO/RLVR sugiere optimizacion para tareas verificables.
-- Capacidades multilingues: no disponibles.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Capacidades multimodales (visión, audio): no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion.
 
 ## Casos de uso
 
-- Asistente de investigacion en fisica y astrofisica: el modelo puede analizar datos de catalogos como GWOSC (strain de LIGO), BlackCAT o Pantheon+ y generar hipotesis o resumenes tecnicos, aprovechando su ajuste especifico sobre trayectorias experimentales verificadas.
-- Tutor de fisica universitaria: con un 93,3% en MMLU College Physics (Mk6), es adecuado para resolver y explicar problemas de fisica a nivel de grado, incluyendo analisis dimensional en SI.
-- Verificacion de codigo cientifico: el ajuste incluye verificacion de codigo y analisis dimensional, por lo que puede revisar scripts de simulacion o calculo numerico en busca de errores de unidades o formulas.
-- Resolucion de problemas matematicos de enunciado: con un 92% en GSM8K, puede integrarse en pipelines de generacion de soluciones paso a paso para problemas de aritmetica y algebra.
-- Prototipado de agentes cientificos en local: al ejecutarse en GGUF Q4_K_M de 5,03 GB, cabe en GPU de consumo y puede desplegarse con Ollama para construir agentes de investigacion sin depender de la nube.
-- Educacion STEM y generacion de preguntas tipo test: su rendimiento en ARC-Challenge (96% en Mk6) lo hace util para generar y validar preguntas de ciencias a nivel escolar y preuniversitario.
-- Analisis de literatura cientifica tecnica: puede resumir y contrastar articulos de fisica, matematicas o estadistica, aunque sin garantia de verificacion factual.
+- Verificación de código científico en pipelines de investigación: el modelo genera scripts de Python para análisis físico o astrofísico y el pipeline comprueba su ejecución contra catálogos reales, aprovechando la tasa de AST limpia del 100 % reportada en Mk8.
+- Asistente de laboratorio para cálculos de agujeros negros: dada una métrica de Kerr o datos de LIGO, el modelo puede producir código para calcular cantidades derivadas (horizontes, ergosfera, espectro de ringdown) y validar el resultado.
+- Resolución de problemas matemáticos de nivel universitario: con un 92 % en GSM8K y 68,3 % en MMLU-STEM (60 ítems), es adecuado para tutoría o generación de ejercicios con solución verificable.
+- Orquestación dentro del clúster Lawrence: ScienceBot actúa como "cerebro" experimental junto a CodeBot (depuración) y MathBot (demostración de teoremas), coordinados por el Meta-Brain; su tamaño Q4_K_M permite convivir con los otros modelos en 11,7 GB de VRAM.
+- Generación de informes técnicos reproducibles: el modelo puede producir explicaciones acompañadas de código ejecutable, útil para documentación de experimentos o cuadernos de laboratorio automatizados.
+- Evaluación de hipótesis con datos públicos: integrado en un flujo de agentes, puede consultar catálogos astronómicos y generar análisis estadísticos reproducibles sobre ellos.
+- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 16 GB junto a otros modelos, sirve para prototipos de investigación en hardware asequible (RX 9060 XT, RTX 4090, etc.).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), evaluados en local sobre AMD Radeon RX 9060 XT 16 GB con Ollama (`num_ctx=8192`, `think=True`, `temperature=0.1`, cuantizacion Q4_K_M):
+Los resultados siguientes son los declarados por el autor en el model-index de la model card y no están verificados de forma independiente (`verified: false`).
 
-| Benchmark | Split / protocolo | sciencebot-mk6-8b | sciencebot-mk7-8b | Qwen3-8B base | sciencebot-mk3 (4B) |
-|---|---|---|---|---|---|
-| ARC-Challenge | allenai/ai2_arc (50 test) | 96,0% (48/50) | 92,0% (46/50) | 90,0% (45/50) | 68,0% (34/50) |
-| GSM8K | openai/gsm8k (50 test) | 92,0% (46/50) | 90,0% (45/50) | 84,0% (42/50) | 84,0% (42/50) |
-| MMLU-STEM (combinado) | cais/mmlu (60 test) | 68,3% (41/60) | 66,7% (40/60) | 66,7% (40/60) | 53,3% (32/60) |
-| MMLU College Physics | college_physics (15 test) | 93,3% (14/15) | 80,0% (12/15) | 66,7% (10/15) | 66,7% (10/15) |
-| MATH-500 | MATH-500 (50 test, limite 2200 tokens) | 38,0% | No disponible | No disponible | No disponible |
+| Modelo | Benchmark | Tamano de test | Metrica | Valor |
+|---|---|---|---|---|
+| ScienceBot Mk8 (Q4_K_M) | Real-Catalog & Lateral Capability Gate | 30 | End-to-End Pass Rate | 83,3 % (25/30) |
+| ScienceBot Mk8 (Q4_K_M) | Real-Catalog & Lateral Capability Gate | 30 | AST Syntax Clean | 100,0 % (30/30) |
+| ScienceBot Mk6 (Q4_K_M) | ARC-Challenge | 50 | Accuracy | 96,0 % |
+| ScienceBot Mk6 (Q4_K_M) | GSM8K | 50 | Accuracy | 92,0 % |
+| ScienceBot Mk6 (Q4_K_M) | MMLU-STEM | 60 | Accuracy | 68,3 % |
+| ScienceBot Mk6 (Q4_K_M) | MMLU College Physics | 15 | Accuracy | 93,3 % |
+| ScienceBot Mk6 (Q4_K_M) | MATH-500 (tope 2200 tokens) | 50 | Accuracy | 38,0 % |
+| ScienceBot Mk7 (Q4_K_M) | ARC-Challenge | 50 | Accuracy | 92,0 % |
+| ScienceBot Mk7 (Q4_K_M) | GSM8K | 50 | Accuracy | 90,0 % |
+| ScienceBot Mk7 (Q4_K_M) | MMLU-STEM | 60 | Accuracy | 66,7 % |
+| ScienceBot Mk7 (Q4_K_M) | MMLU College Physics | 15 | Accuracy | 80,0 % |
 
-Nota: las metricas de Mk7 en el model-index aparecen truncadas en la informacion proporcionada; los valores de Mk7 en la tabla proceden de la tabla comparativa de la model card. El autor indica que Mk7 mejora en 6,7 puntos porcentuales a Mk6 en MMLU College Mathematics, aunque el dato concreto de esa metrica no figura en la informacion disponible.
+Notas: el autor indica una mejora de +6,7 puntos porcentuales en MMLU College Mathematics de Mk7 sobre Mk6, y que Mk8 tiene una tasa de aprobación 1,92 veces mayor y es 1,72 veces más rápido que Mk7 en la puerta de 30 pruebas. Los tamaños de muestra son reducidos (entre 15 y 60 ítems), por lo que la varianza estadística es alta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5-6 GB con la cuantizacion Q4_K_M de 5,03 GB, mas el overhead de contexto (las evaluaciones usaron `num_ctx=8192`).
-- GPU recomendadas: el autor evalua sobre AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1. Cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente para Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 8 GB, RTX 4060, RTX 4070, RX 7600/9060 XT, entre otras).
-- Opciones de despliegue: Ollama (empleado por el autor), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no estan confirmados para este formato en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. El autor menciona que Mk6 ofrece la "latencia de razonamiento mas rapida" entre las generaciones, sin cifras concretas.
+- VRAM para inferencia: el archivo Q4_K_M pesa 5,03 GB; el autor indica que con `num_ctx 4096` el modelo convive en aproximadamente 11,7 GB de VRAM junto a CodeBot 8B y MathBot.
+- GPU recomendadas: AMD Radeon RX 9060 XT de 16 GB (usada por el autor con ROCm 7.2.1); cualquier GPU con 16 GB o más de VRAM (RTX 4090, RTX 4080, A100, H100) puede ejecutarlo con holgura.
+- GPU de consumo: cabe en GPUs de 8 GB en solitario (5 GB de pesos más overhead de contexto) y en 16 GB de forma holgada; en configuraciones de 8 GB habría que reducir `num_ctx`.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en Hugging Face Inference Endpoints. vLLM y TGI no se mencionan en la informacion y requerirían conversión o adaptación.
+- Latencia y throughput: no disponible de forma absoluta; el autor reporta que Mk8 es 1,72 veces más rápido que Mk7 en la puerta de 30 pruebas, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento STEM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sciencebot-mk6-8b | 8,19B | No disponible (evaluado a 8192) | ARC-C 96,0%; GSM8K 92,0%; MMLU-STEM 68,3%; College Physics 93,3% | Apache 2.0 | GGUF Q4_K_M |
-| sciencebot-mk7-8b | 8,19B | No disponible (evaluado a 8192) | ARC-C 92,0%; GSM8K 90,0%; MMLU-STEM 66,7%; College Physics 80,0% | Apache 2.0 | GGUF Q4_K_M |
-| Qwen3-8B (base) | 8,19B | No disponible | ARC-C 90,0%; GSM8K 84,0%; MMLU-STEM 66,7%; College Physics 66,7% | Apache 2.0 | Multiples formatos (safetensors, GGUF) |
-| sciencebot-mk3 (4B) | 4B (aproximado) | No disponible | ARC-C 68,0%; GSM8K 84,0%; MMLU-STEM 53,3%; College Physics 66,7% | No disponible | GGUF Q4_K_M (2,5 GB) |
+| ScienceBot 8B (Mk8) | 8,19 B | 4096 (config. recomendada) | 83,3 % end-to-end en puerta de 30 pruebas; 100 % AST limpio | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-8B (base) | 8,19 B | no disponible en la informacion | no disponible en la informacion | Apache 2.0 | Pesos en Hugging Face |
+| ScienceBot 4B (Mk3) | aprox. 4 B | no disponible | no disponible en la informacion | no disponible | GGUF en Hugging Face (repo del autor) |
+| CodeBot 8B | 8 B (aprox.) | no disponible | no disponible en la informacion | no disponible | GGUF Q4_K_M (4,68 GB) en Hugging Face |
+
+La comparativa con modelos de propósito general de 8B (Llama 3.1 8B, Mistral 7B, etc.) no está disponible en la información proporcionada, ya que no se aportan resultados de benchmarks comunes para contrastar.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados no estan verificados (`verified: false`) y se evaluan sobre muestras muy pequenas (50-60 items), por lo que la varianza estadistica es alta y los resultados no son directamente comparables con evaluaciones completas.
-- Riesgo de alucinacion: como todo modelo de 8B, puede generar afirmaciones cientificas plausibles pero incorrectas; la verificacion de codigo y el analisis dimensional no garantizan correccion factual.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto nativa de Qwen3-8B no se detalla en la ficha y los idiomas soportados no estan declarados; las evaluaciones se limitaron a 8192 tokens y a contenido en ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-8B y de los datasets de entrenamiento.
-- Caveats para produccion: el repositorio tiene 1 descarga y 0 likes, lo que indica una adopcion practicamente nula y ausencia de validacion externa. El modelo se distribuye solo como GGUF Q4_K_M, sin versiones en safetensors ni cuantizaciones alternativas. La model card mezcla dos generaciones en un mismo repositorio, lo que puede complicar la trazabilidad de versiones. El autor recomienda Mk6 por rendimiento STEM y latencia, pero Mk7 incorpora entrenamiento RLVR adicional; la eleccion entre ambas debe validarse en el caso de uso concreto.
+- Los benchmarks declarados no están verificados de forma independiente (`verified: false`) y se calculan sobre muestras muy pequeñas (15 a 60 ítems), lo que limita la fiabilidad estadística de las cifras.
+- El rendimiento en MATH-500 es bajo (38 % en Mk6 con tope de 2200 tokens), lo que indica debilidad en matemáticas de competición.
+- El modelo está especializado en dominios STEM y verificación de código; su comportamiento en tareas generales de conversación o en idiomas distintos del inglés no está documentado (idiomas soportados: no disponible).
+- Riesgo de alucinación en referencias a catálogos o datos científicos: la verificación por ejecución reduce el riesgo en código, pero no garantiza la corrección física de los resultados.
+- La ventana de contexto recomendada para el despliegue conjunto es de 4096 tokens, inferior al contexto nativo del modelo base; tareas que requieran contextos más largos pueden degradar el rendimiento o no caber en el presupuesto de VRAM indicado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la precisión científica de las salidas.
+- El modelo depende de un ecosistema de repositorios del mismo autor (Lawrence 4-Brain); su mantenimiento y compatibilidad futura con el resto del clúster no están garantizados.
+- El tamaño del repositorio (15,1 GB) incluye las tres generaciones GGUF; descargar solo el archivo deseado requiere selección manual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lamonster87/sciencebot-8b-gguf
+- Repositorio Hugging Face: https://huggingface.co/lamonster87/sciencebot-8b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Proyecto SideQuestAI: https://sidequestai.org
-- Telemetria del proyecto: https://sidequestai.org/stats.json
-- Lawrence Meta-Brain: https://huggingface.co/lamonster87/lawrence-metabrain
+- Colección Lawrence 4-Brain: https://huggingface.co/collections/lamonster87/lawrence-4-brain-autonomous-research-cluster-6b2ea6015871452246473a8f
+- Meta-Brain: https://huggingface.co/lamonster87/lawrence-metabrain
 - CodeBot 8B: https://huggingface.co/lamonster87/codebot-8b-gguf
 - MathWhiz Prover: https://huggingface.co/lamonster87/mathwhiz-prover
-- ScienceBot 4B (Mk3): https://huggingface.co/lamonster87/sciencebot-4b-gguf
+- Web del proyecto: https://sidequestai.org
+- Telemetría: https://sidequestai.org/stats.json
+- Dataset de la puerta de capacidad: https://huggingface.co/datasets/sidequestai/real-catalog-capability-gate

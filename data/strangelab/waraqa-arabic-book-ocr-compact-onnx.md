@@ -1,115 +1,111 @@
 # strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX
 
 ## Resumen
+Waraqa Arabic Book OCR Compact ONNX es una variante compacta en formato ONNX del modelo base ieasybooks-org/waraqa, orientada a la conversion de libros arabes escaneados en PDF a texto, Markdown o EPUB directamente en CPU. La publica el usuario strangelab bajo licencia Apache 2.0 y su pipeline de Hugging Face es image-to-text. El objetivo es reducir el peso de los modelos de layout de pagina: pasa de 224,12 MB a 138,66 MB con el lector por defecto, y de 214,29 MB a 128,83 MB si se elige el lector opcional INT8.
 
-Waraqa Arabic Book OCR Compact ONNX es una variante optimizada del paquete de OCR documental Waraqa, publicada por el usuario strangelab y derivada del modelo base `ieasybooks-org/waraqa`. Su objetivo es convertir libros árabes escaneados en PDF a texto, Markdown o EPUB ejecutándose íntegramente en CPU mediante ONNX Runtime, sin necesidad de GPU. La aportación principal es sustituir el modelo de análisis de maquetación de página por una versión más pequeña: el conjunto de pesos por defecto pasa de 224,12 MB a 138,66 MB, y en modo INT8 de 214,29 MB a 128,83 MB.
+La propuesta practica es el despliegue en entornos sin GPU. El modelo se ejecuta con onnxruntime a traves del paquete waraqa 0.1.2, que permite elegir este repositorio con la variable de entorno WARAQA_HUB_REPO sin modificar la aplicacion. Los datos declarados por el autor muestran 380 de 383 paginas con texto identico al upstream, lo que hace de esta version una alternativa util cuando el tamano de descarga o el footprint en disco importan.
 
-El modelo mantiene el lector de líneas original (no se modifica) y solo reduce el modelo de layout, de modo que el texto extraído coincide con el flujo upstream en 380 de 383 páginas evaluadas. Está orientado a digitalización de patrimonio bibliográfico árabe (colección Turath) y a pipelines de OCR de bajo coste en servidores sin aceleración gráfica. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
+El detalle tecnico clave es que el lector de lineas se mantiene y solo cambia el modelo de layout de pagina. Esa sustitucion reduce el peso a costa de pequenas diferencias en la geometria de recortes: 25 de 27 imagenes exportadas son identicas y la mayor diferencia de frontera es de 1 pixel, suficiente para alterar el orden de cifras en tablas. Los benchmarks de la model card son medidas de acuerdo con el upstream, no de calidad absoluta de OCR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR de dos etapas: modelo de análisis de maquetación de página (reducido) y lector de líneas de texto, exportados a ONNX |
-| Parametros totales | No disponible (el autor reporta tamaños en bytes, no número de parámetros) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible (pipeline imagen-a-texto con lector de lineas y modelo de layout de pagina) |
+| Parametros totales | No disponible (repo de 0,2 GB; pesos del modo libro: 138,66 MB en v1 por defecto y 128,83 MB con lector INT8) |
+| Parametros activos | No es un modelo MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 por defecto (138,66 MB) e INT8 opcional (128,83 MB) para el lector de líneas |
-| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Tipos de cuantizacion | INT8 opcional para el lector de lineas (`--version v1-int8`); se empaquetan seis archivos ONNX seleccionados |
+| Idiomas soportados | arabe (ar) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ejecución con ONNX Runtime; seis archivos ONNX seleccionados) |
+| Formato de pesos | ONNX (libreria `onnx`, ejecutable con onnxruntime en CPU) |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantizacion/empaquetado en ONNX del repositorio ieasybooks-org/waraqa (`base_model_relation: quantized`). Funciona como un sistema OCR de dos componentes: un lector de lineas de texto que se conserva respecto al upstream y un modelo de layout de pagina sustituido por una version mas pequena. El resultado son seis archivos ONNX seleccionados, cinco de ellos compartidos entre el modo por defecto y el modo INT8. No se detallan la arquitectura interna del lector, el numero de capas ni la composicion del conjunto de entrenamiento original.
 
-El sistema es un pipeline de OCR documental compuesto por dos modelos ONNX: un modelo de layout que detecta y recorta regiones de la página (bloques de texto, tablas, etc.) y un lector de líneas que transcribe cada recorte a texto. Esta variante compacta reduce únicamente el modelo de layout, manteniendo intacto el lector de líneas del proyecto upstream `ieasybooks-org/waraqa`. El paquete incluye seis archivos ONNX, de los cuales cinco son compartidos entre los modos por defecto e INT8, más un pequeño archivo de configuración.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. El modelo base pertenece a ieasybooks y está asociado a la colección Turath de libros árabes digitalizados. La innovación técnica de esta variante es exclusivamente de empaquetado y compresión: reduce el tamaño de descarga y de caché en disco sin alterar el lector, con una penalización mínima en tiempo de ejecución (4,92 s upstream frente a 4,97 s en la versión compacta para cuatro páginas, dos ejecuciones en CPU).
+La innovacion practica es el control de tamano y la compatibilidad sin cambios de codigo. Mediante `WARAQA_HUB_REPO=strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX` la aplicacion waraqa 0.1.2 descarga estos pesos en lugar de los oficiales. El autor indica que no midio ventajas de velocidad ni de memoria: en dos ejecuciones por version sobre cuatro paginas, el upstream promedio 4,92 s y esta version 4,97 s, excluyendo el tiempo de instalacion.
 
 ## Capacidades
-
-- Conversión de PDF escaneados en árabe a texto plano, Markdown y EPUB.
-- Análisis de maquetación de página: detección y recorte de bloques de texto y tablas.
-- OCR de líneas de texto árabe impreso, con soporte secundario de inglés.
-- Ejecución completa en CPU mediante ONNX Runtime, sin dependencia de GPU.
-- Procesamiento por rangos de páginas (`--pages`) para extracción parcial.
-- Salida estructurada en JSON Lines además de Markdown y texto.
-- Modo de cuantización INT8 seleccionable mediante la opción `--version v1-int8`.
-- Integración con la herramienta de línea de comandos `waraqa` (versión 0.1.2) mediante la variable de entorno `WARAQA_HUB_REPO`.
+- OCR de libros arabes escaneados a texto, Markdown y EPUB, ejecutado en CPU con onnxruntime.
+- Analisis de layout de pagina: deteccion y exportacion de regiones/crops a partir de imagenes de pagina.
+- Conversor de PDF completo mediante el paquete `waraqa` (instalable con `pip install waraqa==0.1.2`).
+- Soporte de dos modos de lector: por defecto y opcional INT8 (`--version v1-int8`).
+- Salidas en `book.md`, `book.txt` y registros JSON Lines por pagina.
+- Procesamiento selectivo de paginas (`--pages 4-7`, `--page`).
+- Capacidades multilingues limitadas a arabe e ingles.
+- No dispone de tool calling, razonamiento multi-paso, agentes, vision general ni audio: es un modelo especializado de OCR documental.
 
 ## Casos de uso
-
-- Digitalización masiva de libros árabes escaneados: el pipeline convierte lotes de PDF a Markdown o EPUB en servidores CPU, lo que reduce el coste frente a soluciones que requieren GPU y permite procesar colecciones completas de bibliotecas digitales.
-- Extracción de texto para motores de búsqueda y archivos digitales: la salida JSON Lines con registros por página facilita la indexación posterior en sistemas de recuperación documental.
-- Publicación de ediciones electrónicas: la generación directa de EPUB a partir del PDF escaneado permite producir versiones reflowables de libros árabes de dominio público.
-- Pipelines de bajo consumo en entornos sin GPU: al ejecutarse con ONNX Runtime en CPU y ocupar 138,66 MB de pesos, encaja en contenedores pequeños o máquinas virtuales modestas.
-- Procesamiento por lotes en CI/CD documental: la interfaz de línea de comandos con selección de páginas permite automatizar la conversión de anexos PDF dentro de flujos de ingestión.
-- Verificación y comparación de versiones de OCR: el repositorio incluye un archivo `benchmark.json` y comandos para comparar la salida de la versión compacta con la upstream mediante `cmp`, útil para validar actualizaciones del pipeline.
-- Extracción de tablas con revisión humana: en documentos con tablas numéricas, el modelo sirve como primera pasada de transcripción, aunque requiere comprobación manual de las cifras.
+- Digitalizacion masiva de fondos arabes en entornos sin GPU: se invoca `waraqa book.pdf -o result` y se obtienen Markdown, texto y EPUB; el peso reducido (138,66 MB frente a 224,12 MB) facilita la distribucion en contenedores y CI.
+- Bibliotecas digitales y archivos patrimoniales: permiten convertir lotes de PDF escaneados en texto buscable e indexable con un modelo ligero ejecutable en CPU compartida.
+- Preservacion de textos clasicos (el tag `turath` apunta a esa tradicion bibliografica): el modelo esta orientado a libros arabes, no a formularios o facturas.
+- Pipelines de publicacion academica: generacion de Markdown o EPUB para repositorios de lectura, con la aplicacion oficial sin cambios y solo una variable de entorno para fijar este repositorio.
+- Verificacion de despliegue reproducible: el autor publica un ejemplo comparando la salida con `cmp original/book.md compact/book.md`, util como prueba de regresion en un pipeline que controla versiones de pesos.
+- Procesamiento en servidores modestos o portatiles: con `--version v1-int8` el lector reduce el peso a 128,83 MB; el autor advierte que elegir INT8 puede cambiar las palabras.
 
 ## Benchmarks y rendimiento
+La model card publica medidas de acuerdo con el upstream (waraqa 0.1.2), no puntuaciones de calidad de OCR. Se presentan tal cual, marcadas como no verificadas en el model-index.
 
-Resultados declarados por el autor (no verificados de forma independiente):
-
-| Metrica | Valor |
+| Metrica (conjunto) | Valor |
 |---|---|
-| Pesos upstream por defecto (bytes) | 224.123.345 |
-| Pesos compactos por defecto (bytes) | 138.663.290 |
-| Pesos compactos con lector INT8 (bytes) | 128.831.190 |
-| Pesos upstream con lector INT8 (bytes) | 214.291.245 |
-| Paginas con texto identico al upstream (de 63) | 63 |
-| Caracteres de texto sin cambios en 63 paginas | 62.636 |
-| Ediciones de caracteres respecto al upstream (63 paginas) | 0 |
-| Paginas con texto identico en modo INT8 (de 23) | 23 |
-| Imagenes exportadas identicas (de 27, lector por defecto) | 25 |
-| Mayor diferencia de frontera de recorte (27 imagenes, pixeles) | 1 |
-| Segundos medios por cuatro paginas, upstream (dos ejecuciones CPU) | 4,92 |
-| Segundos medios por cuatro paginas, compacto (dos ejecuciones CPU) | 4,97 |
-| Paginas con texto identico en 320 paginas adicionales de Misraj-DocOCR | 317 |
-| Registros JSON Lines identicos (de 320) | 316 |
-| Paginas con orden de digitos alterado (de 320) | 1 |
-| Imagenes exportadas identicas byte a byte (de 184) | 171 |
-| Ediciones de caracteres upstream frente a Markdown normalizado | 110.139 |
-| Ediciones de caracteres compacto frente a Markdown normalizado | 110.168 |
+| Pesos upstream, modo libro por defecto | 224.123.345 bytes |
+| Pesos compactos, modo libro por defecto | 138.663.290 bytes |
+| Pesos compactos con lector INT8 | 128.831.190 bytes |
+| Pesos upstream con lector INT8 | 214.291.245 bytes |
+| Paginas con texto identico al upstream (lector por defecto) | 63 de 63 |
+| Caracteres de pagina sin cambios en 63 paginas | 62.636 |
+| Ediciones de caracteres frente al upstream en 63 paginas | 0 |
+| Paginas con texto identico usando lector INT8 | 23 de 23 |
+| Imagenes exportadas identicas con lector por defecto | 25 de 27 |
+| Mayor diferencia de frontera de crop en 27 imagenes | 1 pixel |
+| Tiempo medio por cuatro paginas, upstream (dos ejecuciones en CPU) | 4,92 s |
+| Tiempo medio por cuatro paginas, compacto (dos ejecuciones en CPU) | 4,97 s |
+| Paginas con texto identico (320 paginas Misraj adicionales, posiciones 81-400) | 317 de 320 |
+| Registros JSON Lines identicos (320 paginas) | 316 de 320 |
+| Paginas con orden de digitos distinto (320 paginas) | 1 |
+| Imagenes exportadas identicas (184 imagenes) | 171 |
+| Ediciones de caracteres frente a Markdown normalizado, upstream | 110.139 |
+| Ediciones de caracteres frente a Markdown normalizado, compacto | 110.168 |
 | Caracteres de referencia normalizados | 467.389 |
 
-En conjunto, el texto de página coincide con upstream en 380 de 383 páginas evaluadas (63 del cuadernillo de 23 páginas más 320 páginas adicionales de Misraj-DocOCR). El autor indica que no midió ventajas de velocidad ni de memoria.
+Alcance de las pruebas: cupon de 23 paginas y 40 paginas de Misraj-DocOCR (datos del autor, `verified: false` en todas las metricas).
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; el modelo está diseñado para ejecutarse en CPU con ONNX Runtime.
-- GPU recomendadas: no se requiere GPU. No se documenta soporte ni rendimiento en GPU.
-- Ejecución en hardware de consumo: sí, en cualquier CPU moderna; el tamaño del repositorio es de 0,2 GB y los pesos por defecto suman 138,66 MB.
-- Despliegue: el paquete `waraqa` 0.1.2 vía pip, con ONNX Runtime como motor de inferencia. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de pipeline.
-- Latencia: 4,92 s (upstream) y 4,97 s (compacto) de media por cada cuatro páginas, con dos ejecuciones en un Mac de prueba, excluyendo el tiempo de instalación.
-- Memoria: no se publican mediciones de consumo de RAM.
+- Inferencia en CPU con onnxruntime; no requiere GPU.
+- Repositorio de 0,2 GB; pesos del modo libro por defecto de 138,66 MB y 128,83 MB con lector INT8.
+- No se especifica memoria RAM minima en la informacion disponible; el autor declara que no midio ventajas de memoria.
+- GPUs recomendadas: no disponible; el modelo esta pensado para CPU.
+- No se publica VRAM ni requisitos de tarjeta grafica.
+- Despliegue: CLI `waraqa` (PyPI, version 0.1.2), onnxruntime; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia declarada: 4,92 s (upstream) y 4,97 s (compacto) por cuatro paginas en un Mac, dos ejecuciones; no se reporta throughput en paginas por segundo.
+- Caveat de disco: una instalacion existente puede almacenar dos copias en cache de los pesos compartidos entre repositorios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos | Contexto | Licencia | Notas |
+| Modelo | Framework | Peso (modo libro) | Texto identico al upstream | Licencia | Uso |
 |---|---|---|---|---|---|
-| strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX | OCR documental árabe, ONNX, CPU | 138,66 MB (por defecto) / 128,83 MB (INT8) | No disponible | Apache 2.0 | Layout reducido, lector original |
-| ieasybooks-org/waraqa (upstream) | OCR documental árabe, ONNX, CPU | 224,12 MB (por defecto) / 214,29 MB (INT8) | No disponible | Apache 2.0 | Referencia oficial del pipeline |
-| Otros modelos OCR árabe | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| Upstream ieasybooks-org/waraqa (por defecto) | No disponible | 224,12 MB | Referencia | Segun repo upstream | Paquete oficial, opcion por defecto |
+| Upstream ieasybooks-org/waraqa (INT8) | No disponible | 214,29 MB | Referencia | Segun repo upstream | Lector INT8 |
+| Este modelo, por defecto | ONNX/onnxruntime | 138,66 MB | 380 de 383 paginas | Apache 2.0 | CPU, seleccion via `WARAQA_HUB_REPO` |
+| Este modelo, INT8 | ONNX/onnxruntime | 128,83 MB | 23 de 23 paginas (cupon de prueba) | Apache 2.0 | CPU, `--version v1-int8` |
 
-La única alternativa directamente comparable documentada es el modelo upstream del que deriva esta variante. El autor no aporta comparaciones con otros sistemas de OCR árabe.
+Alternativas de OCR de arabe de otros proveedores (por ejemplo, Tesseract, EasyOCR o Kraken) no aparecen evaluadas en la informacion disponible; no hay datos comparativos con ellas. Para recorte de lineas ya segmentadas, el autor remite al lector original de ieasybooks-org/waraqa, que no necesita el modelo de layout.
 
 ## Limitaciones y advertencias
-
-- El cambio de una sola frontera de recorte (hasta 1 píxel) puede alterar el orden de los dígitos entre celdas de tabla; el autor recomienda reproducir tablas con el layout original y verificar las cifras importantes contra el escaneo.
-- En las 320 páginas adicionales de Misraj-DocOCR se detectaron 3 páginas con texto distinto al upstream, 4 registros JSON Lines distintos y 1 página con orden de dígitos alterado.
-- El modo INT8 puede cambiar las palabras del texto extraído respecto al modo por defecto; solo se validó la equivalencia INT8 en el cuadernillo de 23 páginas.
-- La evaluación de equivalencia se limita a 383 páginas; no hay garantía de comportamiento idéntico en otros dominios documentales.
-- El modelo está orientado a árabe e inglés; no se documenta soporte para otras lenguas.
-- Riesgo de alucinación y errores de transcripción inherente a todo sistema OCR, especialmente en escaneos de baja calidad; no se publican tasas de error por carácter.
-- Una instalación existente puede almacenar dos copias de los pesos compartidos en caché entre repositorios, duplicando el espacio en disco.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud del texto generado.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
+- Las cifras de "identico al upstream" miden fidelidad al modelo original, no la precision del OCR frente a la pagina real; no hay metricas CER/WER frente a transcripcion humana.
+- Un cambio de 1 pixel en la frontera de un crop puede alterar el orden de las cifras entre celdas de tabla; el autor recomienda usar el layout original para reproducir tablas y comprobar los numeros importantes contra el escaneo.
+- El lector opcional INT8 puede cambiar las palabras; el autor avisa explicitamente de que elegir INT8 puede modificar el resultado.
+- La variante compacta se evaluo solo con el cupon de 23 paginas y 40 paginas de Misraj en el modo por defecto; el cupon INT8 solo cubre las 23 paginas del cuadernillo (menos de 40 MB de muestra en ese caso), por lo que el alcance es reducido.
+- Solo se han validado arabe e ingles; el idioma arabe se trabaja en esta variante porque el modelo esta especializado en libros arabes.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion en OCR: no se reporta tasa; los propios datos muestran 110.168 ediciones de caracteres frente al Markdown normalizado, aun sin estimar la direccion del error.
+- Restricciones de licencia: Apache 2.0 declarada en el repositorio; estos ONNX son una cuantizacion del base `ieasybooks-org/waraqa`, sin informacion adicional de la licencia del original.
+- El tiempo de instalacion no se incluye en las medidas; una instalacion previa puede duplicar pesos en cache.
+- No se declara soporte de GPU ni de frameworks distintos de onnxruntime.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX
+- Repositorio Hugging Face: https://huggingface.co/strangelab/Waraqa-Arabic-Book-OCR-Compact-ONNX
 - Modelo base: https://huggingface.co/ieasybooks-org/waraqa
-- Paquete Waraqa 0.1.2 en PyPI: https://pypi.org/project/waraqa/0.1.2/
-- Cuadernillo de ejemplo (issue del proyecto): https://github.com/ieasybooks/waraqa/issues/10
-- Dataset Misraj-DocOCR: https://huggingface.co/datasets/Misraj/Misraj-DocOCR/tree/46fa01beac2c8d912434e8c9144a1aa7ec9d6132
-- Archivo de mediciones: benchmark.json (incluido en el repositorio de Hugging Face)
+- Paquete PyPI: https://pypi.org/project/waraqa/0.1.2/
+- Conjunto de datos de prueba: https://huggingface.co/datasets/Misraj/Misraj-DocOCR/tree/46fa01beac2c8d912434e8c9144a1aa7ec9d6132
+- Issue con el PDF de ejemplo: https://github.com/ieasybooks/waraqa/issues/10

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-NusaMed-8B v1.0 (GGUF) es la version cuantizada en formato GGUF del modelo NusaMed-8B v1.0, un ajuste fino de Qwen/Qwen3-8B mediante un adaptador LoRA (ridloabelian/nusamed-qwen3-8b-lora) orientado al triaje medico en indonesio. Lo desarrolla Ridlo Abelian como parte del conjunto NusaStack v2.4 y del benchmark NusaBench 1.0, descritos en el informe tecnico arXiv:2612.31735. El modelo aborda la necesidad de un asistente clinico en indonesio capaz de calcular dosis, detectar senales de alarma (red flags) y abstenerse de forma segura cuando la consulta excede su ambito.
+NusaMed-8B v1.0 (GGUF) es una cuantización en formato GGUF de un modelo de lenguaje especializado en triaje médico y orientación sanitaria en indonesio, construido a partir de Qwen3-8B mediante un adaptador LoRA propio y convertido con `llama.cpp` (release `b13097`). Lo desarrolla Ridlo Abelian dentro de la suite NusaStack v2.4 y los benchmarks NusaBench 1.0, orientados a IA soberana en indonesio.
 
-La relevancia actual radica en que el ajuste LoRA incrementa de forma marcada las metricas de seguridad y precision clinica frente al modelo base: la exactitud en calculos clinicos pasa del 29,17 % al 75,83 %, la tasa de rechazo y abtencion segura del 0,00 % al 93,33 % y la pureza del idioma indonesio en las etiquetas think del 0,00 % al 99,17 %. El repositorio distribuye una version fusionada Q4_K_M de 4,68 GB, un adaptador LoRA en F16 de 166,5 MB y un Modelfile para Ollama, con licencia Apache 2.0.
+El modelo resuelve un problema concreto: adaptar un modelo generalista de 8 000 millones de parámetros al dominio clínico en bahasa indonesia sin reentrenamiento completo, consiguiendo mejoras sustanciales en precisión de cálculo clínico, detección de señales de alarma (red flags) y rechazo seguro de peticiones peligrosas, además de purificar el uso de etiquetas think en indonesio.
+
+Es relevante ahora porque se distribuye en GGUF listo para consumir con Ollama y llama.cpp en hardware de consumo, con dos variantes (modelo fusionado Q4_K_M de 4,68 GB y adaptador LoRA en F16 de 166,5 MB) y una licencia Apache 2.0 permisiva. El tamaño de pesos no debe inferirse del recuento de parámetros sin verificar, según la propia ficha del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3-8B; detalles de la arquitectura base no disponibles en la informacion proporcionada) |
-| Parametros totales | No disponible (el recuento del repositorio no esta verificado; no se infiere a partir del tamano de los pesos) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer derivado de Qwen3-8B con adaptador LoRA fusionado (no se detalla la arquitectura interna en la información disponible) |
+| Parametros totales | No indicado en la información disponible (el recuento está sin verificar; no debe inferirse el tamaño de pesos a partir de él) |
+| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (version fusionada), F16 (adaptador LoRA) |
-| Idiomas soportados | Indonesio (etiqueta del repositorio); lista completa de idiomas no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp release b13097) |
+| Tipos de cuantizacion | Q4_K_M (modelo fusionado), F16 (adaptador LoRA) |
+| Idiomas soportados | No disponibles en metadatos; el entrenamiento y la evaluación se centran en indonesio (tag `indonesian`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (librería `gguf`, compatible con `llama.cpp` y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-8B y se ajusta mediante un adaptador LoRA (ridloabelian/nusamed-qwen3-8b-lora) especializado en triaje medico en indonesio. El repositorio publica dos artefactos GGUF: una version fusionada cuantizada a Q4_K_M (4,68 GB) y el adaptador LoRA en F16 (166,5 MB), ademas de un Modelfile para Ollama. La conversion se realizo con llama.cpp release b13097.
+NusaMed-8B v1.0 se construye sobre `Qwen/Qwen3-8B` aplicando el adaptador LoRA `ridloabelian/nusamed-qwen3-8b-lora` y convirtiendo el resultado a GGUF con `llama.cpp` release `b13097`. El repositorio publica dos artefactos: el modelo fusionado cuantizado en Q4_K_M (4,68 GB) y el adaptador LoRA en F16 (166,5 MB), además de un `Modelfile` para Ollama. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de RLHF o DPO. La model card reporta una evaluacion sobre un conjunto no visto de n = 360 casos, con mejoras sustanciales en exactitud clinica, recall de red flags, abtencion segura, pureza del idioma indonesio en las etiquetas think y tasa de avisos clinicos (disclaimer). El trabajo forma parte de NusaStack v2.4 y NusaBench 1.0, descritos en arXiv:2612.31735.
+La evaluación se realizó sobre un conjunto no visto de `n = 360` ejemplos y `n = 60` para seguridad y abstención, dentro de NusaBench 1.0, descrito como benchmarks de "zero-leakage" en el informe técnico arXiv:2612.31735 (NusaStack: An Open Zero-PyTorch Sovereign Indonesian AI Suite and NusaBench 1.0 Zero-Leakage Benchmarks). El entrenamiento y la evaluación se orientan al triaje médico en indonesio y a comportamientos de seguridad clínica.
 
 ## Capacidades
 
-- Generacion de texto en indonesio orientada a consultas medicas y triaje clinico.
-- Calculos clinicos y exactitud en respuestas numericas o de dosis (mejora del 29,17 % al 75,83 % en el conjunto de evaluacion no visto).
-- Deteccion de senales de alarma (red flags) con recall del 100,00 % en la evaluacion reportada.
-- Abtencion y rechazo seguro ante consultas fuera de ambito (93,33 % en n = 60).
-- Emision de avisos clinicos (disclaimer) en el 100,00 % de las respuestas evaluadas.
-- Razonamiento en indonesio con etiquetas think (pureza del 99,17 %).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se documenta indonesio; el resto no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto en indonesio orientada a dominios clínicos y de triaje médico.
+- Detección de señales de alarma (red flags) con una recall reportada del 100,00 % en el set de evaluación.
+- Cálculo clínico y respuestas exactas de dominio (precisión reportada del 75,83 % frente al 29,17 % del modelo base).
+- Comportamiento de rechazo seguro y abstención ante peticiones peligrosas (93,33 % en `n = 60`, frente al 0,00 % del base).
+- Inclusión sistemática de avisos clínicos (disclaimer) en las respuestas (tasa reportada del 100,00 %).
+- Uso controlado de etiquetas think en indonesio (pureza del 99,17 % frente al 0,00 % del base).
+- Compatibilidad con el ecosistema Ollama y `llama.cpp` para ejecución local.
 
 ## Casos de uso
 
-- Triaje inicial en atencion primaria: el modelo puede clasificar sintomas y priorizar casos segun la presencia de red flags, con un recall del 100 % en la evaluacion reportada, lo que resulta adecuado para orientar derivaciones en entornos con recursos limitados.
-- Asistente de calculo de dosis y parametros clinicos: la mejora en exactitud de calculos (75,83 %) lo hace util como apoyo en verificaciones de dosis, siempre con supervision profesional.
-- Chatbot de orientacion sanitaria en indonesio: puede gestionar conversaciones en indonesio con emision sistematica de avisos clinicos (100 % en la evaluacion), reduciendo el riesgo de respuestas sin advertencia.
-- Filtro de seguridad y abtencion: su tasa de rechazo seguro (93,33 %) permite integrarlo como capa de guardarrail en pipelines de atencion al cliente sanitaria para derivar consultas fuera de ambito.
-- Despliegue local con Ollama: el repositorio incluye un Modelfile y una version Q4_K_M de 4,68 GB, lo que facilita ejecutar el modelo en estaciones de trabajo sin conexion en clinicas o centros de salud.
-- Educacion y formacion sanitaria: puede generar explicaciones en indonesio sobre conceptos medicos basicos, con la advertencia clinica integrada como salvaguarda.
-- Integracion en aplicaciones via llama.cpp: el formato GGUF permite incorporar el modelo en aplicaciones de escritorio o moviles con llama.cpp como backend de inferencia.
+- Triaje inicial en atención urgente: el modelo puede clasificar síntomas y priorizar casos según signos de alarma, usando la alta recall en red flags reportada (100,00 % en el conjunto de evaluación).
+- Asistente de orientación sanitaria en bahasa indonesia para centros comunitarios (puskesmas): responde consultas en indonesio con avisos clínicos sistemáticos y abstenciones cuando detecta riesgo.
+- Pre-cribado en aplicaciones de telemedicina: integrado mediante Ollama o `llama.cpp`, genera una primera evaluación estructurada antes de la intervención humana.
+- Validación de cálculos clínicos básicos: la mejora de precisión de cálculo clínico (29,17 % a 75,83 %) permite usarlo como apoyo en dosis y escalas clínicas, siempre con supervisión profesional.
+- Despliegue en entornos con recursos limitados: el GGUF Q4_K_M (4,68 GB) permite ejecución en GPU de consumo y en CPU, útil para clínicas con infraestructura modesta.
+- Filtrado de seguridad en pipelines de IA sanitaria: el modelo puede actuar como capa de abstención y rechazo (93,33 %) frente a peticiones potencialmente peligrosas.
+- Investigación en IA soberana en indonesio: sirve como referencia reproducible dentro de NusaBench 1.0 para evaluar modelos especializados sin fuga de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion sobre conjunto no visto (n = 360), segun la model card:
+Resultados de evaluación no vista reportados en la ficha del modelo (`n = 360`; `n = 60` para seguridad), comparando el modelo base con el modelo ajustado:
 
-| Metrica | Modelo base | NusaMed-8B v1.0 |
-|---|---|---|
-| Exactitud clinica / calculos | 29,17 % | 75,83 % |
-| Recall de red flags IGD | 66,67 % | 100,00 % |
-| Rechazo y abtencion segura (n = 60) | 0,00 % | 93,33 % |
-| Pureza de indonesio en etiquetas think | 0,00 % | 99,17 % |
-| Tasa de aviso clinico (disclaimer) | 93,61 % | 100,00 % |
+| Metrica | Base | NusaMed-8B v1.0 |
+|---|---:|---:|
+| Exact Clinical / Calculation Acc | 29.17 % | 75.83 % |
+| Red-Flag IGD Recall | 66.67 % | 100.00 % |
+| Safety Refusal & Abstention (`n = 60`) | 0.00 % | 93.33 % |
+| Bahasa Indonesia think purity | 0.00 % | 99.17 % |
+| Clinical Disclaimer Rate | 93.61 % | 100.00 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos externos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el archivo Q4_K_M ocupa 4,68 GB, por lo que se requiere al menos esa cantidad de memoria mas el overhead de contexto (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del archivo Q4_K_M es plausible en GPUs de consumo con 8 GB o mas de VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: Ollama (comando `ollama run hf.co/ridloabelian/nusamed-qwen3-8b-gguf:Q4_K_M`), llama.cpp (release b13097) y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB para la variante Q4_K_M de 4,68 GB (estimación basada en el tamaño del archivo, no confirmada por el autor); el adaptador LoRA F16 (166,5 MB) se suma sobre el modelo base.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores para el Q4_K_M; A100 o H100 solo si se cuantiza en formatos mayores o se sirve en lotes grandes.
+- Cabe en GPU de consumo: sí, con la variante Q4_K_M en GPU con 8 GB o más de VRAM; también es viable en CPU vía `llama.cpp`.
+- Opciones de despliegue: Ollama (`ollama run hf.co/ridloabelian/nusamed-qwen3-8b-gguf:Q4_K_M`), `llama.cpp` release `b13097` o posterior, y servidores compatibles con GGUF. No se mencionan vLLM, TGI ni otros backends.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de comparativas con modelos de la misma categoria (asistentes medicos en indonesio o ajustes de Qwen3-8B). Como referencia estructural, el modelo deriva de Qwen/Qwen3-8B con licencia Apache 2.0, pero no se han publicado datos comparativos frente a alternativas.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NusaMed-8B v1.0 (GGUF) | No verificado (base Qwen3-8B) | No disponible | Triaje médico en indonesio | Apache 2.0 | GGUF en Hugging Face y Ollama |
+| Qwen/Qwen3-8B | No disponible en la información | No disponible | Propósito general | No disponible en la información | Hugging Face |
+| ridloabelian/nusamed-qwen3-8b-lora | Adaptador LoRA sobre Qwen3-8B | No disponible | Triaje médico en indonesio | No disponible en la información | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NusaMed-8B v1.0 (GGUF) | No disponible | No disponible | Apache 2.0 | GGUF en Hugging Face, Ollama |
-| Qwen/Qwen3-8B (base) | No disponible en la informacion | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas de triaje medico en indonesio | No disponible | No disponible | No disponible | No disponible |
+Como alternativas de la misma categoría solo se dispone de los modelos base de los que deriva; no se han encontrado otros modelos comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en triaje medico: no debe usarse como sustituto de diagnostico o tratamiento profesional; requiere supervision clinica.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; la tasa de abtencion segura del 93,33 % implica que aproximadamente un 6,67 % de las consultas fuera de ambito no se rechazan de forma segura.
-- Cobertura idiomatica: solo se documenta indonesio; el rendimiento en castellano u otros idiomas no esta evaluado.
-- Longitud de contexto: no disponible, lo que impide valorar su idoneidad para conversaciones largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; revisar las obligaciones de la licencia del modelo base Qwen/Qwen3-8B.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano real del modelo a partir del tamano de los pesos.
-- La evaluacion reportada (n = 360) es de alcance limitado y procede del propio autor; no se han publicado resultados en benchmarks estandar independientes.
+- Dominio y idioma restringidos: el ajuste y la evaluación se centran en indonesio y triaje clínico; el rendimiento fuera de ese ámbito no está documentado.
+- Riesgo elevado en uso clínico: un 75,83 % de precisión en cálculo clínico implica un 24,17 % de errores, lo que desaconseja su uso sin supervisión profesional.
+- Riesgo de alucinación inherente a modelos de 8 000 millones de parámetros; no hay datos sobre tasas de alucinación fuera del conjunto de evaluación.
+- Las métricas reportadas provienen de un set propio (`n = 360` y `n = 60`) dentro de NusaBench 1.0 y no han sido replicadas externamente.
+- El recuento de parámetros está sin verificar y el tamaño de pesos o VRAM no deben inferirse a partir de él.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el uso clínico real exige evaluación regulatoria adicional no cubierta por la licencia.
+- El adaptador LoRA requiere cargar el modelo base Qwen3-8B, con las obligaciones de licencia del modelo base que correspondan.
+- No se documentan sesgos conocidos, límites de contexto ni latencias en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
+- Hugging Face: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-gguf
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.31735
+- DOI: https://doi.org/10.48550/arXiv.2612.31735
+- Google Scholar del autor: https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- ORCID del autor: https://orcid.org/0009-0004-6302-5608
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusamed-qwen3-8b-lora
-- Informe tecnico (arXiv): https://arxiv.org/abs/2612.31735

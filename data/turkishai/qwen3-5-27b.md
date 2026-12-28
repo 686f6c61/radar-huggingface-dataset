@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-27B es un modelo fundacional multimodal de tipo causal con codificador de vision, desarrollado por el equipo Qwen (Alibaba). El repositorio `turkishai/Qwen3.5-27B` es un espejo comunitario del modelo original `Qwen/Qwen3.5-27B`: los pesos no se han modificado y solo se han anadido la atribucion y la documentacion de licencia. Esta ficha describe por tanto el modelo original.
+Qwen3.5-27B es un modelo de lenguaje causal multimodal de 27 781 427 952 parámetros (27,8 B) desarrollado por el equipo Qwen (Alibaba) y redistribuido en el repositorio `turkishai/Qwen3.5-27B` como copia con los pesos originales intactos, acompañada de ejemplos y documentación en turco. El modelo acepta texto e imágenes como entrada y genera texto, por lo que su pipeline es `image-text-to-text`. Combina una arquitectura híbrida de Gated Delta Networks (atención lineal) con sparse Mixture-of-Experts y un encoder de visión entrenado con fusión temprana de tokens multimodales.
 
-El modelo combina una arquitectura hibrida basada en Gated DeltaNet con atencion dispersa Mixture-of-Experts, lo que le permite procesar tanto texto como imagenes con una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000 tokens. Cuenta con 27.781.427.952 parametros (unos 27,8 B) y fue entrenado con un enfoque de fusion temprana de tokens multimodales, reinforcement learning a escala de millones de agentes y cobertura de 201 idiomas y dialectos.
+La relevancia de esta versión radica en que unifica visión y lenguaje en un único modelo fundacional con paridad declarada frente a Qwen3 en razonamiento, código, agentes y comprensión visual, superando según la model card a los Qwen3-VL en esos mismos benchmarks. El repositorio pesa 55,6 GB en safetensors, se distribuye bajo licencia Apache 2.0 y es compatible con Transformers, vLLM, SGLang y KTransformers. La model card declara soporte para 201 idiomas y dialectos, aunque los metadatos del Hub no listan idiomas.
 
-Es relevante ahora porque supone la convergencia de las lineas de modelos de texto (Qwen3) y de vision-lenguaje (Qwen3-VL) en una sola arquitectura, con mejoras declaradas en razonamiento, codigo, agentes y comprension visual. La version de la comunidad conserva la licencia Apache 2.0.
+Esta ficha se basa únicamente en la información disponible en el Hub y en la model card; los datos no publicados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; hibrida Gated DeltaNet (atencion lineal) + atencion dispersa MoE; 64 capas con disposicion 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 27.781.427.952 (≈27,8 B) |
+| Arquitectura | Causal Language Model con encoder de visión; híbrida Gated DeltaNet + Gated Attention con FFN y sparse Mixture-of-Experts |
+| Parametros totales | 27 781 427 952 (27,8 B) según metadatos del Hub |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativa; extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 201 idiomas y dialectos |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en safetensors; no se listan GGUF ni AWQ) |
+| Idiomas soportados | 201 idiomas y dialectos según la model card; los metadatos del Hub no los listan |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 55,6 GB; compatible con Transformers, vLLM, SGLang y KTransformers) |
+| Formato de pesos | safetensors (formato Hugging Face Transformers) |
 
-Datos adicionales de configuracion: dimension oculta de 5120, token embedding de 248.320 (con padding), dimension intermedia del FFN de 17.408 y salida del LM de 248.320. Gated DeltaNet usa 48 cabezas lineales para V y 16 para QK con dimension de cabeza 128; Gated Attention usa 24 cabezas para Q y 4 para KV con dimension de cabeza 256 y dimension de Rotary Position Embedding de 64. MTP entrenado con multi-steps.
+Detalles estructurales adicionales declarados en la model card: dimensión oculta 5120, embedding de tokens 248 320 (con padding), 64 capas con layout 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)), 48 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128, 24 cabezas de atención para Q y 4 para KV con dimensión de cabeza 256, RoPE de dimensión 64, FFN con dimensión intermedia 17 408, salida LM de 248 320 (con padding) y MTP entrenado con multi-steps.
 
 ## Arquitectura y entrenamiento
 
-Qwen3.5-27B es un transformer causal de 64 capas que intercala dos mecanismos de atencion en un patron repetido 16 veces: tres bloques consecutivos de Gated DeltaNet seguidos de un bloque de Gated Attention, cada uno emparejado con su red feed-forward. Gated DeltaNet es un mecanismo de atencion lineal que sustituye parte de la atencion cuadratica por estado recurrente, mientras que los bloques de Gated Attention aportan atencion completa. El modelo incorpora ademas un codificador de vision y se entreno con fusion temprana de tokens multimodales, lo que permite paridad intergeneracional con Qwen3 y supera a Qwen3-VL en benchmarks de razonamiento, codigo, agentes y comprension visual.
+El modelo es un transformer causal multimodal con encoder de visión integrado mediante fusión temprana de tokens multimodales. El bloque de lenguaje alterna capas de Gated DeltaNet (atención lineal con estado recurrente, 48 cabezas para V y 16 para QK, dimensión de cabeza 128) con capas de Gated Attention clásica (24 cabezas de query, 4 de key/value, dimensión de cabeza 256, RoPE de 64 dimensiones). El patrón repetido 16 veces es tres bloques Gated DeltaNet → FFN seguidos de un bloque Gated Attention → FFN, lo que da 64 capas en total. El FFN emplea una dimensión intermedia de 17 408 y la model card describe el conjunto como sparse Mixture-of-Experts, aunque no desglosa el número de expertos ni los parámetros activos por token. El modelo incorpora además predicción multi-token (MTP) entrenada con multi-steps.
 
-El entrenamiento consta de dos fases, pre-entrenamiento y post-entrenamiento, con reinforcement learning escalado a entornos de millones de agentes y distribuciones de tareas progresivamente complejas. La infraestructura de entrenamiento reporta una eficiencia multimodal cercana al 100 % respecto al entrenamiento solo de texto y usa marcos de RL asincronos con soporte de andamiajes de agentes a gran escala. El modelo incluye MTP (multi-token prediction) entrenado con multi-steps, que habilita decodificacion especulativa para reducir la latencia de inferencia. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset, ni si se emplearon tecnicas concretas de RLHF o DPO.
+El entrenamiento cubre pre-entrenamiento y post-entrenamiento. La model card menciona escalado de reinforcement learning sobre entornos con millones de agentes y distribuciones de tareas progresivamente más complejas, así como una infraestructura asíncrona de RL para orquestación de agentes a gran escala. No se especifican el número de tokens de pre-entrenamiento, la composición del dataset, ni si se aplicaron RLHF o DPO de forma explícita, por lo que esos datos quedan como no disponibles. La infraestructura declarada alcanza cerca del 100 % de eficiencia de entrenamiento multimodal respecto al entrenamiento solo de texto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en 201 idiomas y dialectos.
-- Generacion de codigo y resolucion de problemas de programacion.
-- Matematicas y razonamiento de varios pasos.
-- Comprension visual: entrada de imagen y texto (pipeline `image-text-to-text`), con codificador de vision integrado.
-- Soporte de tool calling y function calling mediante etiquetas de razonamiento y modo conversacional, segun se deduce de la arquitectura de agentes y del tag `conversational`.
-- Capacidades de agente: entrenamiento de RL a escala de millones de agentes y ejecucion multi-paso en entornos orquestados.
-- Contexto muy largo: 262.144 tokens nativos y hasta 1.010.000 tokens extendidos.
-- Decodificacion especulativa mediante MTP (multi-token prediction).
+- Generación de texto conversacional multi-turno con formato de chat (`conversational`).
+- Comprensión de imágenes y documentos: entrada `image-text-to-text`, útil para lectura de recibos, facturas y documentos con distintos diseños.
+- Razonamiento, código, matemáticas y agentes, con paridad declarada frente a Qwen3 y mejora frente a Qwen3-VL según la model card.
+- Capacidades de agente y razonamiento multi-paso, reforzadas mediante RL escalado en entornos multi-agente.
+- Cobertura multilingüe amplia: 201 idiomas y dialectos según la model card.
+- Predicción multi-token (MTP) entrenada con multi-steps, orientada a decodificación especulativa y mayor throughput.
+- Compatibilidad con Hugging Face Transformers, vLLM, SGLang y KTransformers; el tag `endpoints_compatible` indica compatibilidad con los endpoints gestionados del Hub.
+- Modo thinking: no se menciona en la información disponible; si la implementación original expone etiquetas think, no se detalla aquí.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, lo que permite mantener el historial completo de una interaccion extensa o procesar documentos de referencia largos sin truncar.
-- Generacion de codigo en produccion: admite tool calling y se integra en vLLM o SGLang para atender solicitudes de completado y refactorizacion de codigo dentro de pipelines de CI/CD con baja latencia.
-- Analisis de documentos e imagenes: al recibir imagen y texto, puede extraer informacion de capturas, diagramas o documentos escaneados combinados con instrucciones en lenguaje natural, util en automatizacion de facturas y formularios.
-- Agentes autonomos multi-paso: el entrenamiento de RL con entornos de agentes y la ventana extendida de hasta 1.010.000 tokens le permiten mantener el estado de tareas largas con muchas llamadas a herramientas.
-- Razonamiento y matematicas asistidas: para tutoria, resolucion de problemas y verificación de calculos en aplicaciones educativas o de analisis tecnico, aprovechando el modo de razonamiento y MTP.
-- Despliegue multilingue global: con 201 idiomas y dialectos soportados, es adecuado para servicios de traduccion, moderacion de contenido o busqueda semantica en mercados internacionales.
-- Resumen y QA sobre corpus extensos: la extension a 1.010.000 tokens permite consultar libros completos, bases de codigo o registros historicos sin chunking agresivo.
-- Vision para inspeccion industrial: el pipeline image-text-to-text admite descripcion y clasificacion de imagenes en tareas de control de calidad o monitorizacion.
+- Extracción de campos en documentos: el modelo lee una imagen de recibo o factura y asocia cada importe a su etiqueta (total, efectivo entregado, cambio). La model card incluye un ejemplo con un recibo de 28 TL + 45 TL = 73 TL, pago de 100 TL y cambio de 27 TL, validado contra el dataset `moganai/turkish-synthetic-documents`.
+- Automatización de contabilidad y gastos: procesar lotes de imágenes de tickets para poblar un sistema de gestión de gastos, pidiendo al modelo que devuelva importes y partidas en JSON estructurado.
+- Atención al cliente multimodal: el usuario adjunta una captura o foto de un problema (producto dañado, error de facturación) y el modelo responde en el idioma del cliente aprovechando los 201 idiomas declarados.
+- Generación y revisión de código en pipelines de CI/CD: el modelo puede analizar diagramas o capturas de errores junto con el código y proponer parches, integrándose vía vLLM o SGLang con API compatible con OpenAI.
+- Agentes autónomos multi-paso: tareas que combinan lectura de documentos, consulta de herramientas y razonamiento encadenado, aprovechando el entrenamiento con RL en entornos de agentes.
+- Accesibilidad y digitalización: convertir imágenes de documentos en texto estructurado para lectores de pantalla o sistemas de archivo, con soporte de distintos diseños de plantilla.
+- Análisis de interfaces y QA visual: revisar capturas de aplicaciones para detectar discrepancias de texto o maquetación en pruebas automatizadas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card incluyen la categoria de conocimiento (MMLU-Pro) y comparan con GPT-5-mini (2025-08-07), GPT-OSS-120B, Qwen3-235B-A22B, Qwen3.5-122B-A10B y Qwen3.5-35B-A3B:
+La model card incluye una figura de resultados (`qwen3.5_middle_size_score.png`) pero no publica tablas numéricas en el texto disponible. Por tanto:
 
-| Modelo | MMLU-Pro |
-|---|---|
-| GPT-5-mini 2025-08-07 | 83,7 |
-| GPT-OSS-120B | 80,8 |
-| Qwen3-235B-A22B | 84,4 |
-| Qwen3.5-122B-A10B | 86,7 |
-| Qwen3.5-27B | 86,1 |
-| Qwen3.5-35B-A3B | 85,3 |
-
-La model card enlaza una imagen con resultados adicionales de benchmarks que no aparece transcrita en la informacion disponible; no se han publicado en el texto extraido resultados de HumanEval, GSM8K u otros conjuntos.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La única afirmación cualitativa es que Qwen3.5 alcanza paridad con Qwen3 en razonamiento, código, agentes y comprensión visual, y supera a los modelos Qwen3-VL en esos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, los pesos en safetensors ocupan 55,6 GB (fp16/bf16) y las cuantizaciones reducen esa cifra, pero no se detallan en la model card.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano (27,8 B) y la ventana de contexto, se recomienda hardware profesional de alta VRAM, aunque no se especifica un modelo concreto.
-- Cabida en GPU de consumo: no disponible.
-- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y KTransformers, segun la model card. No se menciona llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura Gated DeltaNet + MoE y el MTP se presentan como mecanismos para reducir latencia y coste.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia de tamaño, el repositorio ocupa 55,6 GB en safetensors, lo que corresponde a pesos de 27,8 B en precisión de 16 bits (aproximadamente 55,6 GB solo de pesos). En FP8 o INT8 el peso rondaría la mitad y en cuantizaciones de 4 bits alrededor de 14-16 GB, pero no se publican cuantizaciones oficiales.
+- GPU recomendadas: no disponible. Por volumen de pesos, se requeriría hardware de centro de datos con al menos 80 GB de VRAM para BF16 sin cuantizar; el fabricante no indica modelos concretos.
+- Cabe en GPU de consumo: no disponible como dato oficial; con cuantización de 4 bits sería plausible en GPUs de 24 GB, pero no hay cuantizaciones publicadas en este repositorio.
+- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y KTransformers, según la model card. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La arquitectura híbrida (Gated DeltaNet + sparse MoE + MTP) está orientada a alto throughput y baja latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-27B | ≈27,8 B | 262.144 / 1.010.000 | 86,1 | Apache 2.0 | Hugging Face (original y espejo) |
-| Qwen3.5-122B-A10B | no disponible (MoE) | no disponible | 86,7 | Apache 2.0 (segun familia) | Hugging Face |
-| Qwen3.5-35B-A3B | no disponible (MoE) | no disponible | 85,3 | Apache 2.0 (segun familia) | Hugging Face |
-| Qwen3-235B-A22B | 235 B / 22 B activos | no disponible | 84,4 | no disponible | Hugging Face |
-| GPT-OSS-120B | 120 B | no disponible | 80,8 | no disponible | no disponible |
-| GPT-5-mini 2025-08-07 | no disponible | no disponible | 83,7 | propietaria | API |
+| Qwen3.5-27B (esta copia) | 27,8 B | no disponible | texto + imagen | Apache 2.0 | Hugging Face (repo `turkishai/Qwen3.5-27B`) |
+| Qwen3.5-27B (original) | 27 B | no disponible | texto + imagen | Apache 2.0 | Hugging Face (`Qwen/Qwen3.5-27B`) |
+| Qwen3.6-27B | no disponible | no disponible | no disponible | no disponible | referenciado como `new_version` en la model card |
+| Qwen3-VL | no disponible | no disponible | texto + imagen | no disponible | familia Qwen3-VL citada en la model card |
 
-Qwen3.5-27B supera en MMLU-Pro a GPT-5-mini y GPT-OSS-120B y queda ligeramente por debajo de Qwen3.5-122B-A10B (86,7 frente a 86,1) con una fraccion de los parametros. Los datos de contexto y parametros activos de los modelos comparados no estaban disponibles en la informacion extraida.
+La comparativa cuantitativa con Qwen3-VL y Qwen3.6-27B no está disponible en la información proporcionada; la model card solo indica que Qwen3.5 supera a Qwen3-VL en razonamiento, código, agentes y comprensión visual.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al cubrir 201 idiomas, cabe esperar disparidad de calidad entre idiomas de alto y bajo recurso.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo de este tamano; no se reportan tasas concretas de alucinacion.
-- Limitaciones de contexto o idioma: la ventana nativa es de 262.144 tokens y la extension a 1.010.000 tokens requiere configuracion adicional; el rendimiento en idiomas minoritarios no esta cuantificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia; el espejo `turkishai/Qwen3.5-27B` anade documentacion de licencia y atribucion, y debe citarse al autor original (Qwen).
-- Caveats para produccion: el repositorio es un espejo comunitario con 0 descargas y 0 likes, creado y actualizado el 24 de diciembre de 2026; para produccion se recomienda usar el repositorio oficial `Qwen/Qwen3.5-27B`. La model card indica una version nueva (`Qwen/Qwen3.6-27B`), por lo que conviene evaluar si el modelo ha quedado superado. No se detallan tipos de cuantizacion ni requisitos de hardware verificados.
-- Las etiquetas think se mencionan en la arquitectura de razonamiento, pero su comportamiento exacto en despliegue no se documenta en la informacion disponible.
+- Esta copia es una redistribución: el autor `turkishai` conserva los pesos de `Qwen/Qwen3.5-27B` pero añade ejemplos y textos en turco. Para citas y trazabilidad debe usarse el repositorio original.
+- No se publican datos de benchmarks numéricos ni de evaluación de sesgos; no es posible verificar empíricamente las afirmaciones de rendimiento.
+- Riesgo de alucinación: como todo LLM de 27 B, puede inventar importes o campos en tareas de OCR documental; la propia model card propone comprobar manualmente los totales.
+- Longitud de contexto no documentada en esta ficha: no se puede planificar el uso en conversaciones o documentos largos sin consultar la configuración original.
+- Idiomas: la model card declara 201 idiomas, pero no se detalla la calidad por idioma ni si el turco está específicamente optimizado en esta copia.
+- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar el enlace de licencia original (`Qwen/Qwen3.5-27B/blob/main/LICENSE`).
+- El repositorio no incluye cuantizaciones GGUF ni AWQ, lo que limita su despliegue directo en hardware de consumo sin conversión propia.
+- La versión `Qwen3.6-27B` se referencia como sucesora en la model card; conviene evaluar si esta versión sigue siendo la recomendada para producción.
 
 ## Enlaces
 
-- Repositorio espejo: https://huggingface.co/turkishai/Qwen3.5-27B
+- Repositorio en Hugging Face: https://huggingface.co/turkishai/Qwen3.5-27B
 - Repositorio original: https://huggingface.co/Qwen/Qwen3.5-27B
-- Arbol de la version original: https://huggingface.co/Qwen/Qwen3.5-27B/tree/81a287ca484a5e71148f5beb7f367bb5286d70f9
-- Licencia: https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia original: https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE
+- Árbol de la revisión original citada: https://huggingface.co/Qwen/Qwen3.5-27B/tree/81a287ca484a5e71148f5beb7f367bb5286d70f9
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
 - Qwen Chat: https://chat.qwen.ai
-- Version nueva referenciada: https://huggingface.co/Qwen/Qwen3.6-27B
+- Dataset de documentos sintéticos turcos: https://huggingface.co/datasets/moganai/turkish-synthetic-documents
+- Tarjeta de prueba del autor: https://turkishai-blog.static.hf.space/kartlar/qwen3-5-27b.html
+- Artículo relacionado sobre OCR de documentos: https://turkishai-blog.static.hf.space/posts/belge-ocr-sablon.html
+- Página de modelos del autor: https://turkishai-blog.static.hf.space/modeller.html
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

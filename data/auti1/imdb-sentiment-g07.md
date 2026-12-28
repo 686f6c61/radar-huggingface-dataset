@@ -2,86 +2,94 @@
 
 ## Resumen
 
-`auti1/imdb-sentiment-g07` es un modelo de clasificación de texto en inglés publicado en Hugging Face por el usuario `auti1`. Por la nomenclatura del identificador, los tags de arquitectura (`roberta`) y el recuento de pesos (124.647.170 parámetros), se trata de un fine-tuning de RoBERTa en su variante base sobre datos de análisis de sentimiento de IMDb, orientado a clasificación binaria de reseñas. El modelo ha sido subido mediante el flujo automático de `transformers` y su model card es la plantilla por defecto sin completar, por lo que no hay información del autor sobre datos de entrenamiento, hiperparámetros ni evaluación.
+`auti1/imdb-sentiment-g07` es un clasificador binario de sentimiento en ingles obtenido al afinar (fine-tuning) `roberta-base` sobre resenas de peliculas del conjunto de datos Stanford IMDB. Lo publica el usuario de Hugging Face `auti1` en el contexto de un trabajo academico (CSC4233, grupo G07) y devuelve una de dos etiquetas: negativa o positiva. El modelo cuenta con 124.647.170 parametros de pesos completos segun los metadatos del Hub y un repositorio de 0,5 GB en formato safetensors.
 
-El problema que resuelve es el de clasificar polaridad (positiva/negativa) en reseñas de películas y, por extensión, en textos cortos de opinión en inglés. Su relevancia práctica es limitada pero concreta: es un checkpoint pequeño (0,5 GB en el Hub, compatible con cuantización y con `text-embeddings-inference`) que puede desplegarse en CPU o en una GPU de consumo para pipelines de análisis de opiniones a bajo coste y baja latencia.
+Su interes practico es acotado pero claro: sirve como linea base reproducible de clasificacion de sentimiento en ingles, con una metodologia de entrenamiento documentada (7.000 / 1.500 / 1.500 de split, semilla 42) y una metrica de test reportada de exactitud 0,9460 y macro-F1 0,9460, ademas de una media de macro-F1 de 0,9427 ± 0,0042 sobre tres semillas. No es un modelo de proposito general ni multilingue: es un cabezal de clasificacion de dos clases.
 
-Dado que el repositorio no presenta descargas ni likes y la model card no documenta nada, la ficha debe leerse como una descripción estructural del artefacto, no como una evaluación de su calidad. Todos los datos de entrenamiento, licencia, idiomas y rendimiento se marcan como no disponibles.
+La relevancia actual es limitada: se trata de un checkpoint pequeno, con 60 descargas y 0 likes en el momento de la consulta, sin licencia declarada y sin idiomas declarados en los metadatos del Hub (aunque la model card indica `language: en`). Resulta util como ejemplo docente, como punto de partida para comparativas o como componente de un pipeline de analisis de opinion en dominios proximos al de resenas cinematograficas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (familia RoBERTa, según tag `roberta`) |
-| Parametros totales | 124.647.170 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (RoBERTa base admite hasta 512 tokens; no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
-| Idiomas soportados | no disponible (el identificador sugiere inglés) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | RoBERTa (transformer encoder-only) afinado para clasificacion de secuencias; modelo base `roberta-base` |
+| Parametros totales | 124.647.170 (pesos completos, metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; el entrenamiento uso longitud maxima 384 tokens (truncando entradas mas largas) |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos safetensors; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | Ingles segun la model card (`language: en`); los metadatos del Hub no declaran idiomas |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers; tamano del repo 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El tag `roberta` y el recuento de 124,6 millones de parámetros coinciden con RoBERTa-base (12 capas, 768 de dimensión oculta, 12 cabezas de atención), un transformer encoder bidireccional preentrenado con enmascarado de tokens y entrenado originalmente sobre unos 160 GB de texto inglés (Liu et al., 2019). Sobre esa base se habría añadido una cabeza de clasificación de secuencia para la tarea de sentimiento. El repositorio no aporta confirmación explícita de esto: es una inferencia a partir de los tags y del tamaño.
+El modelo parte de `roberta-base`, un transformer encoder-only con atencion bidireccional y tokenizacion BPE, al que se le anade un cabezal de clasificacion de dos clases (negativo / positivo). El afinamiento se realizo sobre `stanfordnlp/imdb` con un subconjunto de 10.000 resenas equilibradas procedentes de IMDB deduplicado, divididas en 7.000 de entrenamiento, 1.500 de validacion y 1.500 de test con semilla 42. Los hiperparametros reportados son: tasa de aprendizaje 3e-5, 3 epocas, tamano de lote 16 y longitud maxima de 384 tokens.
 
-No hay información sobre el procedimiento de fine-tuning: ni número de pasos, ni hiperparámetros, ni composición del dataset (probablemente IMDb, por el identificador, pero no confirmado), ni si hubo destilación, calibración de umbral o búsqueda de hiperparámetros. Tampoco se documenta el uso de RLHF, DPO ni ninguna innovación técnica. La model card es la plantilla vacía generada automáticamente por el Hub, con todos los campos marcados como "[More Information Needed]".
+No se documenta en la informacion disponible el numero total de tokens vistos durante el entrenamiento, la composicion detallada del dataset mas alla de su origen, ni el uso de tecnicas de alineacion como RLHF o DPO (poco habituales en un clasificador de este tipo). Tampoco se describe ninguna innovacion tecnica especifica: el procedimiento es un fine-tuning supervisado estandar de un encoder preentrenado para una tarea de clasificacion binaria.
 
 ## Capacidades
 
-- Clasificación de texto mediante la tarea `text-classification` de `transformers`.
-- Especialización probable en análisis de sentimiento binario sobre reseñas (positivo/negativo) en inglés, no documentada por el autor.
-- Extracción de representaciones (embeddings) aprovechando el encoder subyacente, aunque no está declarado como `feature-extraction`.
-- Compatibilidad con `text-embeddings-inference` y endpoints compatibles del Hub, según los tags del repositorio.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, visión ni audio.
+- Clasificacion binaria de sentimiento (negativo / positivo) sobre texto en ingles, orientada a resenas de peliculas.
+- Generacion de embeddings de texto mediante la representacion del encoder, lo que permite reutilizar el modelo como extractor de caracteristicas o para similitud semantica.
+- Compatibilidad con la libreria `transformers` y con Text Embeddings Inference (tag `text-embeddings-inference` y `endpoints_compatible` en el Hub).
+- No soporta generacion de texto, razonamiento multi-paso, codigo, matematicas ni vision.
+- No hay indicios de soporte de tool calling, function calling ni uso como agente.
+- Capacidad multilingue: no disponible; la model card limita el alcance al ingles.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Clasificación de reseñas de productos o películas en inglés: un pipeline `text-classification` de `transformers` devuelve una etiqueta de sentimiento por cada texto, con una cabeza de clasificación entrenada específicamente para esta tarea.
-- Moderación de opiniones en foros y tiendas: dado su escaso coste de inferencia, puede procesar lotes grandes de comentarios cortos en un servidor con CPU y filtrar los negativos severos como señal de escalado.
-- Monitorización de reputación de marca: agregación de sentimiento sobre menciones y opiniones públicas, con la limitación de que solo se ha supuesto inglés.
-- Enriquecimiento de datasets y etiquetado semi-automático: usar el modelo como etiquetador previo para acelerar la anotación manual de nuevos corpus de opinión, con revisión humana posterior.
-- Servicio de inferencia ligero con `text-embeddings-inference` o endpoints compatibles del Hub: el tag `endpoints_compatible` indica que puede desplegarse directamente como endpoint gestionado sin infraestructura propia.
-- Componente dentro de un pipeline de análisis de encuestas: preclasificar respuestas abiertas cortas antes de aplicar un modelo generativo más caro, reduciendo el número de llamadas al LLM solo a los casos ambiguos.
-- Filtro de preentrenamiento o limpieza de corpus: separar documentos de opinión positiva y negativa en un corpus de gran tamaño para construir subconjuntos balanceados.
+- Analisis de opinion en resenas cinematograficas: el modelo esta entrenado exactamente sobre esa distribucion (IMDB), por lo que es adecuado para clasificar resenas nuevas de peliculas en ingles con una precision reportada del 94,6 % en su conjunto de test.
+- Filtrado y moderacion de comentarios: permite etiquetar rapidamente comentarios de usuarios en ingles como positivos o negativos para priorizar revisiones humanas o enrutar reclamaciones.
+- Monitorizacion de reputacion de marca en medios: aplicado a articulos y criticas en ingles, sirve para construir series temporales de sentimiento por producto o titulo, siempre que el dominio no se aleje demasiado del cinematografico.
+- Componente de un pipeline de analisis de encuestas abiertas: las respuestas textuales en ingles pueden clasificarse en dos polaridades para agregar resultados cuantitativos por cohorte.
+- Linea base en experimentos academicos: su metodologia documentada (split, semilla, hiperparametros y media sobre tres semillas) lo hace util como referencia reproducible frente a otros clasificadores.
+- Extraccion de caracteristicas para recuperacion semantica: las representaciones del encoder pueden indexarse para busqueda por similitud sobre resenas, por ejemplo para agrupar opiniones similares.
+- Deteccion preliminar de resenas potencialmente negativas en un flujo de atencion al cliente: con un umbral de confianza, se pueden escalar automaticamente los casos negativos a un agente humano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye sección de resultados ni métricas de evaluación (accuracy, F1, precisión, recall) sobre IMDb ni sobre ningún otro conjunto.
+Los unicos resultados publicados en la informacion disponible son los de la model card sobre el conjunto de test de 1.500 resenas:
+
+| Metrica | Valor |
+|---|---|
+| Exactitud (checkpoint, semilla 42) | 0,9460 |
+| Macro-F1 (checkpoint, semilla 42) | 0,9460 |
+| Macro-F1 medio (3 semillas) | 0,9427 ± 0,0042 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos similares en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,5 GB en fp32 para reproducir los 124,6 millones de parámetros; los pesos del repositorio ocupan 0,5 GB en safetensors. En fp16 descendería a unos 250 MB. En la práctica, con una longitud de secuencia de 512 tokens, el pico de memoria de inferencia en fp32 ronda 1–2 GB por lote pequeño, cifra estimada y no medida por el autor.
-- GPU recomendadas: el modelo cabe en cualquier GPU moderna; incluso una RTX 3050 de 8 GB lo ejecuta con holgura, y no requiere A100 ni H100 salvo que se busque throughput masivo con lotes grandes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier tarjeta con al menos 2 GB de VRAM; también es viable en CPU para lotes moderados, dado su tamaño.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, `text-embeddings-inference` (según el tag del repositorio), endpoints compatibles del Hub, y conversión a ONNX para inferencia en CPU. No hay confirmación de disponibilidad en GGUF ni de integración con Ollama o llama.cpp.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,5 GB para 124,6 millones de parametros, mas el overhead de activaciones y del entorno de ejecucion; en fp16/bf16 el peso baja a unos 0,25 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; el modelo se ejecuta sin problemas en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, y tambien en CPU para lotes pequenos.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna, e incluso en equipos sin GPU dedicada con latencias mayores.
+- Opciones de despliegue: `transformers` (libreria nativa), Text Embeddings Inference (soportado segun los tags del Hub) y servidores compatibles con `endpoints_compatible`; no se han publicado pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion previa.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un encoder de ~125 millones de parametros con secuencias de hasta 384 tokens, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `auti1/imdb-sentiment-g07` | 124,6 M | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| `roberta-base` | 124,6 M | 512 tokens | reportado en el paper original para tareas GLUE, no para IMDb fine-tuned | MIT | Hugging Face, ampliamente validado |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 tokens | accuracy de 0,9106 en SST-2 según su model card | Apache 2.0 | Hugging Face, referencia estándar de sentimiento |
-| `cardiffnlp/twitter-roberta-base-sentiment-latest` | 125 M | 128 tokens | documentado por el autor en su model card | no verificado en esta ficha | Hugging Face, orientado a redes sociales |
+| `auti1/imdb-sentiment-g07` | 124.647.170 | No disponible (entrenado con max. 384 tokens) | Exactitud 0,9460 y macro-F1 0,9460 en test propio | No disponible | Hugging Face (60 descargas) |
+| `roberta-base` (modelo base) | ~125 millones | 512 tokens | No aplica como clasificador sin afinamiento | MIT (segun la documentacion de RoBERTa) | Hugging Face |
+| Clasificadores de sentimiento IMDB genericos de la comunidad | No disponible | No disponible | No disponible | Variable | Hugging Face |
 
-La comparación se hace con alternativas de tamaño y tarea equivalentes; no se dispone de métricas del modelo descrito para establecer si supera o no a ninguna de ellas. Los dos últimos modelos están citados por ser referencia de la categoría, no porque el autor los haya comparado.
+No se dispone de datos comparativos publicados en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas; la comparacion con `roberta-base` es estructural (mismo encoder de partida) y no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada. Cualquier uso comercial requiere contactar con el autor o asumir el riesgo legal de una licencia indeterminada.
-- No hay información sobre el dataset de entrenamiento, el procedimiento de fine-tuning ni el rendimiento, por lo que no puede evaluarse si el modelo está bien ajustado o si ha sufrido sobreajuste.
-- El identificador sugiere una tarea de sentimiento sobre IMDb, pero el autor no lo confirma; no hay garantía de que las etiquetas de salida correspondan a positivo/negativo ni del orden del mapeo.
-- Sesgos: no documentados. En un modelo entrenado sobre reseñas de IMDb son esperables sesgos de dominio (cinematográfico) que degraden el rendimiento sobre otros campos como comercio electrónico o salud.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe el riesgo de clasificaciones erróneas en textos ambíguos, irónicos o con sentimiento mixto, sin que se hayan publicado curvas de calibración.
-- Limitaciones de idioma: no declaradas; si efectivamente es un fine-tuning de RoBERTa en inglés, el rendimiento fuera del inglés será deficiente, especialmente en castellano.
-- El modelo no tiene descargas ni likes y su model card está vacía: conviene tratarlo como un experimento sin validar y no como un componente de producción sin evaluación previa propia.
-- Contexto máximo: no declarado; si aplica el límite de 512 tokens de RoBERTa-base, los textos largos deben truncarse significativamente.
+- Sesgo de dominio: entrenado exclusivamente con resenas polarizadas de un unico sitio web (IMDB); el rendimiento puede degradarse en textos de otros dominios (redes sociales, resenas de productos, prensa) o en resenas mixtas.
+- Truncamiento: las resenas mas largas que 384 tokens se recortan, con lo que la opinion emitida en la parte final del texto puede no tenerse en cuenta.
+- Sarcasmo y opiniones mixtas: la model card advierte explicitamente de que pueden clasificarse de forma erronea.
+- Riesgo de alucinacion: no aplica en el sentido generativo (no produce texto libre), pero si existe riesgo de clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
+- Restricciones de licencia: la licencia no esta declarada en los metadatos del Hub ni en la model card, por lo que no se puede asumir su uso comercial sin contactar con el autor.
+- Uso etico: la model card indica que no debe emplearse para tomar decisiones sobre personas.
+- Idiomas: no se garantiza el funcionamiento en castellano ni en otros idiomas distintos del ingles.
+- Madurez: checkpoint academico con 60 descargas y 0 likes, sin versiones cuantizadas ni soporte documentado; conviene validarlo en el dominio objetivo antes de llevarlo a produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/auti1/imdb-sentiment-g07
-- Paper referenciado en los tags (Lacoste et al., 2019, sobre impacto ambiental del cómputo): https://arxiv.org/abs/1910.09700
-- Documentación de RoBERTa (Liu et al., 2019), arquitectura base inferida: https://arxiv.org/abs/1907.11692
-- Repositorio de la librería `transformers`: https://github.com/huggingface/transformers
+- Hugging Face: https://huggingface.co/auti1/imdb-sentiment-g07
+- Dataset utilizado: https://huggingface.co/datasets/stanfordnlp/imdb
+- Modelo base: https://huggingface.co/roberta-base

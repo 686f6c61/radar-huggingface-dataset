@@ -2,94 +2,99 @@
 
 ## Resumen
 
-GLM-4.7-Flash-Uncensored-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo hletrd/GLM-4.7-Flash-Uncensored, una variante "abliterated" (sin las capas de rechazo tipicas de los modelos alineados) de la familia GLM-4.7-Flash de Zhipu AI, con arquitectura MoE (mixture of experts) segun los tags del repositorio (glm4-moe). El trabajo de cuantizacion lo realiza mradermacher, un autor conocido en el ecosistema de modelos cuantizados para llama.cpp, y el modelo base es un derivado modificado por el usuario hletrd.
+GLM-4.7-Flash-Uncensored-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo hletrd/GLM-4.7-Flash-Uncensored, una versión "abliterated" y sin censura del modelo GLM-4.7-Flash de arquitectura MoE (Mixture of Experts). El repositorio está mantenido por mradermacher, un cuantizador conocido en el ecosistema de Hugging Face, y ofrece 11 variantes de cuantización que van desde Q2_K (11,6 GB) hasta Q8_0 (33,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores con múltiples aceleradores.
 
-El modelo cuenta con aproximadamente 31.220 millones de parametros totales segun los metadatos del Hub, aunque al ser una arquitectura MoE el numero de parametros activos por token es menor (dato no disponible en la informacion proporcionada). Se distribuye bajo licencia MIT y esta etiquetado unicamente para ingles. Su relevancia practica radica en que ofrece cuantizaciones estaticas desde Q2_K (11,6 GB) hasta Q8_0 (33,3 GB), lo que permite ejecutar un modelo de ~31B en hardware de consumo o en servidores con VRAM limitada, a costa de una perdida de calidad progresiva en las cuantizaciones mas agresivas.
+El modelo base cuenta con aproximadamente 31.221 millones de parámetros totales según los metadatos del Hub, y la etiqueta `glm4-moe` confirma que se trata de una arquitectura de mezcla de expertos. La modificación "abliterated" implica que se ha aplicado una técnica de ablación de direcciones de rechazo para eliminar los mecanismos de negativa del modelo original, lo que produce un modelo con menos restricciones de contenido. Está publicado bajo licencia MIT, lo que facilita su uso comercial y su integración en pipelines de producción.
 
-Al tratarse de una version "uncensored", el modelo no aplica los filtros de seguridad habituales, lo que lo hace interesante para investigacion sobre alineacion, red teaming y generacion de contenido sin restricciones, pero tambien lo convierte en una opcion arriesgada para despliegues de produccion orientados al publico general sin capas de moderacion adicionales.
+La relevancia actual de esta ficha radica en que combina tres tendencias del ecosistema open source: modelos MoE eficientes, cuantizaciones GGUF optimizadas para inferencia local y variantes "uncensored" para casos de uso que requieren menor filtrado. El repositorio acumula 5.707 descargas y está etiquetado como compatible con vLLM y endpoints_conversacionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tags: glm4, glm4-moe) |
-| Parametros totales | 31.221.488.576 (~31,2 B) |
-| Parametros activos | no disponible |
+| Arquitectura | GLM-4 MoE (Mixture of Experts), transformer |
+| Parámetros totales | 31.221.488.576 (~31,2 B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas, sin imatrix) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (cuantizado); modelo base en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo pertenece a la familia GLM-4.7-Flash con arquitectura MoE (mixture of experts), lo que implica que solo una fraccion de los 31,2 B de parametros se activa por token durante la inferencia, reduciendo el coste computacional frente a un modelo denso del mismo tamano. El modelo base es hletrd/GLM-4.7-Flash-Uncensored, que a su vez deriva de un modelo GLM-4.7-Flash de Zhipu AI al que se le ha aplicado una tecnica de "abliteration" para eliminar el comportamiento de rechazo aprendido durante el alineamiento.
+El modelo sigue la arquitectura GLM-4 en su variante MoE (Mixture of Experts), según la etiqueta `glm4-moe` del repositorio. Los modelos MoE activan solo una fracción de los parámetros por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño total. Con ~31,2 B de parámetros totales, el modelo se sitúa en la categoría de modelos medianos-grandes que pueden ejecutarse en configuraciones de una o dos GPUs de gama alta con cuantización adecuada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (como decodificacion especulativa o atencion lineal) en la informacion proporcionada. Las cuantizaciones son estaticas (quantize_version 2, output_tensor_quantised 1), generadas sin pesos ponderados ni imatrix, segun indica la propia model card del cuantizador.
+La variante "Uncensored" procede de la modificación "abliterated" aplicada por hletrd sobre el modelo GLM-4.7-Flash original. La técnica de abliteración identifica y suprime las direcciones en el espacio de activaciones responsables de los comportamientos de rechazo, lo que da como resultado un modelo que responde a un rango más amplio de solicitudes. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original o en la variante modificada. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (tag: conversational).
-- Razonamiento y generacion de codigo: capacidades esperables de la familia GLM-4.7, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el tag de idioma.
-- Modo "uncensored": el modelo no aplica rechazos de seguridad tipicos, lo que permite generar contenido que modelos alineados bloquearian.
-- Compatibilidad con vLLM y endpoints compatibles (tags: vllm, endpoints_compatible).
-- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés, con soporte para diálogos multi-turno (etiqueta `conversational`).
+- Razonamiento y generación de código, capacidades heredadas del modelo GLM-4.7-Flash base.
+- Soporte de cuantización GGUF para inferencia local con llama.cpp, Ollama y otros motores compatibles.
+- Compatibilidad con vLLM según las etiquetas del repositorio, lo que habilita despliegue en servidores de alta concurrencia.
+- Comportamiento "uncensored": menor tasa de rechazos en solicitudes que el modelo original filtraría, gracias a la abliteración.
+- Capacidades multilingües limitadas al inglés según la etiqueta `language: en`.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y red teaming: el modelo permite estudiar como responde un modelo sin capas de rechazo ante prompts sensibles, comparandolo con la version alineada para analizar el efecto de la abliteration en el comportamiento.
-- Evaluacion de cuantizaciones GGUF: la coleccion de 10 cuantizaciones (Q2_K a Q8_0) permite medir empiricamente la degradacion de calidad frente al modelo base, util para calibrar que nivel de cuantizacion es aceptable en un despliegue concreto.
-- Inferencia local en hardware de consumo: las cuantizaciones Q2_K (11,6 GB) y Q3_K_S (13,7 GB) caben en GPUs de 16 GB como la RTX 4080/4090 o en configuraciones con RAM de sistema suficiente, permitiendo ejecutar un modelo de ~31B en un equipo personal.
-- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o contenido editorial donde los filtros de seguridad de modelos alineados resultan demasiado restrictivos, siempre que el usuario asuma la responsabilidad del contenido generado.
-- Prototipado de asistentes conversacionales en ingles: el modelo puede servir como base para experimentar con pipelines de chat multi-turno usando llama.cpp o servidores compatibles con la API de OpenAI.
-- Despliegue en entornos aislados sin conexion: al ser archivos GGUF autocontenidos, pueden ejecutarse en infraestructura on-premise sin dependencias de servicios en la nube, util para entornos con requisitos de privacidad.
-- Benchmarking de rendimiento de llama.cpp: las distintas cuantizaciones permiten comparar throughput y latencia entre niveles de compresion en un mismo hardware.
+- **Investigación en seguridad y alineación**: el modelo sirve como caso de estudio para evaluar cómo la abliteración afecta a la tasa de rechazos, la calidad de las respuestas y la presencia de sesgos. Los investigadores pueden comparar las respuestas del modelo original frente a la variante uncensored en un conjunto de prompts controlado.
+- **Generación de contenido creativo sin filtros editoriales**: escritores y guionistas pueden usar la variante Q4_K_M (19,0 GB) en una GPU de 24 GB para generar narrativa, diálogos o escenas que el modelo base rechazaría por contenido sensible, con control total sobre el prompt.
+- **Despliegue local en estaciones de trabajo**: con la cuantización Q4_K_S (17,9 GB) o Q4_K_M (19,0 GB), el modelo cabe en una RTX 4090 o RTX 3090 de 24 GB, permitiendo inferencia privada sin enviar datos a la nube, algo relevante para datos confidenciales o entornos air-gapped.
+- **Prototipado de asistentes conversacionales en inglés**: la etiqueta `conversational` y la compatibilidad con vLLM permiten montar un endpoint de chat con OpenAI-compatible API para pruebas internas de producto antes de decidir el modelo definitivo.
+- **Evaluación de cuantizaciones**: el repositorio ofrece 11 variantes que permiten a un equipo medir el trade-off entre tamaño, calidad y velocidad (por ejemplo, comparar Q2_K de 11,6 GB frente a Q8_0 de 33,3 GB) para elegir la cuantización óptima según el hardware disponible.
+- **Fine-tuning y experimentación con modelos MoE**: al estar bajo licencia MIT y en formato transformers en el modelo base, un equipo puede investigar técnicas de ajuste sobre arquitecturas MoE sin restricciones de licencia comercial, usando la versión GGUF para validación rápida en local.
+- **Generación de datos sintéticos para entrenamiento**: en pipelines de data augmentation donde se necesita un modelo que no rechace prompts sobre temas sensibles (por ejemplo, generación de escenarios de seguridad ofensiva para entrenar clasificadores), la variante uncensored reduce la fricción del proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun tamano de cuantizacion):
-  - Q2_K: ~11,6 GB de pesos, ~13-14 GB de VRAM total con overhead de contexto.
-  - Q4_K_M: ~19,0 GB de pesos, ~21-22 GB de VRAM total.
-  - Q8_0: ~33,3 GB de pesos, ~35-36 GB de VRAM total.
-- GPU recomendadas: para Q4_K_M o superiores, GPUs de 24 GB o mas (RTX 3090, RTX 4090, A6000, L40S); para Q8_0, A100 40 GB o H100. Para Q2_K/Q3_K, GPUs de 16 GB (RTX 4080, RTX 4090 con margen) o configuraciones con offload parcial a CPU.
-- Cabe en consumer GPU: si, en cuantizaciones Q2_K a Q4_K_S en GPUs de 16-24 GB; las cuantizaciones Q5 y superiores requieren 24 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (tag vllm), servidores compatibles con endpoints OpenAI (tag endpoints_compatible). El modelo base en transformers/safetensors puede servirse con TGI o vLLM.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- **VRAM estimada para inferencia** (según tamaño de cuantización, sin contar overhead de contexto KV cache):
+  - Q2_K (11,6 GB): ~12-14 GB de VRAM.
+  - Q3_K_S / Q3_K_M / Q3_K_L (13,7-16,3 GB): ~15-18 GB de VRAM.
+  - IQ4_XS (17,0 GB) y Q4_K_S (17,9 GB): ~18-20 GB de VRAM.
+  - Q4_K_M (19,0 GB): ~20-22 GB de VRAM.
+  - Q5_K_S / Q5_K_M (21,6-22,3 GB): ~23-25 GB de VRAM.
+  - Q6_K (25,8 GB): ~27-29 GB de VRAM.
+  - Q8_0 (33,3 GB): ~35-37 GB de VRAM.
+- **GPU recomendadas**: A100 40/80 GB, H100 80 GB para las cuantizaciones mayores; RTX 4090 o RTX 3090 (24 GB) para Q4_K_S, Q4_K_M y Q5_K_S con contexto moderado; RTX 4080/4070 Ti (16 GB) para Q3_K_M o Q3_K_L con contexto reducido.
+- **Cabe en GPU de consumo**: sí, en GPUs de 24 GB con cuantizaciones Q4 o Q5; en GPUs de 16 GB con Q3; en GPUs de 12 GB solo con Q2_K y contexto muy limitado.
+- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, text-generation-webui y vLLM (etiqueta `vllm` presente en el repo). Para vLLM se recomienda usar el modelo base en formato transformers o una cuantización compatible con el backend.
+- **Latencia y throughput estimados**: no disponible en la información proporcionada. Como referencia cualitativa, la model card marca Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality", mientras que Q3_K_M se etiqueta como "lower quality".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash-Uncensored-GGUF (este) | ~31,2 B (MoE) | no disponible | MIT | GGUF | Abliterated, solo ingles, 10 cuantizaciones |
-| hletrd/GLM-4.7-Flash-Uncensored | ~31,2 B (MoE) | no disponible | MIT | safetensors | Modelo base sin cuantizar del que deriva este |
-| GLM-4.7-Flash (original, Zhipu AI) | no disponible | no disponible | no disponible | no disponible | Version alineada de la que parte la cadena de derivacion |
+| GLM-4.7-Flash-Uncensored-GGUF (este) | ~31,2 B (MoE) | no disponible | MIT | GGUF | Variante abliterated, 11 cuantizaciones |
+| GLM-4.7-Flash (original) | ~31,2 B (MoE) | no disponible | no disponible | transformers/GGUF | Modelo base con filtros de seguridad activos |
+| hletrd/GLM-4.7-Flash-Uncensored | ~31,2 B (MoE) | no disponible | MIT | transformers | Modelo base sin cuantizar del que deriva este repo |
+| mradermacher/GLM-4.7-Flash-Uncensored-i1-GGUF | ~31,2 B (MoE) | no disponible | MIT | GGUF (imatrix) | Variante con cuantizaciones ponderadas/imatrix |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con alternativas de la misma categoria (mismo tamano o misma tarea).
+La comparativa se limita a las variantes del mismo modelo porque no se dispone de datos de benchmarks ni de contexto para comparar con alternativas de otros fabricantes (como Llama, Qwen o Mistral) de forma rigurosa. La diferencia principal entre este repositorio y el modelo base sin cuantizar es el formato (GGUF frente a transformers) y la disponibilidad de 11 niveles de cuantización; frente a la variante i1-GGUF, la diferencia es el método de cuantización (estática frente a ponderada con imatrix).
 
 ## Limitaciones y advertencias
 
-- Al ser una version "uncensored"/abliterated, el modelo no aplica filtros de seguridad y puede generar contenido danino, ilegal o eticamente problematico; no es adecuado para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como todo modelo de lenguaje, puede inventar hechos, especialmente en cuantizaciones agresivas como Q2_K o Q3_K_M (marcada como "lower quality" en la model card).
-- Limitacion de idioma: etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Limitacion de contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que dificulta planificar despliegues con ventanas largas.
-- Restricciones de licencia: MIT permite uso comercial, pero la cadena de derivacion (GLM-4.7-Flash de Zhipu AI -> hletrd -> mradermacher) podria estar sujeta a terminos adicionales del modelo original que no se detallan; conviene verificar antes de un uso comercial.
-- Cuantizaciones estaticas sin imatrix: la model card indica que no hay cuantizaciones ponderadas/imatrix disponibles, lo que puede implicar mayor perdida de calidad en niveles bajos frente a alternativas con imatrix.
-- Repositorio recien creado (0 descargas, 0 likes en los metadatos): no hay evidencia de uso en comunidad ni validacion independiente de calidad.
-- El tamano del repo (212,4 GB) incluye todas las cuantizaciones; descargar solo el archivo GGUF deseado.
+- **Sesgos y contenido**: al ser una variante abliterated, el modelo puede generar contenido que el modelo original rechazaría, incluyendo material sensible, ofensivo o potencialmente dañino. No se ha documentado una evaluación de sesgos sobre la variante uncensored.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad factual para esta variante; como todo modelo de lenguaje, puede inventar información, y la abliteración podría afectar a la calibración de las respuestas.
+- **Idioma**: el modelo está etiquetado únicamente como inglés (`en`). El rendimiento en castellano u otros idiomas no está garantizado y probablemente sea inferior.
+- **Contexto**: no se ha publicado la longitud de contexto soportada. En cuantizaciones GGUF, el contexto efectivo depende además de la configuración del motor de inferencia y de la VRAM disponible para el KV cache.
+- **Licencia**: MIT, lo que permite uso comercial, modificación y redistribución con atribución. No obstante, el modelo base GLM-4.7-Flash original puede tener su propia licencia que conviene verificar antes de uso comercial, ya que la información disponible no detalla la licencia del modelo original.
+- **Caveats para producción**: la cuantización Q2_K y Q3_K_M están marcadas por el autor como de menor calidad; para producción se recomienda Q4_K_M o superior. El tamaño del repo (212,4 GB) implica descargas largas si se quieren todas las variantes. No hay benchmarks publicados que permitan estimar el impacto de la abliteración en tareas estándar.
+- **Compatibilidad**: aunque el repo está etiquetado como `vllm`, la inferencia con vLLM sobre GGUF tiene soporte limitado en comparación con llama.cpp; conviene validar el backend antes de desplegar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/GLM-4.7-Flash-Uncensored-GGUF
-- Modelo base: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#GLM-4.7-Flash-Uncensored-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Modelo base sin cuantizar: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored
+- Variante con cuantizaciones imatrix: https://huggingface.co/mradermacher/GLM-4.7-Flash-Uncensored-i1-GGUF
+- Página de overview del cuantizador: https://hf.tst.eu/model#GLM-4.7-Flash-Uncensored-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mirost/ecql-qwen3-4b-lora-r16",
+  "slug": "mirost-ecql-qwen3-4b-lora-r16",
+  "author": "mirost",
+  "url": "https://huggingface.co/mirost/ecql-qwen3-4b-lora-r16",
+  "created_at": "2026-12-28T16:25:45.000Z",
+  "updated_at": "2026-12-28T16:25:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qlora",
+    "lora",
+    "text-to-dsl",
+    "ecql",
+    "text-generation",
+    "conversational",
+    "ru",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 58653567,
+  "storage_human": "59 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

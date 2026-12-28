@@ -2,107 +2,112 @@
 
 ## Resumen
 
-raiw-text-rewriter-4b es un modelo de reescritura de texto orientado a la transferencia de estilo factual, desarrollado por wiltodelta como un fine-tuning del modelo base google/gemma-4-E4B-it. Su proposito es reescribir textos generados por IA para que suenen mas naturales y humanos sin alterar los hechos, cifras ni el significado original, una tarea conocida como humanizacion de texto o eliminacion de marcas de agua de IA.
+`raiw-text-rewriter-4b` (también denominado "AI Text Humanizer 4B") es un modelo de reescritura de texto en estilo humano desarrollado por wiltodelta, afiliado a partir de `google/gemma-4-E4B-it` mediante un proceso de ajuste fino con DPO. Su función es transformar borradores generados por IA en versiones con estilo más natural manteniendo invariantes factuales como cifras, fechas, nombres y elementos de lista, según se documenta en la model card del autor.
 
-El modelo se presenta como una solucion compacta (etiquetada como 4B, aunque los metadatos del Hub indican 7.941.100.874 parametros totales) pensada para entornos con memoria limitada, con builds cuantizados en MLX (4-bit, 3,94 GiB) y GGUF (Q4_K_M de 4,94 GiB y Q8_0 de 7,43 GiB). Soporta nueve idiomas (ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano) y se distribuye bajo licencia Apache-2.0.
+El modelo está empaquetado para transformers con pesos en bf16 en `safetensors` y se distribuye también en builds cuantizados para Apple Silicon (MLX 4-bit, 3.94 GiB) y GGUF (`Q4_K_M` 4.94 GiB, `Q8_0` 7.43 GiB). Soporta nueve idiomas (en, ru, de, fr, es, pt, zh, ja, ko) y licencia Apache-2.0.
 
-Su relevancia actual radica en que aborda un problema creciente: la deteccion de texto generado por IA y la necesidad de producir contenido que mantenga la fidelidad factual mientras reduce los patrones estilisticos reconocibles como artificiales. El modelo incluye un checkpoint entrenado con DPO (Direct Preference Optimization) y se acompana de un benchmark propio y una demo interactiva.
+Su relevancia actual se debe a que aborda una tarea concreta —eliminación de marcadores y patrones estilísticos de texto generado por IA conservando el contenido— en un formato compacto ejecutable en equipos de 8 GB de memoria, con métricas de evaluación publicadas sobre preservación de hechos y probabilidad de detección de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, variante E4B) |
-| Parametros totales | 7.941.100.874 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (original), MLX 4-bit, GGUF Q4_K_M, GGUF Q8_0 |
+| Arquitectura | No especificada (derivada de gemma-4-E4B; "gemma4", pipeline `text-generation`) |
+| Parametros totales | 7.941.100.874 (metadatos del Hub; el autor lo etiqueta como "4B") |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (original), 4-bit MLX, GGUF Q4_K_M, GGUF Q8_0 |
 | Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, MLX, GGUF |
+| Formato de pesos | safetensors, GGUF, MLX, Ollama (Modelfile) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un modelo de la familia Gemma 4 con arquitectura transformer y capacidad multimodal (etiquetado como image-text-to-text en los tags del Hub). Sobre esta base se ha realizado un fine-tuning especifico para reescritura de texto y transferencia de estilo factual, seguido de un ajuste con DPO (Direct Preference Optimization), segun indica el checkpoint gemma4-e4b-v11-2-dpo.
+No se publican detalles de la arquitectura interna en la model card más allá de indicar que deriva de `google/gemma-4-E4B-it` y se ejecuta con Transformers. El checkpoint final referenciado es `gemma4-e4b-v11-2-dpo`, lo que indica un ajuste fino con DPO sobre el modelo base instruct.
 
-El entrenamiento se apoya en el dataset wiltodelta/ai-text-humanizer-bench, un conjunto orientado a evaluar la humanizacion de texto generado por IA. La model card menciona evaluaciones en modo API con "RAIW guards" (guardas de fidelidad factual) y un modo de "fact-masked" que verifica que las cifras y hechos se preserven tras la reescritura. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni detalles de la innovacion tecnica del ajuste.
+La model card menciona comparaciones entre versiones (`v7`, `v11-2`) y describe un modo de generación con "RAIW guards" (protecciones que supervisan el cumplimiento de hechos en la reescritura), parámetros `0.7 / 0.9` y detección de "candidate fact failures", "unrewritten spans" y validaciones de `doc_fact_ok`, `num_exact` y `list_preserved`. No se documentan número de tokens de entrenamiento, composición del dataset ni si se aplicaron otras técnicas de alineamiento adicionales.
 
 ## Capacidades
 
-- Generacion de texto y reescritura con transferencia de estilo factual.
-- Humanizacion de texto generado por IA (eliminacion de marcas de agua estilisticas).
-- Preservacion de hechos, cifras y listas durante la reescritura (verificado con guardas RAIW).
-- Soporte multilingue en nueve idiomas: en, ru, de, fr, es, pt, zh, ja, ko.
-- Capacidad multimodal de entrada (image-text-to-text) heredada del modelo base Gemma 4.
-- Modo conversacional (pipeline text-generation, tag conversational).
-- Compatibilidad con endpoints del Hub.
-- Soporte de despliegue via Transformers, MLX (Apple Silicon), GGUF y Ollama.
-- Integracion con la CLI remove-ai-watermarks para flujos de reescritura automatizados.
+- Reescritura de texto para estilo humano ("factual style transfer") en nueve idiomas.
+- Preservación de hechos, cifras, fechas, nombres y listas durante la reescritura, con métricas específicas (`doc_fact_ok`, `num_exact`, `list_preserved`).
+- Eliminación de patrones y marcadores propios de texto generado por IA ("ai-watermark-removal").
+- Generación de texto conversacional y pipeline `text-generation`.
+- Etiquetado como `image-text-to-text`, lo que indica entrada que puede incluir imagen y texto.
+- Ejecución en Apple Silicon vía MLX y despliegue local vía Ollama/GGUF según la documentación del autor.
+- Soporte de cuantizaciones 4-bit y 8-bit para entornos con poca memoria.
+- No se documentan capacidades explícitas de tool calling ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Humanizacion de articulos y posts de blog: el modelo reescribe borradores generados por IA manteniendo cifras y hechos intactos, util para editores que quieren reducir los patrones estilisticos reconocibles como artificiales sin revisar manualmente cada dato.
-- Reescritura de documentacion tecnica: en pipelines de documentacion donde el texto se genera automaticamente, el modelo puede aplicar un estilo mas natural preservando listas y valores exactos (verificado con la metrica list_preserved al 100% en el benchmark del autor).
-- Preparacion de contenido para publicacion en multiples idiomas: gracias a sus nueve idiomas, un mismo flujo de reescritura puede aplicarse a textos en espanol, frances, aleman, etc., manteniendo coherencia estilistica.
-- Integracion en pipelines editoriales automatizados: mediante la CLI remove-ai-watermarks, el modelo puede ejecutarse como paso de post-procesado en un CMS o flujo de publicacion, con opciones de backend MLX para Mac o Transformers para servidores.
-- Prototipado en equipos con hardware limitado: con builds MLX 4-bit (3,94 GiB) y GGUF Q4_K_M (4,94 GiB), es viable ejecutar la reescritura en un Mac de 8 GB o en GPUs de consumo, lo que facilita pruebas locales sin infraestructura dedicada.
-- Evaluacion comparativa de humanizacion: el modelo se acompana de un leaderboard interactivo (wiltodelta/ai-text-humanizer-leaderboard) que permite comparar resultados frente a otros modelos en la tarea de humanizacion de texto.
+- Reescritura de borradores generados por IA en documentación técnica: el modelo puede tomar un borrador y devolver una versión con estilo más natural manteniendo cifras y nombres, verificable mediante las pruebas de `num_exact` y `doc_fact_ok` que el autor reporta.
+- Edición editorial de resúmenes ejecutivos e informes: preservar listas y fechas permite integrar la reescritura en un flujo editorial sin revisión íntegra manual, con revisión puntual de las métricas de fidelidad.
+- Localización a nueve idiomas de contenido generado: el modelo cubre en, ru, de, fr, es, pt, zh, ja y ko, adecuado para equipos de contenido internacional que necesitan unificar el estilo.
+- Procesamiento en portátiles Apple Silicon: con el build MLX 4-bit (3.94 GiB) se puede ejecutar en un Mac de 8 GB para tareas de reescritura con borradores cortos, según la guía del autor.
+- Despliegue local y sin red con Ollama o llama.cpp: los builds GGUF Q4_K_M (4.94 GiB) y Q8_0 (7.43 GiB) permiten uso en entornos sin conexión o con requisitos de privacidad.
+- Integración en pipelines de postprocesado de texto: la licencia Apache-2.0 y el formato `safetensors` facilitan el uso con Transformers y su incrustación en herramientas CLI del autor (`remove-ai-watermarks text`).
+- Evaluación y benchmarking comparativo de reescritura: el author publica un leaderboard interactivo y un dataset de referencia (`wiltodelta/ai-text-humanizer-bench`) útil para comparar modelos de humanización.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de evaluacion en la model card (1-shot, 9 idiomas):
+Los datos disponibles provienen de la model card del autor, en evaluación 1-shot y en 9 idiomas:
 
 | Metrica | Resultado |
 |---|---|
-| H2H multilingue (28 textos, NLI bidireccional mDeBERTa-v3) | 0,910 |
-| NLI no-ingles | 0,998 |
-| Cifras exactas en posts/blogs largos en ingles | 9/12 (75%) |
-| Probabilidad media de IA (Desklib) | 0,077 |
-| doc_fact_ok (modo API fact-masked, 18 documentos) | 18/18 (100%) |
-| num_exact (modo API fact-masked) | 18/18 (100%) |
-| list_preserved (modo API fact-masked) | 18/18 (100%) |
+| Bidirectional NLI (mDeBERTa-v3), 28 textos multilingües, modo nativo | 0.910 |
+| NLI en idiomas no ingleses (Non-EN) | 0.998 |
+| Acierto exacto de cifras (9/12) en posts y blogs reales largos en inglés | 75% (9/12) |
+| Probabilidad media de IA (Desklib) | 0.077 |
+| `doc_fact_ok` (modo API fact-masked, 18 documentos) | 18/18 (100%) |
+| `num_exact` (modo API fact-masked) | 18/18 (100%) |
+| `list_preserved` (modo API fact-masked) | 18/18 (100%) |
 | Rechazos completos | 0 |
-| Fallos de hechos candidatos | 7 (3x menos que v7 con 21) |
-| Spans sin reescribir | 25,0% |
-| NLI (modo API fact-masked) | 0,969 |
+| Fallos de hechos en candidatos | 7 (frente a 21 en `v7`) |
+| Spans sin reescribir | 25.0% |
+| NLI en modo API fact-masked | 0.969 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No hay comparativas publicadas con MMLU, HumanEval, GSM8K u otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,94 GiB con MLX 4-bit; 4,94 GiB con GGUF Q4_K_M; 7,43 GiB con GGUF Q8_0; el checkpoint bf16 original ocupa 24,3 GB en el repositorio (pesos completos).
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona un Mac de 8 GB como objetivo minimo para el build MLX 4-bit.
-- Cabe en GPU de consumo: si, en configuraciones cuantizadas (4-bit MLX o GGUF Q4_K_M) cabe en equipos con 8 GB de memoria unificada o VRAM.
-- Opciones de despliegue: Transformers (bf16), MLX (Apple Silicon), GGUF via llama.cpp/Ollama (Modelfile incluido), CLI remove-ai-watermarks.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos bf16 en `safetensors` ocupan aproximadamente 15.9 GiB (7.941.100.874 parámetros en bf16); el repo completo tiene 24.3 GB.
+- Builds cuantizados: MLX 4-bit con 3.94 GiB indicados por el autor; GGUF `Q4_K_M` 4.94 GiB; GGUF `Q8_0` 7.43 GiB.
+- Caber en GPU de consumo: el build MLX 4-bit cabe en un Mac de 8 GB según la guía del autor; los builds GGUF permiten ejecución en GPU de consumo y CPU con llama.cpp/Ollama, aunque no se publica la VRAM exacta por configuración.
+- GPU recomendadas: no se indican GPU de datacenter específicas; el diseño está orientado a Apple Silicon y despliegue local.
+- Opciones de despliegue: Transformers (bf16), MLX, GGUF con Ollama (Modelfile incluido) y llama.cpp; existen endpoints compatibles según los tags del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Extraccion / enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| raiw-text-rewriter-4b | 7.941.100.874 (metadatos Hub) | no disponible | Reescritura/humanizacion de texto | Apache-2.0 | Hugging Face, Ollama, MLX, GGUF |
-| raiw-text-rewriter-12b | no disponible | no disponible | Reescritura/humanizacion (version flagship) | no disponible | Hugging Face, Ollama |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base multimodal | no disponible | Hugging Face |
+| wiltodelta/raiw-text-rewriter-4b | 7.941.100.874 (etiquetado 4B) | No disponible | Reescritura de texto / humanización | Apache-2.0 | Hugging Face, Hugging Face (GGUF, MLX), Ollama |
+| wiltodelta/raiw-text-rewriter-12b | No disponible | No disponible | Mismo enfoque en versión "flagship" | No disponible en la información | Hugging Face, Ollama |
+| google/gemma-4-E4B-it | Modelo base del autor | No disponible | Instructivo generalista | No disponible en la información | Hugging Face |
 
-El modelo se posiciona como la variante compacta de la familia raiw-text-rewriter, frente a la version 12B del mismo autor. No se dispone de comparativas con modelos de terceros en la informacion proporcionada.
+Otras alternativas de humanización de texto no se mencionan en la información proporcionada; indicar "no disponible" para una comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion y alteracion de hechos: la propia model card advierte que "cualquiera de los modelos puede cometer errores" y que un cambio de significado puede ocurrir aunque las cifras coincidan; se recomienda verificar la fidelidad factual tras la reescritura.
-- El modelo puede dejar spans sin reescribir (25,0% en el benchmark del autor), lo que implica que parte del texto original permanece intacto.
-- No se dispone de informacion sobre sesgos conocidos, longitud de contexto maxima ni detalles de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base (Gemma 4) puede tener sus propias condiciones que conviene revisar.
-- El uso orientado a "eliminacion de marcas de agua de IA" puede entrar en conflicto con politicas de plataformas o requisitos de transparencia sobre contenido generado por IA; conviene evaluar implicaciones eticas y legales antes de usarlo en produccion.
-- Los metadatos del Hub indican 7.941.100.874 parametros, lo que no coincide con la denominacion "4B" del nombre del modelo; conviene verificar el tamano real antes de planificar recursos.
+- La reescritura puede alterar significados aunque las cifras coincidan: la propia model card advierte que convertir "needed another review" en "already happened" cambiaría la semántica del texto; revisar manualmente o con validación automática.
+- Tasa de acierto de cifras del 75% (9/12) en textos largos en inglés en modo nativo: no es perfecta en preservación de números fuera del modo de guardas.
+- 25% de spans quedan sin reescribir en modo fact-masked: el resultado puede contener fragmentos sin cambios estilísticos.
+- Riesgo de alucinación no cuantificado; no se aportan métricas sobre datos fuera de dominio.
+- Idiomas cubiertos limitados a los nueve listados; el rendimiento en otros idiomas no está evaluado.
+- El universo "remove AI-watermarks" puede entrar en conflicto con políticas de las plataformas o requisitos de transparencia sobre contenido generado por IA; valorar el marco legal y ético antes de uso en producción.
+- Uso comercial permitido por la licencia Apache-2.0, pero la procedencia del modelo base (`google/gemma-4-E4B-it`) debe verificarse con los términos de Google Gemma.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
-- Build MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
-- Build GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-GGUF
-- Version 12B: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
-- Ollama: https://ollama.com/wiltodelta/ai-text-humanizer
-- Leaderboard interactivo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
+- Modelo en Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
+- Versión 12B: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
+- MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
+- GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-GGUF
+- Dataset de benchmark: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
+- Leaderboard: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
 - Demo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer
-- Dataset: wiltodelta/ai-text-humanizer-bench
-- Modelo base: google/gemma-4-E4B-it
+- Ollama: https://ollama.com/wiltodelta/ai-text-humanizer
+- GitHub `ai-text-humanizer`: https://github.com/wiltodelta/ai-text-humanizer
+- GitHub `remove-ai-watermarks`: https://github.com/wiltodelta/remove-ai-watermarks
+- Página del proyecto: https://wiltodelta.com/projects/ai-text-humanizer/
+- Herramienta web: https://raiw.cc

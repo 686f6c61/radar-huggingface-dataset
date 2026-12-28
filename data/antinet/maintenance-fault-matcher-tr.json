@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Antinet/maintenance-fault-matcher-tr",
+  "slug": "antinet-maintenance-fault-matcher-tr",
+  "author": "Antinet",
+  "url": "https://huggingface.co/Antinet/maintenance-fault-matcher-tr",
+  "created_at": "2026-12-28T17:54:44.000Z",
+  "updated_at": "2026-12-28T17:55:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "mlx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "turkish",
+    "maintenance",
+    "fault-diagnosis",
+    "industrial",
+    "experimental",
+    "text-ranking",
+    "tr",
+    "base_model:mlx-community/Qwen3-4B-4bit",
+    "base_model:adapter:mlx-community/Qwen3-4B-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29384280,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3-4B-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

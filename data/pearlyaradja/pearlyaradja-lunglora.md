@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Pearlyaradja-LungLoRA es un conjunto de diez adaptadores LoRA para Stable Diffusion 1.5 diseñados para generar parches sintéticos de histopatología de pulmón teñidos con hematoxilina y eosina (H&E), concretamente de adenocarcinoma (ADC) y carcinoma escamoso (SCC). Lo desarrolla el investigador Muhammad Hanif Pearlyaradja y se enmarca en el estudio *Comparing Filters for Synthetic Images from LoRA-Tuned Stable Diffusion in Lung Cancer Histopathology Classification*, galardonado con el Best Paper Award en ICICyTA 2026.
+HistoPearl-Diffusion (publicado originalmente como Pearlyaradja-LungLoRA) es un conjunto de adaptadores LoRA para Stable Diffusion 1.5 desarrollados por Muhammad Hanif Pearlyaradja y Rifki Wijaya, orientados a la generacion de parches sinteticos de histopatologia de cancer de pulmon teñidos con H&E. En concreto, generan imagenes de adenocarcinoma (ADC) o carcinoma escamoso (SCC) a partir de prompts de texto, pensadas como datos sinteticos para entrenar y aumentar clasificadores de patologia digital.
 
-El repositorio contiene cinco particiones de validación cruzada (folds 0 a 4), con un adaptador por tipo de tumor en cada fold; en total, diez adaptadores entrenados sobre el dataset público LungHist700. La propuesta responde a la escasez de datos etiquetados en histopatología oncológica: mediante aumento de datos sintéticos se trata de mejorar la clasificación ADC frente a SCC, en concreto la sensibilidad (recall) de la clase adenocarcinoma.
+El repositorio contiene diez adaptadores (dos por clase, ADC y SCC, en cada una de las cinco particiones de validacion cruzada a nivel de paciente sobre el dataset LungHist700), con rango LoRA 16 y entrenados sobre las capas de atencion del UNet de SD 1.5 con los pesos base congelados. La relevancia actual radica en su uso como herramienta de aumento de datos en un dominio donde los datos etiquetados escasean: el estudio asociado (galardonado con el Best Paper Award en ICICyTA 2026) reporta una mejora de aproximadamente 6 puntos en el recall de ADC al incorporar imagenes sinteticas filtradas por realismo.
 
-El modelo es relevante por su enfoque metodológico más que por su escala: un LoRA de rango 16 entrenable en una GPU de portátil con 6 GB de VRAM, acompañado de un estudio empírico reproducible sobre la utilidad real de las imágenes sintéticas en un clasificador downstream. Su uso está restringido a investigación y docencia.
+Es un modelo de investigacion y docencia, no un sistema de diagnostico: las imagenes no corresponden a pacientes reales y la licencia CreativeML OpenRAIL-M prohibe explicitamente su uso para diagnostico o interpretacion de resultados medicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Stable Diffusion 1.5 (capas de atención del UNet; pesos base congelados) |
-| Parametros totales | No disponible el número exacto; rango LoRA = 16 por adaptador |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No aplicable (modelo text-to-image; sin ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible; los adaptadores se distribuyen en fp16 (safetensors) |
-| Idiomas soportados | No disponible; las peticiones se redactan en inglés según los prompts del autor |
-| Licencia | CreativeML OpenRAIL-M (derivada de Stable Diffusion 1.5) |
-| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`, carpeta `fold{0..4}/{adc|scc}/`) |
-| Modelo base | stable-diffusion-v1-5/stable-diffusion-v1-5 |
-| Biblioteca | diffusers |
-| Pipeline | text-to-image |
-| Tamaño del repositorio | 0,1 GB |
+| Arquitectura | LoRA sobre Stable Diffusion 1.5 (solo capas de atencion del UNet, pesos base congelados) |
+| Parametros totales | No disponible (adaptadores LoRA; rango 16; tamano del repo 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos LoRA en safetensors; el modelo base admite fp16 y cuantizaciones de la comunidad) |
+| Idiomas soportados | No disponible (los prompts de entrenamiento estan en ingles) |
+| Licencia | CreativeML OpenRAIL-M (heredada del modelo base) |
+| Formato de pesos | safetensors (pytorch_lora_weights.safetensors) por adaptador; configuracion en train_config.json |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores aplican LoRA únicamente sobre las capas de atención del UNet de Stable Diffusion 1.5, manteniendo congelados los pesos del modelo base. Cada adaptador tiene rango 16 y un tamaño típico de decenas de megabytes (el repositorio completo, con los diez adaptadores, ocupa 0,1 GB). El entrenamiento usa un learning rate de 1e-4 con 100 pasos de warmup, batch de 1 con acumulación de gradiente de 4 (tamaño efectivo 4), 1.000 pasos por adaptador, pérdida MSE entre el ruido predicho y el real, y precisión fp16 con gradient checkpointing en una GPU de portátil con 6 GB de VRAM.
+Se trata de adaptadores LoRA de rango 16 aplicados exclusivamente a las capas de atencion del UNet de Stable Diffusion 1.5, manteniendo congelados los pesos base. El entrenamiento empleo el dataset LungHist700 (imagenes ADC y SCC recortadas en parches de 512x512), utilizando unicamente los pacientes de entrenamiento de cada fold; las particiones son a nivel de paciente, de modo que un adaptador del fold k nunca vio los pacientes de validacion ni de test de ese fold. Se entreno un adaptador independiente por clase porque un unico adaptador entrenado con ambas clases ignoraba la palabra de clase en el prompt (la misma semilla producia imagenes casi identicas para ADC y SCC).
 
-Los datos de entrenamiento son imágenes de adenocarcinoma y carcinoma escamoso de LungHist700 cortadas en parches de 512×512, restringidas a los pacientes de entrenamiento de cada fold (las particiones son a nivel de paciente, de modo que un adaptador del fold k nunca vio a los pacientes de validación o test de ese fold). El autor entrenó un adaptador por clase de forma deliberada: un único adaptador entrenado con ambas clases ignoraba la palabra de clase del prompt y producía casi la misma imagen con la misma semilla para ADC y SCC.
-
-El prompt empleado en entrenamiento y generación es `H&E stained lung histopathology, {adenocarcinoma | squamous cell carcinoma}, {20x | 40x} magnification`. Los adaptadores aprendieron bien la clase pero en gran medida ignoran la palabra de magnificación. El autor recomienda `guidance_scale` de 4,5 para obtener colores cercanos a los parches reales; a 7,5 las imágenes resultan demasiado saturadas y magenta. El estudio evaluó 1.000 imágenes por clase y fold (10.000 en total), las filtró con tres comprobaciones automáticas (Pearlyaradja-LungFilter) y entrenó un clasificador ADC-vs-SCC con distintas mezclas.
+Los hiperparametros reportados son: tasa de aprendizaje 1e-4 con 100 pasos de warmup, batch 1 con acumulacion de gradiente 4 (efectivo 4), 1.000 pasos por adaptador, perdida MSE entre el ruido predicho y el real, y precision fp16 con gradient checkpointing en una GPU de portatil de 6 GB. El prompt de entrenamiento y generacion es `H&E stained lung histopathology, {adenocarcinoma | squamous cell carcinoma}, {20x | 40x} magnification`; los adaptadores aprendieron bien la clase pero practicamente ignoran la palabra de magnificacion.
 
 ## Capacidades
 
-- Generación de texto a imagen de parches histopatológicos de pulmón con tinción H&E.
-- Diferenciación condicionada por adaptador: un adaptador dedicado para adenocarcinoma y otro para carcinoma escamoso, evitando la confusión entre clases que se producía con un único adaptador.
-- Generación reproducible mediante semilla de ruido y prompt en inglés de la forma `H&E stained lung histopathology, {clase}, {magnificación} magnification`.
-- Control de la clasificación de salida mediante la selección de fold y adaptador, no mediante el texto del prompt.
-- Aumento de datos sintéticos integrado en el estudio: 1.000 imágenes por clase y fold, con tres comprobaciones automáticas de calidad (Pearlyaradja-LungFilter).
-- No dispone de capacidades de razonamiento, código, tool calling, agentes, visión, audio ni multilingüismo: es un adaptador de difusión únicamente.
-- No garantiza control fiable de la magnificación (20x/40x); los adaptadores mayoritariamente la ignoran.
+- Generacion de imagenes text-to-image de parches histopatologicos de pulmon teñidos con H&E, diferenciando adenocarcinoma (ADC) y carcinoma escamoso (SCC) mediante adaptadores separados.
+- Control de la clase tumoral a traves de la seleccion del adaptador (fold y clase), no del prompt.
+- Generacion reproducible con semilla fija mediante `torch.Generator`.
+- Integracion con el ecosistema diffusers (`StableDiffusionPipeline` y planificadores como DPMSolverMultistepScheduler).
+- Generacion de datos sinteticos para aumento de datasets de clasificacion (el estudio genero 1.000 imagenes por clase y fold, 10.000 en total).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking ni de capacidades de vision o audio.
 
 ## Casos de uso
 
-- Aumento de datos para clasificadores de histopatología: entrenar clasificadores ADC-vs-SCC añadiendo parches sintéticos a un conjunto etiquetado escaso, con el fin de mejorar el recall de adenocarcinoma, según el resultado descrito en el estudio.
-- Investigación metodológica sobre filtrado de imágenes sintéticas: comparar conjuntos creados con distintos filtros automáticos y medir el impacto en Macro-F1, tal como se hizo con Pearl yaradja-LungFilter.
-- Docencia y formación en patología digital: generar ejemplos ilustrativos de adenocarcinoma y carcinoma escamoso de pulmón con tinción H&E sin usar imágenes de pacientes reales, siempre con finalidad docente no clínica.
-- Estudio de generalización a nivel de paciente: usar las particiones por fold para comprobar si un modelo entrenado con datos de ciertos pacientes generaliza a pacientes no vistos.
-- Experimentación con LoRA y diffusers: servir como referencia práctica de entrenamiento LoRA rango 16 sobre SD 1.5 en hardware limitado (GPU de 6 GB) y con recetas reproducibles (`train_config.json` por fold).
-- Evaluación de efectos de dominio en datos sintéticos: analizar la deriva de color (tendencia a magenta y saturación) y su impacto en clasificadores, como hace el estudio al normalizar colores.
-- Pruebas de estrés en pipelines de aumento de datos: generar lotes con distinta semilla y `guidance_scale` (4,5 frente a 7,5) para cuantificar cómo afecta la configuración a la calidad y al resultado downstream.
+- Aumento de datos para clasificadores ADC vs SCC: generar miles de parches sinteticos por clase y fold para equilibrar o ampliar cohortes pequenas; el estudio reporta un aumento de ~6 puntos en el recall de ADC al mezclar imagenes sinteticas con reales.
+- Investigacion en filtrado de realismo: usar los adaptadores como fuente controlada de imagenes sinteticas para evaluar filtros automaticos (como HistoPearl-Filter) y medir su efecto en el rendimiento downstream.
+- Docencia en patologia digital: mostrar ejemplos sinteticos de patrones histologicos de ADC y SCC sin exponer datos de pacientes reales, respetando la restriccion de uso docente del modelo.
+- Validacion de pipelines de preprocesado: generar lotes sinteticos con coloracion conocida para probar tecnicas de normalizacion de color o aumento de datos antes de aplicarlas a datos reales.
+- Pruebas de infraestructura de generacion: validar despliegues de diffusers o servicios de inferencia text-to-image con un dominio especializado y ligero (adaptadores de ~0,1 GB en total).
+- Experimentos de validacion cruzada reproducible: al disponer de adaptadores por fold con particiones a nivel de paciente, se puede replicar el protocolo del estudio eligiendo el fold correspondiente a los datos de evaluacion.
+- Generacion de figuras ilustrativas para publicaciones o materiales formativos, siempre que se etiqueten explicitamente como imagenes sinteticas y no se usen con fines clinicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El estudio sí reporta resultados del clasificador downstream: añadir imágenes sintéticas aumentó el recall de adenocarcinoma en torno a 6 puntos; el conjunto filtrado por realismo obtuvo inicialmente Macro-F1 0,765 frente a 0,727 con solo imágenes reales, pero la ventaja desapareció al normalizar los colores sintéticos. La cohorte es pequeña (45 pacientes) y la mayor parte de la ganancia provino de un único fold, por lo que son resultados piloto.
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido de metricas estandar de generacion. El estudio asociado reporta resultados de clasificacion downstream sobre un cohorte de 45 pacientes:
+
+| Configuracion | Macro-F1 |
+|---|---|
+| Solo imagenes reales | 0,727 |
+| Real + sinteticas filtradas por realismo | 0,765 |
+
+El autor advierte que la ventaja del conjunto filtrado desaparecio tras normalizar los colores de las imagenes sinteticas, que el cohorte es pequeno (45 pacientes) y que la mayor parte de la ganancia provino de un solo fold, por lo que deben leerse como resultados piloto. No se proporcionan resultados de FID, CLIP score ni otras metricas de calidad de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Stable Diffusion 1.5 en fp16 requiere aproximadamente 4-6 GB, por lo que los adaptadores (de orden similar, decenas de MB cada uno) añaden un sobrecoste mínimo.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM (el autor entrenó en una GPU de portátil de 6 GB); GPUs como RTX 3060/4060, RTX 4070, RTX 4090, A100 o H100 funcionan sin problema.
-- Cabe en GPU de consumo: sí; con 8 GB de VRAM se puede ejecutar la inferencia en fp16; con 4 GB se puede usar en cuantizaciones de la propia SD 1.5, aunque el autor no documentó cuantizaciones de los adaptadores.
-- Opciones de despliegue: `diffusers` (recomendado en la model card, con `StableDiffusionPipeline` y `DPMSolverMultistepScheduler`), APIs web de `diffusers`/Gradio y la Space oficial Pearlyaradja-Lung-Lab; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusión.
-- Latencia y throughput estimados: no disponibles. El autor indica 25 pasos de inferencia con `guidance_scale` 4,5 como configuración de referencia, sin publicar tiempos medidos.
+- VRAM estimada para inferencia: el entrenamiento se realizo en una GPU de portatil con 6 GB usando fp16 y gradient checkpointing; la inferencia con SD 1.5 en fp16 requiere aproximadamente 4-6 GB de VRAM (no se reporta una medicion exacta).
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 6 GB de VRAM para SD 1.5 en fp16; el autor no indica modelos concretos.
+- Cabe en GPU de consumo: si, en tarjetas de 6 GB o mas (el propio autor entreno en una GPU de portatil de 6 GB).
+- Opciones de despliegue: diffusers con `StableDiffusionPipeline` y `load_lora_weights` (documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. Existe una demo web sin codigo en https://pearlyaradja-lung-lab.pages.dev.
+- Latencia y throughput: no disponibles. La configuracion recomendada usa 25 pasos de inferencia con guidance scale 4,5.
 
 ## Comparativa con modelos similares
 
-Este repositorio es un adaptador LoRA especializado, no un modelo base, por lo que la comparación más razonable es contra su base y frente a la alternativa de un adaptador único entrenado con ambas clases.
+No se han encontrado en la informacion proporcionada modelos comparables publicados con los que contrastar parametros, contexto, rendimiento o licencia. Los unicos datos de referencia disponibles son los del propio modelo base:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Stable Diffusion 1.5 (base) | Tamaño total no disponible; UNet de ~860 M | No aplicable (text-to-image) | No genera histopatología condicionada por clase cancerosa | CreativeML OpenRAIL-M | Hugging Face y ecosistema diffusers |
-| Pearlyaradja-LungLoRA (10 adaptadores, 1 por clase y fold) | LoRA rango 16 por adaptador; pesos base congelados | No aplicable | ADC recall +~6 puntos en el clasificador downstream; Macro-F1 0,765 con filtrado por realismo | CreativeML OpenRAIL-M | Hugging Face + Space |
-| Adaptador único entrenado con ADC y SCC | LoRA rango 16 (no publicado) | No aplicable | El autor reporta que ignoraba la clase del prompt: misma semilla producía imágenes casi idénticas para ADC y SCC | No disponible | No disponible |
-| Pearl yaradja-LungFilter | No disponible | No disponible | Filtro de calidad de imágenes sintéticas (componente del estudio) | No disponible | Hugging Face |
+| HistoPearl-Diffusion (este) | LoRA sobre SD 1.5 para histopatologia de pulmon | No disponible (adaptadores rango 16) | No aplica | CreativeML OpenRAIL-M | Hugging Face y demo web |
+| Stable Diffusion 1.5 | Text-to-image generalista | No disponible en la informacion | No aplica | CreativeML OpenRAIL-M | Hugging Face |
+| Alternativas especializadas en histopatologia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las imágenes sintéticas tienden a un color más magenta y saturado que las láminas reales, y el carcinoma escamoso más que el adenocarcinoma.
-- Entrenado con un único dataset público (LungHist700) de un único centro: no se han probado otras tinciones, escáneres ni tipos de tejido.
-- Ningún patólogo ha valorado las imágenes: no hay validación de calidad por expertos.
-- Los adaptadores aprendieron la clase pero en su mayoría ignoran la magnificación (20x/40x); no es un control fiable.
-- La cohorte del estudio es pequeña (45 pacientes) y la mayor parte de la mejora en Macro-F1 provino de un único fold: el resultado debe leerse como piloto, y la ventaja sobre datos reales desapareció al normalizar colores.
-- Uso restringido a investigación y docencia: las imágenes no proceden de pacientes reales y no deben utilizarse para diagnóstico ni para interpretar resultados médicos; la licencia de Stable Diffusion también lo prohíbe.
-- Licencia CreativeML OpenRAIL-M: incluye restricciones de uso añadidas que hay que respetar en producción.
-- Riesgo de alucinación morfológica: al ser un modelo generativo, puede producir estructuras histológicas plausibles pero inexistentes; no es una herramienta de diagnóstico.
-- Los archivos de configuración por fold incluyen los identificadores de pacientes de entrenamiento, dato a tener en cuenta si se maneja información de cohortes.
+- Las imagenes sinteticas tienden a ser mas magenta y saturadas que las laminas reales, y el sesgo es mayor en SCC que en ADC.
+- Entrenado con un unico dataset publico (LungHist700) de un solo centro; no se probaron otras tinciones, escaneres ni tipos de tejido.
+- Ningun patologo evaluo la calidad de las imagenes generadas.
+- Los adaptadores practicamente ignoran la palabra de magnificacion (20x/40x) del prompt.
+- Riesgo de alucinacion morfologica: al ser un modelo generativo, puede producir estructuras histologicas no fisiologicas; no se ha cuantificado su tasa de fallos.
+- Licencia CreativeML OpenRAIL-M: prohibe explicitamente el uso para diagnostico o interpretacion de resultados medicos; restricciones adicionales de uso derivadas del modelo base.
+- Uso declarado por el autor: solo investigacion y docencia; las imagenes no corresponden a pacientes reales.
+- Resultados de clasificacion downstream basados en un cohorte pequeno (45 pacientes) y con la mayor parte de la ganancia concentrada en un solo fold; tratar como resultado piloto.
+- El modelo no tiene capacidades linguisticas, de razonamiento ni de tool calling; no es apto para tareas fuera de la generacion de imagenes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Pearlyaradja/Pearlyaradja-LungLoRA
-- Space de demostración: https://huggingface.co/spaces/Pearlyaradja/Pearlyaradja-Lung-Lab
+- Repositorio en Hugging Face: https://huggingface.co/Pearlyaradja/Pearlyaradja-LungLoRA
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Filtro de calidad de imágenes Pearson-LungFilter: https://huggingface.co/Pearlyaradja/Pearlyaradja-LungFilter
-- Dataset LungHist700 (CC BY 4.0): no disponible enlace directo en la información proporcionada
-- Artículo: Comparing Filters for Synthetic Images from LoRA-Tuned Stable Diffusion in Lung Cancer Histopathology Classification, ICICyTA 2026 (Best Paper Award); no disponible enlace directo en la información proporcionada
-- Libro de estilo de la licencia: https://huggingface.co/Pearlyaradja/Pearlyaradja-LungLoRA (la licencia CreativeML OpenRAIL-M se adjunta en el repositorio)
+- Filtro asociado (HistoPearl-Filter): https://huggingface.co/Pearlyaradja/HistoPearl-Filter
+- Demo web (Pearlyaradja Lung Lab): https://pearlyaradja-lung-lab.pages.dev
+- LinkedIn del autor: https://www.linkedin.com/in/hanif-pearlyaradja/
+- Paper (referencia bibliografica en la model card, sin URL): Comparaing Filters for Synthetic Images from LoRA-Tuned Stable Diffusion in Lung Cancer Histopathology Classification, Pearlyaradja y Wijaya, ICICyTA 2026 (Best Paper Award)
+- Dataset LungHist700: no se proporciona URL en la informacion disponible

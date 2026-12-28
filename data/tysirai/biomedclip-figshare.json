@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/BiomedCLIP-Figshare",
   "created_at": "2026-12-24T18:51:52.000Z",
-  "updated_at": "2026-12-26T13:50:55.000Z",
+  "updated_at": "2026-12-27T20:44:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 103,
+  "downloads_30d": 205,
   "trending_score": 0,
   "parameters": 86193411,
   "parameters_human": "86.2M",

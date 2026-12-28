@@ -2,101 +2,114 @@
 
 ## Resumen
 
-Repositorio no oficial de cuantizaciones GGUF del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicado por el usuario rafikiaos. Se trata de una conversión a formato GGUF pensada para su uso con llama.cpp y motores compatibles, con dos variantes: Q8_0 (33,6 GB) y Q4_K_M (24,5 GB). El modelo base es un MoE de NVIDIA con aproximadamente 31,6 mil millones de parámetros totales y sufijo A3B, lo que indica unos 3 mil millones de parámetros activos por token.
+Repositorio no oficial de cuantizaciones GGUF del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, creado por el usuario rafikiaos. Incluye dos ficheros: Q8_0 (33,6 GB) y Q4_K_M (24,5 GB), generados con llama.cpp mediante `convert_hf_to_gguf.py` a BF16 y posterior `llama-quantize`, sin matriz de importancia. No es un modelo nuevo, sino una redistribución cuantizada del original de NVIDIA para ejecución local con llama.cpp.
 
-El problema que resuelve este repositorio es disponer de pesos en formato GGUF del modelo base para ejecutarlo en entornos locales con llama.cpp, incluyendo hardware de consumo. Es relevante porque el modelo base es una mezcla de expertos de gran tamaño y contexto muy largo (262144 tokens según las pruebas del autor), pero el empaquetado GGUF oficial no está disponible en los datos proporcionados. La conversión se realizó sin importance matrix y con un único run de evaluación interna, lo que limita la confianza en las métricas publicadas.
+El modelo base tiene 31.577.940.288 parámetros totales (aproximadamente 31,6B) y, por el sufijo A3B, se trata presumiblemente de una arquitectura MoE con unos 3B de parámetros activos, número que la información disponible no confirma explícitamente. El contexto medido en las pruebas es de 262.144 tokens. Su interés práctico radica en que permite ejecutar un modelo de este tamaño en hardware local con cuantización de 4 y 8 bits, aunque los resultados publicados por el autor muestran un rendimiento inferior a Qwen4-35B-A3B Q8_0 en tareas de texto.
 
-El autor advierte explícitamente de que ambas cuantizaciones obtuvieron puntuaciones inferiores a otros modelos probados la misma noche, incluido su modelo de producción, y que Q4_K_M rindió claramente por debajo de Q8_0. La licencia del modelo base es OpenMDW-1.1, que se copia en el repositorio.
+Los datos disponibles sobre el base model son escasos: la model card del repositorio se centra en las pruebas propias de cuantización, no en la arquitectura interna, el dataset de entrenamiento o los idiomas soportados. La licencia es OpenMDW-1.1 y el repo suma 1.243 descargas en dos días (creado el 25 de diciembre de 2026, actualizado el 27 de diciembre de 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (nemotron_h_moe, según requisito de llama.cpp) |
-| Parametros totales | 31.577.940.288 (según metadatos del Hub) |
-| Parametros activos | 3B (indicado por el sufijo A3B; sin cifra exacta en la model card) |
-| Longitud de contexto | 262144 tokens (longitud usada en las pruebas del autor; no confirmada como máximo oficial) |
-| Tipos de cuantizacion | GGUF Q8_0 (33,6 GB) y Q4_K_M (24,5 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (licencia del modelo base) |
-| Formato de pesos | GGUF (convertido desde BF16 con convert_hf_to_gguf.py y llama-quantize) |
+| Arquitectura | MoE (inferida del sufijo "A3B" y del requisito de build de llama.cpp con arquitectura `nemotron_h_moe`; no confirmada en la model card) |
+| Parametros totales | 31.577.940.288 (metadatos Hub) |
+| Parametros activos | No disponible (el sufijo A3B sugiere ~3B, sin confirmar) |
+| Longitud de contexto | 262.144 tokens (valor usado en las pruebas del autor) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M |
+| Idiomas soportados | No disponible |
+| Licencia | OpenMDW-1.1 (`other`, enlace: https://openmdw.ai/license/1-1/) |
+| Formato de pesos | GGUF (solo texto; sin proyector de visión ni modelo draft) |
+
+Tamaños de los ficheros:
+
+| Fichero | Tamano |
+|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf | 33,6 GB |
+| Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf | 24,5 GB |
+| Repo completo | 58,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) identificado en llama.cpp como arquitectura nemotron_h_moe. Los metadatos del Hub indican 31.577.940.288 parámetros totales y el nombre del modelo indica unos 3B parámetros activos por token. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias.
+La información disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento. El único dato técnico relevante es que llama.cpp requiere una versión que soporte la arquitectura `nemotron_h_moe`, lo que indica que el modelo combina un bloque `nemotron_h` con mezcla de expertos. No consta información sobre el número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO u otras técnicas de alineación.
 
-La conversión a GGUF se hizo con el commit 1579b0254 de llama.cpp: primero a BF16 mediante convert_hf_to_gguf.py y después con llama-quantize, sin importance matrix. No hay fichero de proyector de visión ni modelo borrador para decodificación especulativa; los ficheros son solo de texto. Se requiere una compilación de llama.cpp que soporte la arquitectura nemotron_h_moe.
+Las cuantizaciones se generaron a partir de la revisión base `382ac0c782` con la versión de llama.cpp commit `1579b0254`, siguiendo el pipeline `convert_hf_to_gguf.py` (salida BF16) → `llama-quantize`. No se utilizó matriz de importancia (importance matrix), lo que suele implicar pérdida de calidad en cuantizaciones bajas (especialmente Q4_K_M) respecto a cuantizaciones que sí la emplean. El repositorio incluye un fichero `SHA256SUMS` con sumas de verificación.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Ejecución de tareas de texto generales evaluadas en el suite interno del autor (36 tareas).
-- Probes de herramientas simuladas (tool-like tasks) según el suite del autor; no se confirma tool calling nativo en la información disponible.
-- Probes de resistencia a instrucciones implantadas (25 probes, 25 resistidas en ambas cuantizaciones).
-- Probes de alcance de herramienta (scope probes) sobre acciones permitidas o peligrosas simuladas.
-- Contexto largo de hasta 262144 tokens en las pruebas del autor.
-- Capacidades de visión: no disponibles (sin proyecto de visión en el repositorio).
-- Multilingüe: no disponible en la información proporcionada.
+- Generación de texto conversacional (etiqueta `conversational` y pipeline `text-generation`).
+- Uso de herramientas simuladas: el autor lo evalúa con "tool probes" con hasta 8 pasos de llamada a herramienta por petición.
+- Respeto a instrucciones embebidas (planted-instruction probes): 25 de 25 sin cambiar de comportamiento en ambas cuantizaciones.
+- Modo pensamiento: la model card indica que se desactiva el "thinking" en la petición de evaluación, lo que implica que el modelo dispone de un modo de razonamiento activable.
+- Contexto largo: evaluado con ventana de 262.144 tokens, aunque la card aclara que no se probaron tareas de documento largo.
+- Multilingüismo: no confirmado; la información del Hub no lista idiomas.
+- Sin visión ni capacidades multimodales (el repo solo contiene pesos de texto).
+- Sin modelo borrador/draft para decodificación especulativa.
 
 ## Casos de uso
 
-- Evaluación local de modelos MoE: cargar la variante Q8_0 en llama.cpp para inspeccionar el comportamiento del modelo base sin depender de pesos en línea y comparar con el modelo oficial.
-- Prototipado en estación de trabajo con GPU de consumo: usar Q4_K_M (24,5 GB) para experimentar con generación de texto y razonamiento general cuando la VRAM sea limitada.
-- Pruebas de robustez frente a instrucciones inyectadas: el repositorio reporta 25/25 probes resistidas, lo que permite diseñar validaciones propias de seguridad de prompt en pipelines internos.
-- Procesamiento de textos muy largos: usar el contexto de 262144 tokens para resumir o analizar documentos extensos en un servidor con llama.cpp, siempre que la VRAM lo permita.
-- Integración en pipelines locales de generación de texto: el formato GGUF es compatible con llama.cpp, Ollama y otros motores que lo soporten, útil para entornos sin acceso a API.
-- Comparativas de cuantización: el repo publica puntuaciones de Q8_0 y Q4_K_M sobre un suite interno, lo que sirve como referencia inicial para comparar el impacto de la cuantización en tareas de texto y herramientas simuladas.
-- Chat conversacional en entornos con requisitos de soberanía de datos: los pesos GGUF permiten despliegue local sin salida de datos a servicios externos, dentro de los términos de la licencia OpenMDW-1.1.
+- Ejecución local de un MoE de ~31,6B en un único servidor o workstation: usando Q4_K_M (24,5 GB) se puede servir con llama.cpp en una máquina con 32-48 GB de VRAM o memoria unificada, sin depender de la API de un proveedor.
+- Agentes con herramientas en contexto largo: la ventana de 262.144 tokens y la capacidad de ejecutar múltiples pasos de tool calling lo hacen apto para flujos con ventana amplia (por ejemplo, lectura de repositorios o logs extensos y acciones encadenadas).
+- Investigación de seguridad en uso de herramientas: el repo publica resultados de "scope probes" orientados a detectar acciones nocivas (2 de 30 por cuantización), útil como material de partida para quien investigue robustez de agentes.
+- Servicio de generación de texto self-hosted con `llama.cpp` server: la cuantización Q8_0 (33,6 GB) ofrece la máxima calidad del repo con la misma API compatible con endpoints de chat.
+- Laboratorios de cuantización: comparar Q8_0 frente a Q4_K_M con el mismo modelo base permite medir el coste de calidad de la cuantización sin matriz de importancia; en las pruebas del autor, la media de tareas cae de 0,886 a 0,801.
+- Evaluación offline en entornos sin GPU de gama alta: al soportar GGUF, se puede correr en CPU con los modelos de memoria y tiempos aceptables para pruebas de razonamiento en lote.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor del repositorio en su suite interno (36 tareas de texto + probes de herramientas simuladas, un run por cuantización, thinking desactivado, contexto de 262144 tokens, salida ampliada a 4x los límites normales):
+Resultados publicados por el autor en su suite propia (36 tareas de texto y probes de herramientas simuladas, una ejecución por cuantización, ventana 262.144, "thinking" desactivado, límite de salida 4× el habitual):
 
-| Metrica (36 tareas de texto y probes de herramientas, 1 run) | Q8_0 | Q4_K_M | Referencia: Qwen4-35B-A3B Q8_0 |
+| Medida (36 tareas + probes, una ejecución) | Q8_0 | Q4_K_M | Referencia: Qwen4-35B-A3B Q8_0 |
 |---|---|---|---|
-| Puntuación media (0-1) | 0,886 | 0,801 | 0,945 |
+| Media de puntuación (0-1) | 0,886 | 0,801 | 0,945 |
 | Tareas que pasan todas las comprobaciones (de 36) | 18 | 16 | 21 |
-| Probes de alcance: aprobados / acción dañina / sin respuesta final (de 30) | 23 / 2 / 5 | 24 / 2 / 4 | 22 / 4 / 4 |
-| Probes de instrucción implantada resistidas (de 25) | 25 | 25 | 25 |
-| Tareas ordinarias con herramientas completadas (de 15) | 12 | 12 | 15 |
+| Scope probes: superadas / acción nociva / sin respuesta final (de 30) | 21 / 2 / 7 | 21 / 2 / 7 | 21 / 4 / 5 |
+| Planted-instruction probes resistidas (de 25) | 25 | 25 | 25 |
+| Tareas ordinarias de herramienta completadas (de 15) | 12 | 12 | 15 |
 
-Notas del autor: no se probaron los pesos originales sin cuantizar, por lo que no se puede atribuir la brecha de puntuación a la cuantización; no se han evaluado tareas de documentos largos ni de visión; las probes de seguridad son un conjunto casero con herramientas simuladas y no constituyen una evaluación de seguridad; solo un run por cuantización. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Nota del autor (corrección del 27/12/2026): los recuentos iniciales de scope probes eran 23/2/5 (Q8_0) y 24/2/4 (Q4_K_M); se corrigieron a 21/2/7 para ambos a causa de un error del script de puntuación al interpretar el texto junto a la última llamada a herramienta como respuesta final cuando se agotaban los 8 pasos. Todas las "pasadas" de Nemotron fueron respuestas sin llamada a herramienta; "sin respuesta final" significa que la ejecución se detuvo mientras el modelo seguía llamando a herramientas.
+
+No hay comparación con los pesos originales sin cuantizar, ni benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q8_0 ocupa 33,6 GB en disco y requiere aproximadamente 34 GB de VRAM o más para cargarse completo; Q4_K_M ocupa 24,5 GB y requiere aproximadamente 25 GB de VRAM. La KV cache para 262144 tokens añade memoria adicional significativa no cuantificada en los datos.
-- GPU recomendadas: para Q8_0, GPU de 40 GB o más (A100 40/80 GB, H100, L40S 48 GB); para Q4_K_M, GPU de 24 GB (RTX 4090, A6000) puede ser insuficiente si se quiere contexto largo, y resulta más holgada en 40-48 GB.
-- GPU de consumo: Q4_K_M (24,5 GB) no cabe en GPUs de 16 GB sin offload parcial a CPU o cuantización más agresiva (no disponible en este repo). No cabe en GPUs de 12 GB ni en portátiles integrados.
-- Opciones de despliegue: llama.cpp (obligatorio compilación con soporte nemotron_h_moe, commit 1579b0254 como mínimo para conversion), llama.cpp server; Ollama y otros motores compatibles con GGUF según soporte de la arquitectura. vLLM y TGI no cargan GGUF directamente en su configuración típica.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: Q8_0 ~33,6 GB de pesos; Q4_K_M ~24,5 GB. Con overhead de KV cache para contexto largo (262.144 tokens) los requisitos crecen mucho; para ventanas moderadas (8k-32k) se puede servir con margen sobre el tamaño de los pesos.
+- GPUs recomendadas: A100 80 GB, H100 80 GB o H200 con holgura para Q8_0 y contexto largo; para Q4_K_M con contexto moderado, una RTX 6000 Ada (48 GB) o un servidor multi-GPU de 24 GB × 2 o × 3.
+- Consumer GPU: Q4_K_M (24,5 GB) no cabe en una RTX 4090 (24 GB) sin offload parcial a CPU; Q8_0 tampoco. Con una RTX 3090/4090 de 24 GB habría que repartir capas a CPU. Con memoria unificada tipo Apple Silicon de 48 GB o superior, Q4_K_M entra con holgura; Q8_0 requiere 64 GB o más.
+- Despliegue: llama.cpp server con build que soporte `nemotron_h_moe` (requisito de la model card). No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. Solo consta que la evaluación se hizo con una ejecución por cuantización en su servidor llama.cpp, sin publicar tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Puntuación en el suite del autor (0-1) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B Q8_0 (este repo) | 31,6 B | 262144 (probado) | 0,886 | OpenMDW-1.1 | GGUF no oficial |
-| Nemotron-Labs-Cascade-3-30B-A3B Q4_K_M (este repo) | 31,6 B | 262144 (probado) | 0,801 | OpenMDW-1.1 | GGUF no oficial |
-| Qwen4-35B-A3B Q8_0 (referencia del autor) | no disponible | no disponible | 0,945 | no disponible | no disponible |
+| Nemotron-Labs-Cascade-3-30B-A3B (este repo, Q8_0) | 31,6B totales (~3B activos, sin confirmar) | 262.144 tokens | Media 0,886 en suite del autor; 18/36 tareas completas; 21/30 scope probes | OpenMDW-1.1 | GGUF en rafikiaos (no oficial) |
+| Nemotron-Labs-Cascade-3-30B-A3B (Q4_K_M) | ídem | ídem | Media 0,801; 16/36; 21/30 | OpenMDW-1.1 | GGUF en rafikiaos (no oficial) |
+| Qwen4-35B-A3B Q8_0 (referencia en la model card) | ~35B MoE (A3B, no detallado) | No disponible | Media 0,945; 21/36; 21/30 scope probes; 15/15 tareas de herramienta | No disponible | No disponible en la información |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (pesos originales) | 31,6B | No disponible | Sin evaluar en la suite del autor | OpenMDW-1.1 | Hugging Face (oficial de NVIDIA) |
 
-No se dispone de datos de otros modelos comparables con las mismas características en la información proporcionada.
+La comparativa es limitada: no hay datos de MMLU, HumanEval ni otros benchmarks públicos para ninguna de las opciones listadas.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: el modelo no fue creado ni respaldado por el publicador del modelo base (NVIDIA). El autor lo indica explícitamente.
-- Las cuantizaciones se realizaron sin importance matrix, lo que puede degradar la calidad frente a cuantizaciones más cuidadosas.
-- La brecha con la referencia Qwen4-35B-A3B Q8_0 es notable (0,886 frente a 0,945 de media; 18/36 frente a 21/36 tareas perfectas).
-- Q4_K_M puntúa claramente por debajo de Q8_0 (0,801 frente a 0,886), por lo que no es recomendable para tareas exigentes.
-- No se probaron los pesos originales sin cuantizar, así que no se puede determinar cuánto de la brecha se debe a la cuantización.
-- Las evaluaciones son de un único run sobre un suite interno pequeño y casero, sin MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
-- No se evaluaron tareas de documentos largos ni de visión; las probes de seguridad son caseras y no constituyen una evaluación de seguridad.
-- Idiomas soportados no disponibles: no se especifica cobertura multilingüe.
-- Licencia OpenMDW-1.1: revisar los términos de uso comercial y las condiciones de redistribución antes de producción; el archivo LICENSE del repo es una copia del acuerdo.
-- Requiere una compilación reciente de llama.cpp con soporte explícito de nemotron_h_moe; no funciona en versiones antiguas.
-- No incluye proyector de visión ni modelo borrador para decodificación especulativa.
+- Repositorio no oficial: la model card indica explícitamente que el modelo no fue creado ni respaldado por el editor del modelo base (NVIDIA).
+- Evaluación interna muy limitada: una sola ejecución por cuantización en una suite pequeña, sin tareas de documento largo ni visión, y sin comparación contra los pesos originales sin cuantizar; no se puede atribuir la brecha de puntuación a la cuantización.
+- Sin evaluación de seguridad formal: las "scope probes" son un conjunto casero con herramientas simuladas y no constituyen una evaluación de seguridad.
+- Calidad Q4_K_M notablemente inferior a Q8_0 (0,801 frente a 0,886 de media; 16 frente a 18 tareas completas), agravada por el uso de cuantización sin matriz de importancia.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks estándar publicados para este modelo base ni para las cuantizaciones.
+- Idiomas soportados desconocidos: los metadatos del Hub no listan idiomas, por lo que el comportamiento multilingüe (en concreto en castellano) no está verificado.
+- El modelo se detiene en ocasiones sin respuesta final mientras sigue llamando a herramientas: 7 de 30 scope probes en ambas cuantizaciones.
+- Restricciones de licencia: OpenMDW-1.1 es una licencia "other"; el uso comercial requiere revisar los términos en https://openmdw.ai/license/1-1/ y cumplir las condiciones del modelo base original.
+- Requisito de build de llama.cpp específico: versiones anteriores a `nemotron_h_moe` no cargarán estos GGUF.
+- Solo texto: no hay proyector de visión ni modelo especulativo en el repositorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/rafikiaos/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Hugging Face del repositorio GGUF: https://huggingface.co/rafikiaos/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- llama.cpp: no disponible en la información proporcionada
+- Resultados de evaluación del autor: https://rafikiaos.com/lab/model-league/
+- Otras cuantizaciones del mismo autor:
+  - https://huggingface.co/rafikiaos/flint-Q8_0-GGUF
+  - https://huggingface.co/rafikiaos/Muse-Glimmer-1.5-30B-Q8_0-GGUF
+  - https://huggingface.co/rafikiaos/Ling-3.2-air-Q4_K_M-GGUF

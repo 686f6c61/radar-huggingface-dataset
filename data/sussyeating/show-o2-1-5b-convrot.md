@@ -2,119 +2,106 @@
 
 ## Resumen
 
-Show-o2-1.5B-ConvRot es una recopilación de checkpoints cuantizados del modelo multimodal any-to-any showlab/show-o2-1.5B, publicada por el usuario SUSSYEATING en Hugging Face. El modelo base es un sistema unificado de 1.500 millones de parámetros que combina un backbone de lenguaje Qwen2.5-1.5B-Instruct con una cabeza de difusión derivada de Wan2.1, capaz de generar imágenes (flow-matching a 432×432), comprender imágenes y texto en inglés y chino, y generar texto, todo dentro de un único conjunto de pesos.
+Show-o2 1.5B ConvRot es un paquete de checkpoints cuantizados en formato single-file del modelo multimodal any-to-any showlab/show-o2-1.5B, publicado por el usuario SUSSYEATING el 22 de diciembre de 2026. El modelo base combina un backbone de lenguaje Qwen2.5-1.5B con una cabeza de difusion basada en Wan2.1, de modo que un unico conjunto de pesos resuelve generacion de texto, comprension de imagen y generacion texto-a-imagen. Esta variante aplica cuantizacion ConvRot en tres niveles (INT8, INT6 e INT4) sobre las 276 capas lineales del transformer.
 
-La aportación específica de esta ficha es la cuantización ConvRot en tres niveles —INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`) e INT4 (`asym_w4a8_int8`)— aplicada de forma uniforme a las 276 capas lineales del transformer (196 lineales del backbone Qwen2.5 y 80 de la cabeza de difusión), sin capas mixtas de respaldo. Cada checkpoint se distribuye como un único archivo `.safetensors` compatible con ComfyUI mediante el nodo personalizado `ComfyUI-Show-o` o con Python mediante `showo2_convrot.py` y los kernels CUDA de `comfy-kitchen`.
+Su relevancia practica es inmediata: el checkpoint BF16 original ocupa 5,66 GB y pide 7,66 GB de VRAM en generacion de imagen a 432x432, mientras que las versiones cuantizadas bajan a 2,55-3,50 GB de fichero y a 4,58-5,58 GB de VRAM pico, con aceleraciones de 1,37x a 1,42x frente a BF16. El paquete esta orientado a ComfyUI (nodo comunitario ComfyUI-Show-o) y a Python con kernels CUDA de comfy-kitchen, con licencia Apache 2.0 y soporte de ingles y chino.
 
-Es relevante ahora porque demuestra que un modelo multimodal any-to-any de 1.5B puede ejecutarse íntegramente en una GPU de consumo de 12 GB (RTX 5070) con VRAM pico de 4,58 GB en INT4, manteniendo una fidelidad de salida de texto del 94,46–97,97% respecto al baseline BF16 y una similitud de imagen SSIM de 0,84–0,92, lo que facilita el despliegue local de pipelines de difusión y VQA sin infraestructura de datacenter.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal any-to-any: backbone transformer Qwen2.5-1.5B-Instruct (196 capas lineales) + cabeza de difusión flow-matching derivada de Wan2.1 (80 capas lineales) |
-| Parametros totales | 1,5B (modelo base showlab/show-o2-1.5B); 276 capas lineales cuantizadas en el transformer |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`), ConvRot; embeddings, capas de normalización, encoders visuales, proyecciones y cabeza de salida sin cuantizar |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Multimodal any-to-any: backbone LLM Qwen2.5-1.5B + cabeza de difusion (Flow Matching) derivada de Wan2.1; codificador visual semantico SigLIP-SO400M y VAE de Wan2.1 |
+| Parametros totales | 1,5B en el modelo base (276 capas lineales cuantificadas: 196 del backbone Qwen2.5 y 80 de la cabeza de difusion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ConvRot INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`) e INT4 (`asym_w4a8_int8`), todos con ancho de bit estricto en las 276/276 capas sin capas mixtas |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (archivo único, difusión single-file); requiere `Wan2.1_VAE.pth`, tokenizer/config Qwen2.5-1.5B-Instruct y config SigLIP so400m-patch14-384 |
+| Formato de pesos | Safetensors single-file (un unico `.safetensors` por nivel); libreria `diffusion-single-file` |
+| Tamano de fichero | INT8: 3,50 GB (-38,3%); INT6: 3,09 GB (-45,4%); INT4: 2,55 GB (-55,0%) frente a 5,66 GB BF16 |
+| Resolucion nativa de imagen | 432x432 (rejilla latente 27x27), `do_shift=False`, `time_shifting_factor=3.0` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Show-o2-1.5B emplea una arquitectura unificada que fusiona un LLM Qwen2.5-1.5B-Instruct con una cabeza de difusión inspirada en Wan2.1, usando flow matching para la generación de imágenes. El backbone procesa tokens de texto y tokens visuales de forma conjunta; a la salida, la cabeza de difusión predice los vectores de flujo para sintetizar la imagen en una rejilla latente de 27×27 (resolución nativa 432×432 con `do_shift=False` y `time_shifting_factor=3.0`). El modelo integra además un encoder visual semántico basado en `google/siglip-so400m-patch14-384` para las tareas de comprensión de imagen.
+El modelo base show-o2-1.5B es un transformer multimodal unificado: usa Qwen2.5-1.5B-Instruct como backbone autonomo-regresivo para comprension y generacion de lenguaje, y una cabeza de difusion con Flow Matching inspirada en Wan2.1 para la generacion de imagenes. La parte visual combina el VAE de Wan2.1 (Wan-AI/Wan2.1-T2V-1.3B) y el codificador semantico SigLIP-SO400M-patch14-384 de Google. No hay datos publicados en la informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-La cuantización ConvRot aplicada en esta publicación transforma las 276 capas lineales a un ancho de bit único por tier, con rotación de canales para reducir el error de cuantización. Los embeddings con `lm_head` atado, las normalizaciones, los encoders visuales semánticos, las proyecciones y la cabeza de salida final permanecen en BF16. No se proporciona información sobre el conjunto de datos de entrenamiento del modelo base, número de tokens ni si hubo RLHF o DPO.
+La innovacion de esta variante es la cuantizacion ConvRot: se aplica de forma homogenea a las 276 capas lineales del transformer con un unico ancho de bit, evitando capas de respaldo en mixto. Quedan sin cuantizar las embeddings (con `lm_head` atado), las capas de normalizacion, los codificadores visuales semanticos, las capas de proyeccion, la cabeza de salida final y el VAE de Wan2.1. La inferencia se ejecuta con kernels CUDA nativos de comfy-kitchen, y el modelo se expone como nodos de ComfyUI (Showo2T2I y Showo2Understanding) o como pipeline Python.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (EN/ZH) con el backbone Qwen2.5-1.5B.
-- Generación de imagen a texto mediante flow matching a 432×432 con 50 pasos Euler y CFG 7.5.
-- Comprensión multimodal imagen-texto (VQA) con caché KV, bilingüe inglés/chino.
-- Generación de texto condicionada por imagen.
-- Capacidades any-to-any dentro de un único checkpoint (T2I, VQA, LM).
-- Integración con ComfyUI mediante los nodos `Showo2T2I` y `Showo2Understanding`.
-- Ejecución mediante Python con `showo2_convrot.py` y kernels CUDA `comfy-kitchen`.
-- No se documenta soporte de tool calling, function calling, agentes ni modo "thinking".
+- Generacion texto-a-imagen con Flow Matching a resolucion nativa 432x432 (50 pasos Euler, CFG 7,5 por defecto).
+- Comprension multimodal imagen-texto: captioning y VQA bilingue en ingles y chino, con cache KV.
+- Generacion de texto pura en ingles y chino mediante el backbone Qwen2.5.
+- Un unico checkpoint cubre las tres tareas (T2I, MMU y LM), sin necesidad de ficheros adicionales por tarea.
+- Compatible con ComfyUI mediante el nodo comunitario ComfyUI-Show-o y con pipelines Python via `showo2_convrot.py`.
+- No se documenta soporte de tool calling, function calling ni uso agentico en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de ilustraciones locales en 432×432: usar `pipe.generate_image` o el nodo `Showo2T2I` en ComfyUI para crear imágenes a partir de prompts descriptivos en inglés o chino, aprovechando el checkpoint INT8 para mejores métricas de fidelidad (SSIM 0,9224) o INT4 para menor VRAM (4,58 GB pico).
-- VQA sobre captures en aplicaciones de accesibilidad: el nodo `Showo2Understanding` responde preguntas en inglés y chino sobre una imagen con caché KV, lo que permite crear asistentes que describan el contenido visual de una pantalla o fotografía en tiempo real.
-- Prototipado de pipelines de difusión en entornos con GPU de consumo: con 4,58 GB de VRAM pico en INT4 y 7,79 s por imagen en RTX 5070, caben despliegues de demostración en estaciones de trabajo con 8–12 GB.
-- Subtitulado automático de imágenes en catalogos bilingües: usar la tarea MMU con prompts en inglés y chino para etiquetar imágenes de un dataset o catálogo comercial antes de entrenar clasificadores propios.
-- Generación de texto y descripciones en aplicaciones editoriales: el backbone Qwen2.5-1.5B mantiene un 97,83% de acuerdo Top-1 con el BF16 en INT8, suficiente para redactar descripciones, resumir o completar prompts almacenados.
-- Evaluación de técnicas de cuantización: el paquete de métricas JSON (`metrics/showo2_1_5b_eval_report.json`) y los scripts incluidos sirven para comparar SSIM, PSNR, LPIPS y KL entre tiers en nuevas GPUs o variantes.
-- Integración en flujos de ComfyUI existentes: el nodo personalizado se registra bajo la categoría Show-o tras copiar la carpeta `ComfyUI-Show-o/` en `custom_nodes`, lo que permite encadenar generación y comprensión en un mismo grafo.
+- Generacion de imagenes de baja resolucion en local: con el checkpoint INT4 (2,55 GB de fichero) se pueden crear imagenes 432x432 en GPUs de consumo, util para maquetas, storyboards o prototipado rapido sin depender de APIs externas.
+- Asistente de VQA bilingue EN/ZH: el nodo Showo2Understanding con cache KV responde preguntas sobre imagenes en ingles y chino, adecuado para catalogacion automatica de productos o modulos de accesibilidad.
+- Pipeline de captioning en ComfyUI: integrar el modelo como nodo intermedio que describe imagenes antes de pasarlas a otro modelo de difusion (por ejemplo, para reescritura de prompts).
+- Etiquetado de conjuntos de datos: generar descripciones y respuestas VQA sobre lotes de imagenes en investigacion, aprovechando el checkpoint INT6 para maximizar calidad/rendimiento (97,97% de acuerdo Top-1 en MMU).
+- Prototipos de modelos any-to-any en investigacion academica: evaluar un unificado texto-imagen-lenguaje de 1,5B en una sola RTX 5070 de 12 GB, con pesos bajo licencia Apache 2.0 sin restricciones comerciales.
+- Generacion de texto ligera en produccion: usar el backbone INT8 para tareas de generacion de texto en ingles y chino en entornos donde ya se dispone de ComfyUI o de `comfy-kitchen`, reutilizando los mismos pesos que para imagen.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre NVIDIA RTX 5070 de 12 GB, generación T2I a 432×432 con 50 pasos Euler, frente al baseline BF16:
+Evaluacion en NVIDIA RTX 5070 de 12 GB, 432x432 T2I con 50 pasos Euler y MMU/LM en EN y ZH frente a la linea base BF16.
 
-| Tier | VRAM pico | Tiempo/imagen | T2I Cos | T2I SSIM | T2I PSNR | T2I LPIPS |
+| Nivel | VRAM pico | Tiempo T2I | T2I Cos | T2I SSIM | T2I PSNR | T2I LPIPS |
 |---|---|---|---|---|---|---|
-| BF16 Baseline | 7,66 GB | 10,73 s | referencia | referencia | referencia | referencia |
-| INT8 ConvRot | 5,58 GB | 7,53 s (1,42×) | 0,9921 | 0,9224 | 28,81 dB | 0,0338 |
-| INT6 ConvRot | 5,13 GB | 7,83 s (1,37×) | 0,9919 | 0,9177 | 27,22 dB | 0,0354 |
-| INT4 ConvRot | 4,58 GB | 7,79 s (1,38×) | 0,9795 | 0,8418 | 21,68 dB | 0,0908 |
+| BF16 (referencia) | 7,66 GB | 10,73 s/img | ref | ref | ref | ref |
+| INT8 ConvRot | 5,58 GB | 7,53 s/img (1,42x) | 0,9921 | 0,9224 | 28,81 dB | 0,0338 |
+| INT6 ConvRot | 5,13 GB | 7,83 s/img (1,37x) | 0,9919 | 0,9177 | 27,22 dB | 0,0354 |
+| INT4 ConvRot | 4,58 GB | 7,79 s/img (1,38x) | 0,9795 | 0,8418 | 21,68 dB | 0,0908 |
 
-Resultados de comprensión multimodal (MMU) y lenguaje (LM) en inglés y chino frente a BF16:
-
-| Tier | MMU KL | MMU Top-1 Agreement | LM KL | LM Top-1 Agreement |
+| Nivel | MMU KL | MMU Top-1 | LM KL | LM Top-1 |
 |---|---|---|---|---|
+| BF16 (referencia) | ref | ref | ref | ref |
 | INT8 ConvRot | 0,00132 | 97,86% | 0,00148 | 97,83% |
 | INT6 ConvRot | 0,00229 | 97,97% | 0,00331 | 97,29% |
 | INT4 ConvRot | 0,01338 | 94,46% | 0,02493 | 95,62% |
 
-Tamaño de archivo de cada checkpoint (baseline BF16: 5,66 GB):
-
-| Tier | Archivo | Tamaño | Reducción | Formato |
-|---|---|---|---|---|
-| INT8 | show-o2-1.5B-int8-convrot.safetensors | 3,50 GB | -38,3% | int8_tensorwise (276/276) |
-| INT6 | show-o2-1.5B-int6-convrot.safetensors | 3,09 GB | -45,4% | w6a8_int8 (276/276) |
-| INT4 | show-o2-1.5B-int4-convrot.safetensors | 2,55 GB | -55,0% | asym_w4a8_int8 (276/276) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia (T2I 432×432, según la model card): 5,58 GB en INT8, 5,13 GB en INT6, 4,58 GB en INT4 y 7,66 GB en BF16.
-- GPU recomendadas: NVIDIA RTX 5070 de 12 GB es la plataforma de referencia; cualquier GPU con 8 GB o más debería acomodar los tiers INT, y 12 GB o más para BF16.
-- Cabe en GPU de consumo: sí, en toda la gama RTX 30/40/50 con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 4070, RTX 5070).
-- Opciones de despliegue: ComfyUI con el nodo personalizado `ComfyUI-Show-o`; Python directo con `showo2_convrot.py`; requisitos `comfy-kitchen`, `transformers`, `safetensors`, `timm`, `einops`, `huggingface_hub`. No se documenta soporte para llama.cpp, vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: 7,53 s/imagen en INT8, 7,83 s/imagen en INT6 y 7,79 s/imagen en INT4 en RTX 5070 a 50 pasos Euler y 432×432; aproximadamente 1,37–1,42× más rápido que el baseline BF16.
-- Dependencias adicionales descargadas automáticamente la primera vez: `Wan2.1_VAE.pth` (Wan-AI/Wan2.1-T2V-1.3B), tokenizer/config de Qwen/Qwen2.5-1.5B-Instruct y config de google/siglip-so400m-patch14-384.
+- VRAM pico medida (RTX 5070 12 GB, T2I 432x432): 5,58 GB en INT8, 5,13 GB en INT6, 4,58 GB en INT4; 7,66 GB en BF16.
+- Cabe en GPUs de consumo: si, en tarjetas de 8 GB o mas para los niveles cuantizados (incluidas RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 5070); una tarjeta de 8 GB es el limite practico para INT8/INT6, INT4 aporta margen adicional.
+- Requiere GPU CUDA; los kernels de `comfy-kitchen` no tienen ruta CPU documentada.
+- Opciones de despliegue: ComfyUI con el nodo ComfyUI-Show-o (registry `comfyui-show-o`), o Python con `showo2_convrot.py` y `comfy-kitchen`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento observado: 7,5-7,8 s por imagen 432x432 a 50 pasos en una RTX 5070 (1,37x-1,42x mas rapido que BF16). No hay datos de throughput para texto/MMU publicados.
+- Dependencias descargables en el primer uso: `Wan2.1_VAE.pth`, tokenizer/config de `Qwen/Qwen2.5-1.5B-Instruct` y config de `google/siglip-so400m-patch14-384`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Capacidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resolucion imagen | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| showlab/show-o2-1.5B (BF16) | 1,5B | no disponible | any-to-any: T2I, MMU, LM (EN/ZH) | Apache 2.0 | Hugging Face (modelo base) |
-| SUSSYEATING/Show-o2-1.5B-ConvRot (INT8/INT6/INT4) | 1,5B | no disponible | any-to-any: T2I, MMU, LM (EN/ZH) | Apache 2.0 | Hugging Face (este modelo) |
-| show-o2-1.5B-HQ | 1,5B (mencionado) | no disponible | T2I 512×512 / 1024×1024 | no disponible | no disponible |
+| Show-o2 1.5B ConvRot (este) | 1,5B | No disponible | 432x432 nativa | Apache 2.0 | HF + ComfyUI + Python CUDA |
+| showlab/show-o2-1.5B (BF16) | 1,5B | No disponible | 432x432 nativa | Apache 2.0 (base) | HF |
+| showlab/show-o2-1.5B-HQ | No disponible | No disponible | 512x512 / 1024x1024 | No disponible | HF |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría (por ejemplo, otros any-to-any de 1–2B) en la información proporcionada.
+La comparacion con otros modelos any-to-any de distinto origen (por ejemplo, modelos unificados texto-imagen-lenguaje) no esta disponible en la informacion proporcionada. La ventaja medible de esta variante frente a su BF16 homonimo es VRAM (4,58 GB frente a 7,66 GB en INT4) y velocidad (hasta 1,42x), con degradacion acotada en MMU/LM (97,86% de acuerdo Top-1 en INT8) pero notable en PSNR de imagen en INT4 (21,68 dB frente a 28,81 dB en INT8).
 
 ## Limitaciones y advertencias
 
-- Resolución nativa estricta: Show-o2-1.5B solo opera a 432×432 (rejilla latente 27×27) con `do_shift=False` y `time_shifting_factor=3.0`; para 512×512 o 1024×1024 es necesario el modelo separado show-o2-1.5B-HQ.
-- Idiomas limitados a inglés y chino; no hay soporte documentado para castellano.
-- Riesgo de degradación en INT4: la fidelidad T2I cae a SSIM 0,8418 y PSNR 21,68 dB frente a 0,9921 de coseno en INT8; para aplicaciones sensibles al detalle conviene usar INT6 o INT8.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base depende de Qwen2.5-1.5B-Instruct (Qwen License) y Wan2.1-VAE (Wan AI License) y de SigLIP so400m (Apache 2.0); se deben revisar esas licencias aguas abajo.
-- Falta de información sobre sesgos del modelo base y sobre datos de entrenamiento (composición, seguridad, número de tokens).
-- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso, por lo que no debe asumirse para flujos que los requieran.
-- Requiere `comfy-kitchen` con kernels CUDA; no se documenta soporte para CPU, ROCm u otros backends.
-- El repositorio pesa 9,1 GB y solo tiene 425 descargas, con 0 likes: el soporte de la comunidad es escaso y el mantenimiento no está garantizado.
-- Riesgo de alucinación en VQA y generación de texto propio de un modelo de 1,5B; en producción conviene validar salidas críticas.
+- Resolucion restringida: el modelo base opera nativamente a 432x432; 512x512 y 1024x1024 requieren el modelo separado `show-o2-1.5B-HQ`.
+- Idiomas limitados a ingles y chino; no hay garantia para castellano en comprension ni generacion.
+- Calidad de imagen en INT4 reducida: PSNR de 21,68 dB y LPIPS de 0,0908 (frente a 0,0338 en INT8) indican perdida perceptible; para T2I de produccion se recomienda INT8 o INT6.
+- Solo GPU CUDA: dependencia de `comfy-kitchen` para los kernels ConvRot; sin soporte de CPU documentado.
+- Requiere infraestructura adicional: VAE de Wan2.1, tokenizer de Qwen2.5 y config de SigLIP se descargan en el primer uso, lo que anade dependencias de red y almacenamiento.
+- Sin datos publicados de sesgos, alucinacion, numero de tokens de entrenamiento ni metodo de alineacion; no verificable desde la model card.
+- Repositorio comunitario con 0 likes y 624 descargas: es una cuantizacion de terceros (SUSSYEATING), no una publicacion oficial de showlab; conviene validar su comportamiento en produccion.
+- Licencia Apache 2.0 en el fichero de cuantizacion, pero las condiciones exactas del modelo base y de los componentes auxiliares (Wan2.1, Qwen2.5, SigLIP) deben revisarse por separado antes de uso comercial.
+- No se documenta soporte de tool calling ni de uso agentico; no asumir estas capacidades.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SUSSYEATING/Show-o2-1.5B-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/Show-o2-1.5B-ConvRot
 - Modelo base: https://huggingface.co/showlab/show-o2-1.5B
-- Tokenizer/config Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- VAE Wan2.1: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
-- Informe de métricas: `./metrics/showo2_1_5b_eval_report.json` (en el repo del modelo)
-- Nodo ComfyUI incluido: `./ComfyUI-Show-o/` (en el repo del modelo)
-- Script Python de inferencia: `./showo2_convrot.py` (en el repo del modelo)
-- Comparativas visuales T2I: `./comparisons/showo2_1_5b_t2i_part1_4way.png` y `./comparisons/showo2_1_5b_t2i_part2_4way.png` (en el repo del modelo)
+- Repositorio ComfyUI-Show-o: https://github.com/SUSSYEATING/ComfyUI-Show-o
+- ComfyUI Registry: https://registry.comfy.org/nodes/comfyui-show-o
+- Script Python de carga: `showo2_convrot.py` (en el repositorio de Hugging Face)
+- Informe de evaluacion: `metrics/showo2_1_5b_eval_report.json` (en el repositorio de Hugging Face)
+- VAE auxiliar: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Tokenizer y config: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Codificador visual: https://huggingface.co/google/siglip-so400m-patch14-384

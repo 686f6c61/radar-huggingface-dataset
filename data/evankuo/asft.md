@@ -2,100 +2,102 @@
 
 ## Resumen
 
-ASFT (Android-Optimized Streaming Format for Tensors) es un formato de contenedor de pesos para modelos generativos de gran tamano pensado para ejecutarse en telefonos Android. Lo desarrolla el usuario de Hugging Face `evankuo` y su repositorio no contiene un modelo entrenado desde cero, sino los pesos cuantizados de MiniMax-H3 (y variantes derivadas como pi-H3 1.5 o Ref2VA) en formato INT4 W4A8, empaquetados para streaming capa por capa en un unico fichero `.asft`.
+ASFT (Android-Optimized Streaming Format for Tensors) es un formato de contenedor de tensores y un conjunto de artefactos publicados por el usuario evankuo en Hugging Face, orientado a ejecutar modelos generativos de gran tamano (15B-33B) en smartphones Android con presupuestos de RAM estrictos. El repositorio, de 74,9 GB, incluye modelos MiniMax-H3 en INT4 listos para ejecutar, un codificador de texto ligero basado en Qwen3-VL-4B con proyeccion ClipProj v3.1 y scripts de conversion desde SafeTensors INT4 W4A8 a `.asft` v2.
 
-El problema que resuelve es que un modelo de 33B como MiniMax-H3 en INT4 ocupa aproximadamente 14,5 GB, lo que excede el presupuesto de RAM de un telefono y provoca que el LMKD (Low Memory Killer) de Android mate el proceso. ASFT organiza cada bloque DiT (ponderaciones, escalas de grupo, escalas SmoothQuant y SVDQuant rank-32 `lora_down`/`lora_up`) en un blob contiguo alineado a 4 KB, se transmite secuencialmente desde almacenamiento UFS y se expulsa de memoria en cuanto termina su ejecucion, manteniendo un RSS pico de aproximadamente dos capas mas las activaciones.
+El problema que aborda es doble: por un lado, un modelo INT4 de 14,5 GB no cabe en la RAM de un movil sin que el LMKD (Low Memory Killer) lo termine; por otro, las GPU (Adreno, Mali) y NPU (Hexagon HTP) moviles penalizan entre 3 y 10 veces los pesos en layout row-major o con bloques AoS como los de GGUF Q4_K. ASFT propone un contenedor con alineacion a paginas de 4 KB, streaming capa por capa con eviccion inmediata, layout SoA pre-transpuesto y soporte heterogeneo CPU/GPU/NPU desde un unico fichero.
 
-Es relevante porque un solo fichero alimenta cuatro backends heterogeneos en el mismo SoC: CPU ARM64 con `SDOT`, GPU Adreno por OpenCL, GPU Adreno por Vulkan 1.3 y NPU Hexagon V73 via QNN HTP. En un Snapdragon 8 Gen 2 (QCS8550) reduce el tiempo de generacion de video de 1h 36m 58s a 41m 19s, un 2,35x de mejora.
+Es relevante ahora porque demuestra inferencia end-to-end de un DiT de video de 33B (MiniMax-H3 / pi-H3 1.5, 50 capas, 2-step DWD) en un Qualcomm QCS8550 (Snapdragon 8 Gen 2) a 1376x768 y 22 fotogramas en 41 minutos y 19 segundos, frente a 1 hora 36 minutos y 58 segundos de la linea base en SafeTensors INT4, lo que supone una aceleracion de 2,35x con solo un 10% de margen de CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: el repo empaqueta pesos MiniMax-H3 (DiT de video) en formato de contenedor `.asft` v2; el modelo base usa bloques DiT con `qkv_proj`, `out_proj`, `mlp.fc1` y `mlp.fc2` |
-| Parametros totales | 33B en MiniMax-H3 / pi-H3 1.5 (50 capas, segun la model card) |
+| Arquitectura | Contenedor de tensores alineado a 4 KB con cabecera C fija, blobs contiguos por capa y TOC binario; los modelos servidos son DiT de video MiniMax-H3 (33B, 50 capas) en INT4 W4A8 |
+| Parametros totales | 33B en el modelo MiniMax-H3 / pi-H3 1.5 incluido; el codificador de texto Qwen3-VL-4B + ClipProj v3.1 es de 4B (proyecta a 32B, 5120 dimensiones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo es de generacion de video, no de texto) |
-| Tipos de cuantizacion | INT4 W4A8 (pesos de 4 bits + activaciones de 8 bits); escalas FP16 por grupo (`half[K/256, N]`); SVDQuant con rango 32 y SmoothQuant |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.asft` v2 (contenedor propietario alineado a 4 KB); incluye conversor desde SafeTensors INT4 W4A8 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 W4A8 con escalas de grupo FP16 (`half[K/256, N]`), SmoothQuant y SVDQuant con rango LoRA 32 (`lora_down` y `lora_up`); pesos empaquetados como `uint4[K/32, N]` con desplazamiento +8 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.asft` v2 (formato propietario del repositorio); el conversor acepta entrada en SafeTensors INT4 W4A8 |
 
 ## Arquitectura y entrenamiento
 
-No hay detalles de entrenamiento en la informacion disponible: el repositorio no publica datos sobre tokens, composicion del dataset ni metodos de alineacion (RLHF/DPO). MiniMax-H3 es un modelo DiT de generacion de video de 33B parametros; esta ficha describe el repositorio `evankuo/ASFT`, que redistribuye esos pesos cuantizados y la herramienta de conversion, no el modelo base.
+ASFT v2 es un contenedor de tres secciones alineadas a paginas de 4 KB. La cabecera, de 4 KB en el offset 0, es una estructura C fija con magic `ASFT0002`, dimensiones, `layers_offset`, `layer_stride` constante, descriptores lineales y `toc_offset`, sin parseo JSON. Cada bloque DiT (`qkv_proj`, `out_proj`, `mlp.fc1`, `mlp.fc2`, con pesos, escalas de grupo, escalas SmoothQuant y el LoRA de SVDQuant) se empaqueta en un blob contiguo alineado a 4 KB que se streamea con `MADV_SEQUENTIAL` a unos 892 MB/s de UFS y se libera tras ejecutarse con `MADV_DONTNEED` o `posix_fadvise`. La seccion auxiliar y de decodificador incluye embeddings globales, AdaLN, normas, adaptadores LoRA y el decodificador RGB `SolH3DWDHead`, de modo que un solo `.asft` ejecuta la generacion completa sin ficheros `.safetensors` externos.
 
-La innovacion destacable es el propio contenedor: cabecera fija de 4 KB con estructura C (`ASFT0002`, dimensiones, `layers_offset`, `layer_stride` constante y `toc_offset`), sin parseo JSON; blobs por capa contiguos con alineacion de 4 KB y `layer_stride` constante; disposicion SoA pretranpuesta (`q_packed` en `uint4[K/32, N]`, `w_scale` en `half[K/256, N]`, `lora_up` en `half[32, N]`) y nibbles con desplazamiento binario `+8` para desempaquetado en una sola instruccion. El fichero integra tambien embeddings globales, AdaLN, normas y el decodificador RGB `SolH3DWDHead`, de modo que la generacion end-to-end no necesita ningun `.safetensors` adicional en tiempo de ejecucion.
+El layout de pesos es SoA pre-transpuesto y comun a cuatro backends: `q_packed` como `uint4[K/32, N]` con 16 bytes por entrada y nibles desplazados +8 al rango [0..15] para desempaquetado en una instruccion; `w_scale` como `half[K/256, N]`; `lora_up` como `half[32, N]` para SAXPY FP16 contiguo en NEON. El mismo fichero alimenta ARM64 CPU con `vdotq_s32` (SDOT) o `i8mm`, Adreno OpenCL con tiling de registros 4x4 FP16 (439 GFLOPS), Adreno Vulkan 1.3 con INT8 `OpSDotAccSat` / `dp4a` (443 GFLOPS) y Qualcomm Hexagon V73 NPU via QNN HTP con cuatro grafos HMX reutilizables con `TileM=512` y 3,2 MB de cache (4,41 TOPS, coseno de 0,999802 frente a FP32). El repositorio no aporta datos sobre el dataset de entrenamiento de los modelos incluidos, el numero de tokens, ni si hubo RLHF o DPO: esos pesos proceden de los modelos MiniMax-H3 y Qwen3-VL-4B originales.
 
 ## Capacidades
 
-- Ejeccion capa por capa con `MADV_SEQUENTIAL` y `MADV_DONTNEED`/`posix_fadvise`, manteniendo un RSS pico constante de aproximadamente dos capas mas activaciones.
-- Transmision a velocidad de almacenamiento UFS (unos 892 MB/s segun la model card).
-- Ejecucion heterogenea desde un unico fichero en CPU ARM64 (`vdotq_s32` SDOT / `i8mm`), Adreno OpenCL (FP16 `mad()`, 439 GFLOPS), Adreno Vulkan 1.3 (INT8 `OpSDotAccSat`/dp4a, 443 GFLOPS) y NPU Hexagon V73 con QNN HTP (4 grafos HMX con `TileM=512`, cache de 3,2 MB, 4,41 TOPS y `cos = 0.999802` frente a FP32).
-- Modo tri-motor: reparto simultaneo entre NPU, Vulkan y ARM64 con un 10 % de CPU libre.
-- Generacion de video text-a-video con 50 capas, 2 o 4 pasos de sampling DWD, y variante `Ref2VA AnyFlow2` para generacion guiada por referencia; decodificacion RGB integrada.
-- El repositorio incluye el conversor `converter/convert_to_asft.py` para transformar SafeTensors INT4 W4A8 y adaptadores LoRA a `.asft` v2.
-- No se declara soporte de tool calling, agentes, vision general ni entrada de audio en la informacion disponible.
+- Generacion de video con DiT de 33B (MiniMax-H3 / pi-H3 1.5) en resoluciones como 1376x768 o 512x320 con 22 fotogramas, mediante muestreo 2-step DWD y 4-step DWD, y variante Ref2VA 4-step AnyFlow2.
+- Decodificacion RGB integrada en el propio contenedor mediante `SolH3DWDHead`.
+- Codificacion de texto de un solo paso con Qwen3-VL-4B + ClipProj v3.1: convierte un prompt en embeddings `[L, 5120]` en aproximadamente 14 segundos y sustituye al codificador de texto de 67 GB y 32B.
+- Inferencia heterogenea tri-motor sobre un mismo fichero: CPU ARM64, GPU Adreno (OpenCL y Vulkan 1.3) y NPU Hexagon V73 via QNN HTP.
+- Streaming de capas con RSS pico constante (unas 2 capas mas activaciones) apto para modelos de 14,5 GB en moviles.
+- Conversion de modelos propios con `converter/convert_to_asft.py` desde SafeTensors INT4 W4A8.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, audio ni vision adicionales.
 
 ## Casos de uso
 
-- Generacion de video local en Android: ejecutar MiniMax-H3 33B en un Snapdragon 8 Gen 2 a `1376x768` o `512x320` sin superar el presupuesto de RAM, gracias al streaming por capas y a la seccion de decodificador integrada en el mismo fichero.
-- Aplicaciones de creacion multimedia offline: un editor de video movil puede generar clips de 22 fotogramas sin conexion, ya que no hace falta descargar pesos adicionales ni mantener el modelo residente.
-- Portar modelos INT4 ya existentes a movil: `convert_to_asft.py` convierte un SafeTensors W4A8 y sus adaptadores LoRA en un `.asft` equivalente, habilitando el mismo backend heterogeneo sin reentrenamiento.
-- Inferencia acelerada en NPU: el backend QNN HTP con `TileM=512` y LUT de 16 entradas permite descargar capas de atencion y MLP a la NPU con `cos = 0.999802` frente a FP32, adecuado para aplicaciones que requieren maxima velocidad de generacion.
-- Investigacion sobre formatos de pesos moviles: comparar el rendimiento de SafeTensors, GGUF y ASFT bajo restricciones de memoria movil sirve como banco de pruebas para estudiar alineamiento, coalescencia y gestion de paginas.
-- Evaluacion de cuantizacion W4A8 con SVDQuant en dispositivos de consumo: el repositorio expone las escalas SmoothQuant y las matrices `lora_down`/`lora_up` del rango 32, utiles para analizar la perdida de calidad por cuantizacion en modelos DiT de 33B.
-- Integracion en pipelines de CI para validar conversiones: el conversion script permanente en el repo permite generar `.asft` y comprobar que la salida coincide con SafeTensors de referencia antes de empaquetar la aplicacion Android.
+- Generacion de video local en movil de gama alta: con el `.asft` tri-motor sobre un Snapdragon 8 Gen 2 se obtiene un video 1376x768 de 22 fotogramas en 41 minutos y 19 segundos, o 6 minutos y 25 segundos a 512x320, sin depender de la nube y con RSS acotado.
+- Prototipado de DiT de 33B en dispositivos con 12 GB o menos de RAM: el streaming capa por capa con eviccion via `MADV_DONTNEED` mantiene un pico de dos capas mas activaciones, lo que evita el LMKD durante sesiones largas.
+- Pipeline de conversion de modelos propios: `convert_to_asft.py` permite empaquetar un SafeTensors INT4 W4A8 con su adaptador LoRA en un `.asft`, de modo que un equipo puede llevar un modelo interno nuevo al runtime Android sin tocar el codigo del motor.
+- Generacion de prompts a bajo coste: `text-encoder-4b-clipproj-v31` reduce el codificador de texto de 67 GB a 2,7 GB y produce los embeddings `.bin` `[L, 5120]` en unos 14 segundos, lo que viabiliza la generacion condicionada en dispositivos con almacenamiento limitado.
+- Integracion en aplicaciones Android con motor propio: el repositorio enlaza `scsonic/android-tela` como runtime y aplicacion, lo que sirve de base para incrustar inferencia nativa en una app usando Vulkan 1.3 y QNN.
+- Explotacion de NPU Qualcomm en produccion de perifericos: los grafos HMX N-tiled con `TileM=512` y cache de 3,2 MB permiten ejecutar capas de 33B en el HTP con 4,41 TOPS y coseno de 0,999802 frente a FP32, utiles en escenarios con margen termico y de bateria restringido.
+- Investigacion de formatos de cuantizacion: el layout SoA `uint4[K/32, N]` con nibles +8 y `lora_up` transpuesto sirve como referencia reproducible para comparar desempaquetado SDOT, `dp4a` y LUT en Hexagon.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor en Qualcomm QCS8550 (Snapdragon 8 Gen 2), generacion end-to-end MiniMax-H3 / pi-H3 1.5 (33B, 50 capas, 2 pasos DWD), video `1376x768` de 22 fotogramas:
+Rendimiento medido en un Qualcomm QCS8550 (Snapdragon 8 Gen 2) con MiniMax-H3 / pi-H3 1.5 (33B, 50 capas, 2-step DWD), 1376x768, 22 fotogramas:
 
-| Formato y runtime | Tiempo por capa DiT (bloques 1–46) | Total `1376x768` 22f | Mejora |
+| Formato y runtime | Tiempo por capa DiT (bloques 1-46) | Total 1376x768 22f | Aceleracion |
 |---|---|---|---|
-| INT4 `.safetensors` (CPU/OpenCL baseline) | 58,2 s / capa | 1h 36m 58s | 1,00x |
-| `.asft` OpenCL W4A16 (680 MHz) | 39,0 s / capa | 1h 05m 05s | 1,49x |
-| `.asft` Vulkan 1.3 W4A8 + ARM64 SDOT | 28,3 s / capa | 1h 00m 56s | 1,59x |
-| `.asft` Tri-motor (Hexagon V73 NPU + Vulkan W4A8 + ARM64 SDOT, 10 % de CPU libre) | 15,5 s / capa | 41m 19s | 2,35x |
+| INT4 `.safetensors` (linea base CPU/OpenCL) | 58,2 s / capa | 1 h 36 min 58 s | 1,00x |
+| `.asft` OpenCL W4A16 (680 MHz) | 39,0 s / capa | 1 h 05 min 05 s | 1,49x |
+| `.asft` Vulkan 1.3 W4A8 + ARM64 SDOT (hibrido) | 28,3 s / capa | 1 h 00 min 56 s | 1,59x |
+| `.asft` Tri-Engine (Hexagon V73 NPU + Vulkan W4A8 + ARM64 SDOT, 10% de CPU libre) | 15,5 s / capa | 41 min 19 s | 2,35x |
 
-A `512x320` y 22 fotogramas, el tri-motor `.asft` tarda 1,85–2,38 s por capa y completa la generacion completa en dos pasos con 50 capas mas el decodificador RGB en 6m 25s. No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) porque el repositorio no publica evaluaciones de calidad del modelo base.
+Otros datos publicados: a 512x320 y 22 fotogramas, el modo Tri-Engine `.asft` tarda entre 1,85 y 2,38 s por capa y completa el video de 50 capas en 2 pasos mas la decodificacion RGB en 6 min 25 s. Rendimiento de kernels en Adreno: 439 GFLOPS con OpenCL FP16 `mad()` y 443 GFLOPS con Vulkan 1.3 `dp4a`; en Hexagon V73: 4,41 TOPS con error coseno de 0,999802 frente a FP32. Ancho de banda de streaming UFS indicado: aproximadamente 892 MB/s. No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o RAM pico: aproximadamente dos capas mas activaciones, gracias al streaming con expulsion inmediata. Un modelo completo en INT4 de 14,5 GB no puede residir en RAM Android, por eso ASFT exige solo unos pocos cientos de MB.
-- Almacenamiento: 35,9 GB para el repositorio completo; los ficheros `.asft` individuales se transmiten a unos 892 MB/s desde UFS.
-- Dispositivo probado: Qualcomm QCS8550 (Snapdragon 8 Gen 2) con Hexagon V73.
-- GPU compatibles: Adreno con OpenCL (medido a 439 GFLOPS de FP16) o Vulkan 1.3 con soporte de `OpSDotAccSat` (443 GFLOPS). No se publican datos para Mali.
-- NPU: Qualcomm Hexagon V73 con backend QNN HTP; no se declaran otros fabricantes.
-- Compatibilidad con GPU de PC (A100, H100, RTX 4090): no disponible; el formato no esta validado en esas plataformas.
-- Opciones de despliegue: motor de ejecucion y aplicacion Android en `scsonic/android-tela`. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI, dado que el fichero es un contenedor propio y el modelo destino no es un LLM de texto.
-- Latencia y throughput: entre 1,85 y 2,38 s por capa a `512x320` y 15,5 s por capa a `1376x768` en modo tri-motor sobre QCS8550.
+- VRAM/RAM: el modelo MiniMax-H3 INT4 mide unos 14,5 GB en disco, pero el streaming capa por capa mantiene un pico de aproximadamente 2 capas mas activaciones, lo que lo hace viable en moviles de 12-16 GB de RAM.
+- Dispositivo de referencia: Qualcomm QCS8550 (Snapdragon 8 Gen 2) con Hexagon V73, Adreno y CPU ARM64, validado con los tiempos de la tabla anterior.
+- Aceleradores soportados: ARM64 con SDOT e `i8mm`, Adreno via OpenCL y Vulkan 1.3 (INT8 `OpSDotAccSat`), Hexagon V73 via QNN HTP con grafos HMX `TileM=512`.
+- Almacenamiento: necesario UFS con 74,9 GB libres para el repositorio completo; los disenos dependen de streaming secuencial a unos 892 MB/s.
+- Opciones de despliegue: runtime y app Android en `scsonic/android-tela`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 15,5 s por capa (bloques 1-46) en Tri-Engine a 1376x768; 1,85-2,38 s por capa a 512x320; 14 s por codificacion de prompt con el codificador de 4B.
+- No hay datos de requisitos en GPU de escritorio, ni estimaciones para A100, H100 o RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Aspecto | `.safetensors` | `.gguf` | `.asft` v2 |
+| Caracteristica | `.safetensors` INT4 | `.gguf` Q4_K | ASFT v2 (`.asft`) |
 |---|---|---|---|
+| Tamano frente a SafeTensors INT4 | 1,0x | ~1,0x | ~1,0x (sin sobrecoste de peso) |
 | Blobs por capa alineados a 4 KB | No (tensores dispersos) | No (monolitico) | Si (streaming de zancada constante) |
-| RAM pico en modelos de 33B | Modelo completo (OOM) | mmap completo o parcial | Aproximadamente 2 capas + activaciones |
-| Disposicion SoA pretranpuesta `[K/32, N]` | No (row-major `[N, K]`) | No (bloques AoS `Q4_K`) | Si (cargas GPU coalescidas de 128 bits) |
-| Desempaquetado de nibbles | Unpack con signo | Subescalas complejas | Desplazamiento `+8` en una instruccion |
-| Sobrecarga de cabecera | Parseo JSON | Metadatos KV variables | Cero (struct C de 4 KB fijo y TOC binaria) |
-| Backends desde un solo fichero | No | CPU/GPU | ARM64 SDOT + OpenCL + Vulkan 1.3 + QNN HTP |
+| RAM pico en modelos de 33B | Modelo completo (OOM) | Mmap total o parcial | ~2 capas + activaciones |
+| Layout SoA pre-transpuesto `[K/32, N]` | No (row-major `[N, K]`) | No (bloques AoS `Q4_K`) | Si (cargas GPU coalescentes de 128 bits) |
+| Nibles en binario desplazado +8 | No (desempaquetado con signo) | Sub-escalas complejas | Si (desempaquetado en 1 instruccion) |
+| Coste de parseo de cabecera | Parseo JSON | Metadatos KV variables | Cero (struct C fijo de 4 KB + TOC binario) |
+| Un solo fichero para CPU + OpenCL + Vulkan + NPU | No | Solo CPU/GPU | Si (ARM64 SDOT + OpenCL + Vulkan 1.3 + QNN HTP) |
 
-No se dispone de datos de comparacion frente a otros modelos generativos de video del mismo tamano (por ejemplo, variantes de Qwen-Image mencionadas en las etiquetas) en la informacion proporcionada.
+Comparativa de modelos servidos frente a alternativas de la misma categoria: no disponible (el repositorio no publica comparaciones con otros DiT de video).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo entrenado sino un formato y pesos cuantizados; las cifras de rendimiento proceden de pruebas del autor en un unico SoC (QCS8550) y no han sido replicadas de forma independiente.
-- Al ser una cuantizacion INT4 W4A8, se espera cierta perdida de calidad frente al modelo en FP16; la model card solo reporta similitud coseno en el backend NPU (`cos = 0.999802` frente a FP32), sin evaluaciones perceptuales del video generado.
-- Los resultados positivos solo estan verificados en Hexagon V73 con QNN; en otros NPU o con Adreno/Mali por OpenCL el rendimiento puede caer entre 3 y 10 veces por accesos no coalescidos, segun la model card.
-- El formato es propietario y requiere el motor `android-tela` o implementar un lector propio del struct C; no es compatible directo con ecosistemas como vLLM, llama.cpp u Ollama.
-- Las etiquetas del repo mencionan `qwen-image` y `vulkan`, pero no hay ficheros de Qwen-Image en el inventario publicado; no se puede confirmar ese uso desde la informacion disponible.
-- Licencia Apache-2.0 del repositorio: permite uso comercial y modificacion, pero conviene verificar la licencia del modelo base MiniMax-H3 antes de redistribuir derivados, algo que no se detalla en la model card.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia externa de estabilidad en produccion ni de reproduccion independiente.
-- El pipeline de Hugging Face no esta declarado y los idiomas soportados no estan disponibles.
+- El repositorio tiene 0 descargas y 0 likes y se publico el 25 de diciembre de 2026, con lo que los resultados no cuentan con validacion externa independiente.
+- Todos los datos de rendimiento provienen de un unico dispositivo (QCS8550) y de los kernels escritos por el autor; no se han verificado en otros SoC, GPU ni NPU.
+- El formato `.asft` v2 es propietario y solo lo consume el runtime `android-tela`; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
+- Los modelos que contiene son Derivados de MiniMax-H3 y Qwen3-VL-4B; aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones de los modelos base antes de un uso comercial.
+- La ficha de Hugging Face no declara idiomas soportados, pipeline, contexto ni tipos de cuantizacion mas alla de la documentacion del formato.
+- El proceso exige streaming continuo desde UFS; el rendimiento cae si el almacenamiento es mas lento que el medido o si el sistema compite por I/O.
+- El modo Tri-Engine se midio con solo un 10% de margen de CPU, por lo que la carga concurrente en el dispositivo puede degradar la latencia.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; son modelos generativos de video y de codificacion de texto sin analisis publicado al respecto.
+- El codificador de 4B con ClipProj sustituye a un codificador de 32B; la fidelidad se describe como "cinema-grade" por el autor, sin metrica objetiva publicada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/evankuo/ASFT
-- Motor de ejecucion y aplicacion Android: https://github.com/scsonic/android-tela
+- Runtime y aplicacion Android: https://github.com/scsonic/android-tela
+- Paper, blog y demo oficiales: no disponibles.

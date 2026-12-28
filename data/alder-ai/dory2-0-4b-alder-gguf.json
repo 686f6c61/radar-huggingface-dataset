@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "alder-ai/Dory2.0-4B-Alder-GGUF",
+  "slug": "alder-ai-dory2-0-4b-alder-gguf",
+  "author": "alder-ai",
+  "url": "https://huggingface.co/alder-ai/Dory2.0-4B-Alder-GGUF",
+  "created_at": "2026-12-26T06:27:45.000Z",
+  "updated_at": "2026-12-28T15:45:32.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "alder",
+    "nvidia",
+    "nemotron-labs",
+    "dory",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 99,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 1452849984,
+  "storage_human": "1.5 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ALDER - Pièces détachées pour camion, poids lourd & semi-remorque",
+      "url": "https://alder.fr/",
+      "snippet": "La société Alder est un des leaders nationaux de la pièce de rechange pour véhicules industriels. Elle déploie aussi un savoir-faire …"
+    },
+    {
+      "title": "Leader national de la pièce de rechange pour véhicules industriels - Alder",
+      "url": "https://alder.fr/content/6-societe",
+      "snippet": "D’une part, Alder est l’un des leaders français de pièces détachées adaptables pour véhicules industriels multimarques. Alder a des …"
+    },
+    {
+      "title": "Société ETS ALDER (973504905) à BEAUVALLON (69700).",
+      "url": "https://www.societe.com/societe/ets-alder-973504905.html",
+      "snippet": "Dirigeants d'ETS ALDER 1968 (57 ans) Président depuis le 20 août 2026 (moins d'un an) Commissaire aux comptes titulaire depuis …"
+    },
+    {
+      "title": "Alder - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Alder",
+      "snippet": "Alder is notably stable when immersed, and has been used for millennia as a material for pilings for piers and wharves. Most of the …"
+    },
+    {
+      "title": "Luminaires, éclairage et décoration | Luminaire Alder",
+      "url": "https://luminairealder.com/",
+      "snippet": "Découvrez Luminaire Alder : une vaste sélection de luminaires, lampes, éclairage extérieur, ventilateurs et décoration pour illuminer …"
+    }
+  ]
+}

@@ -1,107 +1,103 @@
 # ruisv/rcdl-pe-core
 
 ## Resumen
+rcdl-pe-core es un paquete de inferencia para el codificador de imagen (torre visual) de Perception Encoder PE-Core-S16-384 de Meta, compilado como fichero `.rnpu` de 69,1 MB en fp16 para la NPU de los SoC Rockchip RK3588 y RK3588S. Lo publica el autor ruisv dentro de su biblioteca RCDL (C++17/Python), que conduce la NPU, la RGA y la VPU como un único pipeline de copia cero y habla directamente con el driver de kernel rknpu, sin librknnrt ni rknn-toolkit2 y sin build `.rknn`.
 
-PE-Core-S16-384 para RK3588 es una compilación del torreón de imagen del modelo Perception Encoder PE-Core-S16-384 de Meta, empaquetada como archivo `.rnpu` listo para cargar en la NPU de las placas Rockchip RK3588 y RK3588S. No requiere exportación a ONNX ni conversión previa: se ejecuta directamente sobre el runtime NPU propio de RCDL, una biblioteca C++17/Python que controla la NPU, la RGA y la VPU de estas placas como un pipeline de copia cero.
+El modelo resuelve extracción de embeddings de imagen de 512 dimensiones en placa, sin exportación a ONNX ni conversión: recibe RGB uint8 a 384×384 (el fotograma completo se estira al cuadrado) y devuelve un vector unitario. Junto al `.rnpu` se distribuye una tabla de embeddings de texto precomputada para las 80 etiquetas COCO (`[80, 512]`, 160 KB), de modo que la clasificación zero-shot funciona de inmediato con un producto escalar por etiqueta.
 
-El modelo resuelve un problema muy concreto: llevar embeddings de imagen y clasificación zero-shot a hardware de borde con NPU Rockchip sin depender de la cadena librknnrt/rknn-toolkit2. Incluye una tabla de embeddings de texto precalculada para las 80 etiquetas de COCO, de modo que la clasificación zero-shot funciona sin ejecutar el torreón de texto en la placa: basta un producto escalar por etiqueta.
-
-La relevancia actual está en el despliegue de percepción visual en dispositivos de bajo consumo: el modelo ocupa 69,1 MB en fp16 y completa una inferencia en torno a 167 ms en RK3588 (una NPU) o 143 ms con tres núcleos, con una fidelidad de embeddings de coseno 0,99991 frente al modelo float original. La licencia Apache-2.0 permite redistribución, incluido uso comercial.
+Es relevante porque permite llevar un modelo de la familia Perception Encoder a hardware de borde con NPU, con una fidelidad muy alta respecto al modelo en coma flotante (coseno medio de 0,99991 en 23 imágenes) y licencia Apache-2.0 en código y pesos, redistribuible comercialmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/16 (torreón de imagen de Perception Encoder PE-Core-S16-384), posiciones rotatorias 2D y attention pooling |
+| Arquitectura | ViT-S/16 (torre de imagen de Perception Encoder PE-Core), parches 16×16, posiciones rotatorias 2D y attention pooling |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 384×384) |
-| Tipos de cuantizacion | fp16 (build compilado `.rnpu`) |
-| Idiomas soportados | no disponible (modelo de imagen; etiquetas de texto en inglés) |
+| Longitud de contexto | no aplica (modelo de imagen; entrada fija 384×384) |
+| Tipos de cuantizacion | fp16 (compilado a `.rnpu`); la API acepta RGB uint8 y normaliza internamente con (x − 127,5) / 127,5 |
+| Idiomas soportados | no disponibles (la salida es un embedding de imagen; la tabla de texto usa prompts en inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.rnpu` (build propietario de RCDL), tabla de texto `.npy`, etiquetas `.txt` |
-| Entrada | uint8 RGB, 384×384, normalización `(x − 127.5) / 127.5` interna |
-| Salida | vector unitario de 512 dimensiones |
-| Dimension del embedding | 512 |
-| Tamano del artefacto | 69,1 MB (encoder de imagen) + 160 KB (tabla de texto) + 1 KB (etiquetas) |
-| Hardware objetivo | Rockchip RK3588 / RK3588S (NPU) |
-| Runtime | RCDL 0.3.1 o superior, linux-aarch64 |
+| Formato de pesos | `.rnpu` (formato propio de RCDL para NPU Rockchip) + `.npy` (`[80, 512]`) + `.txt` de etiquetas |
+
+Ficheros del repositorio (0,1 GB en total):
+
+| Fichero | Contenido | Tamano |
+|---|---|---|
+| `pe_core_s16_384_fp16.rnpu` | Codificador de imagen: RGB 384×384 estirado → vector unitario de 512-d | 69,1 MB |
+| `pe_core_s16_384_text_coco80.npy` | Embeddings de texto de las 80 etiquetas COCO, `[80, 512]` | 160 KB |
+| `pe_core_s16_384_labels.txt` | Las 80 etiquetas, una por línea, en el orden de filas de la tabla | 1 KB |
 
 ## Arquitectura y entrenamiento
+El modelo es la torre visual de PE-Core-S16-384 de Meta (repositorio `perception_models`, cargada como `CLIP.from_config("PE-Core-S16-384").visual`): un Vision Transformer pequeño con parches de 16×16 sobre entradas de 384×384, posiciones rotatorias bidimensionales y attention pooling. Se exportó a ONNX en opset 17 y se compiló después con el compilador de NPU de RCDL a un fichero `.rnpu` en fp16 que ejecuta el runtime propio de RCDL sobre el driver rknpu del kernel.
 
-El modelo es el torreón visual de Perception Encoder PE-Core-S16-384 de Meta: un Vision Transformer pequeño con parche de 16×16 (ViT-S/16), resolución de entrada 384, posiciones rotatorias bidimensionales y attention pooling para producir el embedding global. El checkpoint original se exportó desde la biblioteca `perception_models` (`CLIP.from_config("PE-Core-S16-384")`, su atributo `.visual`) en opset 17 de ONNX, y posteriormente se compiló a fp16 con el compilador NPU de RCDL.
-
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esos datos pertenecen al modelo original de Meta y no se detallan en la model card. La innovación técnica destacable no está en el entrenamiento sino en el despliegue: RCDL compila y ejecuta el grafo directamente sobre el driver `rknpu` del kernel, sin librknnrt ni rknn-toolkit2, y gestiona el pipeline NPU/RGA/VPU con copia cero. Parte del modelo (las posiciones rotatorias y los splits por cabeza alrededor de ellas) se ejecuta en CPU, lo que genera 90 conversiones de ida y vuelta entre NPU y CPU y limita la ganancia de usar varios núcleos NPU.
+Solo la torre de imagen se ejecuta en la placa. La parte de texto es una tabla fija de vectores unitarios generada fuera de la placa por la torre de texto del mismo checkpoint, con el prompt `a photo of a <name>.` para los 80 nombres de COCO. La clasificación zero-shot se reduce a un producto escalar por etiqueta. La compilación deja fuera de la NPU las posiciones rotatorias y las divisiones por cabeza asociadas: se ejecutan en CPU, con 90 conversiones en cada sentido entre NPU y CPU, pese a que la atención en NPU está preparada para recibirlas; el compilador de RCDL todavía no ubica ahí un rotary embedding. No se dispone de datos sobre corpus de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO para el modelo base.
 
 ## Capacidades
-
-- Generación de embeddings de imagen: convierte una imagen RGB de 384×384 en un vector unitario de 512 dimensiones.
-- Clasificación zero-shot sobre las 80 etiquetas de COCO mediante producto escalar contra una tabla de texto precalculada.
-- Embedding de recortes: la función `rcdl.embed(emb, img, box=(x1, y1, x2, y2))` permite embeber una región concreta en lugar del fotograma completo.
-- Sustitución de vocabulario sin recompilar: se puede generar una nueva tabla de texto ejecutando el torreón de texto del mismo checkpoint sobre las etiquetas propias, con el mismo formato de prompt (`a photo of a <name>.`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta generación de texto, código, matemáticas, visión generativa ni audio.
-- Capacidades multilingües: no disponibles; las etiquetas incluidas están en inglés.
+- Extracción de embeddings de imagen: de un fotograma RGB a un vector unitario de 512 dimensiones.
+- Clasificación zero-shot con las 80 etiquetas COCO incluidas, mediante producto escalar contra la tabla de texto.
+- Clasificación zero-shot con vocabularios personalizados: basta sustituir la tabla de texto, sin reconvertir el modelo, generándola con la torre de texto del mismo checkpoint y la misma forma de prompt.
+- Embedding de recortes: la API `rcdl.embed(emb, img, box=(x1, y1, x2, y2))` procesa un recorte en lugar del fotograma completo.
+- Integración en pipeline de copia cero con RGA y VPU gestionados por RCDL (preprocesado y decodificación de vídeo en la misma placa).
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multimodales más allá del embedding visual.
+- No hay modo thinking ni etiquetas think en este paquete.
 
 ## Casos de uso
-
-- Clasificación de imágenes en tiempo real en placas RK3588: el modelo procesa un fotograma en unos 167 ms con una NPU y devuelve la etiqueta COCO más probable; adecuado para sistemas de vigilancia o conteo de objetos con categorías predefinidas.
-- Búsqueda visual por similitud: almacenar los embeddings de 512 dimensiones de un catálogo de imágenes y recuperar las más parecidas a una consulta mediante similitud coseno, aprovechando la fidelidad de 0,99991 frente al modelo float.
-- Filtrado previo en pipelines de detección: usar el embedding como señal barata para descartar fotogramas irrelevantes antes de ejecutar un detector más costoso, reduciendo el consumo energético del dispositivo.
-- Moderación de contenido visual en el borde: clasificar imágenes contra un vocabulario propio (sustituyendo la tabla de texto) para bloquear categorías no deseadas sin enviar datos a la nube.
-- Indexación de archivos multimedia en dispositivos sin conectividad: generar embeddings localmente para organizar fotos o vídeos por contenido semántico.
-- Robótica y vehículos autónomos de bajo coste: alimentar módulos de percepción con descriptores visuales compactos que caben en memoria y se ejecutan en la NPU integrada.
-- Control de calidad industrial: comparar el embedding de un producto en la línea de montaje con el de una referencia para detectar defectos o desviaciones.
+- Clasificación de imágenes en el borde sin conexión: en una placa RK3588 se obtiene una etiqueta COCO en aproximadamente 168 ms por fotograma usando la tabla incluida, lo que permite etiquetar capturas de cámara localmente sin enviar datos a la nube.
+- Búsqueda y filtrado visual por similitud: almacenar los vectores de 512-d de un archivo de imágenes y recuperar las más parecidas con producto escalar, aprovechando que el embedding es unitario y la comparación es una simple multiplicación de matrices.
+- Detección de objetos por recorte: aplicar `rcdl.embed(..., box=...)` sobre las cajas que entregue un detector previo para clasificar cada recorte con vocabulario propio, útil en control de calidad industrial o conteo de categorías.
+- Clasificación con vocabulario propio en dominio específico: generar una tabla de texto nueva con la torre de texto de PE-Core-S16-384 (por ejemplo, tipos de piezas, especies o defectos) y reutilizar el mismo `.rnpu` sin recompilar.
+- Agrupación y deduplicación de imágenes: calcular embeddings de un lote de capturas y agruparlas por similitud coseno para eliminar duplicados o construir clústeres temáticos en un dispositivo sin GPU.
+- Monitorización de vídeo en tiempo real con muestreo: con 143 ms por inferencia en tres núcleos NPU de RK3588, procesar unos pocos fotogramas por segundo de un flujo decodificado por la VPU en el mismo pipeline de copia cero, suficiente para alertas de presencia de clases concretas.
+- Moderación o triaje previo en dispositivos de campo: descartar o marcar fotogramas que contengan categorías no deseadas antes de transmitirlos, reduciendo el ancho de banda necesario.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Inferencia RK3588S | Tarea completa RK3588S | Inferencia RK3588 | Tarea completa RK3588 | Resultado |
-|---|---|---|---|---|---|
-| PE-Core-S16-384 | 169,59 ms | 170,9 ms | 166,79 ms | 168,1 ms | `bus.jpg` → bus, `bird.jpg` → bird, transbordador espacial → airplane |
+| Metrica | RK3588S | RK3588 |
+|---|---|---|
+| Inferencia (modelo, segmentos NPU + operadores CPU intermedios) | 169,59 ms | 166,79 ms |
+| Tarea completa (un fotograma a un embedding) | 170,9 ms | 168,1 ms |
+| Inferencia con 3 núcleos NPU | no disponible | 143 ms |
 
-Mediciones realizadas con RCDL 0.3.0, driver NPU 0.9.8, un núcleo NPU, gobernador de CPU `performance` y proceso fijado a los núcleos A76; mediana de nueve ejecuciones tras al menos un segundo de calentamiento. El RK3588S ejecutó kernel BSP 6.1.118 y el RK3588 el 6.1.141. En RK3588, la inferencia tarda 167 ms con un núcleo y 143 ms con tres.
+Condiciones de medida: paquetes conda de RCDL 0.3.0 sobre el runtime NPU propio de RCDL, driver NPU 0.9.8, un núcleo NPU, gobernador de CPU `performance` con el proceso fijado a los núcleos A76, mediana de nueve ejecuciones tras al menos un segundo de calentamiento. RK3588S con kernel BSP 6.1.118 y RK3588 con 6.1.141.
 
-Fidelidad frente al modelo float en 23 imágenes (20 de COCO, más bus, bird y transbordador): coseno medio de 0,99991 y mínimo de 0,99981; la mejor etiqueta COCO coincide en todas las imágenes. En `bus.jpg` la etiqueta `bus` obtiene +0,30 y la segunda +0,23.
+Resultados funcionales: `bus.jpg` → bus, `bird.jpg` → bird, el transbordador espacial → airplane. En `bus.jpg` la etiqueta superior es `bus` con +0,30 y la segunda con +0,23.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ImageNet top-1) en la información disponible.
+Fidelidad frente al modelo en coma flotante sobre 23 imágenes (20 de COCO, más bus, bird y el transbordador): coseno medio de 0,99991 y mínimo de 0,99981; la mejor etiqueta COCO coincide con la del modelo float en todas las imágenes.
+
+No se han publicado resultados de benchmarks estándar (ImageNet, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; el modelo se ejecuta en la NPU integrada de la placa, no en GPU.
-- Hardware objetivo: Rockchip RK3588 o RK3588S con driver NPU 0.9.8.
-- Memoria: el artefacto de imagen ocupa 69,1 MB; la tabla de texto, 160 KB; las etiquetas, 1 KB.
-- No cabe ni se ejecuta en GPU de consumo (RTX 4090, etc.) con este formato; el `.rnpu` es específico de la NPU Rockchip.
-- Despliegue: RCDL 0.3.1 o superior en linux-aarch64, instalable vía conda desde el canal `mirrors.ruis.ai/conda`. No se soportan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 169,59 ms de inferencia en RK3588S y 166,79 ms en RK3588 con un núcleo; 143 ms en RK3588 con tres núcleos.
-- Gobernador de CPU: debe fijarse en `performance`; con el valor por defecto `schedutil` las mediciones pueden multiplicarse hasta por cuatro y variar entre ejecuciones.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S, sobre Linux aarch64; no se ha publicado build para otras plataformas ni formato `.rknn`.
+- VRAM: no aplica (SoC sin GPU dedicada); el fichero de pesos ocupa 69,1 MB y la tabla de texto 160 KB.
+- Software: RCDL 0.3.1 o superior, distribuido como paquete conda (`conda create -n rcdl -c https://mirrors.ruis.ai/conda -c conda-forge rcdl`), que actúa como runtime de inferencia en lugar de vLLM, llama.cpp, Ollama o TGI.
+- Núcleos NPU: el modelo escala poco; 167 ms en un núcleo frente a 143 ms en tres en RK3588, porque parte del grafo (posiciones rotatorias y divisiones por cabeza) se ejecuta en CPU con 90 conversiones por sentido.
+- Latencia y rendimiento: aproximadamente 5,9 inferencias por segundo en RK3588S con un núcleo NPU, en condiciones de gobernador `performance`; con gobernador por defecto (`schedutil`) las medidas publicadas se degradan hasta cuatro veces y varían entre ejecuciones.
+- No cabe plantearlo en GPU de consumo (RTX 4090, etc.) con este paquete: el artefacto `.rnpu` solo lo ejecuta el runtime de RCDL sobre el driver rknpu.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Embedding | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PE-Core-S16-384 (este) | no disponible (ViT-S/16) | imagen 384×384 | 512 d | Apache-2.0 | `.rnpu` para RK3588 |
-| RCDL SigLIP base/16 | no disponible | imagen (base/16) | 768 d | no disponible | `.rnpu` para RK3588 |
-| PE-Core-S16-384 original (Meta) | no disponible (ViT-S/16) | imagen 384×384 | 512 d | Apache-2.0 | pesos PyTorch vía `perception_models` |
-
-El modelo SigLIP base/16 de RCDL usa las mismas 80 etiquetas COCO en el mismo orden, pero las tablas de texto no son intercambiables entre ambos torreones de imagen. No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+| rcdl-pe-core (PE-Core-S16-384, torre visual) | no disponible (ViT-S/16) | 384×384, embedding de 512-d | 168 ms por fotograma en RK3588; coseno 0,99991 frente a float | Apache-2.0 (código y pesos) | Hugging Face, formato `.rnpu` para NPU Rockchip |
+| rcdl-siglip-b16 (SigLIP base/16, torre visual) | no disponible (ViT-B/16) | no disponible; embedding de 768-d | no disponible | no disponible | Hugging Face, formato `.rnpu`; usa las mismas 80 etiquetas COCO pero las tablas de texto no son intercambiables |
+| facebook/PE-Core-S16-384 (original) | no disponible | 384×384, embedding de 512-d | referencia float frente a la cual se mide el paquete | Apache-2.0 | Hugging Face y `facebookresearch/perception_models` |
 
 ## Limitaciones y advertencias
-
-- Solo se ejecuta en NPU Rockchip RK3588/RK3588S; no hay build `.rknn` ni versión para GPU.
-- Parte del modelo corre en CPU (posiciones rotatorias y splits por cabeza), lo que provoca 90 conversiones NPU-CPU y limita la escalabilidad a varios núcleos: 167 ms con uno frente a 143 ms con tres.
-- Las similitudes entre etiquetas son próximas (en `bus.jpg`, +0,30 frente a +0,23); conviene decidir por el margen respecto a la siguiente etiqueta y no por un umbral absoluto de coseno.
-- La tabla de texto solo es válida para el modelo que la generó; una tabla de otro checkpoint no funciona con este torreón de imagen.
-- Las etiquetas incluidas están en inglés y limitadas a las 80 categorías de COCO; para otro vocabulario hay que recalcular la tabla con el torreón de texto del mismo checkpoint.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la clasificación puede asignar una etiqueta incorrecta cuando la imagen no encaja en ninguna categoría; el margen entre etiquetas es la señal para detectarlo.
-- Sesgos: no disponibles en la información proporcionada; dependen del dataset de entrenamiento original de Meta.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y redistribución, pero el formato `.rnpu` y el runtime RCDL son específicos del ecosistema del autor.
-- En producción, fijar el gobernador de CPU en `performance`; de lo contrario la latencia puede multiplicarse hasta por cuatro y volverse impredecible.
+- Buena parte del grafo corre en CPU: las posiciones rotatorias y las divisiones por cabeza generan 90 conversiones en cada sentido entre NPU y CPU, lo que limita la ganancia al añadir núcleos NPU (167 ms en uno frente a 143 ms en tres en RK3588).
+- Los cosenos entre etiquetas son muy próximos entre sí (en `bus.jpg`, +0,30 frente a +0,23): conviene decidir por el margen respecto a la segunda etiqueta y no por un umbral fijo de coseno.
+- La tabla de texto solo es válida con el modelo que la generó; no es intercambiable con la de SigLIP base/16 de RCDL, aunque compartan nombres y orden de las 80 etiquetas COCO.
+- El preprocesado estira el fotograma completo a 384×384, sin recorte ni letterbox: las imágenes con proporciones muy alejadas de 1:1 sufren distorsión geométrica.
+- Los prompts de la tabla de texto están en inglés (`a photo of a <name>.`); no hay datos sobre comportamiento multilingüe y las etiquetas por defecto se limitan a las 80 clases de COCO.
+- El paquete solo se ejecuta sobre NPU Rockchip RK3588/RK3588S con Linux aarch64 y el driver rknpu; no hay soporte documentado para otras plataformas ni para GPU.
+- Las mediciones dependen críticamente del gobernador de CPU: con `schedutil`, los tiempos publicados se multiplican hasta por cuatro y son inconsistentes entre ejecuciones; es necesario fijar `performance`.
+- Licencia Apache-2.0 en código y pesos, redistribuible comercialmente según el autor; aun así, conviene verificar los términos del modelo base y de la tabla de texto generada antes de un despliegue en producción.
+- No se han publicado datos de entrenamiento, sesgos ni evaluaciones amplias; el riesgo de alucinación se traslada aquí a falsos positivos en clasificación cuando las etiquetas candidatas no cubren la imagen.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-pe-core
+- Hugging Face: https://huggingface.co/ruisv/rcdl-pe-core
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Documentación de la pila NPU: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
 - Benchmarks de RCDL: https://github.com/ruisv/rcdl/blob/main/benchmarks/RESULTS.md
-- Modelo SigLIP base/16 de RCDL: https://huggingface.co/ruisv/rcdl-siglip-b16
-- Repositorio Perception Encoder de Meta: https://github.com/facebookresearch/perception_models
+- Modelo base (Meta Perception Encoder): https://github.com/facebookresearch/perception_models
+- Alternativa de RCDL (SigLIP base/16): https://huggingface.co/ruisv/rcdl-siglip-b16

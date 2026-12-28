@@ -2,97 +2,94 @@
 
 ## Resumen
 
-OpenSky Free Desktop Agent Setup Skill no es un modelo de lenguaje, sino un repositorio de tipo *skill* y guía de configuración publicado por JilapiAi para ayudar a instalar y usar Opensky, un agente de escritorio open source (licencia MIT) desarrollado por Saad Kamal y colaboradores. El repositorio recoge el instalador de Opensky v0.9.16 para Windows x64, macOS Apple Silicon y Linux x64, junto con instrucciones de permisos, reglas de seguridad y prompts de ejemplo. Opensky funciona como alternativa gratuita a herramientas de computer-use comerciales: escucha voz o texto, observa la pantalla y ejecuta acciones como apuntar, hacer clic, desplazarse y escribir en distintas aplicaciones.
+OpenSky $0 Desktop Agent Setup & Skill Hub no es un modelo de lenguaje, sino un repositorio de tipo "skill" publicado en Hugging Face por el usuario JilapiAi. Contiene una guía de campo independiente para instalar y configurar OpenSky, un agente de escritorio open source (licencia MIT) desarrollado por Saad Kamal y colaboradores que funciona como alternativa gratuita a ChatGPT Skydive de OpenAI. El repositorio incluye enlaces de descarga de los instaladores (v0.9.16) para Windows x64, macOS Apple Silicon y Linux x64, tablas de selección rápida de configuración, guía de RAM para modelos locales, reglas de seguridad, resolución de problemas y prompts de "skill".
 
-La relevancia de este recurso es práctica más que arquitectónica: permite conectar el agente a un modelo local (integrado o vía Ollama), a una clave gratuita de Gemini o a una cuenta de ChatGPT existente, y ofrece comandos integrados que funcionan sin IA para verificar la instalación. No contiene pesos entrenables, parámetros de red neuronal ni resultados de benchmarks. Todo lo que aparece en la ficha son datos del repositorio y de su documentación.
+Por tanto, la ficha describe un paquete de documentación y utilidades, no pesos de un modelo. El valor real está en la aplicación OpenSky que el repositorio ayuda a configurar: un agente que escucha voz o texto, ve la pantalla y puede apuntar, hacer clic, desplazarse y escribir en aplicaciones, eligiendo como motor una clave gratuita de Google AI Studio (Gemini), un modelo local (integrado o vía Ollama) o una cuenta de ChatGPT ya existente. No hay información sobre arquitectura, parámetros ni datos de entrenamiento porque no aplica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de documentación y *skill* para un agente de escritorio; el modelo subyacente depende del proveedor elegido (Gemini, ChatGPT, Ollama u otro) |
-| Parámetros totales | No disponible (no es un modelo) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible (no es un modelo de IA; es un repositorio de guía y skill) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio contiene instaladores: `.exe`, `.dmg`, `.AppImage`, `.zip` y `.tar.gz`) |
+| Formato de pesos | no disponible (el repositorio contiene documentación, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe red neuronal alguna, sino que empaqueta una guía de despliegue para Opensky v0.9.16 (publicada el 26 de diciembre de 2026) y acompañamiento de prompts. La aplicación cliente está construida en formato multiplataforma: instalador Windows x64 (~192 MB), DMG para macOS Apple Silicon M1 o superior (~192 MB, firmado y notarizado) y AppImage Linux x64 (~131 MB). También hay variantes portables en ZIP y TAR.GZ. No existe build para Intel Mac en esta versión.
+No aplica: el repositorio no contiene un modelo entrenado. Su contenido es una guía en Markdown (con banner SVG e imágenes) que documenta la instalación de OpenSky v0.9.16, publicada el 26 de diciembre de 2026. Incluye un selector de configuración de 10 segundos con tres rutas (clave gratuita de Gemini, modelo local con Ollama o integrado, e inicio de sesión con ChatGPT), enlaces a los instaladores oficiales con sumas SHA-256, y notas de permisos por sistema operativo (micrófono, grabación de pantalla y accesibilidad en macOS).
 
-La arquitectura de la solución separa el agente (Opensky) del motor de inferencia. El usuario elige tres caminos de conexión: clave gratuita de Google AI Studio (con cuota gratuita y posible facturación por uso intensivo), modelo local integrado o mediante Ollama (coste cero, sin conexión salvo la descarga inicial), o inicio de sesión con una suscripción de ChatGPT existente. Además hay comandos integrados que se ejecutan localmente sin ningún modelo, útiles para validar que la instalación funciona antes de conectar la IA.
+El proyecto OpenSky subyacente, según la model card, escucha voz o lee texto, analiza la pantalla y ejecuta acciones de ratón y teclado en las aplicaciones del escritorio. También dispone de comandos integrados que se ejecutan sin IA (por ejemplo, abrir descargas, desplazarse o etiquetar), útiles para verificar la instalación antes de conectar un modelo.
 
 ## Capacidades
 
-- Control de escritorio mediante computer-use: apuntar, hacer clic, desplazarse y escribir en aplicaciones.
-- Entrada de voz y texto, con lectura del contenido de la pantalla.
-- Selección configurable del proveedor de IA: Gemini, ChatGPT, claves de API externas u Ollama local.
-- Funcionamiento sin conexión cuando se usa un modelo local, salvo la descarga inicial.
-- Comandos integrados sin IA, como `open downloads`, `scroll down` y `label Hello`.
-- Cambio en caliente del backend de IA desde Ajustes, manteniendo la conexión anterior activa hasta que la nueva funcione.
-- Ajuste de permisos del sistema en macOS (micrófono, grabación de pantalla y accesibilidad), incluido el reinicio de la entrada de la aplicación.
-- Verificación de integridad mediante huellas SHA-256 publicadas en la página de *release*.
+- Documentación de instalación paso a paso para Windows x64, macOS Apple Silicon y Linux x64, con enlaces directos a los instaladores oficiales.
+- Selector de configuración rápida con tres rutas: Gemini gratis, modelo local (integrado u Ollama) y cuenta de ChatGPT.
+- Guía de requisitos de RAM para ejecutar modelos locales.
+- Reglas de seguridad y sección de resolución de problemas.
+- Prompts de "skill" para el agente de escritorio.
+- Tabla comparativa entre OpenSky y ChatGPT Skydive (precio, plataformas, motores de IA, modo offline y cuentas).
+- No incluye capacidades de generación de texto, razonamiento, código ni visión propias.
 
 ## Casos de uso
 
-- Automatización de tareas repetitivas en escritorio: abrir una carpeta de descargas, ordenar archivos o cerrar ventanas mediante instrucciones en lenguaje natural, aprovechando los comandos integrados y el control real de la interfaz.
-- Asistencia con privacidad estricta: ejecutar un modelo local mediante Ollama para que la actividad de pantalla y las instrucciones no salgan del equipo. Adecuado en entornos con datos sensibles donde no se permite tráfico a APIs externas.
-- Atención y guiado interactivo de usuarios: dictar por voz los pasos de un proceso en una aplicación heredada, dejando que el agente señale controles y rellene campos.
-- Demostraciones y formación: grabar o reproducir una sesión en la que el agente ejecuta un flujo de trabajo concreto sobre el escritorio.
-- Pruebas de una instalación antes de conectar un modelo: usar los comandos integrados (`open`, `scroll`, `label`) para verificar permisos y funcionamiento sin coste de cómputo.
-- Evaluación comparativa de backends para un mismo flujo: conectar alternativamente Gemini, ChatGPT y un modelo local y observar diferencias de latencia, coste y calidad en la misma tarea.
-- Reducción de costes en equipos con recursos limitados: portátiles de poca RAM pueden usar una clave gratuita de Gemini en lugar de inferencia local.
-- Despliegue multiplataforma en un parque mixto de equipos: un mismo agente con instaladores para Windows, macOS Apple Silicon y Linux, más portables sin instalación.
+- Instalación rápida de OpenSky en un equipo concreto: el usuario consulta el selector de configuración y elige la ruta adecuada (Gemini, modelo local o ChatGPT) según su RAM y su necesidad de privacidad.
+- Configuración 100 % offline para entornos con datos sensibles: la guía describe cómo conectar un modelo local mediante Ollama o el motor integrado, evitando el envío de información a servicios externos.
+- Verificación de la instalación en Linux: el repo indica how hacer `chmod +x` al AppImage y comparar sumas SHA-256 con `sha256sum --check`, útil en entornos corporativos con controles de integridad.
+- Automatización de escritorio con comandos integrados: comprobar que OpenSky abre y controla aplicaciones antes de conectar un modelo de IA.
+- Soporte a usuarios con portátiles de poca RAM: la ruta A (clave gratuita de Gemini) evita la necesidad de GPU o memoria local.
+- Resolución de problemas de permisos en macOS: la guía detalla la concesión de permisos de micrófono, grabación de pantalla y accesibilidad, un caso habitual tras actualizaciones.
+- Evaluación de alternativas a ChatGPT Skydive: la tabla comparativa permite decidir si OpenSky cubre las necesidades de un equipo concreto (plataformas, coste y modo offline).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no evalúa ningún modelo de lenguaje propio ni reporta métricas de exactitud, latencia o tasa de éxito en tareas de computer-use. Tampoco se ofrecen datos de latencia o throughput para las rutas de Gemini, ChatGPT o modelos locales en Ollama.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica el cálculo de VRAM de inferencia para este repositorio, ya que no incluye pesos. El consumo de memoria depende del modelo que se conecte.
-- macOS: Apple Silicon M1 o superior; no hay build para Intel Mac en la release v0.9.16.
-- Windows: x64 (también funciona en Windows on ARM).
-- Linux: x64, sin firma de código; conviene verificar con `sha256sum --check --ignore-missing SHA256SUMS`.
-- Despliegue local: Opensky admite un modelo local integrado o mediante Ollama, y la guía del repositorio incluye una sección de "Local RAM Guide" para orientar el dimensionamiento según la memoria del equipo. No se detalla en la información disponible una tabla concreta de modelos y VRAM.
-- Proveedores en la nube: no requieren GPU local, pero sí conexión a Internet (Gemini o ChatGPT) y consumo de cuota.
-- Opciones de despliegue: instaladores nativos (`.exe`, `.dmg`, `.AppImage`), empaquetados portables (`.zip`, `.tar.gz`) y conexión a Ollama como backend local.
+- No aplica a un modelo de IA: el repositorio es documentación. Los instaladores de OpenSky v0.9.16 ocupan aproximadamente 192 MB (Windows x64 y macOS arm64) y 131 MB (Linux x64).
+- Plataformas soportadas: macOS Apple Silicon (M1 o superior), Windows x64 (también Windows on ARM) y Linux x64. No hay compilación para Mac Intel en esta versión.
+- Para el modo local se recomienda consultar la "Local RAM Guide" de la guía, que no detalla cifras concretas en la información disponible.
+- Opciones de despliegue del agente: aplicación de escritorio instalable; el motor de IA puede ser una API remota (Gemini, ChatGPT u otras) o un modelo local vía Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Criterio | Opensky (este ecosistema) | OpenAI ChatGPT Skydive (según la guía) | Nota |
-|---|---|---|---|
-| Precio de la aplicación | Gratis (MIT) | Ligado a planes de pago de ChatGPT | Comparativa aportada por el autor del repositorio |
-| Plataformas | macOS Apple Silicon, Windows x64, Linux x64 | Aplicación de escritorio de ChatGPT en macOS reciente | Según la guía |
-| Modelo de IA | A elección: Gemini, ChatGPT, APIs o local | Solo modelos OpenAI | Según la guía |
-| Funcionamiento sin conexión | Sí, con modelo local | No | Según la guía |
-| Cuenta requerida | Ninguna para comandos integrados o modelos locales | Cuenta de ChatGPT | Según la guía |
+| Aspecto | OpenSky (v0.9.16) | OpenAI ChatGPT Skydive |
+|---|---|---|
+| Precio de la aplicación | Gratis (licencia MIT) | Ligado a planes de pago de ChatGPT elegibles |
+| Plataformas | macOS (Apple Silicon), Windows x64, Linux x64 | Aplicación de escritorio de ChatGPT en macOS reciente |
+| Motor de IA | A elección: Gemini, ChatGPT, otras claves API o modelo local | Solo modelos de OpenAI |
+| Modo offline | Sí, con modelo local | No |
+| Cuenta necesaria | Ninguna para comandos integrados o modelos locales | Cuenta de ChatGPT |
+| Licencia | MIT | Propietaria |
 
-No hay información disponible para comparar OpenSky con otros modelos de lenguaje o agentes de computer-use alternativos como proyectos locales de terceros.
+No se identifican otros repositorios de modelos comparables: el presente repositorio es una guía de configuración, no un modelo.
 
 ## Limitaciones y advertencias
 
-- La información procede de la model card del propio autor del repositorio; conviene tratarla como fuente no independiente en los datos comparativos.
-- La guía declara explícitamente que no está afiliada a Saad Kamal ni a OpenAI; las etiquetas de comparación con ChatGPT Skydive son valoraciones del autor.
-- El repositorio indica que solo se debe descargar desde la release oficial de GitHub; los instaladores de Linux no están firmados y requieren verificación manual de checksums.
-- La funcionamiento sin conexión solo se garantiza con modelos locales; las rutas Gemini y ChatGPT requieren Internet.
-- La clave gratuita de Gemini está sujeta a cuota gratuita y puede facturarse con uso intensivo.
-- No hay build para Intel Mac en v0.9.16.
-- No se documentan sesgos, riesgos de alucinación ni límites de idioma porque dependen del modelo que se conecte, no del repositorio.
-- Al ser un agente con permiso de grabación de pantalla, accesibilidad y micrófono, ofrece superficie de riesgo si se instala desde fuentes no verificadas o se ejecutan instrucciones no confiables.
-- La release está fechada el 26 de diciembre de 2026 (Asia/Dhaka), más allá de la fecha del entorno de consulta indicada (25 de diciembre de 2026).
+- El repositorio no contiene pesos ni un modelo propio; no debe tratarse como un modelo de lenguaje en evaluación de benchmarks.
+- Es una guía independiente de JilapiAi, no afiliada a Saad Kamal ni a OpenAI; la autoría del contenido recae en el tercero.
+- Los datos de métricas de Hugging Face (0 descargas, 0 likes, creado el 25 de diciembre de 2026) indican que el repositorio es muy reciente y no tiene tracción verificada.
+- En la búsqueda web no aparece información sobre OpenSky; el único resultado (Companies House) es irrelevante para este proyecto, por lo que no se ha podido validar externamente.
+- Los instaladores de Linux no están firmados con código; se debe verificar el SHA-256 antes de ejecutarlos.
+- No existe compilación para Mac Intel en la versión v0.9.16.
+- El uso de rutas con API remota (Gemini, ChatGPT) puede incurrir en costes según la cuota del proveedor; la guía no detalla los límites exactos.
+- Los modelos locales pueden requerir más RAM de la que ofrece un portátil de gama baja; la guía no publica cifras concretas en la información disponible.
+- Riesgo de alucinación y sesgos: no aplica al repositorio en sí; dependen del modelo de IA que el usuario conecte a OpenSky.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JilapiAi/OpenSky-Free-Desktop-Agent-Setup-Skill
-- Proyecto oficial de Opensky: https://github.com/saadkamal/opensky
-- Sitio oficial: https://saadkamal.github.io/opensky/
+- Proyecto oficial de OpenSky en GitHub: https://github.com/saadkamal/opensky
+- Sitio oficial de OpenSky: https://saadkamal.github.io/opensky/
 - Release v0.9.16: https://github.com/saadkamal/opensky/releases/tag/v0.9.16
-- Checksums SHA-256: https://github.com/saadkamal/opensky/releases/download/v0.9.16/SHA256SUMS
+- Sumas SHA-256 de la versión: https://github.com/saadkamal/opensky/releases/download/v0.9.16/SHA256SUMS
 - Instalador Windows x64: https://github.com/saadkamal/opensky/releases/download/v0.9.16/Opensky-0.9.16-win-x64-Setup.exe
 - Instalador macOS Apple Silicon: https://github.com/saadkamal/opensky/releases/download/v0.9.16/Opensky-0.9.16-mac-arm64.dmg
 - Instalador Linux x64: https://github.com/saadkamal/opensky/releases/download/v0.9.16/Opensky-0.9.16-linux-x64.AppImage
-- Perfil del autor: https://x.com/JilapiAi
+- Perfil del autor en X: https://x.com/JilapiAi

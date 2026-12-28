@@ -2,113 +2,103 @@
 
 ## Resumen
 
-`AbstractPhil/lucia-diffusion-chicken-run-v2` es un modelo de generacion de imagen texto-a-imagen (pipeline `text-to-image`) desarrollado por AbstractPhil, publicado en Hugging Face con licencia Apache 2.0. Se trata de una ejecucion de entrenamiento progresivo "clean-room" del denominado `UnifiedFlowDiT-706M`, un Diffusion Transformer (DiT) de 711.333.405 parametros inicializado desde ruido gaussiano (sin pesos heredados de la version v1), entrenado en tres etapas de resolucion creciente: 256 px, 512 px y 1024 px.
+`AbstractPhil/lucia-diffusion-chicken-run-v2` es un modelo de generación de imagen texto-a-imagen desarrollado por el usuario AbstractPhil, identificado internamente como `UnifiedFlowDiT-706M` y publicado bajo licencia Apache 2.0. Se trata de un Diffusion Transformer (DiT) de flujo rectificado con 711.333.405 parámetros repartidos en 24 capas de dimensión 1024 y 16 cabezas, entrenado en resolución nativa de 1024 px con diversos formatos o "buckets" de aspecto (1024x1024, 1152x896, 896x1152, 1280x768 y 768x1280).
 
-El modelo combina un VAE de FLUX.2-klein-4B (latentes de 32 canales, parches 2x2 que producen tokens de 128 dimensiones) con un codificador de texto/escena basado en Qwen3.5-2B y un LoRA especifico (`qwen3.5-2b-think-symbolic-image`, `cond_dim=2048`). Su rasgo diferencial es un mecanismo de "Reasoning Strength Toggle" de cuatro niveles (off, quick, medium, deep) mas un control continuo `reasoning_strength` en [0, 1], junto con un Pentachoron de cinco facetas (ENTITY, LAYOUT, OPTICS, AFFECT, VERIFY) y condicionamiento 3D opcional (`CoreImprint3D`, `SceneBlobBridge`).
+El modelo combina un VAE de FLUX.2-klein-4B (32 canales, latentes en fp32 con parches 2x2 a tokens de 128 dimensiones) con codificadores de texto y escena procedentes de Qwen3.5-2B y de un LoRA simbólico del propio autor. Incorpora mecanismos poco habituales como un conmutador de "fuerza de razonamiento" en cuatro niveles (0 a 3) y continuo en [0, 1], un Pentachoron de cinco facetas (ENTITY/LAYOUT/OPTICS/AFFECT/VERIFY) y un subpredictor 3D ciego (`CoreImprint3D`).
 
-El repositorio funciona como archivo consolidado de entrenamiento (45,6 GB) e incluye las etapas progresivas, checkpoints intermedios, hojas de evaluacion visual y las "receipts" cuantitativas sobre un holdout de 256 filas. Es relevante para investigadores interesados en DiT con rectified flow, guiado negativo desacoplado y control explicito de "esfuerzo de razonamiento" en generacion de imagen.
+Su relevancia actual reside en que es el segundo hito de una familia de tres checkpoints (`pretrain`, `polished` y el futuro `edit`), con una cadena de afinado documentada paso a paso (`v2.0`, `v2.1-r1`, `v2.1-r3`) y métricas de retención cuantitativas sobre un conjunto de validación fijo de 256 muestras. El repositorio ocupa 105,5 GB, lo que incluye los pesos y los artefactos de entrenamiento archivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `UnifiedFlowDiT-706M`: 24 capas, `d=1024`, `h=16`, RoPE axial 2D `GoldenIrrational`, atencion alterna `[chordal, softmax]` (`Golden_HybridChordal`), `Rotary FIND` en capas impares |
-| Parametros totales | 711.333.405 (711M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el documento menciona ventanas de 4.096 tokens para el pulido sin mascara en Stage 3; no se especifica longitud de contexto del codificador de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus y las evaluaciones se centran en texto en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`, `custom_code`) |
-
-Datos adicionales: VAE `black-forest-labs/FLUX.2-klein-4B` (`subfolder="vae"`, 32 canales, latentes en fp32 cacheados, parches 2x2 a tokens de 128 dimensiones); codificador de texto Qwen3.5-2B + LoRA (`cond_dim=2048`); resoluciones nativas 1024x1024, 1152x896, 896x1152, 1280x768 y 768x1280.
+| Arquitectura | UnifiedFlowDiT (Diffusion Transformer con rectified flow), 24 capas, d=1024, h=16, RoPE axial 2D GoldenIrrational, atención híbrida alterna [chordal, softmax] y Rotary FIND en capas impares |
+| Parametros totales | 711.333.405 (711,3 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (uso texto-a-imagen; ventana de tokens del codificador Qwen3.5-2B no especificada en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (el modelo se distribuye en safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (`apache-2.0`) |
+| Formato de pesos | safetensors (librería `transformers`, con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Diffusion Transformer con formulacion de rectified flow. El bloque principal tiene 24 capas de dimension 1024 con 16 cabezas de atencion, usa RoPE axial bidimensional con frecuencias `GoldenIrrational` y alterna atencion `chordal` y `softmax` (`Golden_HybridChordal`), aplicando `Rotary FIND` en las capas impares. El condicionamiento textual y de escena procede de Qwen3.5-2B con un LoRA de "pensamiento simbolico de imagen", proyectado a `cond_dim=2048`.
+El núcleo es un Diffusion Transformer de flujo rectificado (rectified flow) con atención híbrida que alterna capas de tipo chordal y softmax (`Golden_HybridChordal`), usando RoPE axial 2D con frecuencias irracionales doradas y un mecanismo Rotary FIND en las capas impares. El VAE proviene de `black-forest-labs/FLUX.2-klein-4B` (subcarpeta `vae`), con latentes de 32 canales en fp32 y parches 2x2 que producen tokens de 128 dimensiones. La condición textual se obtiene de `Qwen/Qwen3.5-2B` con el LoRA `AbstractPhil/qwen3.5-2b-think-symbolic-image` proyectado a `cond_dim=2048`.
 
-El entrenamiento se ejecuto desde inicializacion gaussiana (0 % de pesos de su predecesor `chicken-run` v1) sobre un corpus auditado de 417.207 filas (416.951 de entrenamiento y 256 de holdout con peso cero), dividido en 32 particiones Core v2 (`AbstractPhil/lucia-diffusion-train-set` y `AbstractPhil/synth-image`). Las tres etapas fueron: Stage 1 a 256 px con 14.000 pasos (`B_eff=256`, 3,58M vistas, `shift=1.5`); Stage 2 a 512 px con 16.000 pasos (`B_eff=128`, 2,05M vistas, `shift=2.5`); y Stage 3 a 1024 px con 14.000 pasos (`B_eff=128`, 1,79M vistas, `shift=3.0`), de los cuales los primeros 9.800 usaron `patch_mask=0.30` y los ultimos 4.200 fueron pasos sin mascara de 4.096 tokens.
-
-Elementos tecnicos destacados: un mecanismo "Reasoning Strength Toggle" de cuatro niveles con embeddings `level_emb` (norma L2 1.274407) y `level_facet_gate` (norma L2 1.974884) mas el Pentachoron de cinco facetas; un subpredictor 3D ciego (`CoreImprint3D` + `SceneBlobBridge`, `w_3d=0.03`, 20 % de condicionamiento 3D activo); y entrenamiento con 10 % de dropout `uncond` real para permitir guiado negativo desacoplado (`3Br-Std Neg` y `x0-APG Neg`).
+El entrenamiento se organiza en tres etapas progresivas de resolución: 256 px (14.000 pasos, 3,58 M vistas, shift 1,5), 512 px (16.000 pasos, 2,05 M vistas, shift 2,5) y 1024 px (14.000 pasos, 1,79 M vistas, shift 3,0), seguido de un pulido (`polish`) de 8.000 pasos sin enmascaramiento a 1024 px. Las revisiones v2.1-r1 y v2.1-r3 añaden 3.800 pasos (486 k vistas) y 10.000 pasos adicionales (1,28 M vistas sin enmascarar, `lr=4.5e-5`, `x0_weight=0.25`, `roi_power=1.0`, `bg_teacher_weight=0.0`, ancla de profesor `0.12` solo en replay), sobre 48.925 filas de traits en entorno limpio y un 30 % de replay de preservación del núcleo v2. El modelo se entrenó con dropout `uncond` para permitir guiado negativo desacoplado (`3Br-Std Neg` y `x0-APG Neg`), aunque no hay información sobre RLHF, DPO ni preferencias humanas.
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen a resolucion nativa de 1024 px, con soporte de buckets de aspecto (cuadrado, horizontal y vertical).
-- Condicionamiento guiado por descripciones estructuradas ("SceneDoc") ademas de texto plano en ingles.
-- Control explicito del "esfuerzo de razonamiento" mediante toggle de 4 niveles (`off`, `quick`, `medium`, `deep`) y un parametro continuo `reasoning_strength` en [0, 1].
-- Pentachoron de cinco facetas desacopladas: ENTITY, LAYOUT, OPTICS, AFFECT y VERIFY.
-- Guiado negativo desacoplado (negative prompting) mediante dropout `uncond` del 10 %, con esquemas `3Br-Std Neg` y `x0-APG Neg`.
-- Condicionamiento 3D opcional con un subpredictor 3D ciego retenido.
-- Composicion de escena con control de ILUMINACION/OPTICA (rendimiento CF3 OPTICS del 100 % en Stage 3).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking" o etiquetas think: no documentado en la informacion disponible.
+- Generación de imágenes texto-a-imagen a 1024 px con formato de aspecto nativo en cinco resoluciones (1024x1024, 1152x896, 896x1152, 1280x768, 768x1280).
+- Conmutador de fuerza de razonamiento (`Arm R1`): cuatro niveles discretos (0=off, 1=quick, 2=medium, 3=deep) y un control continuo `reasoning_strength` en [0, 1].
+- Pentachoron de cinco facetas (ENTITY, LAYOUT, OPTICS, AFFECT, VERIFY) para estructurar la condición de escena.
+- Subpredictor 3D ciego (`CoreImprint3D` + `SceneBlobBridge`, peso `w_3d=0.03`) para dar coherencia geométrica a la escena, con correlación `r = 0.9264` en la revisión v2.1-r3.
+- Prompt negativo real entrenado con dropout `uncond`, compatible con guiado negativo estándar y APG.
+- Sin capacidades documentadas de tool calling, function calling, agentes ni multi-turno: es un modelo text-to-image, no conversacional.
 
 ## Casos de uso
 
-- Generacion de ilustraciones de estilo anime con SceneDoc: el modelo produce resultados "nitidos y de calidad de estudio" cuando se le alimenta con una descripcion de escena estructurada (`R1` fila 3), lo que es adecuado para pipelines de produccion de arte conceptual donde se requiere consistentemente calidad visual y control de composicion.
-- Edicion iterativa de conceptos mediante el toggle de razonamiento: variando `reasoning_strength` entre niveles quick/medium/deep el usuario puede obtener variantes mas refinadas sin cambiar el prompt base, util para exploracion de disenos en estudio.
-- Generacion publicitaria con carteles y neon: segun la model card, el modelo produce layouts de poster grafico y carteles de neon nitidos (dentro de las limitaciones de tipografia), adecuado para borradores de campanas donde el texto final se sobremonta en postproduccion.
-- Control de optica y ambiente (AFFECT/OPTICS): la faceta OPTICS obtenye ventaja del 100 % (CF3) frente a condiciones "muted", util para generar imagenes con iluminacion y atmosfera especificas sin cambiar el sujeto.
-- Generacion multimultiformato (multi-aspect): los buckets nativos 1152x896, 896x1152, 1280x768 y 768x1280 permiten producir imagenes adaptadas a formatos de redes sociales, cabeceras y articulos sin post-recorte.
-- Investigacion de metodos de difusion: el modelo y sus checkpoints consolidados sirven como baseline reproducible para estudiar rectified flow (shift 1.5/2.5/3.0), atencion hibrida chordal-softmax, RoPE irracional y guiado negativo desacoplado.
-- Condicionamiento 3D en composicion de escena: el subpredictor 3D ciego (`w_3d=0.03`, 20 % activo) permite incorporar pistas de profundidad/geometria en la generacion, util en pipelines de VFX o prototipado de entornos.
+- Prototipado de concepto visual a 1024 px: el modelo permite generar ilustraciones en cinco formatos de aspecto sin reescalado, útil para diseño de portadas y banners de blog.
+- Generación de fondos e ilustraciones para interfaces: los buckets 1280x768 y 768x1280 cubren encuadres panorámicos y verticales sin recortes.
+- Exploración de coherencia geométrica en escenas con objetos 3D: el subpredictor `CoreImprint3D` (r=0,9264) induce alineación de perspectiva para escenas con figuras y arquitectura.
+- Investigación de control condicional: el conmutador de razonamiento y el Pentachoron permiten estudiar cómo varía la fidelidad de la imagen según la profundidad del "reasoning" sin cambiar el modelo.
+- Ablación de guiado negativo: al haberse entrenado con dropout `uncond`, sirve para comparar guiado estándar frente a `x0-APG Neg` en un pipeline de evaluación reproducible.
+- Base para el modelo de edición (`lucia-diffusion-chicken-run-v2-1024-edit`), que hereda los pesos de `-polished` v2.1-r3 y amplía con edición de doble marco sobre SynthEdit Apache 2.0.
+- Recuperación de checkpoints intermedios: el repositorio archiva las etapas 256, 512, 1024, v2.0, v2.1-r1 y v2.1-r3 junto a logs, útil para reproducibilidad académica.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card no son benchmarks estandar tipo MMLU o HumanEval, sino metricas internas de la ejecucion de entrenamiento (holdout de 256 filas). Se reportan como gate cualitativo de las etapas:
+Evaluación sobre un holdout fijo de 256 muestras con semilla de ruido congelada (`2a2c9b61...`), métrica de flujo MSE (`U/T/Q/M/D` = niveles 0/1/2/3/deep):
 
-| Metrica | Stage 1 (256px) | Stage 2 (512px) | Stage 3 (1024px) |
-|---|---|---|---|
-| `3d_off` U / T / Q / M / D | 0.7594 / 0.7497 / 0.7475 / 0.7469 / 0.7469 | 0.7017 / 0.6986 / 0.6978 / 0.6977 / 0.6976 | 0.6669 / 0.6662 / 0.6658 / 0.6658 / 0.6658 |
-| `3d_on` U / T / Q / M / D | 0.7184 / 0.7113 / 0.7079 / 0.7073 / 0.7073 | 0.6787 / 0.6762 / 0.6741 / 0.6739 / 0.6739 | 0.6611 / 0.6606 / 0.6593 / 0.6593 / 0.6592 |
-| Monotonicidad estricta | False | True | True |
-| `CF3` OPTICS Abs vs Muted win | 95.31 % | 97.27 % | 100.0 % |
-| `CF4` Dose min | 1.00 (convex) | 1.00 (convex) | 1.00 (convex) |
-| `CF5` Blind 3D r | 0.9267 | 0.9367 | 0.8936 |
+| Etapa | Resolución | Pasos (`B_eff` / vistas) | `3d_off` MSE | `3d_on` MSE | CF3 OPTICS Win | CF5 Blind 3D `r` |
+|---|---|---:|---|---|---:|---:|
+| Stage 1 | 256 px | 14.000 / 3,58 M | 0,7594 / 0,7497 / 0,7475 / 0,7469 / 0,7469 | 0,7184 / 0,7113 / 0,7079 / 0,7073 / 0,7073 | 95,31 % | 0,9267 |
+| Stage 2 | 512 px | 16.000 / 2,05 M | 0,7017 / 0,6986 / 0,6978 / 0,6977 / 0,6976 | 0,6787 / 0,6762 / 0,6741 / 0,6739 / 0,6739 | 97,27 % | 0,9367 |
+| Stage 3 (`pretrain`) | 1024 px | 14.000 / 1,79 M | 0,6669 / 0,6662 / 0,6658 / 0,6658 / 0,6658 | 0,6611 / 0,6606 / 0,6593 / 0,6593 / 0,6592 | 100 % | 0,8936 |
+| Stage 3 (`v2.0 polished`) | 1024 px | +8.000 / 1,02 M | 0,6647 / 0,6641 / 0,6638 / 0,6638 / 0,6638 | 0,6587 / 0,6582 / 0,6571 / 0,6571 / 0,6571 | 100 % | 0,9103 |
+| Stage 3 (`v2.1-r1`) | 1024 px | +3.800 / 486 k | 0,6649 / 0,6643 / 0,6639 / 0,6638 / 0,6638 | 0,6584 / 0,6578 / 0,6568 / 0,6568 / 0,6568 | 100 % | 0,9178 |
+| Stage 3 (`v2.1-r3`) | 1024 px | +10.000 / 1,28 M | 0,6635 / 0,6629 / 0,6625 / 0,6624 / 0,6624 | 0,6565 / 0,6559 / 0,6550 / 0,6550 / 0,6550 | 99,61 % | 0,9264 |
 
-Adicionalmente, Stage 3 reporta: `CF1` (etiqueta de profundidad permutada sobre doc profundo fijo) `L3_deep=0.665782 < L2_medium=0.665790 <= L1_quick=0.665790 < L0_off=0.666237`, con IC95 `deep_lbl vs quick_lbl [-1.5e-5, -1.0e-6]` y tasa de victoria `deep_lbl vs off` del 78,91 %; `CF2` (deep truncado frente a quick/full): `full_deep (0.665782) < native_quick (0.665799) < trunc_deep (0.665825)`. No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible.
+Otros datos de la revisión v2.1-r3: `deep vs text = -0,000487` en `3d_off` (75,00 % de victorias) y `-0,000904` en `3d_on` (80,08 % de victorias), con monotonicidad estricta entre niveles. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de imagen estándar (FID/CLIP) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 45,6 GB por albergar todas las etapas y checkpoints, no por los pesos de una unica inferencia; el modelo de difusion tiene 711M parametros y se acompana de un codificador de texto Qwen3.5-2B y del VAE de FLUX.2-klein-4B.
-- GPU recomendadas: no disponibles. Por tamano del DiT y necesidad de decodificar a 1024 px, se requiere una GPU con VRAM suficiente para el VAE y latentes fp32; no se documentan modelos concretos.
-- Si cabe en GPU consumer: no determinado; el repositorio completo (45,6 GB) no cabe en una consumer GPU tipica, pero las necesidades de inferencia de los 711M del DiT si son manejables en GPU de 16-24 GB siempre que el codificador Qwen3.5-2B y el VAE se carguen correctamente.
-- Opciones de despliegue: libreria `transformers` con `custom_code` (requiere `trust_remote_code=True` para cargar la arquitectura `UnifiedFlowDiT`). No se documentan soportes especificos para vLLM, llama.cpp, Ollama, TGI ni ONNX.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo (105,5 GB) incluye checkpoints archivados, no el peso único del modelo vivo.
+- Parámetros de peso en el Hub: 711,3 M, lo que sitúa al modelo en el rango que normalmente cabe en GPUs de consumo, pero el documento no aporta cifras de VRAM verificadas.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: `transformers` con `custom_code` (requiere confiar en código remoto del repositorio); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Aspectos practicos: se menciona cacheo de latentes VAE fp32 y resoluciones nativas 1024x1024, 1152x896, 896x1152, 1280x768 y 768x1280; no se aportan tiempos por imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la informacion proporcionada. La model card solo identifica los modelos base utilizados (Qwen/Qwen3.5-2B, AbstractPhil/qwen3.5-2b-think-symbolic-image y black-forest-labs/FLUX.2-klein-4B), pero no incluye una comparativa de rendimiento con alternativas de texto-a-imagen. La comparativa con modelos como SDXL, FLUX.1 o modelos DiT de tamano similar queda como "no disponible".
+| Modelo | Parámetros | Contexto / resolución | Licencia | Tipo |
+|---|---|---|---|---|
+| `AbstractPhil/lucia-diffusion-chicken-run-v2` | 711,3 M | 1024 px, 5 buckets de aspecto | Apache 2.0 | DiT flujo rectificado |
+| `AbstractPhil/lucia-diffusion-chicken-run-v2-1024-pretrain` | No disponible | 1024 px | Apache 2.0 | Checkpoint base de la misma familia |
+| `AbstractPowered/lucia-diffusion-chicken-run-v2-1024-polished` | No disponible | 1024 px | Apache 2.0 | Checkpoint pulido de la misma familia |
+| `black-forest-labs/FLUX.2-klein-4B` | 4 B (VAE usado, 32 ch) | No disponible | No disponible | Modelo base de VAE |
+| `Qwen/Qwen3.5-2B` | 2 B | No disponible | No disponible | Codificador de texto |
+
+No se dispone de benchmarks públicos (FID, CLIP, MMLU) ni de cifras de parámetros de alternativas externas a la familia en la información proporcionada, por lo que la comparativa cuantitativa con modelos de terceros queda como "no disponible".
 
 ## Limitaciones y advertencias
 
-- Deriva en anime con texto plano a 1024 px: las retratos anime generados con texto plano en ingles (filas `S1` col 3 y `S2` col 2) salen mas blandos y con sombreado 3D respecto a la etapa de 512 px; se recomienda usar SceneDoc, descriptores estilo booru o un pulido opcional sin mascara.
-- Tipografia: aunque los posters y carteles de neon tienen una composicion nitida, el texto en ingles exacto aparece como pseudolettras estilizadas, no como palabras legibles por OCR. El corpus contiene aproximadamente un 2,4 % de contenido de texto/glifos.
-- Presupuesto de pulido sin mascara: Stage 3 uso `patch_mask=0.30` durante los primeros 9.800 pasos y solo 4.200 pasos sin mascara de 4.096 tokens, lo que provoca occasionales rarezas de estructura global en semillas individuales (por ejemplo, el zorro desnudo de `R4` o perros extra sobre el techo del autobus).
-- Sesgos conocidos: no se documentan en la informacion disponible; el corpus es en su mayoria de dominio sintetico/artistico, lo que puede limitar la diversidad de sujetos y estilos reales.
-- Riesgo de alucinacion: no cuantificado, aunque las rarezas estructurales en seeds individuales sugieren un riesgo no despreciable en composiciones complejas.
-- Idiomas: las pruebas y descriptors del corpus estan en ingles; el rendimiento multilingue no esta verificado.
-- Licencia: Apache 2.0 permite uso comercial con las obligaciones de mantencion de avisos; no obstante, el modelo depende de FLUX.2-klein-4B (VAE) cuyo terminos de uso deben verificarse por separado.
-- Producion: es un repositorio de archivo de entrenamiento, no una release oficial; el propio autor indica que la release "polished" y la "edit" estan pendientes (`AbstractPowered`), por lo que la version aqui disponible corresponde al checkpoint de preentrenamiento a 1024 px.
-- Requiere `trust_remote_code=True` al usar `transformers` por el codigo personalizado (`custom_code`).
-- Sin datos de adaptacion a cuantizaciones ni despliegue en entornos de produccion, la latencia y el throughput no estan garantizados.
+- Requiere `trust_remote_code=True`: contiene `custom_code` y módulos propios (`CoreImprint3D`, `SceneBlobBridge`, Rotary FIND, Golden_HybridChordal), lo que implica ejecutar código del autor en inferencia.
+- Idiomas soportados no documentados; el uso con prompts en castellano u otros idiomas no está validado explícitamente.
+- El subpredictor 3D ciego tiene `w_3d=0.03`, un peso bajo que puede dar coherencia geométrica solo aproximada.
+- Los benchmarks reportados son métricas internas de flujo MSE sobre un holdout de 256 muestras propio; no hay evaluación con FID, CLIP ni juicio humano.
+- El modelo está etiquetado en el Hub con `pipeline: text-to-image` y `feature-extraction` a la vez, lo que sugiere etiquetado mixto no depurado; conviene verificar la tubería real antes de integrarlo.
+- El repo pesa 105,5 GB por los checkpoints archivados; descargar el modelo completo en un pipeline de producción exige planificar el almacenamiento.
+- Riesgo de sesgo y de contenido no seguro no evaluado en la información disponible.
+- Licencia Apache 2.0 permitida para uso comercial, pero las obligaciones de atribución y aviso deben respetarse.
+- La versión `-edit` (edición de doble marco) está anunciada como "next up" y no disponible todavía.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AbstractPhil/lucia-diffusion-chicken-run-v2
-- Releases oficiales referenciadas:
-  - https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-v2-1024-pretrain (publicada)
-  - `AbstractPowered/lucia-diffusion-chicken-run-v2-1024-polished` (en refinamiento, sin URL publicada en la informacion disponible)
-  - `AbstractPowered/lucia-diffusion-chicken-run-v2-1024-edit` (proxima, sin URL publicada en la informacion disponible)
-- Modelos base:
-  - https://huggingface.co/Qwen/Qwen3.5-2B
-  - https://huggingface.co/AbstractPhil/qwen3.5-2b-think-symbolic-image
-  - https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Corpus de entrenamiento referenciado:
-  - https://huggingface.co/AbstractPhil/lucia-diffusion-train-set
-  - https://huggingface.co/AbstractPhil/synth-image
-- Hojas visuales de evaluacion (disponibles en el repositorio del modelo): `sheet_R1_4level_toggle_1024px.png`, `sheet_R2_dose_and_strength_1024px.png`, `sheet_R3_counterfactuals_1024px.png`, `sheet_R4_uncond_and_neg_1024px.png`, `sheet_R5_optics_1024px.png`, `sheet_S1_multidomain_text_1024px.png`, `sheet_S2_multiaspect_1024px.png`
-- Paper, blog, repos adicionales o demos: no disponibles en la informacion proporcionada.
+- Checkpoint base de pretrain: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-v2-1024-pretrain
+- Codificador de texto: https://huggingface.co/Qwen/Qwen3.5-2B
+- LoRA simbólico de imagen: https://huggingface.co/AbstractPhil/qwen3.5-2b-think-symbolic-image
+- VAE: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Repositorio de etapas y logs (mencionado en la model card): https://huggingface.co/AbstractPhil/lucia-diffusion-chicken-run-v2
+- Paper, blog y demo: no disponibles en la información proporcionada.

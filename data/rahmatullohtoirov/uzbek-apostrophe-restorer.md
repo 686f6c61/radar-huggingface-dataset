@@ -2,113 +2,125 @@
 
 ## Resumen
 
-Uzbek Apostrophe Restorer es un modelo de correccion ortografica para uzbek en alfabeto latino, desarrollado por RahmatullohToirov y publicado en Hugging Face. Su tarea es insertar los signos de apostrofe que el uzbeko requiere (`ʻ`, U+02BB, tras las letras o y g; `ʼ`, U+02BC, en el resto de posiciones), que habitualmente se omiten al escribir en teclados o interfaces que no los incluyen. El modelo transforma, por ejemplo, `Oqish uchun toliq grant` en `Oʻqish uchun toʻliq grant`.
+Uzbek Apostrophe Restorer es un modelo muy pequeño (262.144 parámetros, pesos de aproximadamente 1 MiB) desarrollado por RahmatullohToirov para restaurar las marcas tipográficas del alfabeto latino uzbeko (oʻ y ʼ) que se pierden habitualmente al escribir en teclados que no las incluyen. Convierte, por ejemplo, "Oqish uchun toliq grant" en "Oʻqish uchun toʻliq grant" insertando U+02BB tras o y g, y U+02BC en el resto de posiciones.
 
-Se trata de un modelo muy pequeno (262.144 parametros segun los metadatos del Hub) pensado para ejecutarse en CPU con NumPy y Safetensors, con un peso de aproximadamente 1 MiB. No es un modelo generativo ni un transformer de gran escala: es un restaurador de marcas tipograficas que opera palabra a palabra, sin contexto de frase, y que se apoya en patrones de caracteres para proponer la posicion de los apostrofes. Su relevancia practica esta en la normalizacion de texto uzbeko para busqueda y recuperacion de informacion, donde la ausencia de estos signos degrada la coincidencia lexica.
+El problema que resuelve es real en la práctica uzbeka: la omisión de apóstrofos altera el significado léxico (sher significa "león" mientras que sheʼr significa "poema") y degrada la recuperación de información. El modelo se apoya en patrones de caracteres largos para sugerir marcas incluso en palabras nunca vistas, complementando a los diccionarios ortográficos.
 
-El modelo se distribuye bajo licencia CC BY-SA 4.0 y esta especializado exclusivamente en uzbeko (codigo `uz`), entrenado a partir de datos de `wikimedia/wikipedia`.
+Su relevancia radica en que la inferencia es completamente local con NumPy y Safetensors (sin envío de texto a servidores) y en que el autor publica evaluaciones detalladas de precisión, recall y efecto en búsqueda con E5 y BM25, lo que permite valorar su uso en producción antes de integrarlo. Es un proyecto recién publicado (25 de diciembre de 2026) sin descargas ni likes en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de patrones de caracteres con pesos en NumPy/Safetensors (no es un transformer; arquitectura exacta no disponible) |
+| Arquitectura | no disponible |
 | Parametros totales | 262.144 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica: procesa palabra a palabra, sin contexto de frase |
-| Tipos de cuantizacion | No disponible (pesos nativos en safetensors, ~1 MiB) |
-| Idiomas soportados | Uzbeko (`uz`) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | Safetensors (inferencia con NumPy) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (el modelo procesa palabras individuales de 2 a 32 letras latinas básicas) |
+| Tipos de cuantizacion | no disponible (pesos en precisión completa, aproximadamente 1 MiB) |
+| Idiomas soportados | uz (uzbeko, alfabeto latino) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo no emplea una arquitectura transformer ni un modelo de lenguaje convencional. Segun la model card, se trata de un restaurador de marcas que examina patrones de caracteres dentro de cada palabra y decide donde insertar `ʻ` (U+02BB) y `ʼ` (U+02BC). Los pesos ocupan aproximadamente 1 MiB y la inferencia se realiza integramente en CPU mediante NumPy y Safetensors, sin envio de texto a ningun servidor.
+La model card no describe la arquitectura interna ni la composición exacta del dataset de entrenamiento. Se indica que el modelo se entrenó durante 160 pasos de optimización, que trabaja a nivel de palabra sobre tokens de 2 a 32 letras latinas básicas y que emplea patrones de caracteres largos; el autor muestra que limitar los patrones a tres caracteres reduce el F1 en palabras no vistas de 75,6% a 63,9% (diferencia emparejada de 11,6 puntos, intervalo del 95% de 6,0 a 17,4 con 5.000 muestras bootstrap por oraciones). El seguimiento de la convergencia prolongando los pasos dio 75,6% y 64,3% en el corte principal, y se conservaron los pesos originales.
 
-El entrenamiento se realizo sobre datos derivados de `wikimedia/wikipedia`. El autor reporta un ajuste de 160 pasos y una comparacion entre un modelo "short" (patrones de hasta tres caracteres) y un modelo "full" (patrones mas largos). Los patrones mas largos mejoraron de forma sustancial la recuperacion en palabras no vistas: en la porcion de tokens no vistos de Uzbek-UT, el modelo completo alcanzo 75,6% de F1 frente al 63,9% del modelo limitado a tres caracteres (diferencia de 11,6 puntos porcentuales, intervalo de confianza del 95% de 6,0 a 17,4, con 5.000 muestras bootstrap). No se menciona uso de RLHF ni DPO.
-
-El modelo aplica reglas de filtrado previas: omite palabras completamente en mayusculas, tokens que ya contienen una marca reconocida, palabras fuera del rango de 2 a 32 letras latinas basicas, y patrones simples de direcciones web y correos electronicos. Conserva las letras existentes, las mayusculas y los espacios.
+El conjunto de datos declarado en el Hub es wikimedia/wikipedia y las evaluaciones se realizaron sobre los corpus Uzbek-UT, Uzbek-UzUDT y Uzbek-TueCL. No se mencionan etapas de RLHF, DPO u otras técnicas de alineación, ni datos de contexto largo o entrenamiento multilingüe.
 
 ## Capacidades
 
-- Insercion de apostrofes uzbekos (`ʻ` tras o y g; `ʼ` en el resto de posiciones) en texto en alfabeto latino.
-- Normalizacion ortografica de palabras individuales, sin analisis de contexto.
-- Recuperacion de marcas en palabras no vistas durante el entrenamiento mediante patrones de caracteres.
-- Preservacion de mayusculas, espaciado y letras originales.
-- Filtrado automatico de tokens no elegibles (mayusculas completas, marcas ya presentes, longitudes fuera de rango, URLs y correos).
-- Inferencia local en CPU sin dependencias de servidor.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
-- No identifica el idioma de entrada ni repara palabras parcialmente marcadas.
-- No resuelve nombres ambiguos ni entradas multilingues.
+- Restauración de marcas apostróficas en texto uzbeko con alfabeto latino: inserta ʻ (U+02BB) tras o y g, y ʼ (U+02BC) en el resto de posiciones.
+- Recuperación de marcas en palabras nunca vistas en el vocabulario de ajuste (F1 del 75,6% en Uzbek-UT, 74,1% en Uzbek-UzUDT y 88,1% en Uzbek-TueCL sobre tokens no vistos).
+- Preservación de las letras existentes, las mayúsculas y el espaciado.
+- Omisión deliberada de palabras completamente en mayúsculas, tokens con marcas ya reconocidas, palabras fuera del rango de 2 a 32 letras y cadenas con forma de dirección web o correo electrónico.
+- Ejecución local en CPU con NumPy y Safetensors, sin envío de texto a servicios externos.
+- Interfaz de Python mediante la clase `Restorer` y el método `restore()`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, llamadas a herramientas, capacidades de agente ni visión.
 
 ## Casos de uso
 
-- Normalizacion de consultas de busqueda en uzbeko: antes de indexar o consultar un corpus, el modelo restaura los apostrofes omitidos, lo que mejora la coincidencia lexica. En el experimento del autor con 96 consultas sinteticas, reparo 69 de las 74 consultas alteradas y dejo intactas las 96 originales.
-- Recuperacion de informacion con E5 multilingue: en el experimento con 72 pasajes y `multilingual-e5-small` int8, la reparacion elevo el nDCG@10 medio de 0,8004 (texto sin marcas) a 0,8332 (texto reparado) en pasajes en uzbeko latino, igualando el resultado del texto original.
-- Limpieza de corpus para entrenamiento o analisis: permite homogeneizar texto uzbeko procedente de fuentes diversas antes de construir datasets o indices, reduciendo variantes ortograficas de una misma palabra.
-- Preprocesado en pipelines de motores de busqueda: puede insertarse como paso previo a BM25 o a indices invertidos para aumentar el recall en consultas escritas sin apostrofes.
-- Correccion asistida en interfaces de usuario: el autor propone mostrar la sugerencia junto a la consulta original, de modo que el usuario decida si acepta la normalizacion, especialmente en nombres propios, citas e identificadores.
-- Procesamiento por lotes en entornos sin GPU: al ocupar ~1 MiB y ejecutarse con NumPy, es viable en servidores modestos, contenedores o entornos de CI para normalizar grandes volumenes de texto uzbeko.
-- Deteccion de ambiguedades lexicas: el modelo distingue palabras que cambian de significado segun la marca, como `sher` ("leon") frente a `sheʼr` ("poema"), aunque la model card advierte que propone `sheʼr` en ambos contextos porque solo ve la palabra.
+- Normalización de consultas de búsqueda: el modelo puede aplicarse a las búsquedas del usuario antes de pasarlas a un motor de recuperación; en el experimento del autor, repair recuperó la redacción original de 69 de 74 consultas alteradas y una búsqueda con E5 small int8 sobre pasajes en uzbeko latino pasó de nDCG@10 de 0,8004 a 0,8332.
+- Corrección ortográfica en editores y formularios: ofrece una sugerencia junto al texto original cuando el teclado no tiene la tecla de apóstrofo, manteniendo intacta la entrada del usuario.
+- Preprocesamiento de corpus en pipelines de PLN: al procesar texto scrapeado o transcrito del uzbeko, la herramienta restaura marcas en palabras fuera de diccionario, reduciendo el nivel de ruido del corpus wikimedia/wikipedia.
+- Indexación de documentos para búsqueda interna: en la comparativa del autor, el sistema con mejor nDCG@10 sobre pasajes uzbekos fue el BM25 de trigramas (0,9588), pero el corrector permite acercar consultas sin marcas a ese resultado antes de la búsqueda.
+- Validación de contenidos en datos de entrenamiento: aplicable a la revisión automática de textos de noticias y ficción, donde el F1 en palabras no vistas alcanzó 90,0% y 68,8% respectivamente en muestras pequeñas.
+- Integración en herramientas de escritura offline: al pesar aproximadamente 1 MiB y depender solo de NumPy, puede incrustarse en aplicaciones de escritorio o móviles sin conexión ni servidores de inferencia.
+- Revisión de títulos y citas bibliográficas: útil para detectar y sugerir marcas en metadatos mal codificados, siempre que el usuario revise manualmente nombres propios e identificadores.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperacion de marcas reportados por el autor (F1 sobre posiciones de marca; los tokens "unseen" son palabras cuya forma sin marcas no estaba en el vocabulario de ajuste):
+Tabla de restauración de marcas ausentes sobre corpus uzbekos (F1 agregado por nivel de posición; variantes tipográficas cuentan como la misma marca):
 
-| Test | Tokens elegibles | Diccionario F1 | Modelo short F1 | Modelo full F1 | Tokens unseen | Full F1 en unseen |
+| Prueba | Tokens elegibles | F1 diccionario | F1 modelo corto | F1 modelo completo | Tokens no vistos | F1 completo en no vistos |
 |---|---:|---:|---:|---:|---:|---:|
 | Uzbek-UT | 4.964 | 83,5% | 79,8% | 92,7% | 1.168 | 75,6% |
 | Uzbek-UzUDT | 1.693 | 80,4% | 80,9% | 90,7% | 493 | 74,1% |
 | Uzbek-TueCL | 739 | 78,3% | 76,8% | 94,8% | 259 | 88,1% |
 
-Metricas adicionales en Uzbek-UT: 648 de 674 marcas insertadas coincidieron con las 724 marcas de referencia, con precision del 96,1% y recall del 89,5%. En 4.266 tokens sin marca, 20 recibieron marcas no deseadas. Al ejecutar la interfaz completa sobre texto intacto, modifico 18 de 500 frases de Uzbek-UT, 19 de 201 de UzUDT y ninguna de 148 de TueCL.
+Métricas adicionales sobre Uzbek-UT:
 
-Resultados de busqueda (nDCG@10 medio, con `multilingual-e5-small` int8 y 72 pasajes fijos):
+| Métrica | Valor |
+|---|---|
+| Marcas correctas | 648 de 674 |
+| Marcas de referencia | 724 |
+| Precisión | 96,1% |
+| Recall | 89,5% |
+| Tokens sin marcar que recibieron marcas no deseadas | 20 de 4.266 |
+| Oraciones intactas modificadas (Uzbek-UT) | 18 de 500 |
+| Oraciones intactas modificadas (UzUDT) | 19 de 201 |
+| Oraciones intactas modificadas (TueCL) | 0 de 148 |
 
-| Idioma del pasaje E5 | Sin marcas | Diccionario | Modelo | Original | Diferencia modelo menos sin marcas (IC 95%) |
+Experiment de búsqueda (nDCG@10 medio sobre 72 pasajes, con multilingual E5 small int8 y BM25 de trigramas):
+
+| E5 pasajes en | Deleted | Diccionario | Modelo | Original | Modelo menos Original (IC 95%) |
 |---|---:|---:|---:|---:|---|
-| Uzbeko latino | 0,8004 | 0,8249 | 0,8332 | 0,8332 | +0,0328 [+0,0127, +0,0559] |
-| Ingles | 0,7579 | 0,7628 | 0,7563 | 0,7602 | −0,0016 [−0,0228, +0,0201] |
+| Uzbek Latin | 0,8004 | 0,8249 | 0,8332 | 0,8332 | +0,0328 [+0,0127, +0,0559] |
+| English | 0,7579 | 0,7628 | 0,7563 | 0,7602 | −0,0016 [−0,0228, +0,0201] |
 
-El autor senala que trigram BM25 obtuvo 0,9588 en pasajes uzbekos incluso con marcas ausentes, y que los resultados en ingles no ofrecen evidencia clara para activar la correccion automatica.
+| Sistema de recuperación | nDCG@10 (pasajes en uzbeko) |
+|---|---:|
+| BM25 de trigramas (con marcas ausentes) | 0,9588 |
+| E5 small int8 con modelo | 0,8332 |
+| E5 small int8 con diccionario | 0,8249 |
+| E5 small int8 sin reparar | 0,8004 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; los pesos ocupan aproximadamente 1 MiB y la inferencia se ejecuta en CPU con NumPy.
-- GPU recomendadas: no aplica; el modelo no esta disenado para aceleracion GPU.
-- Cabe en cualquier equipo: cualquier CPU capaz de ejecutar Python 3.11 y NumPy.
-- Opciones de despliegue: script local `restore.py` incluido en el repositorio, con dependencias en `requirements.txt`; descarga mediante la CLI de Hugging Face (`hf download`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en CPU: el peso del modelo es de aproximadamente 1 MiB, por lo que el requisito de memoria es mínimo y no precisa GPU.
+- Uso de GPU: no disponible ni necesario; la inferencia se ejecuta con NumPy y Safetensors.
+- Opciones de despliegue: script Python `restore.py` con la clase `Restorer`, que incluye pruebas con `python -m unittest`. No se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI, ni conversión a GGUF.
+- Latencia y throughput: no disponibles; no se publican mediciones por token o por lote.
+- Dependencias: Python 3.11, NumPy y Safetensors, instalables con `requirements.txt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Uzbek Apostrophe Restorer | 262.144 | Restauracion de apostrofes por patrones de caracteres | Uzbeko | CC BY-SA 4.0 | Hugging Face |
-| Diccionario de ortografia uzbeko (baseline del autor) | No aplica | Copia directa desde diccionario | Uzbeko | No disponible | Referencia interna del experimento |
-| `multilingual-e5-small` int8 | No disponible | Modelo de embeddings multilingue (usado como recuperador en el experimento) | Multilingue | No disponible | Hugging Face (Xenova) |
+| Criterio | Uzbek Apostrophe Restorer | Diccionario ortográfico (basado en vocabulario) | BM25 de trigramas (recuperación, no corrector) |
+|---|---|---|---|
+| Parámetros | 262.144 | no aplica | no aplica |
+| F1 en palabras no vistas (Uzbek-UT) | 75,6% | 0% | no aplica |
+| F1 general (Uzbek-UT) | 92,7% | 83,5% | no aplica |
+| nDCG@10 en búsqueda (Uzbek Latin) | 0,8332 (E5) | 0,8249 (E5) | 0,9588 |
+| Licencia | cc-by-sa-4.0 | no disponible | no disponible |
+| Formato | safetensors | diccionario | no aplica |
 
-No se han identificado en la informacion disponible otros modelos dedicados especificamente a la restauracion de apostrofes en uzbeko. El diccionario de ortografia y `multilingual-e5-small` no son alternativas equivalentes, sino componentes comparados o utilizados en los experimentos del autor.
+No se conocen otros modelos de restauración de apóstrofos uzbekos publicados en las fuentes disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo procesa palabra a palabra y no dispone de contexto de frase, por lo que no puede desambiguar palabras como `sher` frente a `sheʼr`: propone `sheʼr` en ambos casos.
-- No identifica el idioma de entrada; aplicar el modelo a texto que no sea uzbeko puede introducir marcas incorrectas.
-- No repara palabras parcialmente marcadas ni resuelve nombres propios ambiguos.
-- Omite palabras completamente en mayusculas, tokens con marcas ya reconocidas y palabras fuera de 2 a 32 letras latinas basicas.
-- En texto intacto, introduce cambios no deseados: 18 de 500 frases en Uzbek-UT y 19 de 201 en UzUDT.
-- En tokens sin marca, se observaron 20 inserciones no deseadas sobre 4.266 tokens en Uzbek-UT.
-- El rendimiento en palabras no vistas es inferior al de palabras conocidas (75,6% F1 en Uzbek-UT frente al 92,7% global).
-- Los resultados de busqueda en pasajes en ingles no muestran mejora significativa, e incluso ligeras perdidas; no hay evidencia clara para activar la correccion automatica en ese escenario.
-- La licencia CC BY-SA 4.0 impone atribucion y compartir bajo la misma licencia; conviene revisar las implicaciones para uso comercial y productos derivados.
-- El autor recomienda conservar el texto original, especialmente en nombres, citas, identificadores y entradas multilingues.
-- La revision bilingue independiente de los juicios del piloto de recuperacion esta pendiente, y las eliminaciones simuladas pueden diferir de la escritura real.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el repositorio figura con un tamano de 0,0 GB en los metadatos del Hub.
+- El modelo solo observa la palabra aislada: no puede desambiguar por contexto; por ejemplo, propone siempre `sheʼr` en lugar de `sher` («león»), lo que puede introducir errores en contextos donde la palabra correcta es la sin marca.
+- No identifica el idioma, no repara palabras parcialmente marcadas y no resuelve nombres propios ambiguos; se recomienda conservar el texto original para nombres, citas, identificadores y entradas multilingües.
+- En texto intacto modifica un 3,6% de las oraciones de Uzbek-UT (18 de 500) y un 9,5% de UzUDT (19 de 201), por lo que su aplicación automática sobre texto ya correcto no es fiable.
+- No puede detectar ni corregir marcas incorrectas ya presentes: solo inserta marcas ausentes.
+- Los resultados de búsqueda en pasajes en inglés muestran un cambio prácticamente nulo (−0,0016 nDCG@10 con intervalo de confianza que incluye el cero), y la revisión bilingüe independiente de las anotaciones del piloto está pendiente.
+- Las deleciones del experimento son simuladas y pueden no reflejar los errores de tecleo reales.
+- Licencia CC BY-SA 4.0: el uso comercial es posible, pero implica atribución y compartir de la misma forma las obras derivadas.
+- Las evalucaciones de noticias (F1 90,0%) y ficción (F1 68,8%) corresponden a muestras pequeñas; no deben extrapolarse.
+- El tamaño y la popularidad del modelo en el Hub son nulos en el momento de la publicación (0 descargas, 0 likes), por lo que no existe evidencia de producción externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RahmatullohToirov/uzbek-apostrophe-restorer
-- Dataset de referencia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset del piloto de recuperacion: https://huggingface.co/datasets/RahmatullohToirov/uzbek-english-scholarship-retrieval/tree/ac88f4cdad3aadd8d684d88f223e380abdb8a74b
-- Modelo de embeddings usado en el experimento: https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78
-- Archivos referenciados en la model card (rutas relativas al repositorio): `PROTOCOL.md`, `spelling.json`, `transfer.json`, `LICENSE.md`, `REPRODUCE.md`, `diagnostics.json`, `transfer.tsv`, `repair.svg`, `restore.py`, `requirements.txt`.
+- Hugging Face: https://huggingface.co/RahmatullohToirov/uzbek-apostrophe-restorer
+- Repositorio de evaluación y scripts en el propio repo (PROTOCOL.md, REPRODUCE.md, restore.py, requirements.txt, LICENSE.md, spelling.json, transfer.json, transfer.tsv, diagnostics.json, repair.svg)
+- Dataset de búsqueda del piloto: https://huggingface.co/datasets/RahmatullohToirov/uzbek-english-scholarship-retrieval
+- Modelo E5 utilizado en la evaluación: https://huggingface.co/Xenova/multilingual-e5-small
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/wikimedia/wikipedia

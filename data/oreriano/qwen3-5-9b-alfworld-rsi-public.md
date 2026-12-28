@@ -2,96 +2,112 @@
 
 ## Resumen
 
-`oreriano/qwen3.5-9b-alfworld-rsi-public` es un ajuste fino (fine-tuning) del modelo multimodal Qwen/Qwen3.5-9B publicado por el usuario oreriano en Hugging Face, orientado a tareas de agentes dentro del entorno ALFWorld (TextWorld). El modelo parte de la arquitectura y los pesos del Qwen3.5-9B original (9.409.813.744 parametros segun los metadatos del Hub) y se especializa en resolver juegos de texto interactivos mediante llamadas a herramientas (tool calling) emitidas en el ultimo turno del asistente.
+`oreriano/qwen3.5-9b-alfworld-rsi-public` es un ajuste fino (fine-tuning) del modelo base Qwen3.5-9B, con 9.409.813.744 paramentos, publicado por el usuario oreriano bajo licencia Apache 2.0. El checkpoint corresponde a la ronda 3 ("M3") de una serie iterativa de adaptacion para el entorno de agentes ALFWorld, un benchmark de tareas textuales de tipo "text-based embodied agent" en el que el modelo debe completar objetivos mediante comandos en lenguaje natural. El repositorio incluye varias revisiones (model-round0 a model-round3) y el modelo se distribuye junto con un "harness" de agente separado (Pi Harness H3) que se descarga desde otro repositorio.
 
-Su relevancia radica en que documenta un proceso de adaptacion iterativo por rondas (el repositorio mantiene etiquetas como `round3` con el modelo completo, tokenizer, runtime Pi 1.4.0 y arnes de evaluacion) entrenado a partir de exitos verificados por replay y de exitos de practica de GLM-5.3. El autor reporta una tasa de exito del 97,08% (266/274 partidas) sobre los splits `valid_seen` y `valid_unseen` de ALFWorld, aunque advierte explicitamente de que se trata de resultados de adaptacion in-sample y no de una estimacion independiente de generalizacion.
+El modelo esta pensado para usarse como nucleo de un agente conversacional que interactua con ALFWorld a traves de llamadas a herramientas (tool calls). Su relevancia radica en que documenta un proceso de mejora iterativa con verificacion por replay: segun la model card, el sistema M3 + H3 resolvio 266 de 274 partidas (97,08%) en las dos particiones de validacion del benchmark. Es importante senalar que estos resultados son de adaptacion in-sample: las mismas particiones se usaron para seleccionar fallos de practica, exitos de entrenamiento y el harness, por lo que no constituyen una estimacion independiente de generalizacion.
 
-El modelo se distribuye con licencia Apache 2.0, en formato safetensors y con pipeline `image-text-to-text`, lo que indica soporte multimodal heredado del modelo base. El repositorio ocupa 70,2 GB, un tamano considerable que sugiere la inclusion de artefactos adicionales (runtime, arnes, snapshots) mas alla de los pesos BF16 fusionados.
+El checkpoint esta fusionado en BF16, se distribuye en formato safetensors para transformers y ocupa 70,2 GB en el repositorio del Hub (incluyendo todas las revisiones y artefactos auxiliares). No se proporcionan datos sobre longitud de contexto, idiomas soportados ni cuantizaciones disponibles en la informacion consultada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (heredada de Qwen/Qwen3.5-9B); detalles internos no disponibles |
+| Arquitectura | Transformer (hereda la de Qwen3.5-9B; detalles no disponibles) |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (segun la instruccion de servicio del autor) |
-| Tipos de cuantizacion | No disponible (el checkpoint publicado es BF16 fusionado) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint fusionado en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Tamano del repositorio | 70,2 GB |
+| Descargas | 68 |
+| Likes | 0 |
+| Creado | 2026-12-24 |
+| Actualizado | 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen/Qwen3.5-9B, un transformer multimodal con capacidad de entrada imagen-texto (`image-text-to-text`) y soporte de razonamiento y tool calling segun la propia model card. El ajuste fino se realizo sobre el modelo base y el resultado en BF16 se encuentra fusionado (merged) en el repositorio. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura subyacente corresponde al modelo base Qwen3.5-9B, un transformer de aproximadamente 9.400 millones de parametros. No se documentan en la informacion disponible detalles sobre el numero de capas, dimensiones de atencion, mecanismo de atencion (lineal o completa), ventana de contexto ni si existe mezcla de expertos. El pipeline declarado es `image-text-to-text`, lo que sugiere que el modelo base es multimodal, aunque las tareas de ALFWorld son puramente textuales y el uso documentado del checkpoint es como agente de texto con llamadas a herramientas.
 
-El entrenamiento se describe como un proceso por rondas ("Round 3" como etiqueta destacada) en el que se supervisaron exclusivamente las llamadas finales a herramientas del asistente registradas en trayectorias exitosas. Las fuentes de datos fueron exitos de estudiantes verificados por replay y exitos de practica generados por GLM-5.3. El autor indica que el arnes de evaluacion selecciona el mejor run completo entre varios evaluados con los mismos pesos, sin mezcla por partida, y que el muestreo puede alterar las puntuaciones. Los detalles completos de entrenamiento se remiten a `training_method.json`, no incluido en la informacion proporcionada.
+El ajuste fino de esta ronda (M3) se realizo a partir de exitos del estudiante verificados por replay y de exitos de practica generados con GLM-5.3. Solo se supervisaron las llamadas finales a herramientas del asistente registradas en las trazas; es decir, el entrenamiento no supervisa el razonamiento intermedio, sino la accion final emitida. El resultado del ajuste en BF16 esta fusionado en los pesos finales. El sistema completo se evalua junto con el harness H3, que se distribuye por separado, y la model card subraya que los resultados publicados emplean el mejor run completo entre varios harness evaluados, sin mezcla por partida. Existe un archivo `training_method.json` en el repositorio con los detalles de entrenamiento, pero su contenido no se ha incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (pipeline `image-text-to-text`).
-- Soporte de tool calling / function calling, con parsing de herramientas estilo Qwen3 y soporte de razonamiento segun la instruccion de servicio del autor.
-- Capacidad de agente interactivo multi-paso: el modelo emite comandos de juego a traves de bash en el entorno Pi, con un limite de 50 acciones de juego y 64 llamadas al modelo por episodio.
-- Resolucion de tareas de manipulacion y navegacion en entornos de texto tipo ALFWorld/TextWorld.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento (thinking): mencionado como soporte en la configuracion de servicio, sin detalles adicionales.
+- Generacion de texto y razonamiento orientado a tareas de agente en entornos textuales.
+- Llamada a herramientas (tool / function calling): la supervision del ajuste se centra en las llamadas finales a herramientas del asistente.
+- Ejecucion de agentes multi-paso: pensado para episodios ALFWorld con objetivos, observaciones y comandos secuenciales.
+- Soporte de entorno multimodal declarado en el pipeline (`image-text-to-text`), heredado del modelo base; no se documenta uso especifico de vision en las trazas de ALFWorld.
+- Capacidades multilingues: no disponibles; la model card no lista idiomas y el entrenamiento documentado se centra en tareas ALFWorld en ingles.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
+- Capacidades de codigo, matematicas o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de agentes en ALFWorld: el modelo esta disenado para ejecutarse dentro del arnes publicado (`harness/evaluate.py`) y resolver episodios de `valid_seen` y `valid_unseen` con hasta 50 acciones por partida, lo que permite reproducir los resultados reportados (266/274) en un entorno Linux x86-64 con bubblewrap.
-- Investigacion en aprendizaje por refuerzo con retroalimentacion verificable: el proceso de entrenamiento por rondas a partir de exitos verificados por replay sirve como referencia metodologica para experimentos de "RSI" (recursive self-improvement) sobre agentes.
-- Desarrollo de agentes de tool calling en entornos simulados: el modelo puede integrarse en pipelines donde el agente deba emitir comandos estructurados a un controlador externo que devuelve observaciones, util para prototipar agentes de texto antes de llevarlos a entornos reales.
-- Generacion de trayectorias sinteticas para destilacion: al resolver tareas de ALFWorld con alta tasa de exito, puede emplearse para generar datos de entrenamiento supervisado para modelos mas pequenos.
-- Benchmarking de arneses de evaluacion: el repositorio incluye manifiesto de juegos con SHA-256, protocolo y puntuaciones, lo que permite comparar variantes de arnes o de configuracion de inferencia sobre el mismo checkpoint.
-- Experimentos de inferencia con contexto largo: con 131.072 tokens de contexto configurados, es adecuado para tareas que requieran mantener historiales largos de observaciones y acciones, como episodios con muchas interacciones o analisis de trayectorias completas.
+- Investigacion en agentes embodied textuales: usar el checkpoint como politica que decide la siguiente accion en episodios ALFWorld, emparejado con el harness H3, para reproducir el 97,08% reportado sobre las particiones de validacion.
+- Evaluacion de tecnicas de RSI (recursive self-improvement): el repositorio conserva las rondas M0 a M3 y un release combinado original, lo que permite comparar checkpoints y harness a lo largo de las iteraciones.
+- Desarrollo de harnesses de agentes: al separar modelo y harness, permite iterar sobre el componente de orquestacion sin reentrenar los pesos, usando H3, H2 o H1 como referencia.
+- Experimentos de aprendizaje a partir de trazas verificadas por replay: sirve como caso de estudio de entrenamiento supervisado solo sobre llamadas finales a herramientas.
+- Integracion via API compatible: la model card indica que el alias de API `Qwen/Qwen3.5-9B` puede servir los pesos de esta ronda, lo que facilita pruebas en endpoints compatibles.
+- Validacion de reproducibilidad: el repositorio incluye `SHA256SUMS`, `agent.json` y `protocol.json` para verificar integridad de pesos, emparejamiento exacto modelo + harness y ajustes de evaluacion.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados sobre ALFWorld (evaluacion por episodio, puntuada por el flag `won` de TextWorld y verificada por replay desde el reset):
+Resultados declarados por el autor sobre ALFWorld (ronda 3, sistema M3 + H3). Cada fila es un run completo con un episodio puntuado por partida, evaluado con el flag `won` de TextWorld y verificacion por replay desde el reset.
 
-| Arnés | valid_seen / 140 | valid_unseen / 134 | Total / 274 |
-|---|---:|---:|---:|
-| H3 | 132 | 134 | 266 (97,08%) |
+| Particion | Partidas | Resueltas |
+|---|---:|---:|
+| valid_seen | 140 | 132 |
+| valid_unseen | 134 | 134 |
+| Overall | 274 | 266 (97,08%) |
 
-Advertencia del autor: son resultados de adaptacion in-sample; los mismos dos splits de validacion proporcionaron fallos de practica, exitos de entrenamiento y seleccion de arnes. El termino "unseen" se refiere unicamente al split original de ALFWorld. No se reclama una estimacion independiente de generalizacion. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+Advertencias declaradas por el propio autor: los resultados son de adaptacion in-sample (las mismas particiones se usaron para fallos de practica, exitos de entrenamiento y seleccion de harness); la palabra "unseen" se refiere unicamente a la particion original de ALFWorld; no se reclama una estimacion independiente de generalizacion; se selecciono el mejor run completo entre varios harness evaluados con estos pesos; y el muestreo puede alterar las puntuaciones.
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 9.409.813.744 parametros en BF16, la inferencia requiere del orden de 18-20 GB solo para pesos, mas memoria para KV cache a 131.072 tokens de contexto, lo que en la practica exige GPUs de gama alta o cuantizacion.
-- GPU recomendadas: no se indican en la informacion proporcionada; por tamano y contexto, serian necesarias A100/H100 o GPUs con al menos 40-80 GB para servir el contexto maximo sin cuantizar.
-- Cabe en GPU de consumo: no disponible; con cuantizacion a 4 bits y contexto reducido podria caber en GPUs de 24 GB, pero no hay datos del autor que lo confirmen.
-- Opciones de despliegue: el autor indica servir el checkpoint en un endpoint HTTP local compatible con OpenAI, con nombre de modelo `Qwen/Qwen3.5-9B`, longitud de contexto 131.072, parsing de herramientas Qwen3 y soporte de razonamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI de forma explicita.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo de 9.400 millones de parametros en BF16 requiere aproximadamente 19 GB solo para pesos, sin contar cache KV ni overhead.
+- GPU recomendadas: no disponibles en la documentacion; por tamano, GPUs de 24 GB o mas (por ejemplo A10, L4 x2, RTX 4090) en BF16, o menos si se aplica cuantizacion, que no esta documentada.
+- Encaje en GPU de consumo: no confirmado; en FP16/BF16 no cabe en una GPU de 16 GB y requiere al menos 24 GB de VRAM (por ejemplo RTX 4090) si no se cuantiza.
+- Opciones de despliegue: libreria transformers, con carga via `snapshot_download` de Hugging Face usando la revision `model-round3`. No se documenta soporte verificado para vLLM, llama.cpp, Ollama ni TGI, y el repositorio no ofrece artefactos GGUF.
 - Latencia y throughput: no disponibles.
-- Requisitos del entorno de evaluacion: Linux x86-64 con bubblewrap, namespaces de usuario sin privilegios, Python 3.12 y cadena de herramientas C++; datos oficiales de ALFWorld en `$ALFWORLD_DATA/json_2.1.1/valid_seen` y `valid_unseen`.
+- Requisitos de directorio: la descarga del checkpoint y del harness se hace en directorios separados; el repositorio completo ocupa 70,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado ALFWorld | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmark declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oreriano/qwen3.5-9b-alfworld-rsi-public | 9.409.813.744 | 131.072 | 266/274 (in-sample, segun autor) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B (aprox.) | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-| Alternativas de agentes ALFWorld | No disponible | No disponible | No disponible | No disponible | No disponible |
+| oreriano/qwen3.5-9b-alfworld-rsi-public (este) | 9.409.813.744 | no disponible | ALFWorld valid_seen 132/140, valid_unseen 134/134, overall 266/274 (in-sample) | Apache 2.0 | Hugging Face, revisiones M0-M3 |
+| Qwen/Qwen3.5-9B (base) | 9.409.813.744 | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
+| Rondas anteriores M0, M1, M2 del mismo repo | mismas | no disponible | no disponible en la informacion | Apache 2.0 | Revisiones del mismo repo |
 
-No se dispone en la informacion proporcionada de resultados comparables de otros modelos sobre ALFWorld ni de las especificaciones completas del modelo base, por lo que la comparativa se limita a la relacion base-ajuste.
+Otros modelos agenticos de tamano similar orientados a ALFWorld no se han identificado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultados in-sample: los 266/274 se obtuvieron sobre los mismos splits usados para generar fallos de practica, exitos de entrenamiento y seleccion de arnes; no constituyen una estimacion de generalizacion independiente.
-- Seleccion del mejor run completo: cuando se evaluaron varios arneses con los mismos pesos, se eligio el mejor run global, sin mezcla por partida; el muestreo puede cambiar las puntuaciones.
-- Entrenamiento restringido: solo se supervisaron las llamadas finales a herramientas del asistente registradas; el comportamiento fuera de ese formato no esta garantizado.
-- Dependencia del entorno: la evaluacion requiere Linux x86-64, bubblewrap, namespaces de usuario sin privilegios, Python 3.12 y los datos oficiales de ALFWorld; no es un modelo autonomo fuera de ese arnes.
-- Limites operativos: 50 acciones de juego y 64 llamadas al modelo por episodio.
-- Idiomas soportados no disponibles; no se garantiza un rendimiento multilingue.
-- Sesgos y riesgo de alucinacion: no documentados por el autor; al ser un ajuste sobre trayectorias de un entorno de texto cerrado, el comportamiento fuera de ALFWorld no esta caracterizado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-9B puede tener condiciones adicionales no detalladas en la informacion disponible.
-- Repositorio de 70,2 GB: requiere descargar el snapshot completo para reproducir la evaluacion, incluidos runtime y arnes.
-- No se distribuyen soluciones de los juegos; el manifiesto verifica rutas y SHA-256 de los ficheros de juego.
+- Resultados in-sample: el 97,08% no puede interpretarse como generalizacion; las particiones de validacion se usaron tambien para entrenamiento y seleccion del harness.
+- Seleccion del mejor run: se evaluaron varios harness y se reporta el mejor run completo, lo que introduce sesgo de seleccion.
+- Sensibilidad al muestreo: la model card advierte que el muestreo puede cambiar las puntuaciones.
+- Dependencia del harness: el rendimiento reportado aplica al emparejamiento exacto M3 + H3; usar el modelo con otro harness no garantiza resultados comparables.
+- Sesgos: no se documentan sesgos conocidos del ajuste; al derivar de Qwen3.5-9B, hereda los sesgos del modelo base, no analizados en la informacion disponible.
+- Riesgo de alucinacion: no evaluado; el entrenamiento supervisa solo llamadas finales a herramientas, no el razonamiento intermedio.
+- Contexto e idiomas: no disponibles; puede afectar a tareas fuera de episodios ALFWorld de duracion acostumbrada.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card avisa de que se aplican licencias de terceros a sus componentes respectivos, incluido el harness en `oreriano/agent-rsi-harnesses`.
+- Repositorio grande: 70,2 GB por las multiples revisiones; conviene descargar solo la revision necesaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public
-- Rama round3: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/round3
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Datos oficiales de ALFWorld: https://github.com/alfworld/alfworld/blob/master/alfworld/data/README.md
-- Detalles de entrenamiento (referenciado en la model card): `training_method.json` en el repositorio
-- Protocolo, puntuaciones y avisos de terceros (referenciados en la model card): `protocol.json`, `results.json`, `THIRD_PARTY_NOTICES.md` en el repositorio
+- Revision model-round3: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/model-round3
+- Revision model-round2: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/model-round2
+- Revision model-round1: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/model-round1
+- Revision model-round0: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/model-round0
+- Release combinado original: https://huggingface.co/oreriano/qwen3.5-9b-alfworld-rsi-public/tree/1836f53c66b67255874a67bff784f37fc73c1d88
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio de harnesses: https://huggingface.co/oreriano/agent-rsi-harnesses
+- Guia del harness H3: https://huggingface.co/oreriano/agent-rsi-harnesses/blob/main/alfworld/round-3/README.md
+- Archivos del harness H3: https://huggingface.co/oreriano/agent-rsi-harnesses/tree/main/alfworld/round-3
+- Archivos auxiliares referenciados en la model card: `agent.json`, `training_method.json`, `protocol.json` y `SHA256SUMS` en el repositorio del modelo.

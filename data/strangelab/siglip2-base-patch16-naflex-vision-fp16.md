@@ -2,104 +2,113 @@
 
 ## Resumen
 
-SigLIP 2 NaFlex Base vision FP16 es un checkpoint derivado de `google/siglip2-base-patch16-naflex` que conserva unicamente el codificador de imagen del modelo original, descartando el codificador de texto. Lo publica Strange Lab bajo licencia Apache 2.0 y esta pensado para indexacion y busqueda de imagenes mediante embeddings vectoriales de 768 dimensiones. El modelo resuelve el problema del coste de despliegue: frente a los 1.501 MB del checkpoint conjunto de Google, este paquete pesa 185,9 MB, un 87,6 % menos, manteniendo identicos resultados de recuperacion en Flickr8k cuando se ejecuta en FP32.
+Este checkpoint contiene únicamente el codificador de visión del modelo SigLIP 2 NaFlex Base de Google, redistribuido por Strange Lab con los pesos cuantizados de FP32 a FP16 para reducir el peso de descarga a 185,9 MB frente a los 1.501,0 MB del checkpoint conjunto original. El modelo produce un vector agrupado (pooled) de 768 dimensiones por imagen, procesada con el procesador de imágenes original que preserva la relación de aspecto y admite hasta 256 parches por defecto. Está pensado para indexar imágenes, buscar fotos similares y comparar imágenes nuevas contra embeddings de texto ya generados por el codificador de texto original de Google.
 
-La arquitectura es un vision transformer SigLIP 2 con atencion NaFlex (procesamiento de parches con preservacion de relacion de aspecto y hasta 256 parches por imagen por defecto). Los pesos se almacenan en FP16 pero la model card recomienda cargarlos y ejecutar la inferencia en FP32 para reproducir con exactitud los vectores del modelo original. Con 92.930.304 parametros, es un modelo pequeno y ligero, adecuado para pipelines de recuperacion de imagenes a gran escala.
+Su relevancia radica en que la mitad textual del modelo no es necesaria para tareas de indexación y búsqueda por similitud: al eliminar el codificador de texto se obtiene una reducción del 87,6 % en la descarga manteniendo las mismas puntuaciones de recuperación top-1 en Flickr8k cuando la inferencia se ejecuta en FP32. El precio a pagar es que las consultas nuevas por texto requieren embeddings compatibles del modelo original, bien generados en remoto o bien usando el checkpoint conjunto gemelo de Strange Lab.
 
-Su relevancia actual radica en que permite reutilizar indices de embeddings ya generados con el codificador de texto original de Google sin necesidad de descargar el modelo conjunto completo. Es una pieza de infraestructura para sistemas de busqueda visual, deduplicacion de imagenes y clasificacion por similitud, no un modelo generativo.
+La ficha se apoya en la información publicada en la model card y en los metadatos del Hub; los datos no presentes se marcan explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer SigLIP 2 con atencion NaFlex (parches flexibles) |
-| Parametros totales | 92.930.304 |
+| Arquitectura | SigLIP 2 NaFlex, codificador de visión transformer (vision-only) |
+| Parametros totales | 92.930.304 (metadatos del Hub) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, hasta 256 parches por imagen por defecto) |
-| Tipos de cuantizacion | pesos almacenados en FP16; inferencia recomendada en FP32 |
-| Idiomas soportados | no disponible (el componente de texto se ha eliminado) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Dimension del embedding | 768 (pooler_output normalizado) |
-| Tamano del repo | 0,2 GB (pesos: 185,9 MB) |
-| Modelo base | google/siglip2-base-patch16-naflex |
+| Longitud de contexto | no disponible (el procesador usa hasta 256 parches por defecto, preservando relación de aspecto) |
+| Tipos de cuantizacion | FP16 en almacenamiento (pesos redondeados desde FP32); el autor recomienda ejecutar en FP32 para maximizar la fidelidad |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el codificador de imagen de SigLIP 2, un vision transformer que procesa la imagen dividiendola en parches y aplicando atencion con un esquema NaFlex que preserva la relacion de aspecto original y admite un numero variable de parches (hasta 256 por defecto). La salida es un vector pooled de 768 dimensiones por imagen, normalizable para comparacion por similitud coseno.
+Se trata de la parte visual de SigLIP 2 en su variante NaFlex (Native Resolution, Flexible), que procesa las imágenes con resolución nativa y un número variable de parches en lugar de redimensionarlas a una resolución fija. La composición del paquete es exactamente la del checkpoint `google/siglip2-base-patch16-naflex` (revisión `b53b807d3a2d5e2b3911292f2d69e5341cdc064c`) menos el codificador de texto, con los pesos de visión convertidos de FP32 a FP16. El procesador de imágenes incluido conserva la relación de aspecto y aplica un límite por defecto de 256 parches.
 
-Strange Lab no ha reentrenado el modelo: ha tomado el checkpoint de Google, ha eliminado el codificador de texto y ha redondeado los pesos de vision de FP32 a FP16. No hay datos publicados sobre el dataset de entrenamiento original dentro de la informacion disponible; el paper de SigLIP 2 (arXiv:2502.14786) es la referencia para los detalles de preentrenamiento, aunque esta ficha no los reproduce. La innovacion practica del checkpoint es la reduccion de tamano manteniendo equivalencia numerica en recuperacion cuando se opera en FP32.
+No se ha publicado información sobre el proceso de entrenamiento en esta tarjeta; el entrenamiento corresponde al modelo original de Google descrito en el paper arXiv:2502.14786. La única transformación documentada por el autor es el borrado del codificador de texto y el redondeo de pesos, sin reentrenamiento ni ajuste fino. La evaluación indica que el modelo reproduce exactamente los resultados del checkpoint original con aritmética FP32, y pierde 0,3 puntos de recall@1 imagen-a-texto cuando se ejecuta en FP16 (87,1 % frente a 87,4 %), sin cambios en la dirección texto-a-imagen.
 
 ## Capacidades
 
-- Extraccion de embeddings de imagen (un vector de 768 dimensiones por imagen).
-- Recuperacion imagen-texto e texto-imagen cuando se combina con embeddings de texto compatibles del modelo original de Google.
-- Busqueda de imagenes similares por similitud coseno.
-- Indexacion de grandes colecciones de imagenes para motores de busqueda vectorial.
-- Comparacion de una imagen nueva contra un indice de embeddings ya almacenados generados con el codificador de texto original.
-- Procesamiento con preservacion de relacion de aspecto mediante atencion NaFlex.
-- No incluye generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
-- No incluye capacidades multilingues propias (el codificador de texto se ha eliminado).
+- Extracción de características de imagen: genera un vector agrupado normalizado de 768 dimensiones por imagen mediante `Siglip2VisionModel` y `AutoImageProcessor`.
+- Recuperación multimodal imagen-a-texto y texto-a-imagen cuando se dispone de embeddings de texto compatibles del codificador original.
+- Búsqueda por similitud y comparación de imágenes mediante similitud coseno sobre los vectores producidos.
+- Procesamiento en resolución nativa y flexible (NaFlex): soporta imágenes de distintas dimensiones sin redimensionado forzado, con límite configurable de parches.
+- Indexación de colecciones de imágenes y detección de duplicados o imágenes relacionadas.
+- No incluye codificador de texto, por lo que no genera texto ni realiza tareas generativas.
+- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso; es un codificador de características.
+- Capacidades multilingües: no disponibles (dependen del codificador de texto ausente).
 
 ## Casos de uso
 
-- Busqueda visual en catalogos de producto: se indexan las imagenes del catalogo con este codificador y se consultan con embeddings de texto generados por el codificador de Google, permitiendo busquedas del tipo "zapatilla roja" sobre un indice ya construido sin reindexar.
-- Deduplicacion de imagenes: se calculan embeddings de un corpus y se agrupan por similitud coseno para eliminar duplicados o near-duplicates en pipelines de datos de entrenamiento.
-- Moderacion y clasificacion por similitud: se comparan imagenes entrantes contra un conjunto de referencia de imagenes etiquetadas para asignar categorias por vecino mas cercano.
-- Recomendacion visual: dado un historial de imagenes vistas, se recuperan elementos visualmente similares del catalogo usando el indice de embeddings.
-- Construccion de indices para RAG multimodal: se precalculan embeddings de imagenes de documentacion y se combinan con embeddings de texto para responder consultas sobre material grafico.
-- Deteccion de contenido duplicado en plataformas UGC: se indexan las subidas y se comparan contra la base existente para identificar reenvios o variaciones.
-- Evaluacion de calidad de datasets de vision: se mide la diversidad y la redundancia de un conjunto de imagenes mediante la distribucion de sus embeddings.
+- Indexación y búsqueda visual en un catálogo de producto: se precomputa un vector de 768 dimensiones por imagen con este modelo y se almacena en una base vectorial; las consultas por imagen se resuelven con similitud coseno y las consultas por texto se resuelven con vectores generados por el codificador de texto original de Google. La reducción de descarga a 185,9 MB facilita desplegar el indexador en entornos con poco ancho de banda.
+- Detección de imágenes duplicadas o casi duplicadas: comparar los embeddings normalizados de un corpus y agrupar por umbral de similitud coseno. El ejemplo oficial muestra 0,819 para dos fotos de perros y 0,431 para una foto de cerámica.
+- Sistemas de recomendación visual: calcular vecinos más cercanos sobre el índice de embeddings para sugerir imágenes relacionadas con la que está viendo el usuario.
+- Moderación y clasificación interna por similitud: usar el modelo para comparar imágenes entrantes contra un conjunto de referencia etiquetado previamente, sin necesidad de un codificador de texto si las consultas son ejemplos visuales.
+- Búsqueda multimodal en una colección interna ya vectorizada: si la organización dispone de embeddings de texto del SigLIP 2 NaFlex Base original, este checkpoint permite actualizar el lado visual con la mitad de descarga y resultados idénticos en FP32.
+- Integración en pipelines de visión por computador: extraer características congeladas para alimentar clasificadores lineales, clústering o análisis exploratorio de datasets, aprovechando el formato safetensors y la compatibilidad con Transformers (probado con 5.23.0 y 4.57.6).
+- Evaluación y prototipado de recuperación: reproducir el protocolo de Flickr8k (1.000 imágenes contra 5.000 captions) para validar pipelines de búsqueda antes de llevarlos a producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre Flickr8k test (1.000 imagenes y 5.000 captions, split `test`, revision `56f58c9`), con computo en FP32 y comparacion contra los embeddings de texto originales de Google:
+Resultados declarados por el autor en el model-index (evaluación con aritmética FP32, 1.000 imágenes del split de test de Flickr8k con 234 dimensiones distintas, y 5.000 captions codificados con el codificador de texto original de Google):
 
-| Pesos y aritmetica | I2T R@1 | I2T R@5 | I2T R@10 | T2I R@1 | T2I R@5 | T2I R@10 |
-|---|---:|---:|---:|---:|---:|---:|
-| Google FP32, aritmetica FP32 | 87,4 % | 98,3 % | 99,7 % | 74,56 % | 93,68 % | 97,22 % |
-| Este modelo, aritmetica FP32 | 87,4 % | 98,3 % | 99,7 % | 74,56 % | 93,68 % | 97,20 % |
-| Este modelo, aritmetica FP16 | 87,1 % | 98,3 % | 99,7 % | 74,56 % | 93,68 % | 97,22 % |
+| Metrica | Valor | Verificado |
+|---|---|---|
+| Image to text recall at 1 (%) | 87,4 | no |
+| Image to text recall at 5 (%) | 98,3 | no |
+| Image to text recall at 10 (%) | 99,7 | no |
+| Text to image recall at 1 (%) | 74,56 | no |
+| Text to image recall at 5 (%) | 93,68 | no |
+| Text to image recall at 10 (%) | 97,2 | no |
 
-El autor senala que la aritmetica FP32 produce los vectores pooled mas cercanos al modelo original de Google. Los resultados no estan verificados de forma independiente (`verified: false` en el model-index).
+Comparación con el checkpoint conjunto original de Google declarada en la model card:
+
+| Pesos y aritmética | I2T R@1 | I2T R@5 | T2I R@1 | T2I R@5 |
+|---|---:|---:|---:|---:|
+| Google FP32, aritmética FP32 | 87,4 % | 98,3 % | 74,56 % | 93,68 % |
+| Este modelo, aritmética FP32 | 87,4 % | 98,3 % | 74,56 % | 93,68 % |
+| Este modelo, aritmética FP16 | 87,1 % | 98,3 % | 74,56 % | 93,68 % |
+
+Peso de descarga: 1.501,0 MB (checkpoint conjunto de Google) frente a 185,9 MB (este modelo), una reducción del 87,6 %. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP16 y en torno a 0,4-0,5 GB en FP32 para los pesos; el consumo real depende del tamano del lote y del numero de parches por imagen.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4, T4 y RTX 4090 son sobredimensionadas para este modelo y utiles solo por paralelismo de lotes.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1660 y superiores) e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers` con `AutoImageProcessor` y `Siglip2VisionModel` (probado con Transformers 5.23.0 y 4.57.6); integrable en pipelines propios de indexacion; el plugin FiftyOne SigLIP probado solo acepta nombres de modelo registrados, por lo que hay que usar la ruta de Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor indica que una instalacion limpia en CPU obtuvo similitudes cosenas de 0,819 y 0,431 en su ejemplo de tres imagenes, sin cifras de tiempo.
+- VRAM estimada: 92,9 millones de parámetros equivalen a unos 186 MB de pesos en FP16; si se carga en FP32 (recomendado por el autor) el peso en memoria ronda los 372 MB. Sumando activaciones y el mayor consumo de las imágenes NaFlex (hasta 256 parches), cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: ninguna específica indicada por el autor. Por tamaño, funciona en GPUs de gama baja y media (RTX 3050, 3060, 4060, etc.) y también en CPU; las pruebas del ejemplo se realizaron con una instalación limpia en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier tarjeta moderna, y en CPU con latencias razonables para uso por lotes.
+- Opciones de despliegue: Transformers (`AutoImageProcessor` y `Siglip2VisionModel`), versión probada 5.23.0 y compatibilidad indicada con 4.57.6; descarga mediante `hf download`. El autor advierte que el plugin de FiftyOne para SigLIP 2 solo acepta nombres de modelo registrados en el zoo, por lo que recomienda la ruta de Transformers.
+- Latencia y throughput estimados: no disponibles. El autor solo indica el rendimiento de una ejecución de ejemplo en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / parches | Recuperacion Flickr8k (I2T R@1) | Licencia | Disponibilidad |
+| Modelo | Parametros (codificador visual) | Contexto / parches | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/siglip2-base-patch16-naflex-vision-fp16 | 92,9 M | hasta 256 parches | 87,4 % | apache-2.0 | Hugging Face |
-| google/siglip2-base-patch16-naflex (conjunto) | no disponible en la informacion | hasta 256 parches | 87,4 % | no disponible en la informacion | Hugging Face |
-| strangelab/siglip2-base-patch16-naflex-fp16-storage (ambos codificadores) | no disponible en la informacion | hasta 256 parches | no disponible | apache-2.0 | Hugging Face |
+| Este modelo (strangelab, vision-only FP16) | 92,9 M (FP16) | NaFlex hasta 256 parches por defecto | I2T R@1 87,4 %; T2I R@1 74,56 % en Flickr8k (FP32) | Apache 2.0 | Hub, 0,2 GB de repo |
+| google/siglip2-base-patch16-naflex (conjunto) | no disponible en la información | NaFlex, misma configuración | Idénticos resultados que este modelo | Apache 2.0 | Hub, 1.501,0 MB |
+| strangelab/siglip2-base-patch16-naflex-fp16-storage (conjunto FP16) | no disponible en la información | NaFlex, misma configuración | no disponible en la información | Apache 2.0 | Hub, 750,52 MB |
 
-La comparativa se limita a los checkpoints citados en la model card; no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+No hay otros modelos comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo contiene el codificador de imagen: no puede generar embeddings de texto por si mismo. Para consultas de texto nuevas hace falta el codificador de texto original de Google o el checkpoint conjunto de Strange Lab.
-- Los resultados de recuperacion dependen de que los embeddings de texto procedan del codificador original de Google; mezclar codificadores distintos invalida la comparacion.
-- La aritmetica FP16 reduce ligeramente la recall imagen-texto a 1 (87,1 % frente a 87,4 %); se recomienda FP32 para maxima fidelidad.
-- El autor no ha verificado de forma independiente los benchmarks (`verified: false`).
-- No hay informacion sobre sesgos del dataset de preentrenamiento original en la informacion disponible.
-- Riesgo de falsos positivos en recuperacion por similitud cosena en dominios visualmente homogeneos; requiere umbrales calibrados por caso de uso.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de Google y del paper asociado.
-- El plugin FiftyOne probado no acepta este Hub ID directamente; hay que usar la ruta de Transformers para producir embeddings.
-- No es un modelo generativo: no debe emplearse para captioning, VQA ni tareas que requieran decodificacion de texto.
+- No incluye codificador de texto: para lanzar consultas nuevas por texto hace falta generar embeddings con el codificador original de Google (en remoto o con el checkpoint conjunto gemelo) y verificar la compatibilidad; de lo contrario solo se pueden hacer búsquedas imagen-a-imagen.
+- Si la inferencia se ejecuta en FP16, el recall@1 imagen-a-texto baja de 87,4 % a 87,1 %; el autor recomienda cargar en FP32 (`dtype=torch.float32`) para obtener los vectores más próximos a los del modelo original.
+- Los resultados de Flickr8k están declarados por el autor y marcados como no verificados por el Hub; el dataset de evaluación es una muestra del split de test (1.000 imágenes, 234 dimensiones distintas).
+- El modelo está entrenado exclusivamente para extracción de características visuales; no genera texto, no responde preguntas y no debe usarse como modelo de conversación.
+- Sesgos conocidos: no disponibles en la información proporcionada; al heredarse del modelo base de Google, cabría esperar los sesgos del conjunto de entrenamiento original, pero no se documentan.
+- Riesgo de alucinación: no aplica en sentido generativo, aunque la recuperación puede devolver resultados incorrectos con imágenes o textos fuera de dominio; la evaluación solo cubre Flickr8k.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribución y conservación del aviso de licencia.
+- Dependencias específicas: el ejemplo asume `transformers==5.23.0`, `torch`, `torchvision` y `pillow`; el plugin de FiftyOne no acepta este modelo por su nombre y requiere el flujo de Transformers.
+- Idiomas soportados: no disponibles; cualquier capacidad multilingüe depende del codificador de texto ausente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/strangelab/siglip2-base-patch16-naflex-vision-fp16
-- Checkpoint conjunto (ambos codificadores): https://huggingface.co/strangelab/siglip2-base-patch16-naflex-fp16-storage
-- Modelo base de Google: https://huggingface.co/google/siglip2-base-patch16-naflex
+- Hugging Face: https://huggingface.co/strangelab/siglip2-base-patch16-naflex-vision-fp16
+- Resultados de recuperación (sección de la model card): https://huggingface.co/strangelab/siglip2-base-patch16-naflex-vision-fp16#retrieval-results
+- Checkpoint conjunto FP16 con ambos codificadores: https://huggingface.co/strangelab/siglip2-base-patch16-naflex-fp16-storage
+- Checkpoint original de Google: https://huggingface.co/google/siglip2-base-patch16-naflex/tree/b53b807d3a2d5e2b3911292f2d69e5341cdc064c
 - Paper SigLIP 2: https://arxiv.org/abs/2502.14786
-- Documentacion de Transformers para SigLIP 2: https://huggingface.co/docs/transformers/model_doc/siglip2
-- Dataset Flickr8k: https://huggingface.co/datasets/jxie/flickr8k
-- Plugin FiftyOne SigLIP probado: https://github.com/harpreetsahota204/siglip2
-- Imagenes de ejemplo (torchvision): https://github.com/pytorch/vision/tree/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets
+- Documentación de Transformers para SigLIP 2: https://huggingface.co/docs/transformers/model_doc/siglip2
+- Dataset de evaluación Flickr8k (revisión fijada): https://huggingface.co/datasets/jxie/flickr8k/tree/56f58c967835f7c508d684f36bd7897cca9d7634
+- Plugin de FiftyOne probado por el autor: https://github.com/harpreetsahota204/siglip2/tree/c24799aaca40d16a77466dae4e7e12e21b7f0704
+- Imágenes de ejemplo: https://github.com/pytorch/vision/tree/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets

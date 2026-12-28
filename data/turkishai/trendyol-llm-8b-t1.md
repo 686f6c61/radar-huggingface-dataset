@@ -1,89 +1,80 @@
 # turkishai/Trendyol-LLM-8B-T1
 
 ## Resumen
+Trendyol LLM-8B-T1 es un modelo de chat de 8.190.735.360 parámetros construido por Trendyol sobre Qwen 3-8B mediante ajuste con grandes volúmenes de datos de comercio electrónico en turco. Su objetivo principal es ofrecer razonamiento avanzado en turco, conservando al mismo tiempo las capacidades en inglés que destacan al modelo base. Resuelve tareas típicas de la industria del comercio electrónico: seguimiento de instrucciones, resúmenes y parafraseo, código, clasificación de textos y reseñas, y extracción de atributos o pares clave-valor para enriquecimiento de catálogo.
 
-Trendyol-LLM-8B-T1 es un modelo de lenguaje conversacional de 8.190.735.360 parámetros desarrollado por Trendyol (equipo Trendyol LLM & Core NLP Team) mediante ajuste fino sobre Qwen/Qwen3-8B. Su objetivo principal es ofrecer capacidades avanzadas de razonamiento en turco, aprovechando grandes volúmenes de datos de comercio electrónico curados por Trendyol, sin sacrificar las competencias en inglés heredadas del modelo base. El repositorio analizado (turkishai/Trendyol-LLM-8B-T1) es un espejo comunitario del original Trendyol/Trendyol-LLM-8B-T1, con la misma licencia Apache 2.0.
+La versión publicada en `turkishai/Trendyol-LLM-8B-T1` es una copia que conserva los pesos del modelo original `Trendyol/Trendyol-LLM-8B-T1`; los ejemplos y materiales visuales son de Turkish AI, que recomienda atribuir el trabajo al original. Se distribuye bajo licencia Apache 2.0, con una longitud de contexto nativa de hasta 32.768 tokens y soporte declarado para turco (tr) e inglés (en). Su relevancia actual reside en que combina un rendimiento de razonamiento general con vocabulario y tareas propios del comercio electrónico turco, en un tamaño de 8B que resulta desplegable en una GPU de consumo.
 
-El modelo está orientado a tareas de comercio electrónico: clasificación de reseñas y textos, extracción de atributos para enriquecimiento de catálogo, resumen y paráfrasis, seguimiento de instrucciones y tareas de programación. Incorpora un modo de razonamiento explícito (etiquetas think) activado por defecto y desactivable mediante la directiva `/no_think`, con una longitud de contexto nativa de hasta 32.000 tokens.
+## Especificaciones técnicas
 
-Su relevancia radica en ser uno de los pocos modelos abiertos de 8B especializados en turco con razonamiento de cadena de pensamiento y vocabulario de dominio de comercio electrónico, publicado bajo licencia Apache 2.0, lo que permite uso comercial y de investigación sin restricciones adicionales.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo (derivado de Qwen/Qwen3-8B) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 32.000 tokens (nativa) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume compatibilidad con cuantizaciones estándar de Qwen3-8B, pero no se documenta) |
-| Idiomas soportados | turco (tr), inglés (en) |
+| Arquitectura | Transformer especulativo de Qwen 3-8B (no se han aportado detalles internos adicionales) |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (32k) |
+| Tipos de cuantización | no disponible en la información proporcionada (repo en safetensors) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 16,4 GB) |
+| Formato de pesos | safetensors (repo de 16,4 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste del modelo base `Qwen/Qwen3-8B`, un transformer decodificador autorregresivo de 8B parámetros con aproximadamente 8.190.735.360 parámetros totales y contexto nativo de hasta 32k tokens. La model card no detalla la composición exacta del dataset, el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO; sí indica que se usaron grandes conjuntos de datos de comercio electrónico en turco curados por Trendyol y que se conservaron ejemplos de razonamiento en inglés para mantener las capacidades lingüísticas del base.
 
-El modelo se construye mediante ajuste fino supervisado sobre Qwen/Qwen3-8B, un transformer autoregresivo denso de 8.190.735.360 parámetros. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor indica que el ajuste se realizó con grandes conjuntos de datos de comercio electrónico en turco curados por Trendyol, y que se preservaron las capacidades de razonamiento en inglés mediante ejemplos de cadena de pensamiento en inglés.
-
-La innovación destacable es el modo de operación dual: por defecto el modelo emite un bloque de razonamiento interno delimitado por etiquetas think antes de la respuesta final, y la directiva `/no_think` en el último turno del usuario desactiva ese modo para obtener respuestas concisas. También se menciona el uso de flash_attention_2 en el ejemplo de inicio rápido, aunque no se detalla si forma parte del entrenamiento o solo de la inferencia recomendada.
+El modelo conserva el modo de doble operación de Qwen 3: `/think` (por defecto), en el que emite un bloque delimitado por etiquetas think antes de la respuesta final, y `/no_think`, que desactiva el razonamiento explícito cuando se añade al último turno del usuario. Esta combinación permite alternar entre cadenas de pensamiento (chain-of-thought) más costosas en tokens y respuestas concisas cuando la latencia o el coste lo exigen. No se han publicado innovaciones arquitectónicas adicionales aparte de las heredadas del base Qwen 3-8B.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con cadena de pensamiento explícita en turco e inglés.
-- Modo dual `/think` (razonamiento explícito, por defecto) y `/no_think` (respuestas concisas).
-- Seguimiento de instrucciones multitarea listo para usar.
-- Resumen y paráfrasis de textos.
-- Tareas relacionadas con programación (coding related tasks).
-- Clasificación de textos y reseñas (sentimiento, categoría).
+- Generación de texto, razonamiento y cadena de pensamiento (chain-of-thought) tanto en turco como en inglés.
+- Doble modo de operación: etiquetas think para razonamiento explícito y modo conciso sin razonamiento.
+- Seguimiento de instrucciones de múltiples turnos.
+- Resumen y parafraseo de textos.
+- Tareas de código: el modelo declara soporte para tareas relacionadas con programación.
+- Clasificación de textos y reseñas: análisis de sentimiento y de categorías.
 - Extracción de atributos y pares clave-valor para enriquecimiento de catálogo.
-- Vocabulario especializado de comercio electrónico (moda, electrónica, etc.).
+- Vocabulario especializado en comercio electrónico (moda, electrónica y otros).
 - Capacidades multilingües limitadas a turco e inglés.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
-
-- Clasificación de reseñas de productos: el modelo puede etiquetar automáticamente reseñas de clientes por sentimiento y categoría gracias a su ajuste con datos de comercio electrónico y su contexto de hasta 32.000 tokens, lo que permite procesar lotes de reseñas largas en una sola pasada.
-- Enriquecimiento de catálogo: extracción de atributos y pares clave-valor (talla, color, material, compatibilidad) a partir de descripciones de producto en turco, aprovechando el vocabulario de dominio de moda y electrónica.
-- Resumen y paráfrasis de fichas de producto: generación de descripciones concisas y variantes de texto para marketing a partir de especificaciones técnicas extensas.
-- Asistente conversacional de atención al cliente en turco: gestión de conversaciones multi-turno con razonamiento explícito para resolver dudas sobre pedidos, devoluciones o disponibilidad, con la opción `/no_think` para respuestas rápidas en producción.
-- Generación y revisión de código en pipelines internos: tareas de programación básicas y asistencia a desarrolladores en turco e inglés, integrable mediante la librería transformers.
-- Análisis de opiniones a escala: procesamiento de grandes volúmenes de comentarios de usuarios para detectar tendencias de sentimiento por categoría de producto, con la ventaja de la licencia Apache 2.0 para uso comercial.
-- Extracción estructurada de información de conversaciones: obtención de campos clave (intención, producto, incidencia) a partir de transcripciones de soporte para alimentar sistemas CRM.
+- Análisis de reseñas de clientes: el modelo puede descomponer una reseña en aspectos (por ejemplo, entrega y producto) y asignar una etiqueta de sentimiento a cada uno, algo útil para operaciones de atención al cliente y calidad.
+- Enriquecimiento de catálogo: extracción de atributos y pares clave-valor (talla, material, color, garantía) a partir de descripciones de producto en turco, alimentando fichas de producto estructuradas.
+- Atención al cliente en turco: conversaciones multi-turno sobre pedidos, envíos y devoluciones con hasta 32k tokens de contexto y modo conciso (`/no_think`) para respuestas rápidas.
+- Clasificación y enrutado de tickets: categorización de solicitudes y sentimiento para dirigirlas al equipo adecuado en una plataforma de comercio electrónico.
+- Resumen generativo de descripciones y reseñas: condensar textos largos en turco o traducir y resumir hacia inglés dentro del flujo de trabajo.
+- Asistencia de programación en contexto de tienda: generación y explicación de fragmentos de código con el vocabulario específico del dominio recogido en la fase de ajuste.
+- Modo razonamiento para análisis de negocio: consultas de seguimiento de instrucciones con cadena de pensamiento explícita (`/think`) para informes internos o evaluación de consultas complejas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia orientativa para un modelo denso de 8.190.735.360 parámetros, en bfloat16 se requerirían aproximadamente 16-17 GB de VRAM solo para los pesos, más memoria para el contexto (hasta 32.000 tokens) y el estado de atención.
-- GPU recomendadas: no documentadas por el autor. Por tamaño, cabría esperar ejecución en GPUs de 24 GB o más (RTX 4090, A10, L4) en bfloat16, y en GPUs de 16 GB con cuantización de 8 bits o inferior.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) en bfloat16 y en GPUs de 16 GB con cuantización, aunque el autor no lo confirma.
-- Opciones de despliegue: transformers (ejemplo oficial con torch_dtype bfloat16, flash_attention_2 y device_map auto); el tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con TGI y endpoints de Hugging Face. No se documenta compatibilidad con vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: en bfloat16, alrededor de 16,4 GB de VRAM para los pesos (repo de 16,4 GB); en cuantización de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones a partir del recuento de parámetros, no hay datos publicado del autor).
+- GPU recomendadas: A100/H100 para bfloat16 o despliegues de alta concurrencia; RTX 4090 (24 GB) para inferencia en bfloat16 o cuantizada.
+- Encaje en GPU de consumo: cabe en RTX 4090, RTX 3090 y similares con 24 GB; en tarjetas con 8-12 GB es necesario cuantizar a 8 bits o 4 bits.
+- Despliegue: soporte en transformers con `torch_dtype=bfloat16` y `flash_attention_2` según el ejemplo del autor; los tags indican compatibilidad con text-generation-inference y endpoints compatibles. Alternativas habituales como vLLM, llama.cpp u Ollama no están declaradas de forma explícita en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trendyol-LLM-8B-T1 | 8.190.735.360 | 32.000 tokens | Turco + comercio electrónico, razonamiento | Apache 2.0 | Hugging Face (original y espejo) |
-| Qwen/Qwen3-8B (modelo base) | 8B (aprox.) | no disponible en la información | Multilingüe general, razonamiento | Apache 2.0 | Hugging Face |
-| Modelos comparables de 8B especializados en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cuantitativo frente a alternativas. La comparación se limita a parámetros, contexto, enfoque y licencia.
+| Trendyol-LLM-8B-T1 | 8,19B | 32k tokens | Turco + comercio electrónico | Apache 2.0 | Hugging Face (este repo y el original de Trendyol) |
+| Qwen/Qwen3-8B (modelo base) | 8,19B | 32k tokens | Multilingüe general | Apache 2.0 | Hugging Face |
+| Otros modelos específicos para turco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo no ha sido sometido a pruebas extensivas en aplicaciones del mundo real; su fiabilidad en escenarios diversos permanece en gran medida sin verificar.
-- Entrenado principalmente en turco e inglés estándar; el rendimiento con jerga, lenguaje informal u otros idiomas puede ser limitado, con errores o malinterpretaciones.
-- Riesgo de generación de información falsa o engañosa: las salidas deben tratarse como puntos de partida o sugerencias, no como respuestas definitivas.
-- Sesgos: el corpus de entrenamiento no fue revisado explícitamente en busca de contenido ofensivo o sesgos existentes, por lo que el modelo puede reflejarlos.
-- Toxicidad: puede generar contenido dañino, especialmente con indicaciones explícitas; se recomienda supervisión humana y filtros en aplicaciones públicas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y de investigación sin restricciones adicionales, pero se recomienda realizar pruebas de seguridad específicas antes del despliegue en producción.
-- El repositorio analizado es un espejo comunitario (turkishai/Trendyol-LLM-8B-T1); para citas y atribución debe referenciarse el repositorio original Trendyol/Trendyol-LLM-8B-T1.
+- El model card indica que el modelo no ha sido sometido a pruebas exhaustivas en aplicaciones del mundo real; su fiabilidad en escenarios diversos está sin verificar.
+- Está entrenado principalmente en turco e inglés estándar; su rendimiento con jerga, lenguaje informal u otros idiomas puede degradarse.
+- Riesgo de alucinación: el propio autor advierte de que puede generar información falsa o engañosa y que las salidas deben tratarse como sugerencias, no como respuestas definitivas.
+- El autor señala riesgo de uso perjudicial sin detallar políticas adicionales (el texto de la model card está truncado en la información disponible).
+- Licencia Apache 2.0: permite uso comercial y de investigación, pero no se incluye ningún mecanismo de responsabilidad por parte de Trendyol o Turkish AI.
+- El copy de Turkish AI no es la versión original: los pesos se mantienen, pero para citación se recomienda la versión original `Trendyol/Trendyol-LLM-8B-T1`.
 
 ## Enlaces
-
-- Repositorio espejo en Hugging Face: https://huggingface.co/turkishai/Trendyol-LLM-8B-T1
-- Repositorio original: https://huggingface.co/Trendyol/Trendyol-LLM-8B-T1
+- Hugging Face (este repositorio): https://huggingface.co/turkishai/Trendyol-LLM-8B-T1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo original de Trendyol: https://huggingface.co/Trendyol/Trendyol-LLM-8B-T1
+- Tarjeta de experiencia de Turkish AI: https://turkishai-blog.static.hf.space/kartlar/trendyol-llm-8b-t1.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-test-secimi.html
+- Otros modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
+- Dataset de referencia Turkish ABSA: https://huggingface.co/datasets/STNM-NLPhoenix/turkish-absa
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

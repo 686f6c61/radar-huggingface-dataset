@@ -5,7 +5,7 @@
   "author": "rsoohyun213",
   "url": "https://huggingface.co/rsoohyun213/Qwen2.5-VL-3B-Instruct-v7_tx_F1s_oe_o1-lr5e-6-letter-full_SFT",
   "created_at": "2026-12-24T11:52:37.000Z",
-  "updated_at": "2026-12-24T11:56:11.000Z",
+  "updated_at": "2026-12-28T13:33:13.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 755712,
   "parameters_human": "755712",

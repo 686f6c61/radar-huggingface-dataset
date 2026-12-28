@@ -5,7 +5,7 @@
   "author": "wmoto-ai",
   "url": "https://huggingface.co/wmoto-ai/glassvoice-japanese",
   "created_at": "2026-12-27T12:25:03.000Z",
-  "updated_at": "2026-12-27T12:25:13.000Z",
+  "updated_at": "2026-12-27T12:48:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -19,6 +19,7 @@
     "text-to-speech",
     "wasm",
     "ja",
+    "dataset:fsicoli/common_voice_22_0",
     "license:mit",
     "region:us"
   ],

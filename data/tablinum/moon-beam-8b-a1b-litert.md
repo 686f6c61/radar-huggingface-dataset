@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Moon-Beam-8B-A1B-LiteRT es una conversión del modelo Moon-Beam-8B-A1B (desarrollado por tablinum) al formato LiteRT-LM (`.litertlm`), empaquetado específicamente para su ejecución en dispositivos Android mediante la librería `com.google.ai.edge.litertlm`. El modelo original emplea una arquitectura híbrida denominada `bailing_hybrid`, que combina 18 capas de Kimi Delta Attention con 6 capas de Multi-head Latent Attention (MLA) y una estructura de mezcla de expertos (MoE) con 128 expertos, de los cuales 8 están activos más 1 experto compartido, resultando en aproximadamente 1.000 millones de parámetros activos por token sobre un total de 8.000 millones.
+Moon-Beam 1 · 8B-A1B · Android (LiteRT-LM) es una conversión cuantizada del modelo base `tablinum/Moon-Beam-8B-A1B`, empaquetada en un único archivo de 4,08 GB en formato `.litertlm` para ejecutarse dentro de aplicaciones Android mediante LiteRT-LM, el runtime de inferencia on-device de Google AI Edge. El modelo emplea una arquitectura híbrida de mezcla de expertos (MoE, etiquetada como `bailing_hybrid`) con 8.000 millones de parámetros totales y aproximadamente 1.000 millones activos por token.
 
-La conversión aplica cuantización dinámica `dynamic_wi4_afp32` sobre las capas `FULLY_CONNECTED` y `EMBEDDING_LOOKUP`, lo que reduce el bundle final a 3,80 GB. El contexto máximo se limita a 2048 tokens en esta versión LiteRT, un recorte significativo respecto al modelo base. El interés de esta ficha reside en que demuestra la viabilidad de desplegar un modelo MoE híbrido con atención lineal en hardware móvil, aunque con restricciones claras de memoria (8-12 GB de RAM recomendados) y contexto.
+El problema que resuelve es la ejecución local de un LLM de rango 8B en teléfonos sin conexión a la nube, con una huella de almacenamiento de 4,08 GB y soporte de backend CPU y GPU (Adreno y Mali compatibles con OpenCL). La ventana de contexto de esta build concreta está fijada en 2.048 tokens, muy inferior a los 131.072 tokens de las otras builds de Moon-Beam 1 (GGUF y pesos completos).
 
-La licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks publicados y el contexto reducido hacen que esta variante sea más adecuada para prototipado en dispositivo que para producción exigente.
+Es relevante porque demuestra el patrón de distribución de modelos MoE comprimidos para el ecosistema Android nativo (Kotlin/Gradle), y porque el autor publica métricas ligadas a una biblioteca de conocimiento externa ("engram"): con la biblioteca activa, SimpleQA pasa de 30 a 601 respuestas correctas sobre 1.000 preguntas, EngramBench de 12,1% a 86,5% y AA-Omniscience de 10,5% a 28,0%. Esta build LiteRT no incluye esa biblioteca.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `bailing_hybrid` (18 capas Kimi Delta Attention + 6 capas MLA, MoE 128 expertos / 8 activos + 1 compartido) |
-| Parametros totales | 8.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | ~1.000 millones por token |
-| Longitud de contexto | 2048 tokens (en esta conversion LiteRT) |
-| Tipos de cuantizacion | `dynamic_wi4_afp32` (pesos INT4, activaciones FP32) sobre `FULLY_CONNECTED` y `EMBEDDING_LOOKUP` |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) híbrida, etiquetada `bailing_hybrid` |
+| Parámetros totales | 8B (8.000 millones) |
+| Parámetros activos | ~1B por token (8B-A1B) |
+| Longitud de contexto | 2.048 tokens (fijada en la conversión; otras builds: 131.072) |
+| Tipos de cuantización | No disponible (build cuantizada del modelo base; no se detalla el esquema numérico) |
+| Idiomas soportados | Inglés (`language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); tamano del bundle: 3,80 GB |
+| Formato de pesos | `.litertlm` (LiteRT-LM), archivo único de 4,08 GB; repo de 16,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `bailing_hybrid` combina dos mecanismos de atención: 18 capas de Kimi Delta Attention (una variante de atención lineal eficiente en cómputo y memoria, orientada a contextos largos) y 6 capas de Multi-head Latent Attention (MLA), técnica popularizada por DeepSeek que comprime las claves y valores en un espacio latente para reducir el coste de KV cache. La componente MoE cuenta con 128 expertos, de los cuales 8 se activan por token más un experto compartido, lo que mantiene el coste computacional cercano al de un modelo de ~1B de parámetros activos pese a tener 8B totales.
+El modelo es una mezcla de expertos de 8B parámetros totales con ~1B activos por token, bajo la etiqueta de arquitectura `bailing_hybrid` que el autor asigna al modelo base. La inferencia se realiza con LiteRT-LM de Google AI Edge, con backend CPU por defecto y backend GPU opcional en GPUs Adreno y Mali compatibles con OpenCL (requiere declarar `libvndksupport.so` y `libOpenCL.so` en el `AndroidManifest.xml`).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La conversión a LiteRT-LM utiliza `Converter V1 (litert-converter)` con chunks de prefill estáticos de `[32]`, lo que fija el contexto máximo en 2048 tokens y optimiza el rendimiento en inferencia sobre CPU Android (con soporte opcional de GPU en Adreno/Mali compatibles).
+El repositorio no documenta el corpus de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO, por lo que esos datos se consideran no disponibles. Sí se documenta una innovación operativa: el modo de razonamiento ("thinking") está activado por defecto y puede consumir los 2.048 tokens de contexto; se desactiva pasando `enable_thinking` a `false` en el contexto extra del mensaje. El autor también publica una biblioteca de conocimiento externa ("engram", 6,6 GB) accesible desde el cliente terrabeam, que esta build LiteRT no incorpora.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato conversacional multi-turno mediante la API `ConversationConfig` de LiteRT-LM.
-- Razonamiento y respuesta a preguntas generales, limitado por el contexto de 2048 tokens.
-- Ejecución en dispositivo (on-device) sin conexión a red, con backend CPU o GPU según el hardware Android.
-- Soporte de conversaciones con historial gestionado por el motor LiteRT (`createConversation`).
-- Capacidades multilingües: no disponible (no se especifican idiomas en la model card).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible.
-- Visión o audio: no disponible.
+- Generación de texto en inglés, con modo de razonamiento activable o desactivable por mensaje.
+- Conversaciones multi-turno gestionadas mediante `ConversationConfig` y `SamplerConfig` (top-k, top-p, temperatura).
+- Ejecución completamente on-device en Android, sin llamadas a servicios externos.
+- Backend CPU universal y backend GPU opcional en Adreno y Mali con OpenCL.
+- Aritmética y razonamiento de dominio general (el ejemplo de la model card es el cálculo `17 * 23`).
+- Integración en aplicaciones Android nativas vía Gradle (`com.google.ai.edge.litertlm:litertlm-android`).
+- No se documentan capacidades de visión, audio, tool calling ni function calling en esta build.
 
 ## Casos de uso
 
-- Asistente conversacional offline en Android: integración mediante `Engine` y `ConversationConfig` para responder consultas del usuario sin conexión, aprovechando el bundle de 3,80 GB y el backend CPU.
-- Prototipado de aplicaciones móviles con IA generativa: validar flujos de conversación multi-turno en dispositivo antes de migrar a un modelo mayor o a la nube.
-- Demostración de arquitecturas híbridas MoE en móvil: útil para investigadores que quieran evaluar el comportamiento de Kimi Delta Attention + MLA en hardware limitado.
-- Clasificación y resumen de textos cortos (menos de 2048 tokens): por ejemplo, resumir correos o notas en una app Android.
-- Generación de respuestas en asistentes de productividad personal (recordatorios, borradores) donde la privacidad on-device es prioritaria.
-- Evaluación comparativa de backends CPU vs GPU en Adreno/Mali: medir latencia y throughput en distintos dispositivos Android para decidir el despliegue.
-- Educación y demos técnicas: ejemplo de conversión de un modelo MoE híbrido a LiteRT-LM para talleres o documentación.
+- Asistentes integrados en aplicaciones Android sin conectividad: el modelo se carga desde `/data/local/tmp/model.litertlm` y atiende consultas de texto en local, útil en escenarios de privacidad donde los datos no deben salir del dispositivo.
+- Autocompletado y resumen de campos en formularios móviles: con 2.048 tokens de contexto y ~1B parámetros activos, la latencia por token es reducida frente a un modelo denso de 8B, adecuado para respuestas cortas con el modo thinking desactivado.
+- Cálculo y ayuda matemática básica en apps educativas: el modelo resuelve operaciones aritméticas simples invocadas con `sendMessage`, por ejemplo `17 * 23`.
+- Clasificación y etiquetado de texto corto en pipelines de datos móviles: reseñas, tickets o notas de menos de 1.500 tokens que caben en la ventana de contexto.
+- Traducción asistida y reescritura de frases en inglés dentro de apps de productividad, siempre que la entrada no supere el presupuesto de contexto restante tras el prompt de sistema.
+- Pruebas de concepto de MoE on-device para investigación en eficiencia de inferencia: sirve para medir consumo de memoria, tiempos de carga y throughput en hardware Android real con 8-12 GB de RAM.
+- Prototipado de experiencias conversacionales offline en dispositivos de campo (logística, inspección industrial) donde no hay cobertura de red y se requiere una ventana de contexto pequeña.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks propios de esta build LiteRT-LM en la información disponible. Los datos publicados corresponden a la build GGUF con la biblioteca de conocimiento activa y se recogen a continuación como referencia del modelo base:
+
+| Conjunto | Sin biblioteca | Con biblioteca |
+|---|---|---|
+| SimpleQA (1.000 preguntas) | 30 correctas | 601 correctas |
+| EngramBench (503 preguntas) | 12,1% | 86,5% |
+| AA-Omniscience (200 preguntas) | 10,5% | 28,0% |
+
+Nota: estas cifras miden el efecto de la biblioteca externa en la build GGUF, no el rendimiento de este archivo `.litertlm`, que no incorpora la biblioteca.
 
 ## Requisitos de hardware
 
-- Almacenamiento: ~3,80 GB para el bundle `model.litertlm`.
-- RAM del dispositivo: 8-12 GB recomendados (según la model card), debido a las tablas de pesos INT4 de 128 expertos más estados KV y KDA en runtime.
-- GPU: soporte de backend GPU en Adreno/Mali compatibles; el backend por defecto es CPU.
-- No cabe en GPUs de consumo convencionales para escritorio en este formato; está diseñado para SoCs móviles Android.
-- Opciones de despliegue: LiteRT-LM para Android (`com.google.ai.edge.litertlm:litertlm-android`); no se documentan opciones vLLM, llama.cpp, Ollama o TGI para este formato.
+- Dispositivo Android con 8 a 12 GB de memoria o más, según la propia model card.
+- Archivo de modelo de 4,08 GB en almacenamiento interno (el repo completo ocupa 16,7 GB).
+- Backend CPU por defecto; backend GPU opcional en Adreno y Mali con soporte OpenCL.
+- La carga del modelo es lenta y debe ejecutarse en un hilo en segundo plano (`engine.initialize()`).
+- No cabe en GPUs de consumo de escritorio bajo el formato `.litertlm`: está pensado para el runtime LiteRT-LM en Android. Para escritorio o servidor, el autor dirige a la build GGUF y a los pesos completos.
+- Opciones de despliegue: LiteRT-LM (Gradle `com.google.ai.edge.litertlm:litertlm-android`), y cliente terrabeam en Termux para la build GGUF (`terrabeam run tablinum/Moon-Beam-8B-A1B-GGUF --ctx 8K`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| Moon-Beam-8B-A1B-LiteRT | 8B totales / ~1B activos | 2048 | Apache 2.0 | `.litertlm` (Android) |
-| Moon-Beam-8B-A1B (base) | 8B totales / ~1B activos | no disponible | Apache 2.0 | safetensors (presumiblemente) |
-| Modelos MoE on-device comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moon-Beam 8B-A1B LiteRT (esta build) | 8B totales, ~1B activos | 2.048 | `.litertlm` | Apache 2.0 | Hugging Face |
+| Moon-Beam 8B-A1B GGUF | 8B totales, ~1B activos | 131.072 | GGUF | Apache 2.0 | Hugging Face |
+| Moon-Beam 8B-A1B pesos completos | 8B totales, ~1B activos | 131.072 | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre benchmarks ni de modelos comparables on-device con arquitectura similar en la documentación proporcionada.
+No se dispone de datos sobre modelos comparables de terceros en la información proporcionada. La diferencia principal entre las tres builds es la ventana de contexto (2.048 frente a 131.072 tokens) y el runtime objetivo (LiteRT-LM en Android frente a GGUF/terrabeam).
 
 ## Limitaciones y advertencias
 
-- Contexto máximo reducido a 2048 tokens en esta conversión, lo que limita tareas que requieran ventanas largas.
-- Cuantización INT4 dinámica: posible degradación de calidad frente al modelo base en FP16/BF16, no cuantificada por falta de benchmarks.
-- Requiere 8-12 GB de RAM en el dispositivo; muchos móviles de gama media no podrán ejecutarlo.
-- Sin información sobre idiomas soportados ni evaluación multilingüe.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño, no mitigado documentalmente.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia y condiciones del modelo base `tablinum/Moon-Beam-8B-A1B` antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación comunitaria.
-- El ID del repositorio en Hugging Face (`tablinum/...`) difiere del autor citado en el README (`chadstthomas/...`), lo que puede indicar una conversión reempaquetada; conviene verificar la procedencia.
+- La ventana de contexto está limitada a 2.048 tokens, fijada durante la conversión; no es ampliable a 131.072 como en otras builds.
+- El modo de razonamiento consume parte de esos 2.048 tokens, por lo que respuestas con thinking activado pueden truncarse en conversaciones largas.
+- El modelo solo está documentado en inglés; el soporte multilingüe no está verificado.
+- Esta build no incluye la biblioteca de conocimiento (engram): las ganancias de SimpleQA, EngramBench y AA-Omniscience requieren inyectar pasajes en el prompt o usar la build GGUF con terrabeam.
+- Riesgo de alucinación: sin la biblioteca externa, las respuestas factuales son escasas (30 aciertos de 1.000 en SimpleQA en la prueba del autor).
+- Requiere dispositivos con al menos 8-12 GB de memoria; en gamas medias y bajas el modelo puede no cargar.
+- El cliente terrabeam para Termux no ha sido probado en un teléfono según el propio autor; debe tratarse como experimental.
+- Para uso comercial, la licencia Apache 2.0 es permisiva, pero deben verificarse las condiciones heredadas del modelo base `tablinum/Moon-Beam-8B-A1B`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una publicación reciente (actualizada el 26 de diciembre de 2026) sin validación de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-LiteRT
+- Hugging Face: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-LiteRT
 - Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
-- LiteRT-LM (documentación de Google AI Edge): no disponible en la información proporcionada
-- Paper de Kimi Delta Attention: no disponible en la información proporcionada
-- Paper de Multi-head Latent Attention (DeepSeek): no disponible en la información proporcionada
-- Repositorio o demo adicional: no disponible en la información proporcionada
+- Build GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Resultados graduados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
+- Biblioteca de datos: https://huggingface.co/datasets/tablinum/tablinum-3
+- Script de evaluación de la biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Cliente terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Guía Android/Termux: https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/guides/machines/android-termux.md
+- Termux: https://termux.dev

@@ -58,5 +58,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Job Search | Indeed",
+      "url": "https://www.indeed.com/",
+      "snippet": "With Indeed, you can search millions of jobs online to find the next step in your career. With tools for job search, resumes, company …"
+    }
+  ]
 }

@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-MLX-4bit es una conversión cuantizada a 4 bits del modelo de traducción multilingüe tencent/Hy-MT3-1.8B, preparada por Xylolabs para su uso con MLX (el framework de Apple Silicon) y la librería mlx-lm. El modelo base es un transformer denso de 1,8 mil millones de parámetros orientado a traducción automática, con capacidad declarada de 102 idiomas, y esta versión 4-bit reduce el tamaño del repo a aproximadamente 1,0 GB (1,04 GB según la tabla de precisión de la model card).
+Hy-MT3-1.8B-MLX-4bit es una version cuantizada a 4 bits del modelo de traduccion tencent/Hy-MT3-1.8B, convertida al formato MLX para su ejecucion con `mlx-lm` en hardware Apple Silicon. La publica el usuario Xylolabs y esta pensada para traduccion automatica multilingue en local, sin depender de APIs externas ni de GPUs dedicadas. El modelo cubre 102 idiomas, incluido el castellano, y resuelve el problema de desplegar traduccion neuronal de calidad razonable en equipos con memoria unificada limitada.
 
-Su relevancia práctica es que permite ejecutar localmente un modelo de traducción de muchos idiomas en equipos Apple Silicon con memoria unificada muy reducida, sin depender de APIs en la nube. La cuantización puede afectar a la calidad: frente a BF16, el 4-bit presenta una divergencia KL de 0,070610 en WikiText-2 y un chrF++ medio de 40,91 en seis direcciones de WMT24++, mientras que la variante 8-bit mantiene chrF++ de 41,64, por lo que el uso intensivo en producción exige valorar la 8-bit.
+Con 1,8B parametros y un peso de solo 1,04 GB en disco, el modelo es adecuado para entornos de desarrollo, prototipado y despliegue en portatiles Mac. La cuantizacion a 4 bits reduce el tamano respecto a los pesos BF16 originales y mantiene una fidelidad medida de 85,275% top-1 en WikiText-2 frente a BF16, con un chrF++ medio de 40,91 en seis direcciones de WMT24++. Es relevante ahora porque permite incorporar traduccion multilingue de 102 idiomas directamente en aplicaciones locales en macOS con poca memoria.
+
+La licencia Apache 2.0 facilita su uso comercial, aunque la cuantizacion introduce perdida de precision frente a la version 8 bits disponible del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (tipo en la library_name del repo: `hunyuan_v1_dense`); conversión cuantizada para MLX |
-| Parametros totales | 1,8B (según la model card) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | hunyuan_v1_dense (transformer denso) |
+| Parametros totales | 1,8B |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (versión distribuida en este repo); existe variante 8-bit publicada por el mismo autor |
-| Idiomas soportados | 102 idiomas (zh, en, es, fr, de, pt, it, ja, ko, ar, hi, ru, y más, según lista en el repo) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (cuantizados, librería mlx) |
+| Tipos de cuantizacion | MLX 4-bit (pesos y activaciones cuantizados) |
+| Idiomas soportados | 102 (af, am, ar, as, az, ba, be, bg, bn, bo, ca, ceb, ckb, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fr, ga, gd, gl, gu, he, hi, hr, ht, hu, hy, id, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, lb, lo, lt, lv, mg, mk, ml, mn, mr, ms, mt, my, nb, ne, nl, nn, or, pa, pl, ps, pt, ro, ru, sa, sd, si, sk, sl, so, sq, sr, su, sv, sw, ta, te, tg, th, tl, tk, tr, tt, ug, uk, ur, uz, vi, war, yi, yue, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
+| Tamano del repositorio | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es tencent/Hy-MT3-1.8B, de arquitectura transformer densa clasificada como `hunyuan_v1_dense`. No se ha proporcionado información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF/DPO; todos esos datos deben tratarse como "no disponible".
+El modelo base tencent/Hy-MT3-1.8B emplea la arquitectura `hunyuan_v1_dense`, un transformer denso de 1,8B parametros especializado en traduccion automatica. Esta variante no cambia la arquitectura: aplica una cuantizacion a 4 bits de los pesos en formato MLX para su uso con la libreria `mlx-lm` (version 0.32.2 o superior). La cuantizacion se reconstruyo el 2 de diciembre de 2026 con un procedimiento de dos pasadas basado en Hessian OBS, y se reajustaron las escalas y los sesgos para reducir el error de cuantizacion.
 
-La contribución del repo de Xylolabs es la cuantización a 4 bits para MLX. Según el changelog de la model card, los pesos 4-bit se reconstruyeron el 2026-12-02 con un método de dos pasadas basado en Hessian (OBS) y un reajuste posterior de escalas y sesgos. La model card reporta métricas de fidelidad frente a BF16 medidos con KL y top-1 agreement
+No se dispone de informacion detallada sobre el regimen de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada. La model card de esta variante se centra en la evaluacion de fidelidad tras la cuantizacion: mide la divergencia KL frente a BF16 en WikiText-2, texto de chat y texto reservado, y reporta chrF++ en seis direcciones de WMT24++ (en-zh, zh-en, en-ko, ko-en, en-ja, ja-en).
 
 ## Capacidades
 
-- Traducción automática multilingüe en 102 idiomas, incluyendo pares entre chino, inglés, español, francés, alemán, japonés, coreano, árabe, hindi, ruso, tailandés, vietnamita y varios idiomas de bajos recursos.
-- Instrucciones de traducción en prompt: el modelo acepta prompts del tipo "Translate the following text into English..." y responde solo con la traducción, según el ejemplo de la model card.
-- Generación monolingüe para cadenas cortas (análisis de fidelidad con KL sobre WikiText-2, chat y texto retenido).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-step en la información disponible.
-- No se documenta modo de pensamiento (etiquetas think) ni capacidades de visión o audio.
-- Capacidad multilingüe como función principal: cobertura amplia de lenguas y direcciones (seis direcciones reportadas con chrF++ en WMT24++).
+- Traduccion automatica en 102 idiomas, incluida la traduccion entre el castellano y el chino, ingles, coreano y japones, entre otros.
+- Traduccion guiada por instrucciones en texto natural (por ejemplo, "Translate the following text into English...").
+- Generacion de texto condicionada a la tarea de traduccion.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Capacidad multilingue amplia: la lista de idiomas incluye lenguas de bajos recursos como cebuano, waray, yiddish, tibetano, yue (cantonés) o tamil.
+- No se describe ningun modo especial de pensamiento ni etiquetas think en la model card de esta variante.
 
 ## Casos de uso
 
-- Traducción local en macOS con Apple Silicon: la versión 4-bit ocupa unos 1,0 GB y se ejecuta con mlx-lm, lo que permite traducir documentos o correos con privacidad total y sin conexión en un MacBook Air o Mac mini.
-- Traducción por lotes en pipelines de datos: al caber en memoria unificada reducida, se pueden procesar corpus de miles de segmentos en local para normalización lingüística, catalogación o generación de datasets paralelos.
-- Subtitulado y traducción de contenido audiovisual: el modelo traduce subtítulos (SRT) por segmentos; su tamaño permite integrarlo en un flujo automatizado con Python que invoque a `mlx_lm.generate` desde un script de preprocesado.
-- Internacionalización de interfaces y tiendas: razonable para traducir cadenas cortas de UI con revisión humana de los pares con menor calidad (en-zh, en-ko, en-ja obtienen chrF++ de 33,54, 33,09 y 30,36 en 4-bit, respectivamente, frente a 50,47, 51,20 y 46,83 en dirección inversa).
-- Traducción de mensajes de usuario en chats o formularios: útil como primera etapa en sistemas de soporte técnico multilingüe, donde el modelo traduce la entrada a inglés y un modelo LLM posterior la procesa.
-- Aplicaciones educativas de idiomas: generación de traducciones de ejemplo o comparación de frases en más de cien lenguas sin depender de servicios en la nube, con coste marginal cero por consulta.
-- Evaluación comparativa de cuantizaciones: el repo documenta métricas KL y chrF++ frente a 8-bit y BF16, por lo que sirve como caso de estudio para decidir cuándo una cuantización 4-bit es suficiente.
+- Traduccion local en macOS: con 1,04 GB de peso, el modelo se ejecuta en portatiles Apple Silicon mediante `mlx-lm generate`, sin conexion a internet, para traducir textos entre cualquiera de los 102 idiomas soportados.
+- Localizacion de aplicaciones y contenido: traducir cadenas de interfaz, documentacion y textos de marketing desde y hacia castellano, chino, ingles, coreano y japones, con la ventaja de operar en local y sin coste por token.
+- Traduccion de soporte al cliente: integrar el modelo en un pipeline que reciba mensajes de usuarios en castellano u otros idiomas y devuelva traducciones al idioma del agente, con una perdida de fidelidad medida de 85,275% top-1 en WikiText-2.
+- Procesamiento de corpus multilingues en investigacion: traducir muestras de datasets o articulos academicos a un idioma de trabajo comun para analisis posterior, usando un modelo pequeno que cabe en 1 GB de disco.
+- Subtitulacion y transcripciones: traducir transcripciones de audio en varios idiomas a castellano o a otro idioma destino como paso previo a la generacion de subtitulos.
+- Integracion en pipelines de datos en servidor: desplegar el modelo en un entorno con `mlx-lm` sobre un Mac mini o Mac Studio para tareas de traduccion por lotes de documentos, sin necesidad de GPUs NVIDIA.
+- Prototipado de aplicaciones de traduccion: usar el modelo como baseline rapido en fase de desarrollo, comparando sus salidas con el modelo base BF16 o con la variante 8-bit antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad frente a BF16 (KL y top-1 en WikiText-2, chat y texto retenido) y chrF++ medio sobre 1.200 segmentos de WMT24++ en seis direcciones:
+La model card reporta metricas de fidelidad frente a BF16 y calidad de traduccion. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K para esta variante.
 
-| Modelo | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Retenido KL | Top-1 | chrF++ |
+Fidelidad frente a BF16:
+
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | chrF++ (media 6 direcciones) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 1,04 GB | 0,070610 | 85,275 % | 0,070797 | 87,020 % | 0,080821 | 85,294 % | 40,91 |
-| Xylolabs MLX 8-bit | 1,90 GB | 0,000859 | 98,225 % | 0,000559 | 98,961 % | 0,000940 | 98,529 % | 41,64 |
+| Xylolabs MLX 4-bit | 1,04 GB | 0,070610 | 85,275% | 0,070797 | 87,020% | 0,080821 | 85,294% | 40,91 |
+| Xylolabs MLX 8-bit | 1,90 GB | 0,000859 | 98,225% | 0,000559 | 98,961% | 0,000940 | 98,529% | 41,64 |
 
-chrF++ por dirección (4-bit vs 8-bit):
+chrF++ por direccion:
 
-| Modelo | en-zh | zh-en | en-ko | ko-en | en-ja | ja-en |
+| Cuantizacion | en-zh | zh-en | en-ko | ko-en | en-ja | ja-en |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 33,54 | 50,47 | 33,09 | 51,20 | 30,36 | 46,83 |
+| Xylolabs MLX 4-bit | 33,55 | 50,25 | 33,05 | 51,01 | 30,10 | 47,00 |
 | Xylolabs MLX 8-bit | 34,25 | 50,27 | 34,14 | 51,73 | 31,86 | 47,58 |
 
-No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de benchmarks generalistas, ya que el modelo está orientado exclusivamente a traducción.
+Los datos de las graficas y el detalle completo estan en el fichero `BENCHMARKS.md` del repositorio.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repo ocupa 1,0 GB (pesos 4-bit de 1,04 GB según la tabla de precisión). La versión 8-bit requiere 1,90 GB.
-- Memoria de inferencia: aunque no se da un valor medido de VRAM, con el tamaño de pesos y la sobrecarga de activaciones, la versión 4-bit es adecuada para Mac con memoria unificada de 8 GB o más; 16 GB da margen cómodo.
-- GPU recomendadas: al estar en MLX, el objetivo prioritario es Apple Silicon (series M). No se documenta soporte para CUDA/A100/H100 ni RTX 4090 con estos pesos; para GPU NVIDIA habría que usar el modelo base tencent/Hy-MT3-1.8B y cuantizarlo con otra herramienta.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2 indicada en el quickstart), script `mlx_lm.generate` y la run guide de Model Zoo del autor. No está soportado en vLLM, TGI ni llama.cpp con este formato safetensors de MLX.
-- Latencia y throughput: no disponible (no se publican valores medidos).
+- VRAM/memoria unificada estimada: el repositorio ocupa 1,0 GB y el peso cuantizado 4-bit es de 1,04 GB; en la practica se necesita algo mas de memoria para el cache KV y buffers de ejecucion durante la inferencia.
+- Hardware objetivo: equipos Apple Silicon (macOS) con soporte MLX. No es un modelo pensado para GPUs NVIDIA CUDA.
+- GPU recomendadas: cualquier Mac con Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max o Ultra). Con 8 GB de memoria unificada deberia poder ejecutarse, aunque no se especifica un minimo oficial en la informacion disponible.
+- Opciones de despliegue: `mlx-lm` (version 0.32.2 o superior) mediante `mlx_lm.generate`; tambien puede usarse a traves de `ml-explore/mlx-lm` como libreria Python.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato es MLX y no GGUF ni safetensors CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Hy-MT3-1.8B-MLX-4bit | 1,8B | no disponible | chrF++ medio 40,91 en 6 direcciones | Apache 2.0 | MLX 4-bit en Hugging Face |
-| Xylolabs/Hy-MT3-1.8B-MLX-8bit | 1,8B | no disponible | chrF++ medio 41,64; mayor fidelidad a BF16 | Apache 2.0 | MLX 8-bit en Hugging Face |
-| tencent/Hy-MT3-1.8B (base BF16) | 1,8B | no disponible | Referencia de calidad original | Apache 2.0 | Hugging Face |
-| Otros traductores multilingües (NLLB-200, M2M-100, SeamlessM4T) | no disponible | no disponible | no disponible en la información proporcionada | no disponible | no disponible |
+| Modelo | Parametros | Cuantizacion | Tamano | chrF++ medio | Licencia | Plataforma |
+|---|---|---:|---:|---:|---|---|
+| Xylolabs/Hy-MT3-1.8B-MLX-4bit | 1,8B | 4-bit | 1,04 GB | 40,91 | Apache 2.0 | Apple Silicon (MLX) |
+| Xylolabs/Hy-MT3-1.8B-MLX-8bit | 1,8B | 8-bit | 1,90 GB | 41,64 | Apache 2.0 | Apple Silicon (MLX) |
+| tencent/Hy-MT3-1.8B (BF16 original) | 1,8B | BF16 | no disponible | no disponible | Apache 2.0 (base) | generico |
 
-Nota: la comparativa con alternativas de la misma categoría (NLLB-200, M2M-100, SeamlessM4T) no está respaldada por los datos de la búsqueda; solo se dispone de los datos de las variantes del mismo modelo.
+La variante 4-bit reduce el tamano un 45% frente a la 8-bit (1,04 GB frente a 1,90 GB) a cambio de una caida de 0,73 puntos en chrF++ medio y una fidelidad top-1 de 85-87% frente a 98-99%. No se dispone de datos comparativos frente a otros modelos de traduccion de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización 4-bit introduce una pérdida de calidad medible: el acuerdo top-1 con BF16 es del 85,3 % en WikiText-2 y del 87,0 % en chat, y el chrF++ medio baja 0,73 puntos frente a la 8-bit. Para producción con requisitos estrictos se recomienda la versión 8-bit.
-- El rendimiento es asimétrico por dirección: la calidad hacia idioms como ja, ko y zh (en-*) es sensiblemente inferior a la dirección inversa.
-- No hay datos sobre sesgos, alucinación, contexto máximo ni precisión en idiomas de bajos recursos distintos de los tres pares evaluados (en-zh, en-ko, en-ja).
-- La cuantización puede degradar idiomas con menor representación en los datos de entrenamiento; cobertura de 102 lenguas no equivale a calidad homogénea.
-- Licencia Apache 2.0: permite uso comercial siempre que se conserven los avisos de licencia y NOTICE; no se documentan restricciones adicionales del modelo base.
-- El paquete solo está funcional en entornos Apple MLX; su uso en Linux/NVIDIA requiere el modelo base y otra vía de cuantización.
-- No se garantiza la seguridad de prompts maliciosos; el modelo no es un sistema de contención de contenido, y no hay filtro de toxicidad documentado.
-- El recuento de parámetros está marcado como no verificado por la plataforma.
+- La cuantizacion a 4 bits introduce perdida de precision notable: la fidelidad top-1 frente a BF16 cae al 85-87%, muy por debajo del 98-99% de la variante 8-bit. Para aplicaciones sensibles a calidad de traduccion, la variante 8-bit es la opcion recomendada.
+- Los chrF++ reportados son especialmente bajos en en-ja (30,10) y en-zh (33,55), por lo que la traduccion desde ingles hacia japones y chino tiene margen de mejora.
+- Riesgo de alucinacion y de introduccion de texto adicional no presente en la entrada: la model card pide explicitamente en el prompt que solo se devuelva la traduccion, lo que indica que el modelo puede anadir explicaciones si no se instruye.
+- No se documentan evaluaciones de sesgos ni de contenido sensible en la informacion proporcionada.
+- La longitud de contexto no esta disponible, por lo que no se puede garantizar el comportamiento con textos muy largos.
+- Exclusivo para Apple Silicon (MLX); no se puede ejecutar en GPUs CUDA ni en CPU x86 sin conversion previa.
+- Requiere `mlx-lm==0.32.2` o superior; versiones anteriores pueden no cargar los pesos correctamente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero `NOTICE` incluido en el repositorio.
+- El modelo base tencent/Hy-MT3-1.8B y esta variante son de autores distintos; la responsabilidad sobre el proceso de cuantizacion recae en Xylolabs.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-MLX-4bit
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
 - Variante 8-bit: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-MLX-8bit
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/hy-mt3-1.8b-mlx-4bit/
-- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/hy-mt3-1.8b-mlx-4bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
 - MLX: https://github.com/ml-explore/mlx
-- Proyecto de cuantización del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Fichas de benchmarks y gráficas del propio repo: BENCHMARKS.md, accuracy-mean-kl-dark.png, accuracy-top1-dark.png, accuracy-chrf-dark.png (dentro del repositorio de Hugging Face)
+- Repositorio de herramientas de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-MLX-4bit/blob/main/BENCHMARKS.md

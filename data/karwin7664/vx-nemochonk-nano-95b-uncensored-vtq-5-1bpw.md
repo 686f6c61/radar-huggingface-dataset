@@ -2,98 +2,102 @@
 
 ## Resumen
 
-VX-NemoChonk-Nano-95B-Uncensored-VTQ-5.1bpw es una cuantización GGUF v3 en formato VTQ 1.0 (Volta Tensor-Core Lattice Quantization) a 5,1 bits por peso (5,3173 bpw efectivos, 63,271 GB / 58,926 GiB de núcleo repartidos en 4 shards) del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, derivado a su vez de mistralai/NemoChonk-Nano-95B-A7B-Preview. La publica el usuario karwin7664 y está pensada de forma nativa para GPU NVIDIA Volta (sm_70: Tesla V100 y Titan V) y Turing (sm_75), mediante el runtime VoltaXceed y la especificación de cuantización VTQ.
+VX-NemoChonk-Nano-95B-Uncensored-VTQ-5.1bpw es una conversión cuantizada en formato GGUF v3 del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, publicado por el usuario karwin7664. Se trata de una variante "uncensored" (abliterated) de la arquitectura Mistral 5 (mistral5), con pipeline image-text-to-text y capacidad de procesamiento multimodal (etiquetas pixtral).
 
-El modelo subyacente sigue la arquitectura mistral5: 40 capas de tronco (28 MoE, 4 FFN densas y 8 solo de mezclador), 512 expertos enrutados con 10 activos, dimensión latente de 768, expansión FFN de 4096 y contexto de 1M de tokens. Es multimodal (pipeline image-text-to-text, con sidecar de visión Pixtral en BF16) y soporta decodificación especulativa mediante un sidecar MTP nativo de 3 tokens.
+El modelo emplea una arquitectura Mixture-of-Experts (MoE) con 40 capas de tronco (28 MoE, 4 FFN densas y 8 solo-mixer) y 512 expertos enrutados con 10 activos, además de una ventana de contexto de 1M de tokens. La cuantización VTQ 1.0 (Volta Tensor-Core Lattice Quantization) a 5.1 bits por peso está optimizada específicamente para GPUs NVIDIA Volta (sm_70) y Turing (sm_75), mediante el ecosistema CUDAXceed/VoltaXceed.
 
-Su relevancia radica en dos puntos: permite ejecutar un modelo híbrido MoE de gran escala en hardware Volta, donde las cuantizaciones FP4 nativas no existen, y ofrece una versión "abliterated" sin alineamiento de rechazo, con lo que cubre casos de uso de investigación que requieren respuestas sin filtros. Es una conversión, no un entrenamiento nuevo: la calidad depende íntegramente del modelo base.
+Es relevante para desarrolladores que trabajan en entornos con GPUs Volta (V100) o Turing y necesitan desplegar un modelo MoE multimodal de gran tamaño sin depender de cuantizaciones estándar que no aprovechan los Tensor Cores de estas generaciones. La conversión es calibration-free y mantiene el backbone denso en Q8_0/BF16/F32 para preservar calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral 5 (mistral5), transformer híbrido con MoE y mezcladores SSM; 40 capas de tronco (28 MoE, 4 FFN densas, 8 solo de mezclador) |
-| Parametros totales | 95B nominales segun el nombre del modelo base (recuento no verificado en la informacion proporcionada) |
-| Parametros activos | A7B en la nomenclatura del modelo base (7B activos, no verificado) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | VTQ 1.0 (bloques de 128 elementos), VTQ_T5 up / VTQ_T5 down a 5,1 bpw; Q8_0 para 323 proyecciones densas; BF16 sin pérdida para ssm_alpha, ssm_beta e indexer DSA; F32 exacto para RMS norms, routers, ssm_conv1d, ssm_a, ssm_dt.bias y wide_res_* |
+| Arquitectura | MoE (mistral5), 40 capas tronco (28 MoE, 4 densas, 8 mixer-only), 512 expertos enrutados, 10 activos, D_lat=768, exp_ff=4096 |
+| Parametros totales | 95B (segun nombre del modelo; no verificado) |
+| Parametros activos | A7B (aproximadamente 7B activos; no verificado) |
+| Longitud de contexto | 1M (segun model card) |
+| Tipos de cuantizacion | VTQ 1.0 (VTQ_T5 up/down) a 5.3173 bpw efectivo; Q8_0 para proyecciones densas; BF16 para ssm_alpha/ssm_beta/indexer; F32 para normas, routers, ssm_conv1d, ssm_a, ssm_dt.bias y wide_res_* |
 | Idiomas soportados | en, ko, zh, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (campo license: other, con LICENSE.md incluido) |
-| Formato de pesos | GGUF v3 en 4 shards (63,271 GB / 58,926 GiB) + sidecar MTP GGUF (2,01 GiB, 27 tensores) + sidecar de visión Pixtral BF16 GGUF (3,11 GiB, 276 tensores) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | GGUF v3 (4 shards, 63.271 GB / 58.926 GiB) + sidecar MTP GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura mistral5, un diseño híbrido que combina capas de atención, mezcladores de tipo SSM y capas MoE: de las 40 capas de tronco, 28 son MoE con 512 expertos enrutados y 10 activos, 4 son FFN densas y 8 son únicamente de mezclador. La dimensión latente es 768 y la expansión FFN de expertos es 4096. Incluye MTP (multi-token prediction) para decodificación especulativa de 3 tokens y un índice DSA para selección de contexto de largo alcance. El pipeline es image-text-to-text, con torre de visión Pixtral.
+El modelo base sigue la arquitectura Mistral 5 (mistral5) con diseño Mixture-of-Experts: 40 capas de tronco, de las cuales 28 son MoE, 4 son FFN densas y 8 son solo-mixer. Cuenta con 512 expertos enrutados por capa y 10 expertos activos, dimensión latente D_lat=768 y expansión ffn exp_ff=4096. El modelo incluye etiquetas pixtral, lo que indica capacidad multimodal de imagen y texto (pipeline image-text-to-text), así como soporte de speculative decoding mediante MTP (multi-token prediction) con un sidecar nativo de 3 tokens.
 
-Esta ficha describe una cuantización, no un modelo entrenado desde cero. La conversión parte del modelo en formato OCP MXFP4 y reencodea las 28 capas MoE principales (14.336 expertos enrutados) más una capa MoE MTP (512 expertos) a bloques VTQ 1.0 canónicos de 128 elementos en disposición uniforme, con un SQNR medido de 28,36 dB arriba y 28,36 dB abajo respecto al MXFP4 original. Las 323 proyecciones densas BF16 se cuantizan a Q8_0 con SQNR medio de 45,27 dB y mínimo de 41,07 dB. Los tensores sensibles (alphas y betas de SSM, indexador DSA) se conservan en BF16 y los de norma, enrutadores y parámetros de estado en F32. No hay datos en la información disponible sobre número de tokens, composición del dataset ni etapas de RLHF/DPO del modelo base.
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La conversión a VTQ 1.0 es calibration-free y transforma directamente los pesos MXFP4 originales (OCP) a bloques canónicos de 128 elementos en layout uniforme 3D (768, 4096, 512) / (4096, 768, 512), con SQNR medido de 28.36 dB tanto en las proyecciones up como down de las 28 capas MoE principales (14.336 expertos) y la capa MTP MoE (512 expertos). El backbone denso (323 proyecciones BF16) se cuantiza a Q8_0 con SQNR medio de 45.27 dB y mínimo de 41.07 dB. La operación de conversión se ejecuta con `--no-ragged-dead-prune`, sin tensores de metadatos rearregados.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en inglés, coreano, chino y japonés.
-- Razonamiento multimodal image-text-to-text mediante el sidecar de visión Pixtral (276 tensores, BF16).
-- Razonamiento multi-paso y modo de razonamiento, con plantilla de chat Mistral v15 Reasoning.
-- Decodificación especulativa nativa de 3 tokens vía sidecar MTP, con mejora de throughput en hardware compatible.
-- Contexto documental de hasta 1M de tokens con selección DSA.
-- Capacidades MoE: sólo 10 de 512 expertos activos por token, con menor coste de cómputo que un modelo denso del mismo tamaño.
-- Modelo abliterated (sin rechazo), pensado para escenarios que requieren respuestas sin negativas del post-entrenamiento.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en conversaciones multi-turno (pipeline conversational).
+- Procesamiento de entradas de imagen y texto (image-text-to-text; etiquetas pixtral).
+- Generación de código y matemáticas (capacidad esperada del modelo base; sin benchmarks disponibles).
+- Soporte de speculative decoding mediante MTP (multi-token prediction) con sidecar dedicado de 3 tokens.
+- Capacidad multimodal y MoE con 10 expertos activos.
+- Soporte multilingüe en inglés, coreano, chino y japonés.
+- Variante uncensored/abliterated (eliminación de rechazos en el modelo base).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de "thinking" (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre comportamiento de modelos sin alineamiento: la variante abliterated permite estudiar tasas de rechazo, sesgos y robustez sin la capa de seguridad estándar, útil para trabajos de seguridad de IA en entornos controlados.
-- Análisis de documentos extensos con contexto de 1M tokens: resúmenes, extracción de entidades y preguntas sobre corpus de investigación archivados en V100 existentes.
-- Procesamiento de imágenes con texto en entornos con GPU antiguas: el sidecar Pixtral BF16 añade visión sobre hardware Volta, donde otras cuantizaciones FP4 no son ejecutables.
-- Reutilización de infraestructura V100 en centros de investigación: la cuantización VTQ 1.0 aprovecha los Tensor Cores de sm_70 y reduce el material de memoria respecto a BF16.
-- Generación de texto multilingüe en inglés, coreano, chino y japonés para prototipos de traducción y análisis de documentos asiáticos.
-- Experimentación con decodificación especulativa: el sidecar MTP de 3 tokens permite medir ganancias de latencia y throughput en inferencia MoE.
-- Desarrollo y validación de stacks de cuantización: los archivos incluyen manifiesto con SQNR por capa, checksums SHA-256 y registro de tensores, idóneos para reproducibilidad de estudios de cuantización.
-- Prototipado de asistentes conversacionales sin filtros de contenido en entornos internos, con supervisión humana por tratarse de un modelo abliterated.
+- Inferencia en GPUs Volta (V100) y Turing: el modelo está optimizado nativamente para Tensor Cores de sm_70 y sm_75 mediante VTQ 1.0 y VoltaXceed/TuringXceed, lo que permite desplegar un MoE de ~95B en hardware que de otro modo quedaría fuera del soporte estándar de cuantizaciones estándar.
+- Atención al cliente multimodal: el modelo acepta entradas de imagen y texto con contexto de hasta 1M tokens, adecuado para conversaciones con adjuntos gráficos y turnos largos.
+- Generación de código en pipelines: el modelo soporta speculative decoding con el sidecar MTP, lo que puede aumentar el throughput en tareas de generación de código secuencial (aunque el tool calling no está confirmado).
+- Procesamiento de documentos largos multilingües: la ventana de 1M tokens permite manejar corpus extensos en en/ko/zh/ja sin chunking agresivo.
+- Investigación en modelos uncensored/abliterated: útil para experimentos sobre comportamiento de modelos con filtros de seguridad reducidos en entornos controlados.
+- Despliegue con el ecosistema CUDAXceed: el repositorio ofrece forks específicos por arquitectura (Volta, Turing, Ampere, Ada, Hopper, Blackwell), facilitando la integración en infraestructura NVIDIA existente.
+- Experimentos de speculative decoding con MTP: el sidecar de 3 tokens permite medir ganancias de velocidad frente a decodificación autorregresiva estándar en GPUs de gama Volta/Turing.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos cuantitativos son de verificación de la conversión: SQNR frente a MXFP4 de 28,36 dB (up y down) en las capas MoE, SQNR medio de 45,27 dB y mínimo de 41,07 dB en las proyecciones Q8_0, y la comprobación de 1048 tensores con 0 desconocidos y 0 ausentes mediante `vx inspect`.
+No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas aportadas son las de calidad de cuantización: SQNR de 28.36 dB para las proyecciones MoE up/down frente al MXFP4 original, SQNR medio de 45.27 dB (mínimo 41.07 dB) para las 323 proyecciones densas Q8_0, y 5.3173 bpw efectivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada de inferencia: el núcleo ocupa 58,926 GiB, más 2,01 GiB del sidecar MTP y 3,11 GiB del sidecar de visión; con KV cache y overhead de runtime se superan los 60 GiB incluso sin usar vision ni MTP. El tamaño del repo es de 68,8 GB.
-- GPU objetivo: NVIDIA Volta (sm_70: Tesla V100 de 16 GB o 32 GB, Titan V) y Turing (sm_75). Los tensores VTQ_T2 a VTQ_T5 sólo los consume VoltaXceed; no son portables a Ampere, Ada, Hopper ni Blackwell.
-- En V100 de 16 GB: no cabe en una única GPU; requiere reparto de pesos en varias V100 de 32 GB, o al menos dos V100 de 32 GB si se incluyen los sidecars.
-- No cabe en consumer GPU (RTX 4090 de 24 GB, RTX 3090, etc.).
-- Opciones de despliegue: VoltaXceed (`vx serve` con el primer shard como punto de entrada); no se indica compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Alternativas para otras arquitecturas según la propia model card: MXFP4 nativo en CUDAXceed para Blackwell (sm_120) en el repositorio `karwin7664/BX-NemoChonk-Nano-95B-Uncensored-MXFP4`, y formato .fitq portable para Ampere, Ada, Hopper, Blackwell y Metal en los repositorios `karwin7664/NemoChonk-Nano-95B-A7B-Uncensored-FITQ-*`.
+- VRAM estimada para inferencia: el repositorio ocupa 68.8 GB en total; los pesos GGUF VTQ suman 63.271 GB (58.926 GiB) en 4 shards. Se requiere al menos ~60-64 GB de VRAM para cargar el modelo completo, más el sidecar MTP (2.01 GB en la información disponible) y espacio para el contexto KV.
+- GPUs recomendadas: Tesla V100 (sm_70) y Titan V para el build primario VoltaXceed; Quadro RTX 6000/8000, 2080 Ti y T4 (sm_75) como compatibles Turing; también A100, RTX 30/40, H100, H200 y Blackwell mediante los forks correspondientes de CUDAXceed.
+- Cabe en consumer GPU: no en GPUs consumer típicas de 24 GB; sí en configuraciones multi-GPU o en V100/RTX 6000/8000 con suficiente memoria.
+- Opciones de despliegue: CUDAXceed (hub unificado, sm_61..sm_121a), VoltaXceed (primario para sm_70), TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed; VTQ como herramienta de cuantización. Otros motores (vLLM, llama.cpp, Ollama, TGI) no están confirmados en la información proporcionada.
+- Latencia y throughput estimados: no disponibles. La model card destaca "native Tensor-Core speed" con CUDAXceed v1.1.0, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| VX-NemoChonk-Nano-95B-Uncensored-VTQ-5.1bpw | 95B nominales, 7B activos (sin verificar) | 1M | GGUF VTQ 1.0, Volta sm_70 / Turing sm_75 | mistral-5-ecosystem-open-weight-license | Sin benchmarks publicados |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B nominales, 7B activos (modelo base) | 1M | Safetensors MXFP4 (según model card) | no disponible | no disponible |
-|BX-NemoChonk-Nano-95B-Uncensored-MXFP4 | 95B nominales, 7B activos | 1M | MXFP4 nativo, Blackwell sm_120 | no disponible | no disponible |
-| NemoChonk-Nano-95B-A7B-Uncensored-FITQ-* | 95B nominales, 7B activos | 1M | .fitq portable, Ampere/Ada/Hopper/Blackwell/Metal | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VX-NemoChonk-Nano-95B-Uncensored-VTQ-5.1bpw | 95B (A7B activos, no verificado) | 1M | mistral-5-ecosystem-open-weight-license | GGUF v3 VTQ, 68.8 GB |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B (A7B activos, no verificado) | 1M (segun base) | no disponible | modelo base sin cuantizar |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B (A7B activos, no verificado) | 1M | no disponible | preview oficial Mistral |
+| Cuantizaciones GGUF estándar (Q4_K_M, Q5_K_M) del mismo base | 95B (A7B activos) | 1M | misma licencia base | GGUF estándar |
 
-La comparativa es con variantes del mismo modelo base cuantizadas para otras arquitecturas, ya que no hay referencias a modelos de terceros en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la información proporcionada. La diferencia clave de la VTQ-5.1bpw es su orientación a GPUs Volta/Turing (sm_70/sm_75) con Tensor Cores y su proceso calibration-free de conversión directa desde MXFP4.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: el post-entrenamiento de rechazo se ha eliminado; puede generar contenido sensible sin negativas. No se recomienda su uso en producción con usuarios finales sin filtros adicionales.
-- Riesgo de alucinación: no disponible en la información proporcionada, pero es una característica esperable en modelos de esta escala; el contexto de 1M tokens agrava la necesidad de verificación factual.
-- Sólo se soportan inglés, coreano, chino y japonés; no hay soporte declarado de castellano.
-- Portabilidad muy restringida: los tensores VTQ_T2 a VTQ_T5 sólo funcionan con VoltaXceed en sm_70 y sm_75. Otros hardware requieren otras cuantizaciones del mismo modelo.
-- Licencia "other" con nombre mistral-5-ecosystem-open-weight-license: las condiciones de uso comercial no están detalladas en la información proporcionada y deben revisarse en el LICENSE.md del repositorio.
-- Los recuentos de descargas y likes son 0 y el repositorio se creó y actualizó el 2026-12-25 sin validación de terceros; conviene verificar los checksums SHA-256 antes de su uso.
-- La cuantización introduce pérdida medible: 28,36 dB de SQNR en capas MoE y un mínimo de 41,07 dB en proyecciones Q8_0. Impacto en benchmarks no cuantificado.
-- El tamaño del modelo (58,9 GiB de núcleo) lo inhabilita para GPU de consumo y para muchas configuraciones de centro de datos; exige V100 de 32 GB en reparto o hardware equivalente.
-- El nombre "95B" y "A7B" son nominales y no verificados por el autor de la ficha; no deben derivarse estimaciones de VRAM del nombre.
+- Variante "uncensored" y "abliterated": los filtros de seguridad del modelo base han sido eliminados o reducidos, lo que implica riesgo de generar contenido inapropiado o dañino; no apto para despliegues de cara al público sin moderación adicional.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay benchmarks que cuantifiquen la fiabilidad en este modelo concreto.
+- Idiomas soportados limitados a inglés, coreano, chino y japonés; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- La licencia mistral-5-ecosystem-open-weight-license ("other") impone restricciones de uso comercial que deben revisarse en el archivo LICENSE.md antes de cualquier despliegue en producción.
+- El tamaño del repositorio (68.8 GB) exige hardware de gama alta o multi-GPU; no es desplegable en GPUs consumer de 24 GB sin cuantización adicional.
+- El soporte de motores está restringido al ecosistema CUDAXceed y sus forks; la compatibilidad con vLLM, llama.cpp estándar, Ollama o TGI no está confirmada.
+- Los parámetros totales (95B) provienen del nombre del modelo y no han sido verificados con los pesos.
+- Al ser una cuantización a 5.1 bpw, existe una pérdida de calidad frente al modelo base en BF16/MXFP4, mitigada parcialmente por el esquema de precisión mixta (Q8_0, BF16, F32 en componentes sensibles).
+- La versión "preview" del modelo base Mistral puede no representar la versión final.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/VX-NemoChonk-Nano-95B-Uncensored-VTQ-5.1bpw
-- Modelo base uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Modelo Mistral de referencia (truncado en la model card): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Pr
-- Runtime VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Especificación VTQ 1.0: https://github.com/wjsghk7664/VTQ
-- Variante MXFP4 para Blackwell: karwin7664/BX-NemoChonk-Nano-95B-Uncensored-MXFP4 (enlace directo no disponible)
-- Variantes .fitq portables: karwin7664/NemoChonk-Nano-95B-A7B-Uncensored-FITQ-* (enlace directo no disponible)
+- Modelo base (uncensored): https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo base (Mistral preview): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed (fork primario Volta): https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- VTQ (herramienta de cuantización): https://github.com/wjsghk7664/VTQ
+- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter) del autor: https://x.com/CudaXceed
+- Sponsors del autor: https://github.com/sponsors/wjsghk7664

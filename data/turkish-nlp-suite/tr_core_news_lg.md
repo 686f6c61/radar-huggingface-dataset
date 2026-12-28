@@ -1,123 +1,102 @@
 # turkish-nlp-suite/tr_core_news_lg
 
 ## Resumen
+`tr_core_news_lg` es un pipeline de procesamiento del lenguaje natural para turco desarrollado por Duygu Altinok dentro del proyecto turkish-nlp-suite, empaquetado para la librería spaCy (versión del modelo 3.4.2, compatible con spaCy >=3.4.2,<3.5.0). No es un modelo generativo: es un conjunto de componentes de clasificación de tokens (tok2vec, tagger, morphologizer, trainable_lemmatizer, parser y ner) orientado a análisis lingüístico clásico, es decir, etiquetado morfosintáctico, lematización, análisis sintáctico de dependencias y reconocimiento de entidades nombradas.
 
-`tr_core_news_lg` es el pipeline grande de spaCy para turco desarrollado por Duygu Altinok dentro del proyecto turkish-nlp-suite (TrSpaCy). No es un modelo generativo, sino un conjunto de componentes de procesamiento lingüístico entrenados para análisis morfosintáctico y reconocimiento de entidades nombradas en turco: etiquetado POS, morfología, lematización, análisis de dependencias y NER.
+El modelo combina componentes entrenados sobre Universal Dependencies Turkish BOUN, el Turkish Wiki NER dataset, PANX/WikiANN y vectores de palabra Floret entrenados sobre el corpus MC4 (200.000 vectores únicos de 300 dimensiones). Ocupa 1,0 GB en el repositorio, lo que lo convierte en la variante "large" de la familia TrSpaCy, pensada para cargas de extracción de información donde la precisión por token importa más que la latencia.
 
-El pipeline se apoya en vectores de palabra Floret de 200.000 entradas y 300 dimensiones, entrenados sobre el corpus MC4 en turco, y agrupa los componentes `tok2vec`, `tagger`, `morphologizer`, `trainable_lemmatizer` y `parser`, con un esquema de 1.552 etiquetas repartidas entre tres componentes. Su relevancia radica en cubrir una lengua aglutinante y de recursos limitados como el turco con un pipeline listo para producción, integrado en la API estándar de spaCy (versión 3.4.2) y con licencia CC-BY-SA-4.0.
-
-La versión publicada data de noviembre de 2022 y el repositorio ocupa aproximadamente 1,0 GB, principalmente por los vectores y los pesos del pipeline. Está orientado a tareas de extracción de información y preprocesamiento lingüístico, no a generación de texto ni a razonamiento.
+Su relevancia reside en que spaCy y buena parte de sus pipelines están muy optimizados para inglés y lenguas europeas, mientras que el turco, con morfología aglutinante y alta productividad flexiva, requiere etiquetas específicas y lematización entrenada (más de 1550 etiquetas repartidas entre los componentes). Este modelo cubre esa necesidad con una licencia abierta (CC-BY-SA-4.0) y una integración directa en spaCy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de spaCy (componentes tok2vec, tagger, morphologizer, trainable_lemmatizer y parser) con vectores de palabra Floret de 300 dimensiones |
-| Parametros totales | No disponible (el autor no publica el recuento de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (el modelo procesa documentos completos por frases y tokens, sin ventana de contexto generativa) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Turco (tr) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | Pesos de spaCy (paquete instalable de spaCy 3.4.2); tamano del repositorio de 1,0 GB |
-
-Otros datos tecnicos relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Nombre del pipeline | tr_core_news_lg |
-| Version | 3.4.2 |
-| Compatibilidad | spaCy >=3.4.2, <3.5.0 |
-| Componentes | tok2vec, tagger, morphologizer, trainable_lemmatizer, parser (el esquema incluye tambien NER segun los benchmarks declarados) |
-| Vectores | 200.000 vectores unicos de 300 dimensiones (Floret) |
-| Etiquetas | 1.552 etiquetas en 3 componentes |
-| Pipeline por defecto | tok2vec, tagger, morphologizer, trainable_lemmatizer, parser |
-| Autor | Duygu Altinok (turkish-nlp-suite) |
-| DOI | 10.57967/hf/0094 |
-| Descargas | 612 |
-| Likes | 9 |
+| Arquitectura | Pipeline de spaCy: tok2vec + tagger + morphologizer + trainable_lemmatizer + parser + ner |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (limitada por la segmentación en frases del pipeline) |
+| Tipos de cuantizacion | no disponible (pesos nativos de spaCy) |
+| Idiomas soportados | turco (tr) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | modelo spaCy empaquetado en repositorio de 1,0 GB; vectores Floret de 300 dimensiones |
 
 ## Arquitectura y entrenamiento
+El pipeline está compuesto por seis componentes entrenables de spaCy: `tok2vec` (codificador de contexto por token), `tagger` (etiquetado con esquema XPOS), `morphologizer` (rasgos morfológicos y POS universal, UPOS), `trainable_lemmatizer` (lematización aprendida), `parser` (análisis de dependencias sintácticas) y `ner` (reconocimiento de entidades nombradas). El pipeline por defecto agrupa `tok2vec`, `tagger`, `morphologizer`, `trainable_lemmatizer` y `parser`; el componente `ner` está disponible en el modelo.
 
-El modelo sigue la arquitectura de pipelines de spaCy 3.x: un componente `tok2vec` que produce representaciones contextuales de token a partir de los vectores fijos, seguido de cabezas de clasificacion por token para el etiquetado POS (`tagger`), la morfologia (`morphologizer`), la lematizacion entrenable (`trainable_lemmatizer`) y el analisis de dependencias (`parser`). Los vectores de palabra son Floret estáticos de 200.000 entradas y 300 dimensiones, entrenados sobre el corpus MC4 en turco, que se usan como entrada y no se actualizan durante el entrenamiento de las cabezas.
-
-Los datos de entrenamiento citados por el autor son el treebank UD Turkish BOUN (Universal Dependencies), el Turkish Wiki NER Dataset de Duygu Altinok (Co-one Istanbul), el conjunto PANX/WikiANN y los vectores Floret del corpus MC4. No se indica en la informacion disponible el numero total de tokens de entrenamiento, ni si se emplearon tecnicas de ajuste tipo RLHF o DPO (no aplicables a un modelo discriminativo de este tipo). Tampoco se documentan innovaciones tecnicas adicionales mas alla del uso de vectores Floret y de la lematizacion entrenable nativa de spaCy.
+El entrenamiento se apoya en cuatro fuentes declaradas por el autor: UD Turkish BOUN (anotación morfosintáctica y de dependencias), el Turkish Wiki NER dataset de Duygu Altinok (Co-one Istanbul), el corpus PANX/WikiANN y vectores de palabra Floret de tamaño grande entrenados sobre MC4 (200.000 vectores únicos de 300 dimensiones). No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset, ni si hubo técnicas de refinamiento como RLHF o DPO (en un modelo no generativo de este tipo, no aplican en el sentido habitual).
 
 ## Capacidades
-
-- Etiquetado de partes de la oracion (POS, UPOS) con una precision declarada del 90,68%.
-- Etiquetado de subcategorias finas (XPOS) con una precision declarada del 91,19%.
-- Analisis morfologico (rasgos UFeats) con una precision declarada del 89,13%.
-- Lematizacion entrenable con una precision declarada del 82,32%.
-- Analisis de dependencias: UAS de 0,735 y LAS de 0,637 segun los datos declarados.
-- Reconocimiento de entidades nombradas (NER) con F1 declarado de 0,889.
-- Segmentacion de frases con F-score declarado de 0,845.
-- Procesamiento de texto turco con tokenizacion adaptada a una lengua aglutinante.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio.
+- Etiquetado gramatical de tokens con esquema XPOS (tagger) y POS universal UPOS (morphologizer).
+- Predicción de rasgos morfológicos finos (UFeats) del esquema Universal Dependencies.
+- Lematización automática mediante un componente entrenable (`trainable_lemmatizer`).
+- Segmentación y reconocimiento de entidades nombradas (NER) con el componente `ner`.
+- Análisis sintáctico de dependencias (parser), con distinción de dependencias etiquetadas y no etiquetadas.
+- Segmentación de frases y tokenización.
+- Codificación contextual con vectores Floret de 300 dimensiones y 200.000 entradas.
+- Aptitud para procesamiento por lotes (`nlp.pipe`) en cadenas de extracción de información.
+- No incluye capacidades generativas, de visión, de audio ni de razonamiento multi-turno.
 
 ## Casos de uso
-
-- Extraccion de entidades en noticias y contenidos web en turco: el componente NER (F1 ≈ 0,889) permite detectar personas, organizaciones y lugares en corpus periodisticos para construir indices o bases de conocimiento.
-- Normalizacion y preprocesamiento lingüistico para busqueda: la lematizacion (82,3%) y el etiquetado POS permiten reducir terminos a su lema y filtrar por categoria gramatical antes de indexar en un motor de busqueda.
-- Analisis de opiniones y reseñas: el pipeline POS y morfologico facilita extraer adjetivos, verbos y polaridad estructural en resenas de productos en turco.
-- Construccion de corpus anotados para investigacion: las etiquetas POS, morfologicas y de dependencias sirven como anotacion automatica previa en proyectos de linguistica computacional con turco.
-- Moderacion y clasificacion de contenido en plataformas turcoparlantes: el analisis de dependencias y NER ayuda a identificar menciones a entidades y estructuras sintacticas en textos de usuarios.
-- Enriquecimiento de datos para pipelines de analitica: la segmentacion de frases y el analisis de dependencias permiten dividir documentos largos y extraer relaciones simples entre terminos antes de alimentar otros modelos.
+- Extracción de entidades en prensa turca: usar el componente NER para localizar personas, organizaciones y lugares en artículos y volcar los resultados a una base de datos para análisis de cobertura informativa.
+- Indexación y búsqueda semántica léxica: aplicar tokenización, lematización y POS tagging antes de construir un índice invertido o un motor de búsqueda sobre corpus turcos, mejorando el recall de consultas con variantes morfológicas.
+- Enriquecimiento lingüístico de corpus para investigación: anotar la estructura de dependencias y los rasgos morfológicos de un corpus turco para estudios de tipología, sintaxis o aprendizaje automático supervisado.
+- Normalización y limpieza de texto turco: usar el lematizador y el POS tagger para reducir el vocabulario a lemas y filtrar palabras vacías en pipelines de análisis de encuestas o reseñas.
+- Sistemas de moderación y matching por patrones: combinar NER y POS tagging para detectar menciones de entidades prohibidas o patrones gramaticales en foros y comentarios.
+- Anotación asistida (preetiquetado): el pipeline sirve como primer paso para preetiquetar correos o documentos antes de pasar por revisión humana, reduciendo el coste de crear nuevos datasets turcos.
 
 ## Benchmarks y rendimiento
-
-Datos declarados por el autor (no verificados de forma independiente):
+Los resultados declarados por el autor (no verificados) en el model-index son los siguientes:
 
 | Tarea | Metrica | Valor |
 |---|---|---|
 | NER | Precision | 0,8954 |
 | NER | Recall | 0,8828 |
-| NER | F-score | 0,8890 |
+| NER | F-Score | 0,8890 |
 | TAG (XPOS) | Accuracy | 0,9119 |
 | POS (UPOS) | Accuracy | 0,9068 |
 | MORPH (UFeats) | Accuracy | 0,8913 |
 | LEMMA | Accuracy | 0,8232 |
-| Dependencias no etiquetadas | UAS (F-score) | 0,7348 |
-| Dependencias etiquetadas | LAS (F-score) | 0,6373 |
-| SENTS | F-score | 0,8447 |
+| SENT | F-Score | 0,8447 |
+| Dependencias no etiquetadas | UAS | 0,7348 |
+| Dependencias etiquetadas | LAS | 0,6373 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos turcos.
+No se han publicado en la información disponible tablas comparativas con modelos similares ni resultados de throughput o latencia.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la documentacion del modelo; con un repositorio de 1,0 GB, el uso en CPU es viable para procesamiento por lotes de documentos.
-- GPU recomendadas: no especificadas por el autor; el pipeline puede ejecutarse en CPU y, si se usa `spacy.require_gpu()`, en GPU consumer (por ejemplo, RTX 3060 o superiores) sin requisitos documentados.
-- Cabe en GPU consumer: si, aunque no es necesario para inferencia; el modelo esta pensado para ejecutarse en CPU.
-- Opciones de despliegue: instalacion como paquete de spaCy (`python -m spacy download` o `pip install` del repositorio), ejecucion en servidores con CPU, integracion en servicios Python y contenedores. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 1,0 GB, con vectores Floret de 200.000 entradas a 300 dimensiones; el espacio en disco estimado para la descarga y descompresión es superior a 1 GB.
+- El pipeline es CPU-friendly: los componentes tok2vec y los clasificadores de lexicólogos de spaCy funcionan en CPU con rendimiento razonable para lotes moderados.
+- Se recomienda GPU (por ejemplo, RTX 3060 o superior) para volúmenes grandes de documentos, aunque no se dispone de estimaciones concretas de VRAM para este modelo.
+- No se dispone de cifras de latencia ni de throughput publicadas; conviene medirlas en el entorno objetivo.
+- Opciones de despliegue: la propia librería spaCy (incluyendo `spacy.load` y `nlp.pipe` para procesamiento por lotes), y los bindings de spaCy para C/C++; no se indica en la información disponible compatibilidad con vLLM, Ollama, llama.cpp o TGI (no aplican a este formato).
+- Integración con el proveedor `spacy` de Hugging Face o descarga directa del pipeline de TrSpaCy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tr_core_news_lg | No disponible | No disponible | NER F1 0,889; POS 0,907; UAS 0,735 | CC-BY-SA-4.0 | Hugging Face (spaCy) |
-| Otros modelos spaCy turcos (tr_core_news_md, tr_core_news_sm) | No disponibles | No disponibles | No disponibles en la informacion proporcionada | No disponible | No disponible |
-| Alternativas turcas de NER/POS basadas en transformers | No disponibles | No disponibles | No disponibles en la informacion proporcionada | No disponible | No disponible |
+| Modelo | Tipo | Idioma | Licencia | Datos destacados |
+|---|---|---|---|---|
+| `turkish-nlp-suite/tr_core_news_lg` | Pipeline spaCy (large) | turco | CC-BY-SA-4.0 | NER F1 0,889; LAS 0,637; 200k vectores Floret de 300d; 1,0 GB |
+| Otros pipelines TrSpaCy de la misma suite | Pipeline spaCy (sm/md) | turco | CC-BY-SA-4.0 | no disponible en la información proporcionada |
+| Modelos de spaCy para otras lenguas (inglés, español) | Pipeline spaCy | otras | MIT para el código de spaCy; licencias de datos por concretar | no comparable directamente (misma herramienta, distinto idioma) |
+| Modelos generativos multilingües (LLM) | Transformer generativo | varios | Variable | no comparable (tarea y arquitectura distintas) |
 
-No hay datos suficientes en la informacion proporcionada para una comparativa cuantitativa con modelos alternativos.
+No se dispone de resultados de benchmarks de modelos alternativos para el turco en la información proporcionada, por lo que la comparativa se limita a la disponibilidad y al formato.
 
 ## Limitaciones y advertencias
-
-- Modelo discriminativo: no genera texto, no responde preguntas y no soporta razonamiento ni tool calling.
-- Cobertura limitada al turco; no se documentan capacidades multilingues.
-- El rendimiento declarado no esta verificado de forma independiente (`verified: false` en el model-index), por lo que los valores deben tomarse como referencia del autor.
-- El analisis de dependencias tiene un LAS de 0,637, relativamente bajo, lo que limita su uso en tareas de extraccion de relaciones precisas.
-- La licencia CC-BY-SA-4.0 exige atribucion y compartir derivados bajo la misma licencia, lo que puede condicionar el uso comercial y la integracion en productos propietarios.
-- El modelo se publico en 2022 y depende de spaCy 3.4.2, por lo que su compatibilidad con versiones mas recientes de spaCy no esta garantizada.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si puede haber errores de etiquetado en entidades y en lemas poco frecuentes.
-- No se documentan sesgos conocidos ni el proceso de evaluacion etica del modelo.
+- Modelo restringido al turco: no está entrenado para otros idiomas y su uso fuera del turco dará resultados pobres.
+- No es un modelo generativo: no puede redactar texto, responder preguntas ni razonar; solo anota estructura lingüística.
+- Las métricas declaradas no están verificadas por un tercero (campo "verified": false), por lo que deben tomarse con cautela.
+- Precisión de lematización y de dependencias significativamente inferior a la de NER y POS: LAS 0,637 y LEMMA 0,823, lo que limita su uso cuando el análisis sintáctico fino es crítico.
+- Licencia CC-BY-SA-4.0: el uso comercial es posible, pero cualquier derivado distribuido debe compartirse bajo la misma licencia y con atribución; conviene revisar las obligaciones antes de integrar en productos propietarios.
+- Depende de spaCy <3.5.0: si se actualiza la librería a una versión mayor, el modelo puede no cargar.
+- Sesgos potenciales derivados de los corpus de entrenamiento (Wikipedia, BOUN, PANX/WikiANN): puede infrarrepresentar variedades del turco menos presentes en estos corpus (por ejemplo, turco coloquial o de redes sociales).
+- Riesgo de errores de anotación en entidades poco frecuentes, nombres propios extranjeros y textos cortos o con ruido tipográfico.
+- No se conocen restricciones específicas sobre el uso de los vectores o del preetiquetado en producción más allá de la licencia.
 
 ## Enlaces
-
-- [Modelo en Hugging Face](https://huggingface.co/turkish-nlp-suite/tr_core_news_lg)
-- [Repositorio turkish-spacy-models (autor)](https://github.com/turkish-nlp-suite/turkish-spacy-models)
-- [UD Turkish BOUN](https://github.com/UniversalDependencies/UD_Turkish-BOUN)
-- [Turkish Wiki NER Dataset](https://github.com/turkish-nlp-suite/NER-datasets/tree/main/Turkish-Wiki-NER-Dataset)
-- [PANX/WikiANN](http://hlt.sztaki.hu/resources/hunnerwiki.html)
-- [Vectores Floret turcos (tr_vectors_web_lg)](https://huggingface.co/turkish-nlp-suite/tr_vectors_web_lg)
-- [DOI del modelo](https://doi.org/10.57967/hf/0094)
+- Hugging Face: https://huggingface.co/turkish-nlp-suite/tr_core_news_lg
+- Repositorio de modelos TrSpaCy (autor): https://github.com/turkish-nlp-suite/turkish-spacy-models
+- Repositorio de vectores Floret de tamaño grande: https://huggingface.co/turkish-nlp-suite/tr_vectors_web_lg
+- UD Turkish BOUN: https://github.com/UniversalDependencies/UD_Turkish-BOUN
+- Turkish Wiki NER dataset: https://github.com/turkish-nlp-suite/NER-datasets/tree/main/Turkish-Wiki-NER-Dataset
+- PANX/WikiANN: http://hlt.sztaki.hu/resources/hunnerwiki.html
+- DOI del modelo: doi:10.57967/hf/0094

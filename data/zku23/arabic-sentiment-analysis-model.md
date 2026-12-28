@@ -2,104 +2,108 @@
 
 ## Resumen
 
-El modelo `zku23/Arabic-Sentiment-Analysis-model` es un clasificador de sentimiento para textos en arabe desarrollado por el usuario zku23. Convierte resenas y opiniones en una de tres categorias: positivo, negativo o neutro. Esta implementado en Keras como una red recurrente SimpleRNN de dos capas sobre una capa de embeddings congelada de FastText en arabe (cc.ar.300), con una longitud fija de entrada de 30 tokens y un vocabulario de 20.000 palabras.
+Arabic-Sentiment-Analysis-model es un clasificador de sentimiento en arabe desarrollado por el usuario zku23 y publicado en Hugging Face. Convierte resenas de texto arabe en tres etiquetas: positivo, negativo y neutro. El modelo resuelve una tarea clasica de NLP (analisis de sentimiento) sobre un dominio concreto, resenas de aplicaciones y empresas, con vocabulario y ortografia del arabe dialectal.
 
-El modelo se entrena sobre una version procesada del dataset `zku23/Arabic-Sentiment-Analysis`, derivado de resenas de empresas en arabe procedentes de Kaggle, con un total de 37.095 resenas y un reparto desbalanceado (58,3 % positivas, 36,7 % negativas y solo 5,0 % neutras). La parte entrenable es muy reducida (26.563 parametros) porque los 6 millones de parametros de la capa de embeddings permanecen congelados.
+Tecnicamente es una red neuronal recurrente poco convencional para los estandares actuales: una SimpleRNN apilada de dos capas (64 y 32 unidades) sobre una capa de embeddings congelada de 20.000 x 300 dimensiones derivada de FastText arabe (cc.ar.300). El total es de 6.026.563 parametros, de los cuales solo 26.563 son entrenables. La entrada se trunca o rellena a una longitud fija de 30 tokens.
 
-Su relevancia practica es acotada: se trata de un modelo pequeno, ligero (repo de 0,1 GB, archivo Keras de unos 77 MB) y de uso directo para tareas de analisis de sentimiento en arabe con baja latencia y sin necesidad de descargar vectores externos. La licencia no esta definida, lo que obliga a revisar el dataset de origen antes de utilizarlo en entornos comerciales.
+Su relevancia es limitada pero practica: es un modelo ligero (unos 77 MB en formato Keras 3), con inferencia en CPU sin dependencias pesadas, que sirve como linea base para clasificacion de sentimiento en arabe y como ejemplo reproducible de pipeline completo (limpieza, tokenizacion, entrenamiento y evaluacion). No compite con LLMs modernos en capacidad general, pero si en coste y simplicidad de despliegue para una tarea acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SimpleRNN apilada (2 capas) con capa de Embedding congelada de FastText y capa Dense softmax de 3 clases |
-| Parametros totales | 6.026.563 (de los cuales 6.000.000 son embeddings congelados; 26.563 entrenables) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 30 tokens (longitud fija; los textos mas largos se truncan) |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; solo el archivo Keras) |
-| Idiomas soportados | arabe (`ar`) |
-| Licencia | no disponible (indicada como "unknown" en el repositorio; sujeta a la licencia del dataset original en Kaggle) |
-| Formato de pesos | Keras 3 (`sentiment_model.keras`), acompanado de `tokenizer.pkl` y `label_encoder.pkl` |
+| Arquitectura | SimpleRNN apilada (2 capas) sobre Embedding congelado de FastText arabe |
+| Parametros totales | 6.026.563 (26.563 entrenables) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 tokens (longitud fija de entrada) |
+| Tipos de cuantizacion | no disponible (pesos Keras 3 en float; no se distribuye GGUF ni versiones cuantizadas) |
+| Idiomas soportados | arabe (ar) |
+| Licencia | unknown (no especificada; sujeta a la licencia del dataset de origen) |
+| Formato de pesos | Keras 3 (.keras), mas tokenizer.pkl y label_encoder.pkl |
 
 ## Arquitectura y entrenamiento
 
-La red esta compuesta por una capa `Embedding` de 20.000 x 300 inicializada con vectores FastText `cc.ar.300` y congelada durante el entrenamiento, seguida de una `SimpleRNN` de 64 unidades con `return_sequences=True`, un `Dropout(0.2)`, una segunda `SimpleRNN` de 32 unidades y una capa `Dense` de 3 neuronas con activacion softmax. El tokenizador usa un vocabulario de las 20.000 palabras mas frecuentes de un total de 39.043 palabras unicas, con token `oov_token` para las restantes. El preprocesado interno normaliza hamzas, elimina simbolos y reduce repeticiones.
+La red tiene cinco capas: una capa Embedding de 20.000 x 300 inicializada con FastText arabe cc.ar.300 congelada (6.000.000 parametros), una SimpleRNN de 64 unidades con `return_sequences=True` (23.360 parametros), un Dropout de 0,2, una SimpleRNN de 32 unidades (3.104 parametros) y una capa Dense de 3 unidades con softmax (99 parametros). Del total, apenas 26.563 parametros son entrenables, porque los embeddings permanecen fijos durante todo el entrenamiento. La cobertura de FastText sobre el vocabulario del modelo es del 25,2 %, de modo que tres cuartas partes de las palabras del diccionario reciben vectores que no aportan senal discriminativa.
 
-El entrenamiento se realizo sobre 29.676 resenas (80 % del dataset) y se evaluo sobre 7.419 resenas (20 %) con division estratificada. Se ejecutaron 7 epocas con parada temprana y se conservaron los mejores pesos de la cuarta epoca. El dataset final tiene 37.095 resenas tras eliminar nulos, duplicados y textos vacios tras la limpieza; procede del dataset de Kaggle `fahdseddik/arabic-company-reviews` y su distribucion es positiva 21.626, negativa 13.618 y neutra 1.851. Los vectores FastText cubren el 25,2 % del vocabulario, por lo que las palabras coloquiales o poco frecuentes reciben embeddings nulos.
+El entrenamiento se realizo sobre una version procesada del dataset zku23/Arabic-Sentiment-Analysis, derivado a su vez de `fahdseddik/arabic-company-reviews` en Kaggle. El conjunto final tiene 37.095 resenas, tras eliminar vacios, duplicados y textos que quedaban vacios en la limpieza, repartidas en 29.676 de entrenamiento y 7.419 de test con division estratificada. La distribucion de clases es muy desequilibrada: 21.626 positivas (58,3 %), 13.618 negativas (36,7 %) y 1.851 neutras (5,0 %). Se entreno durante 7 epocas con parada temprana, recuperando los mejores pesos de la cuarta epoca. El preprocesado interno normaliza hamzas, elimina simbolos y colapsa repeticiones. No hay informacion de RLHF, DPO ni tecnicas de alineacion; tampoco se menciona decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Clasificacion de texto en arabe en tres clases: positivo (codigo 0), negativo (codigo 1) y neutro (codigo 2).
-- Prediccion individual y por lotes mediante la clase `ArabicSentimentPredictor` incluida en el repositorio.
-- Interfaz de linea de comandos (`predict_cli.py`) con entrada directa por argumentos o mediante tuberia (`stdin`).
-- Preprocesado integrado del texto arabe (normalizacion de hamzas, eliminacion de simbolos, reduccion de repeticiones).
-- Salida de probabilidades por clase, no solo la etiqueta predicha.
-- Rechazo explicito de entradas no arabes o compuestas solo por simbolos, devolviendo `label=None`.
-- No soporta tool calling, agentes, razonamiento multietapa, vision, audio ni modo de pensamiento.
+- Clasificacion de sentimiento en arabe en tres clases: positivo (0), negativo (1) y neutro (2).
+- Inferencia por lote (`predict_batch`) y por linea de comandos (`predict_cli.py`), incluido procesado desde stdin.
+- Normalizacion y limpieza basica del texto arabe (unificacion de hamzas, eliminacion de simbolos, reduccion de repeticiones).
+- Salida con probabilidades por clase ademas de la etiqueta final, lo que permite aplicar umbrales.
+- Rechazo explicito de entradas no arabes o solo con simbolos, devolviendo `label=None`.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Analisis de resenas de aplicaciones moviles: recepcion de comentarios en arabe de usuarios finales y clasificacion automatica en positivo, negativo o neutro para generar informes de satisfaccion.
-- Monitorizacion de reputacion de empresas: procesamiento por lotes de resenas de plataformas o encuestas para obtener la distribucion de sentimiento de un periodo.
-- Triage de incidencias de atencion al cliente: etiquetado previo de mensajes entrantes en arabe para derivar a los departamentos correspondientes segun su polaridad.
-- Cuadros de mando en tiempo casi real: la baja huella del modelo (77 MB y 26.563 parametros entrenables) permite ejecutarlo en CPU con latencia reducida junto a paneles de analitica.
-- Investigacion academica sobre Procesamiento del Lenguaje Natural en arabe: servira como linea base de comparacion para modelos recurrentes ligeros con embeddings congelados.
-- Filtrado previo de respuestas en foros o comentarios en arabe: identificacion de mensajes negativos para revisarlos manualmente antes de su publicacion.
+- Analisis de resenas de aplicaciones moviles: agregar sentimiento sobre comentarios de usuarios arabe en Google Play o App Store para generar paneles de satisfaccion por version y por pais, con el coste minimo de ejecutar un modelo de 77 MB en CPU.
+- Monitorizacion de reputacion de marca: procesar menciones en texto arabe de foros y redes y clasificar cada entrada en positivo, negativo o neutro para disparar alertas tempranas cuando crece la proporcion negativa.
+- Enrutado de tickets de soporte: preclasificar quejas de clientes en arabe antes de asignarlas a un agente humano, usando la etiqueta negativa como senal de prioridad alta en la cola.
+- Anotacion asistida para equipos de investigacion: emplear el modelo como preetiquetador sobre comentarios arabe y revisar manualmente, reduciendo el tiempo de anotacion en corpus propios.
+- Linea base en experimentos de NLP: comparar modelos propios (transformers, BETO u otros) contra un baseline reproducible con su script de entrenamiento incluido (`alllec_fixed.py`).
+- Filtrado de reseñas en plataformas de comercio: detectar opiniones negativas en comentarios arabe sobre productores o servicios para marcarlas en revision manual; el formato de salida con probabilidades facilita aplicar un umbral de confianza.
+- Analisis de encuestas abiertas: clasificar respuestas de usuario en arabe de formularios o encuestas NPS, separando comentarios negativos de positivos en un paso previo al analisis cualitativo.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica resultados de exactitud sobre el conjunto de prueba propio (7.419 resenas). No hay comparativas con otros modelos publicados.
-
 | Metrica | Valor |
 |---|---|
-| Accuracy | 77,58 % |
-| Loss | 0,5613 |
-| Conjunto de entrenamiento | 29.676 resenas |
-| Conjunto de prueba | 7.419 resenas |
-| Epocas | 7 con parada temprana (mejores pesos en la cuarta) |
+| Exactitud (test) | 77,58 % |
+| Perdida (test) | 0,5613 |
+| Tamano del conjunto de test | 7.419 resenas |
+| Tamano del conjunto de entrenamiento | 29.676 resenas |
+| Epocas | 7 con parada temprana (mejores pesos de la epoca 4) |
+| Macro-F1 | no disponible (el autor recomienda calcularlo por el desequilibrio de clases) |
 
-Ejemplos de predicciones reportadas por el autor:
+Ejemplos de prediccion reportados por el autor:
 
-| Texto | Prediccion | Confianza |
+| Texto (original arabe) | Prediccion | Confianza |
 |---|---|---|
-| Resena claramente positiva sobre la aplicacion | Positivo | 97,7 % |
-| Resena claramente negativa sobre la aplicacion | Negativo | 93,6 % |
-| Resena neutra ("regular, ni positiva ni negativa") | Negativo | 83,9 % (fallo) |
+| Resena positiva sobre aplicacion rapida y buen servicio | Positivo | 97,7 % |
+| Resena negativa sobre programa con cortes y fallos | Negativo | 93,6 % |
+| Resena neutra sobre aplicacion ni buena ni mala | Negativo | 83,9 % (incorrecto) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni comparativas oficiales; solo la exactitud sobre el conjunto de test propio).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU es viable: el modelo entrena solo 26.563 parametros y carga un archivo Keras de unos 77 MB; puede ejecutarse con `tensorflow-cpu` y `numpy`.
-- VRAM estimada: no disponible de forma explicita; en la practica el modelo cabe en 1 GB de memoria y puede ejecutarse incluso sin GPU.
-- GPU recomendadas: no disponible; el autor no especifica requisitos de GPU y el modelo no esta optimizado para aceleracion por hardware.
-- Cabe en GPU de consumo (cualquier RTX o integrada) y en CPU sin problema por su reducido tamano.
-- Opciones de despliegue: TensorFlow/Keras directo mediante la clase `ArabicSentimentPredictor` y el script `predict_cli.py`. No hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en CPU: el modelo ocupa unos 77 MB en formato Keras 3, mas TensorFlow/NumPy como dependencias; funciona sin GPU en portatiles modestos.
+- VRAM estimada en GPU: no disponible (el autor no publica cifras; por tamano, deberia reservar menos de 1 GB al cargar el grafo de TensorFlow).
+- GPU recomendadas: cualquiera compatible con TensorFlow. El autor no hace recomendaciones especificas; por el tamano, GPU consumer como GTX 1660 o superiores son mas que suficientes.
+- Compatibilidad con GPU consumer: total; el modelo cabe en cualquier GPU con soporte TensorFlow, e incluso en CPU.
+- Opciones de despliegue: TensorFlow/Keras via `ArabicSentimentPredictor` (clase incluida), `predict_cli.py` para scripting y carga desde `huggingface_hub` con `snapshot_download`. No dispone de integracion con vLLM, llama.cpp, Ollama ni TGI, al no distribuirse en formatos GGUF ni safetensors.
+- Latencia y throughput: no disponible (por la arquitectura SimpleRNN y el tamano del modelo, el coste por inferencia es bajo; no obstante, el autor no publica mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zku23/Arabic-Sentiment-Analysis-model | 6,03 M (6 M congelados; 26.563 entrenables) | 30 tokens | Accuracy 77,58 % en test propio | no disponible | Keras 3 en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas oficiales. Se indica lo que puede deducirse de los datos disponibles y se marca lo no confirmado:
 
-No se han identificado en la informacion proporcionada modelos directamente comparables con los que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zku23/Arabic-Sentiment-Analysis-model | 6,03 M (26,6 K entrenables) | 30 tokens | arabe | unknown | Hugging Face (Keras) |
+| Modelos de sentimiento arabe basados en transformers (p. ej. variantes de AraBERT o XLM-R) | no disponible en esta ficha | no disponible | arabe | variable | Hugging Face |
+| Modelos comerciales de analisis de sentimiento arabe (p. ej. servicios cloud) | no disponible | no disponible | arabe | propietaria | APIs |
+
+La principal diferencia practica es el tamano y el formato: este modelo es <= 80 MB y funciona en CPU, pero limita la entrada a 30 palabras y depende de embeddings FastText con cobertura del 25,2 %. Cualquier comparativa contra transformers requiere medir exactitud y macro-F1 sobre el mismo conjunto de test; en la informacion disponible no hay datos.
 
 ## Limitaciones y advertencias
 
-- La clase neutra, que solo representa el 5 % de los datos (1.851 ejemplos), presenta un rendimiento debil; los textos realmente neutros tienden a clasificarse como negativos, como muestra el propio ejemplo del autor.
-- La exactitud de 77,58 % es una metrica simple afectada por el desbalance de clases; para una evaluacion justa convendria utilizar macro-F1, aunque el autor no la publica.
-- La longitud de entrada fija de 30 tokens provoca el truncado del 5,1 % de los textos del dataset, con la perdida de informacion relevante que ello implica.
-- La cobertura de vectores FastText del 25,2 % del vocabulario hace que las palabras coloquiales o poco frecuentes obtengan embeddings nulos y no contribuyan a la prediccion.
-- El entrenamiento se realizo sobre dialectos arabes no documentados; la generalizacion entre dialectos no esta garantizada.
-- El modelo no procesa texto en otros idiomas ni entradas compuestas solo por simbolos, que se rechazan con `label=None`.
-- La licencia no esta definida ("unknown") y hereda restricciones del dataset original en Kaggle; no debe usarse en produccion comercial sin revisar y aclarar la licencia del dato de origen.
-- No se informa de sesgos potenciales especificos, aunque el desbalance de clases y la distribucion del dataset determinan el comportamiento de la clase neutra.
+- Clase neutra muy debil: solo el 5 % de los datos son neutros; el modelo tiende a clasificar textos neutros como negativos (el autor lo documenta con un ejemplo a 83,9 % de confianza).
+- Exactitud de 77,58 % afectada por el desequilibrio de clases; el autor recomienda macro-F1 para evaluar y no lo publica. No hay garantia de rendimiento en produccion sin validacion propia.
+- Longitud fija de 30 tokens: las resenas largas (5,1 % del dataset) se truncan y pueden perder la senal.
+- Cobertura FastText del 25,2 %: palabras coloquiales y raras reciben vectores nulos congelados y no aportan senal.
+- Variedad dialectal: el entrenamiento mezcla dialectos sin etiquetarlos; la generalizacion entre dialectos no esta garantizada.
+- Solo acepta arabe: entradas en ingles o solo simbolos se rechazan con `label=None`.
+- Licencia no especificada (`unknown`): el autor remite a la licencia del dataset de Kaggle de origen. Verificar antes de cualquier uso comercial, redistribucion o integracion en producto.
+- Riesgo de alucinacion: no aplica generacion, pero si clasificacion erronea; las predicciones con confianza baja o moderada deben tratarse como sugerencias.
+- Modelo de terceros con pocas descargas y sin proceso de revision: usar como linea base o prototipo, no como componente critico sin validacion.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/zku23/Arabic-Sentiment-Analysis-model
-- Dataset de entrenamiento: https://huggingface.co/datasets/zku23/Arabic-Sentiment-Analysis
-- Dataset original en Kaggle: https://www.kaggle.com/datasets/fahdseddik/arabic-company-reviews
-- Vectores FastText `cc.ar.300`: https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.ar.300.vec.gz
+- Modelo en Hugging Face: https://huggingface.co/zku23/Arabic-Sentiment-Analysis-model
+- Dataset asociado: https://huggingface.co/datasets/zku23/Arabic-Sentiment-Analysis
+- Dataset de origen (Kaggle): https://www.kaggle.com/datasets/fahdseddik/arabic-company-reviews
+- Vectores FastText arabe cc.ar.300: https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.ar.300.vec.gz
+- Demo (Space): https://huggingface.co/spaces/zku23/zku-ai

@@ -1,98 +1,87 @@
 # turkishai/gpt-oss-120b
 
 ## Resumen
+`turkishai/gpt-oss-120b` es una réplica (espejo) de los pesos del modelo `openai/gpt-oss-120b`, publicada por la organizacion Turkish AI en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo entrenado por Turkish AI: la propia model card indica que los pesos son los originales de OpenAI y que el material anadido (ejemplos, imagenes y tarjetas de demostracion en turco) es aportado por Turkish AI. Su proposito practico es servir de punto de descarga regionalizado y con contenido de ejemplo en turco para evaluar capacidades de tool calling.
 
-`turkishai/gpt-oss-120b` es un espejo de la comunidad del modelo `openai/gpt-oss-120b`, publicado por OpenAI como parte de su familia de modelos abiertos gpt-oss. El repositorio de Turkish AI no modifica los pesos originales: solo añade la atribución y la documentación de licencia, y cita como origen el commit `b5c939de8f754692c1647ca79fbf85e8c1e70f8a` del repositorio oficial.
+El modelo original es un transformer MoE de 117 000 millones de parametros totales con 5 100 millones activos, disenado para razonamiento, tareas agenticas y casos de uso generales en produccion, y cuantizado en MXFP4 para caber en una unica GPU de 80 GB (H100 o MI300X). Soporta esfuerzo de razonamiento configurable (bajo, medio, alto), cadena de pensamiento completa y uso nativo de herramientas.
 
-El modelo es un transformer de mezcla de expertos (MoE) con 117.000 millones de parámetros totales y 5.100 millones de parámetros activos, diseñado para razonamiento de alta capacidad, tareas agénticas y casos de uso generales en producción. Su relevancia radica en que puede ejecutarse en una única GPU de 80 GB (NVIDIA H100 o AMD MI300X) gracias a la cuantización MXFP4 de los pesos del MoE aplicada durante el post-entrenamiento, bajo licencia Apache 2.0.
-
-La model card destaca el control configurable del esfuerzo de razonamiento (bajo, medio, alto), la exposición completa de la cadena de pensamiento (etiquetas think, no pensada para mostrarse al usuario final), la posibilidad de ajuste fino y capacidades nativas de llamada a funciones, navegación web, ejecución de código Python y salidas estructuradas.
+Es relevante ahora porque combina una licencia permisiva (Apache 2.0, sin copyleft ni riesgo de patentes) con capacidad agentica de nivel produccion a un coste de inferencia reducido gracias a los 5,1 B de parametros activos. La copia de Turkish AI anade una guia de evaluacion de seleccion de herramientas en turco con un dataset de acompanamiento, lo que facilita pruebas de function calling en ese idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) |
-| Parametros totales | 117.000 millones |
-| Parametros activos | 5.100 millones |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP4 en los pesos del MoE (post-entrenamiento); etiqueta de 8 bits en el repositorio |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos); requiere el formato de respuesta harmony |
+| Parametros totales | 117 B (117 000 millones) |
+| Parametros activos | 5,1 B |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | MXFP4 en los pesos MoE (cuantizacion posterior al entrenamiento aplicada a los pesos del MoE); tag 8-bit |
+| Idiomas soportados | No disponible en la informacion proporcionada (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tambien distribuible en GGUF mediante Ollama/LM Studio) |
+| Formato de pesos | safetensors; compatible con vLLM, transformers y endpoints compatibles con la API de OpenAI |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura de mezcla de expertos (MoE) con 117 B de parametros totales y 5,1 B activos por token, lo que permite una inferencia mucho mas barata que un denso de tamano comparable. Los pesos del MoE fueron cuantizados en MXFP4 despues del entrenamiento, de modo que el modelo completo cabe en una sola GPU de 80 GB y todas las evaluaciones publicadas por OpenAI se realizaron con esa misma cuantizacion.
 
-La model card describe el modelo como un transformer de mezcla de expertos con 117.000 millones de parámetros totales y 5.100 millones activos por token (ratio de activación aproximada del 4,4 %). El post-entrenamiento se realizó con cuantización MXFP4 de los pesos del MoE, lo que permite ejecutar el modelo en una sola GPU de 80 GB; todas las evaluaciones citadas se realizaron con esta misma cuantización.
-
-Ambos modelos de la familia gpt-oss se entrenaron sobre el formato de respuesta Harmony (`openai/harmony`) y deben utilizarse únicamente con ese formato, ya que de lo contrario no funcionan correctamente. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco especifica la longitud máxima de contexto. La referencia bibliográfica asociada es el arXiv 2508.10925.
+Fue entrenado con el formato de respuesta `harmony` (repositorio `openai/harmony`), que define la estructura de turnos, herramientas y razonamiento; la model card advierte explicitamente de que no funciona correctamente fuera de ese formato. Incluye razonamiento de esfuerzo configurable (low, medium, high) y cadena de pensamiento completa accesible. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion proporcionada. La copia de Turkish AI no modifica ni reentrena los pesos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento de alta capacidad, con esfuerzo de razonamiento configurable en tres niveles (bajo, medio y alto).
-- Cadena de pensamiento completa accesible mediante etiquetas think, pensada para depuración y no para mostrarse al usuario final.
-- Llamada a funciones (function calling) nativa.
-- Ejecución de código Python y navegación web como capacidades agénticas.
+- Generacion de texto y razonamiento con esfuerzo configurable (bajo, medio, alto).
+- Cadena de pensamiento completa accesible para depuracion y auditoria (no pensada para mostrarse al usuario final).
+- Codigo y ejecucion de codigo Python en entornos agenticos.
+- Function calling / tool calling nativo, con el formato de herramientas de `harmony`.
+- Navegacion web en modo agente (segun la documentacion de OpenAI).
 - Salidas estructuradas (Structured Outputs).
-- Razonamiento agéntico de múltiples pasos.
-- Ajuste fino completo mediante fine-tuning de parámetros.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión y audio: no disponibles en la información proporcionada.
+- Capacidades agenticas multi-paso.
+- Ajuste fino de parametros permitido por la licencia.
+- Demostracion en turco de seleccion de herramientas y gestion de informacion incompleta (anadida por Turkish AI, no una capacidad declarada del modelo).
 
 ## Casos de uso
-
-- Atención al cliente automatizada: el modelo puede sostener conversaciones multi-turno con llamadas a herramientas para consultar sistemas internos, aprovechando su capacidad de function calling nativa y el nivel de razonamiento ajustable para equilibrar latencia y calidad.
-- Generación y revisión de código en producción: puede integrarse en pipelines de revisión o generación automática de código y ejecutar pruebas mediante su soporte de ejecución de Python.
-- Agentes de automatización con acceso a herramientas: la combinación de navegación web, ejecución de código y salidas estructuradas permite construir agentes de multi-step reasoning que consultan fuentes externas y devuelven resultados en JSON.
-- Sistemas de razonamiento matemático y analítico: con el esfuerzo de razonamiento en nivel alto y la cadena de pensamiento completa, es adecuado para problemas de varias etapas donde se requiere depurar el proceso de decisión.
-- Extracción estructurada de información: las salidas estructuradas permiten procesar documentos y devolver esquemas JSON validados para alimentar bases de datos o pipelines ETL.
-- Asistentes internos de empresa con despliegue propio: la licencia Apache 2.0 y la ejecución en una GPU H100 permiten alojar el modelo en infraestructura privada sin riesgo de copyleft ni de patentes.
-- Depuración de razonamiento en investigación: la exposición completa de la cadena de pensamiento facilita el análisis de errores y la evaluación de estrategias de razonamiento en entornos de investigación.
+- Atencion al cliente con agentes de herramientas: el modelo puede invocar funciones de consulta de pedidos, devoluciones o catalogo mediante el formato `harmony`; su naturaleza MoE con 5,1 B activos mantiene el coste por conversacion bajo.
+- Automatizacion de compras y gestion de carrito: tal como ilustra la model card de Turkish AI, el modelo pide aclaracion antes de ejecutar una accion cuando falta un dato (por ejemplo, que libro eliminar), lo que reduce acciones erroneas en produccion.
+- Generacion y revision de codigo con ejecucion de Python: ideal para pipelines donde el modelo escribe codigo, lo ejecuta y valida el resultado en bucle agentico.
+- Extraccion de datos estructurados: con Structured Outputs se puede forzar JSON conforme a un esquema en tareas de enriquecimiento de datos y clasificacion.
+- Asistentes de investigacion con navegacion web: el soporte nativo de navegacion permite resumir fuentes y citar informacion en flujos de analisis.
+- Evaluacion comparativa de tool calling en turco: la copia incluye el dataset `abdullahdogan/turkish-tool-calling-test` para emparejar peticiones completas e incompletas y medir cuando el modelo pregunta antes de actuar.
+- Despliegue on-premise con una GPU de 80 GB: por su cuantizacion MXFP4 y licencia Apache 2.0, es apto para sectores regulados que no pueden usar API externa.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La informacion proporcionada no incluye tablas con MMLU, HumanEval, GSM8K ni equivalentes.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el modelo en MXFP4 está diseñado para caber en una única GPU de 80 GB (NVIDIA H100 o AMD MI300X), según la model card.
-- GPU recomendadas: NVIDIA H100 y AMD MI300X (80 GB) para inferencia en producción.
-- GPU de consumo: la model card indica que para hardware de consumo se utilice Ollama, pero no detalla qué GPUs concretas soportan el modelo de 120b; el modelo de 20b de la misma familia está pensado para ejecutarse en 16 GB de memoria.
-- Opciones de despliegue: transformers (pipeline y `transformers serve`), vLLM (versión 0.10.1+gptoss con servidor compatible con OpenAI), Ollama (`ollama pull gpt-oss:120b`), LM Studio y las implementaciones de referencia en PyTorch/Triton del repositorio gpt-oss.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el modelo original esta disenado para caber en una unica GPU de 80 GB (NVIDIA H100 o AMD MI300X) gracias a la cuantizacion MXFP4 de los pesos MoE.
+- GPU recomendadas: NVIDIA H100 de 80 GB, AMD MI300X; el modelo de 20 B hermano cabe en 16 GB.
+- No cabe en GPUs consumer de gama media; la informacion no confirma si cabe en RTX 4090 (24 GB) — no disponible.
+- Despliegue: vLLM (etiquetado explicitamente), transformers con el chat template, endpoints compatibles con la API de OpenAI y, en general, entornos que soporten MXFP4.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Despliegue |
+| Modelo | Parametros | Activos | Contexto | Licencia | Afinidad con esta copia |
 |---|---|---|---|---|---|
-| gpt-oss-120b (este, via turkishai) | 117.000 millones | 5.100 millones | No disponible | Apache 2.0 | 1 GPU de 80 GB |
-| gpt-oss-20b | 21.000 millones | 3.600 millones | No disponible | Apache 2.0 | 16 GB de memoria |
-| Otros modelos de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Dentro de la propia familia gpt-oss, el 20b está orientado a menor latencia y uso local o especializado, mientras que el 120b apunta a producción y razonamiento de alta capacidad. No se dispone de datos de benchmarks que permitan comparar con modelos de terceros.
+| `openai/gpt-oss-120b` | 117 B | 5,1 B | No disponible | Apache 2.0 | Version original; esta copia conserva sus pesos |
+| `openai/gpt-oss-20b` | 21 B | 3,6 B | No disponible | Apache 2.0 | Modelo hermano de menor latencia, cabe en 16 GB |
+| `turkishai/gpt-oss-120b` (esta copia) | 117 B | 5,1 B | No disponible | Apache 2.0 | Replica con material en turco y dataset de tool calling |
 
 ## Limitaciones y advertencias
-
-- El modelo está entrenado sobre el formato Harmony y solo debe usarse con ese formato; en caso contrario, no funciona correctamente.
-- La cadena de pensamiento completa no está pensada para mostrarse a los usuarios finales.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la model card no aporta tasas de alucinación ni evaluaciones al respecto.
-- No se detallan los idiomas soportados, el contexto máximo ni los sesgos conocidos.
-- Este repositorio es un espejo de la comunidad (Turkish AI) de `openai/gpt-oss-120b`, con solo atribución y licencia añadidas; conviene citar a los autores originales y verificar la integridad de los pesos frente al repositorio oficial.
-- La licencia Apache 2.0 permite uso comercial sin restricciones de copyleft, pero deben mantenerse la atribución y los avisos de licencia.
-- Antes de producción, evaluar el comportamiento en el dominio concreto, ya que no hay benchmarks publicados en la información disponible.
+- Solo funciona correctamente con el formato de respuesta `harmony`; fuera de el, el comportamiento degrada.
+- La cadena de pensamiento completa no debe mostrarse a usuarios finales.
+- La copia de Turkish AI no declara lista de idiomas ni resultados propios; el rendimiento en turco no esta respaldado por benchmarks publicados.
+- Riesgo de alucinacion en tareas agenticas cuando falta informacion: la model card aconseja verificar que el modelo pregunta antes de actuar.
+- La licencia Apache 2.0 permite uso comercial, modificacion y redistribucion; se exige atribucion a la obra original.
+- Las descargas (78) y likes (0) indican que la copia no tiene una verificacion comunitaria significativa; para uso serio conviene preferir el repositorio original de OpenAI y conservar la copia solo por los ejemplos turcos.
+- El recuento de parametros no esta verificado por la plataforma y no debe usarse para inferir el tamano real en disco ni la VRAM; el repositorio ocupa 195,8 GB.
 
 ## Enlaces
-
-- Repositorio espejo: https://huggingface.co/turkishai/gpt-oss-120b
-- Repositorio original: https://huggingface.co/openai/gpt-oss-120b
-- Commit de origen citado: https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a
-- Modelo hermano: https://huggingface.co/openai/gpt-oss-20b
-- Sitio del proyecto: https://gpt-oss.com
-- Guías: https://cookbook.openai.com/topic/gpt-oss
+- Copia en Hugging Face: https://huggingface.co/turkishai/gpt-oss-120b
+- Modelo original: https://huggingface.co/openai/gpt-oss-120b
+- Modelo hermano de 20 B: https://huggingface.co/openai/gpt-oss-20b
+- Dataset de prueba de tool calling en turco: https://huggingface.co/datasets/abdullahdogan/turkish-tool-calling-test
+- Tarjeta de demostracion: https://turkishai-blog.static.hf.space/kartlar/gpt-oss-120b.html
+- Articulo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-arac-secimi.html
+- Repositorio de OpenAI gpt-oss: https://github.com/openai/gpt-oss
+- Formato harmony: https://github.com/openai/harmony
 - Paper / model card: https://arxiv.org/abs/2508.10925
 - Blog de OpenAI: https://openai.com/index/introducing-gpt-oss/
-- Repositorio GitHub gpt-oss: https://github.com/openai/gpt-oss
-- Formato Harmony: https://github.com/openai/harmony
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Ollama: https://ollama.com/download
-- LM Studio: https://lmstudio.ai/
+- Guias: https://cookbook.openai.com/topic/gpt-oss
+- Sitio oficial: https://gpt-oss.com

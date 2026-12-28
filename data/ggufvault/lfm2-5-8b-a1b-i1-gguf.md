@@ -2,50 +2,50 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-i1-GGUF es la cuantizacion en formato GGUF del modelo LiquidAI/LFM2.5-8B-A1B, publicada por ggufvault. Se trata de una coleccion de ficheros cuantizados con el metodo i1 (iMatrix) en los calibradores IQ4_NL e IQ4_XS, generados con llama.cpp para su despliegue local en entornos como Ollama, LM Studio, Jan, Open WebUI o el propio llama.cpp.
+LFM2.5-8B-A1B-i1-GGUF es una cuantización GGUF del modelo LiquidAI/LFM2.5-8B-A1B, publicada por el usuario ggufvault el 15 de diciembre de 2026. Se trata de un modelo de generación de texto de tipo Mixture-of-Experts (MoE), con 8,47 mil millones de parámetros totales y aproximadamente 1 mil millones activos por token, lo que lo sitúa en la categoría de modelos "edge" pensados para despliegue local eficiente.
 
-El modelo base pertenece a la familia LFM2.5 de LiquidAI, disenada para ejecucion en el borde (edge) con arquitectura MoE (Lfm2MoeForCausalLM, etiqueta lfm2_moe). Cuenta con 8.467.856.832 parametros totales segun los metadatos del Hub y una ventana de contexto de 128.000 tokens, lo que lo situa en la categoria de modelos de ~8B orientados a conversacion, agentes y despliegue en hardware modesto.
+El modelo base lo desarrolla LiquidAI y emplea la arquitectura `Lfm2MoeForCausalLM` (familia `lfm2_moe`), con una ventana de contexto de hasta 128 000 tokens y soporte para ocho idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano y español). Esta cuantización concreta emplea el método iMatrix (imatrix) para producir pesos no lineales IQ4_NL e IQ4_XS, optimizados para el runtime llama.cpp y compatibles con Ollama, LM Studio, Jan y Open WebUI.
 
-Su relevancia actual radica en que ofrece una via sencilla para ejecutar un modelo MoE de 8,47B en GPU de consumo mediante cuantizacion agresiva (4 bits no lineal con proteccion de tensores de entrada/salida en Q8_0), manteniendo el soporte conversacional, tool calling y el formato de prompt ChatML heredado del modelo original.
+La relevancia de esta versión radica en que permite ejecutar un modelo MoE de 8,5 B en hardware de consumo gracias a la reducción a 4 bits, manteniendo la protección de los tensores de salida y embeddings en Q8_0. El repositorio ocupa 9,6 GB e incluye la plantilla de chat ChatML (compatible con el modo thinking y con tool calling) copiada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm2MoeForCausalLM (lfm2_moe, transformer MoE) |
-| Parametros totales | 8.467.856.832 (~8,47B) |
-| Parametros activos | no disponible (A1B sugiere ~1B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | IQ4_NL e IQ4_XS (iMatrix / i1), con tensores de salida y embeddings en Q8_0 |
-| Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
+| Arquitectura | Lfm2MoeForCausalLM (lfm2_moe), Mixture-of-Experts |
+| Parametros totales | 8,47 B (8 467 856 832) |
+| Parametros activos | aproximadamente 1 B (A1B) |
+| Longitud de contexto | 128 000 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (método iMatrix); los K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) están en el repo ggufvault/LFM2.5-8B-A1B-GGUF |
+| Idiomas soportados | inglés (en), árabe (ar), chino (zh), francés (fr), alemán (de), japonés (ja), coreano (ko), español (es) |
 | Licencia | other |
-| Formato de pesos | GGUF (safetensors en el modelo base LiquidAI/LFM2.5-8B-A1B) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura Lfm2MoeForCausalLM (identificador lfm2_moe), una variante de mezcla de expertos de la familia LFM2 desarrollada por LiquidAI. Los metadatos indican 8,47B parametros totales y una ventana maxima de 128.000 tokens. El nombre A1B apunta a una configuracion MoE con aproximadamente 1B parametros activos por token, aunque este dato no se confirma explicitamente en la informacion disponible.
+El modelo emplea la arquitectura `Lfm2MoeForCausalLM` de LiquidAI, un Mixture-of-Experts (MoE) con 8,47 B de parámetros totales y aproximadamente 1 B activos por token. Esta configuración de esparsidad permite un coste de inferencia por token bajo (comparable a un modelo de 1 B) junto a una capacidad efectiva mayor. La ventana de contexto máxima es de 128 000 tokens.
 
-No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La model card de esta publicacion se centra exclusivamente en el proceso de cuantizacion: se han aplicado cuantizaciones no lineales IQ* compactas mediante el metodo iMatrix (i1-GGUF) de llama.cpp, protegiendo los tensores de salida y de embeddings con Q8_0. Para los cuantizadores estaticos K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) existe un repositorio separado del mismo autor.
+Sobre el entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas) no se dispone de información detallada en la documentación incluida en esta ficha. Sí se documenta que la plantilla de chat es ChatML y que, según la propia model card, es compatible con el modo thinking (etiquetas think) y con llamadas a herramientas mediante la etiqueta `<tool_call>`. Los valores de muestreo por defecto del `generation_config.json` del modelo original son `temperature=0.2`, `top_k=80` y `repetition_penalty=1.05`. Esta versión GGUF aplica cuantización iMatrix con protección de los tensores de embedding y salida en Q8_0.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML (Qwen / Thinking-Ready), con etiquetas de pensamiento (think) soportadas segun la plantilla.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos en formato estructurado y delimitadores `tool_call_start` / `tool_call_end`.
-- Contexto amplio de 128.000 tokens, adecuado para conversaciones multiturno y documentos extensos.
-- Capacidades multilingues declaradas en 8 idiomas: ingles, arabe, chino, frances, aleman, japones, coreano y espanol.
-- Diseno orientado a despliegue en el borde (etiqueta `edge`) y a escenarios conversacionales.
-- Compatibilidad con runtimes llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- No se documentan capacidades de vision ni de audio en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con ventana de 128 000 tokens.
+- Razonamiento y modo "thinking" mediante etiquetas think (soportado por la plantilla ChatML copiada del modelo base).
+- Soporte de tool calling / function calling con las etiquetas `<tool_call>` y el formato Jinja2 embebido en el GGUF.
+- Compatibilidad con el flag `--jinja` de llama.cpp para aplicar la plantilla correctamente.
+- Multilingüismo en ocho idiomas: inglés, árabe, chino, francés, alemán, japonés, coreano y español.
+- Capacidades conversacionales (tag `conversational`) y de text-generation estándar.
+- Compatible con los endpoints de la plataforma Hub (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente conversacional local en estacion de trabajo: con 8,47B parametros en IQ4_NL/IQ4_XS, el modelo cabe en GPU de consumo y gestiona dialogos multiturno con la plantilla ChatML, permitiendo privacidad total sin salida a la nube.
-- Agente de herramientas en procesos automatizados: el soporte de function calling con bloques `<tool_call>` permite orquestar llamadas a APIs internas (consultas SQL, operaciones de fichero, peticiones HTTP) desde un runtime llama.cpp integrado en un pipeline.
-- Atencion al cliente automatizada multilingue: los 8 idiomas declarados y el contexto de 128.000 tokens permiten mantener historiales largos y responder en el idioma del usuario sin reenviar contexto.
-- Resumen y extraccion sobre documentos extensos: la ventana de 128.000 tokens permite cargar informes o contratos completos y generar resumenes o extraer entidades con una sola pasada.
-- Generacion de codigo asistida en editor local: desplegando el GGUF en Ollama o LM Studio, se obtiene un asistente offline compatible con flujos tipo Continue o similar; la licencia `other` obliga a revisar los terminos antes de uso comercial.
-- Despliegue embebido en entornos sin GPU dedicada: las cuantizaciones IQ4 permiten ejecutar el modelo en portatiles con 8-12 GB de VRAM o en CPU con llama.cpp, util para demos y prototipado en campo.
-- Evaluacion comparativa de cuantizaciones: el par IQ4_NL e IQ4_XS con iMatrix permite medir la perdida de calidad frente al safetensors original al variar a K-Quants del repositorio hermano.
+- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 128 000 tokens en Ollama o LM Studio sobre un portátil o estación de trabajo con VRAM moderada, gracias a los ~1 B de parámetros activos.
+- Agentes con herramientas (function calling): la plantilla ChatML con soporte de `<tool_call>` permite integrar el modelo en flujos de agentes que consultan APIs, ejecutan consultas SQL o encadenan várias herramientas, con el coste de generar en local.
+- Copiloto de código en el IDE: puede servir de backend local (por ejemplo, vía LM Studio u Ollama) para autocompletado y explicación de código sin enviar datos a la nube.
+- Asistente multilingüe de atención al cliente de primera línea: al soportar español, francés, alemán, árabe, chino, japonés y coreano, resulta adecuado para triaje o respuestas frecuentes en entornos con usuarios internacionales.
+- Generación de resúmenes de documentos extensos: con 128 000 tokens de contexto, permite procesar contratos, informes o transcripciones largas en una sola pasada.
+- Procesamiento en dispositivos "edge" y sistemas aislados: al usar GGUF cuantizado a 4 bits y ejecutarse en llama.cpp, es desplegable en entornos sin conexión o con requisitos de privacidad estrictos (sanidad, administración, industria).
+- Evaluación e integración de prototipos: para investigadores que quieran experimentar con un MoE de 8 B sin infraestructura dedicada, este repo ofrece un paquete listo para usar con la misma plantilla que el modelo original.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 9,6 GB, pero el fichero IQ4_XS de 8,47B suele quedar en torno a 4,5-5 GB de pesos; con cache KV para contexto largo hay que anadir memoria proporcional a 128K tokens, por lo que conviene limitar `n_ctx` en GPU de consumo.
-- GPU recomendadas: para contexto moderado (8K-16K) basta una RTX 3060 12 GB / RTX 4070; para contexto extendido conviene RTX 4090 24 GB, A6000, L40S, A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas con >=8 GB VRAM usando IQ4_XS e `n_ctx` reducido, y en CPU via llama.cpp con memoria RAM >=8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF (etiqueta `endpoints_compatible`).
-- Latencia y throughput: no disponibles. Los parametros por defecto indicados por el modelo son `temperature=0.2`, `top_k=80` y `repetition_penalty=1.05`.
+- VRAM estimada: el repo ocupa 9,6 GB en total; para inferencia con IQ4_XS se puede esperar un tamaño en disco de alrededor de 5–6 GB y una VRAM comparable (más el overhead de la ventana KV, que depende del contexto). En cuantización IQ4_NL el peso será algo mayor.
+- GPU recomendadas: para uso cómodo en local, tarjetas con 8 GB o más (RTX 4070, RTX 3080/4070 Ti) permiten ejecutar el modelo a contexto moderado; para contextos largos (cerca de 128 K) se recomiendan 16–24 GB (RTX 4090, RTX 3090, A6000). En entornos de servidor, A100 40/80 GB o H100 ofrecen margen para contextos largos y concurrencia.
+- ¿Cabe en GPU de consumo? Sí: en tarjetas de 8–12 GB con cuantización 4 bits y longitudes de contexto reducidas; para 128 000 tokens de contexto se necesita bastante más memoria (≥24 GB o sacrificar longitud de contexto).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (según la model card); no se indica soporte directo en vLLM o TGI para este repositorio GGUF.
+- Latencia y throughput: no se han publicado mediciones en la información disponible. La arquitectura MoE (~1 B activos) sugiere un coste por token bajo, pero no hay cifras disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ggufvault/LFM2.5-8B-A1B-i1-GGUF (este) | 8,47B | 128.000 | GGUF IQ4_NL / IQ4_XS | other | Hugging Face |
-| LiquidAI/LFM2.5-8B-A1B (base) | 8,47B | 128.000 | safetensors (transformers) | other | Hugging Face |
-| ggufvault/LFM2.5-8B-A1B-GGUF (K-Quants) | 8,47B | 128.000 | GGUF Q8_0 / Q6_K / Q5_K_M / Q4_K_M | other | Hugging Face |
-| LiquidAI/LFM2.5-8B-A1B-Base | 8,47B | 128.000 | safetensors | other | Hugging Face |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM2.5-8B-A1B-i1-GGUF (este repo) | 8,47 B | ~1 B | 128 000 | other | GGUF (IQ4_NL, IQ4_XS) | Hub: ggufvault/LFM2.5-8B-A1B-i1-GGUF |
+| LFM2.5-8B-A1B (modelo base) | 8,47 B | ~1 B | 128 000 | other | safetensors | Hub: LiquidAI/LFM2.5-8B-A1B |
+| LFM2.5-8B-A1B-GGUF (K-quants estándar) | 8,47 B | ~1 B | 128 000 | other | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hub: ggufvault/LFM2.5-8B-A1B-GGUF |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) para diferenciar numeros entre estas variantes; la comparativa se limita a parametros, contexto, formato y licencia.
+No se han identificado en la información disponible otros modelos comparables (mismo tamaño o misma tarea) para elaborar una comparativa externa.
 
 ## Limitaciones y advertencias
 
-- La licencia `other` no equivale a permisividad automatica: hay que consultar los terminos del modelo base LiquidAI/LFM2.5-8B-A1B antes de cualquier uso comercial o redistribucion.
-- El proceso de cuantizacion IQ4_NL / IQ4_XS introduce perdida de precision respecto al safetensors original; no hay datos publicados sobre la degradacion en tareas especificas.
-- Los metadatos no detallan sesgos conocidos; al ser un modelo multilingue de 8 idiomas, el cobertura y la calidad pueden variar notablemente entre idiomas.
-- Riesgo de alucinacion inherente a cualquier LLM de ~8B; no se documenta ningun mecanismo de mitigacion adicional.
-- El contexto de 128.000 tokens es el maximo declarado, pero no se especifica la calidad de recuperacion en posiciones lejanas ni el coste de memoria KV asociado.
-- El nombre A1B sugiere parametros activos ~1B, pero no se confirma; no asumir el valor exacto sin verificar la model card original de LiquidAI.
-- La cuantizacion esta preparada para llama.cpp/Ollama/LM Studio; no se garantiza compatibilidad con todos los runtimes GGUF (p. ej. kernels especificos de IQ* en aceleradores).
-- No se documentan capacidades de vision ni audio; si el caso de uso las requiere, habra que recurrir a otro modelo.
+- Licencia `other`: no es una licencia estándar de código abierto ni permisible sin condiciones; es necesario revisar los términos del modelo base LiquidAI/LFM2.5-8B-A1B antes de cualquier uso comercial.
+- Esta es una cuantización de terceros (ggufvault), no el modelo oficial de LiquidAI; la calidad puede diferir del modelo original en safetensors y los benchmarks oficiales no aplican directamente.
+- Cuantización a 4 bits (IQ4_NL/IQ4_XS): puede introducir degradaciones notables en tareas sensibles a precisión (código complejo, matemáticas, contextos muy largos). La protección Q8_0 de embeddings y salida mitiga parcialmente este efecto, pero no lo elimina.
+- Riesgo de alucinación: como todo LLM de 8 B de parámetros totales con ~1 B activos, puede generar contenido plausible pero incorrecto, especialmente en idiomas de menor representación (coreano, árabe, japonés) o en contextos de 128 K.
+- Idiomas: aunque se listan ocho idiomas, la calidad idiomática y el sesgo pueden variar; el inglés es previsiblemente el idioma de referencia.
+- Contexto de 128 000 tokens: la VRAM de la KV cache crece linealmente con la longitud; usar el máximo de contexto en hardware de consumo es poco práctico.
+- Modo thinking: si la plantilla habilita etiquetas think, conviene revisar el comportamiento del template `preserve_thinking` y el coste adicional en tokens de salida.
+- Compatibilidad: para aprovechar tool calling y plantilla ChatML es imprescindible usar `--jinja` en llama.cpp o un runtime que respete el `tokenizer.chat_template` embebido; otros runtimes pueden romper el formato.
+- No se dispone de información detallada sobre el dataset de entrenamiento, sesgos conocidos ni mediciones de rendimiento que permitan una evaluación cuantitativa de riesgos.
 
 ## Enlaces
 
-- Repositorio GGUF (este modelo): https://huggingface.co/ggufvault/LFM2.5-8B-A1B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/LFM2.5-8B-A1B-i1-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
-- Modelo base upstream: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base
-- Repositorio hermano con K-Quants: https://huggingface.co/ggufvault/LFM2.5-8B-A1B-GGUF
+- Linaje upstream: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base
+- Cuantizaciones K-quants estándar: https://huggingface.co/ggufvault/LFM2.5-8B-A1B-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

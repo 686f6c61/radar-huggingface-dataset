@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Aperfold/Dabl-1-GGUF",
+  "slug": "aperfold-dabl-1-gguf",
+  "author": "Aperfold",
+  "url": "https://huggingface.co/Aperfold/Dabl-1-GGUF",
+  "created_at": "2026-12-12T17:40:51.000Z",
+  "updated_at": "2026-12-28T13:28:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "ollama",
+    "llama.cpp",
+    "local-llm",
+    "moe",
+    "1m-context",
+    "aperfold",
+    "coding",
+    "text-generation",
+    "en",
+    "ru",
+    "dataset:Aperfold/MoA-Reasoning-Bench",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 3953,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 63905675748,
+  "storage_human": "63.9 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Engineering & Systems Reasoning",
+      "dataset": "Aperfold 48Q Engineering Suite",
+      "metric": "Pass@1 (%)",
+      "value": 95.8
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-3-27b-experiment-storyteller-GGUF",
+  "slug": "mradermacher-gemma-3-27b-experiment-storyteller-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-3-27b-experiment-storyteller-GGUF",
+  "created_at": "2025-04-09T06:49:10.000Z",
+  "updated_at": "2026-12-28T16:52:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:ToastyPigeon/gemma-3-27b-experiment-storyteller",
+    "base_model:quantized:ToastyPigeon/gemma-3-27b-experiment-storyteller",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 303,
+  "trending_score": 0,
+  "parameters": 27009346304,
+  "parameters_human": "27.01B",
+  "storage_bytes": 186680889344,
+  "storage_human": "186.7 GB",
+  "context_length": 131072,
+  "base_model": "ToastyPigeon/gemma-3-27b-experiment-storyteller",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LoudGen-report-korean-2B-v1.0-GGUF",
+  "slug": "mradermacher-loudgen-report-korean-2b-v1-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LoudGen-report-korean-2B-v1.0-GGUF",
+  "created_at": "2025-01-17T11:58:45.000Z",
+  "updated_at": "2026-12-28T16:53:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "ko",
+    "base_model:LoudAI/LoudGen-report-korean-2B-v1.0",
+    "base_model:quantized:LoudAI/LoudGen-report-korean-2B-v1.0",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 134,
+  "trending_score": 0,
+  "parameters": 2533531648,
+  "parameters_human": "2.53B",
+  "storage_bytes": 22530417536,
+  "storage_human": "22.5 GB",
+  "context_length": 131072,
+  "base_model": "LoudAI/LoudGen-report-korean-2B-v1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

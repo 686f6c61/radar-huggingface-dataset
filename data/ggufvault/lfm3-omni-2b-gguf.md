@@ -2,87 +2,87 @@
 
 ## Resumen
 
-LFM3-Omni-2B-GGUF es la version cuantizada en formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por el repositorio ggufvault. Se trata de un modelo de generacion de texto y modalidades "omni" (audio, vision y speech-to-speech) disenado por Liquid AI para despliegue en el borde (edge), con aproximadamente 2,17 mil millones de parametros totales y una arquitectura denominada `Lfm3OmniForConditionalGeneration` (`lfm3_omni`).
+LFM3-Omni-2B-GGUF es la version cuantizada en formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por el usuario ggufvault. El modelo base, desarrollado por LiquidAI, es un modelo omni de 2,17 mil millones de parametros que combina procesamiento de texto, audio, vision y speech-to-speech, disenado para despliegue en dispositivos edge. Esta version GGUF permite ejecutarlo localmente con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de tamano contenido en hardware local o de borde, ofreciendo cuantizaciones estaticas K-quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp y compatibles con Ollama, LM Studio, Jan y Open WebUI. Su relevancia actual radica en que permite inferencia multimodal en ingles, arabe, chino, frances, aleman, italiano, japones y coreano sin depender de infraestructura en la nube.
+La relevancia de esta ficha radica en que ofrece una via practica para llevar un modelo omni de 2B a hardware de consumo mediante cuantizacion estatica K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M). El repositorio ocupa 5,8 GB e incluye el chat template ChatML de Qwen con soporte para razonamiento y tool calling, ademas de plantillas para entradas de imagen, video y audio.
 
-La ficha cubre exclusivamente los datos disponibles en la informacion proporcionada; los aspectos no documentados se marcan como "no disponible".
+El modelo soporta ocho idiomas (ingles, arabe, chino, frances, aleman, italiano, japones y coreano) y esta pensado para casos de uso conversacionales con capacidad de function calling. Su licencia es "other", lo que exige revisar los terminos del modelo base antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm3OmniForConditionalGeneration (`lfm3_omni`) |
-| Parametros totales | 1.728.801.600 (metadatos Hub) / 2,17B segun la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Lfm3OmniForConditionalGeneration (lfm3_omni), multimodal condicional |
+| Parametros totales | 2,17B (1.728.801.600 segun metadatos del Hub) |
+| Parametros activos | No es MoE; no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estaticos); variantes iMatrix iQuant (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (variantes iMatrix en repositorio separado) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko |
 | Licencia | other |
-| Formato de pesos | GGUF (tambien transformadores; repo base en formato original) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `Lfm3OmniForConditionalGeneration` (`lfm3_omni`), un modelo multimodal de Liquid AI orientado a tareas "omni": texto, vision, audio y speech-to-speech. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles. El modelo base es LiquidAI/LFM3-Omni-2B y esta version es una conversion cuantizada mediante llama.cpp con cuantizaciones estaticas K-quant.
+El modelo emplea la arquitectura Lfm3OmniForConditionalGeneration, identificada como `lfm3_omni` y orientada a generacion condicional multimodal. La model card de esta version cuantizada no detalla la composicion interna del modelo base ni el numero de tokens de entrenamiento, por lo que no se dispone de esa informacion. Tampoco se indica si hubo etapas de RLHF o DPO.
 
-La cuantizacion se realizo con un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool, codigo y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con parametros `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). La plantilla de chat es ChatML (Qwen / Thinking-Ready) copiada del modelo base, con tokens EOS `<|im_end|>` y `<|im_start|>`, y soporta etiquetas think para modo razonamiento.
+El proceso de cuantizacion se realizo con llama.cpp mediante conversion estatica K-Quant. Para la calibracion se uso el corpus `bartowski_v6`, una mezcla hibrida de chat, tool calling, codigo y chain-of-thought compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). Los parametros de muestreo por defecto del modelo base son `temperature=0`, `top_k=1` y `repetition_penalty=1.0`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de vision: la plantilla admite marcadores `<|vision_start|><|image|><|vision_end|>` y `<|video|>`.
-- Procesamiento de audio: admite marcadores de entrada de audio y salida `<|audio_out|>`, lo que habilita speech-to-speech.
-- Soporte de tool calling / function calling mediante el bloque `<tool_call>` y el campo `# Tools` en el prompt de sistema.
-- Modo razonamiento (thinking) mediante las etiquetas think, activable con `enable_thinking`.
-- Capacidades multilingues en ocho idiomas: ingles, arabe, chino, frances, aleman, italiano, japones y coreano.
-- Orientado a despliegue en el borde (edge) por su tamano reducido y sus cuantizaciones.
+- Generacion de texto conversacional con chat template ChatML (Qwen / thinking-ready).
+- Procesamiento multimodal: la plantilla admite marcadores para imagen, video y audio de entrada.
+- Speech-to-speech y salida de audio mediante el marcador `<|audio_out|>`.
+- Tool calling y function calling con el formato `<tool_call>` documentado en la model card.
+- Modo de razonamiento opcional mediante `enable_thinking` y `preserve_thinking` en la plantilla Jinja2.
+- Soporte multilingue en ocho idiomas.
+- Compatibilidad con endpoints y despliegue local en runtimes basados en llama.cpp.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos locales: al soportar audio de entrada y salida (speech-to-speech), el modelo puede gestionar conversaciones habladas en el dispositivo sin enviar datos a la nube.
-- Atencion al cliente multilingue: con ocho idiomas soportados y plantilla ChatML, puede atender usuarios en ingles, arabe, chino, frances, aleman, italiano, japones o coreano desde una unica instancia.
-- Agentes con function calling: el formato `<tool_call>` permite integrar el modelo en flujos de agentes que invocan APIs o herramientas externas.
-- Analisis de imagenes en el borde: los marcadores de vision permiten describir o clasificar imagenes localmente en equipos con recursos limitados.
-- Razonamiento asistido con modo thinking: la plantilla permite activar el modo de razonamiento para tareas que requieren pasos intermedios (matematicas, logica).
-- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo con llama.cpp, Ollama o LM Studio en CPU o en GPU de consumo.
-- Prototipado rapido de aplicaciones multimodales: la disponibilidad de GGUF en LM Studio y Jan facilita pruebas locales de prototipos de chat, vision y audio.
+- Asistentes de voz en dispositivos edge: el modelo admite entrada de audio y salida speech-to-speech, lo que permite construir interfaces conversacionales en local sin depender de la nube.
+- Atencion al cliente automatizada multilingue: con soporte para ocho idiomas y conversaciones multi-turno, puede gestionar interacciones en ingles, arabe, chino o europeos con un unico despliegue.
+- Automatizacion de tareas con function calling: el formato `<tool_call>` permite integrar el modelo en agentes que invocan herramientas externas, APIs o bases de datos.
+- Analisis de imagenes y video en local: los marcadores de vision permiten describir o resumir contenido visual en entornos con requisitos de privacidad.
+- Razonamiento asistido con modo thinking: la plantilla permite activar cadenas de razonamiento para problemas de matematicas o logica antes de emitir la respuesta final.
+- Prototipado en estaciones de trabajo: al caber en GPUs de consumo en cuantizacion Q4_K_M, es adecuado para desarrollo y pruebas de pipelines multimodales con Ollama o LM Studio.
+- Integracion en Open WebUI o Jan: al estar disponible en GGUF, puede servir como backend local para interfaces de chat de codigo abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes para el modelo cuantizado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; el tamano del repositorio es de 5,8 GB, lo que da una referencia del almacenamiento total de cuantizaciones.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; el repo se promociona para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card; el repositorio completo ocupa 5,8 GB. Como referencia orientativa, un modelo de 2,17B en Q8_0 suele requerir del orden de 2,5-3 GB de VRAM, y en Q4_K_M alrededor de 1,5-2 GB, aunque estos valores no estan confirmados por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: por el tamano del modelo y las cuantizaciones ofrecidas, es previsible que quepa en GPUs de consumo, pero el autor no publica requisitos minimos verificados.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LiquidaAI/LFM3-Omni-2B (base) | ~2,17B | no disponible | texto, vision, audio, speech-to-speech | other | Hugging Face |
-| ggufvault/LFM3-Omni-2B-GGUF (esta ficha) | ~1,73B (metadatos Hub) / 2,17B (model card) | no disponible | texto, vision, audio, speech-to-speech | other | Hugging Face |
-| ggufvault/LFM3-Omni-2B-i1-GGUF | no disponible | no disponible | texto, vision, audio | other | Hugging Face |
+| LFM3-Omni-2B-GGUF (este) | 2,17B | no disponible | audio, vision, speech-to-speech | other | GGUF, llama.cpp, Ollama, LM Studio |
+| LFM3-Omni-2B (base) | 2,17B | no disponible | audio, vision, speech-to-speech | other | safetensors, transformers |
+| ggufvault/LFM3-Omni-2B-i1-GGUF | 2,17B | no disponible | audio, vision, speech-to-speech | other | GGUF con iMatrix iQuants |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoria en la informacion proporcionada; la comparativa se limita a los repositorios relacionados citados.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alulcinacion: no cuantificado en la informacion proporcionada; como modelo generativo de ~2B, debe validarse en produccion.
-- Limitaciones de contexto: la longitud de contexto no se documenta en la informacion disponible, lo que impide planificar cargas con ventanas largas.
-- Restricciones de licencia: licencia "other", sin detalles de uso comercial en la informacion proporcionada; es necesario revisar los terminos de la licencia del modelo base LiquidAI/LFM3-Omni-2B antes de un uso comercial.
-- Discrepancia de parametros: los metadatos del Hub indican 1.728.801.600 parametros mientras que la model card dice 2,17B; conviene verificar antes de dimensionar el despliegue.
-- Dependencia de la plantilla ChatML (Qwen): el rendimiento puede degradarse si el cliente no respeta los tokens `<|im_start|>` y `<|im_end|>` o el formato `<tool_call>`.
-- Cuantizacion: las cuantizaciones K-quant introducen perdida de precision frente al modelo base; las variantes Q4_K_M y Q5_K_M son las mas agresivas y pueden afectar a tareas multimodales sensibles.
+- La licencia es "other"; es obligatorio revisar los terminos del modelo base LiquidAI/LFM3-Omni-2B antes de cualquier uso comercial.
+- La model card no documenta sesgos conocidos, riesgos de alucinacion ni evaluaciones de seguridad.
+- No se indica la longitud de contexto del modelo, lo que limita el diseno de aplicaciones que requieran ventanas largas.
+- El soporte multilingue se declara en ocho idiomas, pero no hay datos de calidad por idioma.
+- La cuantizacion puede degradar el rendimiento respecto al modelo base en tareas sensibles, especialmente en modalidades de audio y vision.
+- Los parametros de calibracion (unas 20.480 tokens) son limitados; conviene validar el comportamiento en el dominio concreto de uso.
+- El repositorio de cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.) es un proyecto separado y no forma parte de este paquete.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ggufvault/LFM3-Omni-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/LFM3-Omni-2B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Repositorio de variantes iMatrix iQuant: https://huggingface.co/ggufvault/LFM3-Omni-2B-i1-GGUF
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de cuantizaciones iMatrix: https://huggingface.co/ggufvault/LFM3-Omni-2B-i1-GGUF
+- Perfil del autor de cuantizaciones: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -5,7 +5,7 @@
   "author": "smoothovalrock",
   "url": "https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF",
   "created_at": "2026-12-17T10:43:28.000Z",
-  "updated_at": "2026-12-26T19:52:23.000Z",
+  "updated_at": "2026-12-27T22:45:16.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 12500,
+  "downloads_30d": 14079,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

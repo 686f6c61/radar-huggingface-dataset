@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-az-en",
+  "slug": "helsinki-nlp-opus-mt-az-en",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-az-en",
+  "created_at": "2022-03-02T23:29:04.000Z",
+  "updated_at": "2026-12-28T18:57:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "az",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "az",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 587,
+  "trending_score": 0,
+  "parameters": 56609528,
+  "parameters_human": "56.6M",
+  "storage_bytes": 907769135,
+  "storage_human": "908 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

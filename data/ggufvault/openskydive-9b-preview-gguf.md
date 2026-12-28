@@ -2,121 +2,119 @@
 
 ## Resumen
 
-OpenSkydive-9B-preview es un modelo multimodal de tipo image-text-to-text orientado a la automatizacion de escritorios, agentes de interfaz grafica (GUI agents) y politicas motoras de control. Lo desarrolla approximatelabs (con linaje upstream de LumineResearch/Lumine2) y esta distribuido en este repositorio por ggufvault como conversion cuantizada en GGUF mediante llama.cpp. El modelo resuelve un problema especifico: razonar sobre capturas de pantalla a 1080p para ejecutar acciones precisas de raton y teclado (clics, arrastres, anotaciones) sobre un sistema operativo real.
+OpenSkydive-9B-preview-GGUF es la version cuantizada en formato GGUF de OpenSkydive-9B-preview, un modelo multimodal de 9,41 mil millones de parametros desarrollado por Approximate Labs y derivado de la linea LumineResearch/Lumine2. Este repositorio concreto lo publica ggufvault y convierte los pesos originales a cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, de modo que el modelo pueda ejecutarse en local con Ollama, llama.cpp, LM Studio, Jan u Open WebUI.
 
-El repositorio ofrece cuantizaciones estaticas K-Quant en `Q8_0`, `Q6_K`, `Q5_K_M` y `Q4_K_M`, lo que permite ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, sin necesidad de GPU de datacenter. El tamano del repo es de 22,6 GB y los metadatos del Hub indican 9.197.093.888 parametros (la model card cita 9,41B, probablemente por redondeo o conteo con embeddings/vision tower).
+El modelo esta especializado en computer use y control de escritorio: recibe capturas de pantalla junto con instrucciones de texto y produce acciones como clics, arrastres, anotaciones o llamadas a herramientas, lo que lo orienta a agentes GUI y politicas motoras sobre interfaces de escritorio y navegador. Su relevancia radica en que ofrece un conjunto de evaluaciones muy orientado a tareas reales de interaccion con la pantalla (OSWorld, ComponentBench, CleanDrag, ScreenSpot-Pro) con resultados medidos frente a una version previa congelada.
 
-La relevancia actual radica en que los resultados publicados del modelo base (v0.2) en tareas de computer-use muestran mejoras sustanciales frente a su version v0.1-pre-alpha, con 40,00% en OSWorld Holdout-60 (frente a 29,17%) y 81,67% en arrastres continuos exactos, lo que lo convierte en una alternativa abierta a modelos propietarios de control de escritorio.
+La ficha se centra en el artefacto cuantizado: pesos GGUF con plantilla de chat ChatML compatible con modo de razonamiento, etiquetas think y soporte de function calling. No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni la composicion exacta del dataset de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 9,41B (model card); 9.197.093.888 segun metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); IQ4_NL, IQ4_XS, IQ3_M disponibles en repo separado |
-| Idiomas soportados | no disponibles |
-| Licencia | other (terminos no detallados en la model card) |
-| Formato de pesos | GGUF (con fichero mmproj para vision) |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 8.106 caracteres, compatible con `--jinja` |
-| Tokens de parada / EOS | `<|im_end|>`, `<|im_start|>` |
+| Arquitectura | No disponible (modelo multimodal image-text-to-text; lineage Lumine2; no se detalla si es transformer denso o hibrido) |
+| Parametros totales | 9,41 B (metadatos del Hub: 9.197.093.888) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | K-Quant estaticas: Q8_0, Q6_K, Q5_K_M, Q4_K_M (variantes iQuant IQ4_NL, IQ4_XS, IQ3_M en repo separado) |
+| Idiomas soportados | No disponible |
+| Licencia | other |
+| Formato de pesos | GGUF (con proyector multimodal mmproj); repo de 22,6 GB |
 | Modelo base | approximatelabs/OpenSkydive-9B-preview |
-| Linea upstream | LumineResearch/Lumine2 |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), compatible con `--jinja` |
 | Pipeline | image-text-to-text |
+| Libreria | transformers (artefacto GGUF para llama.cpp y derivados) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del transformer ni la composicion del dataset de preentrenamiento del modelo base. Se sabe que es un modelo multimodal de tipo image-text-to-text con soporte de vision (requiere fichero mmproj en GGUF), capacitado para recibir capturas de pantalla y emitir acciones de control de interfaz. El linaje upstream es LumineResearch/Lumine2 y la familia se etiqueta como "motor-policy" para desktop-control.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo base: no se especifica si se trata de un transformer denso, un hibrido o un modelo con mecanismos de atencion lineal, ni el numero de capas, dimensiones o cabezas. Lo que si se documenta es su naturaleza multimodal image-text-to-text con proyector mmproj, lo que implica un codificador visual acoplado a un modelo de lenguaje que consume imagenes de pantalla y texto. El modelo deriva de LumineResearch/Lumine2 y el checkpoint base es approximatelabs/OpenSkydive-9B-preview.
 
-La conversion a GGUF se realizo con llama.cpp mediante cuantizacion K-Quant estatica. El corpus de calibracion (bartowski_v6, GGUFVault v6 Hybrid) combina Bartowski `calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. No consta si el modelo base empleo RLHF o DPO.
-
-La plantilla de chat es ChatML con soporte de razonamiento: la model card indica que el checkpoint no impone prefijo de pensamiento implicito (`add_non_thinking_prefix=False`), por lo que la etiquetas think aparecen solo cuando el prompt las induce. El formato de tool calling usa bloques `<tool_call>` con JSON de `name` y `arguments`.
+Tampoco se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de preentrenamiento ni si hubo fases de RLHF o DPO. La unica informacion sobre datos se refiere al corpus de calibracion usado por ggufvault para generar las cuantizaciones: `bartowski_v6` (GGUFVault v6 Hybrid), una mezcla estratificada de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, orientada a combinar chat multiturno, function calling, razonamiento matematico y codigo. La plantilla Jinja embebida indica que el entrenamiento se realizo con `add_non_thinking_prefix=False`, es decir, sin prefijo implicito de razonamiento, aunque el modelo esta marcado como "Thinking-Ready".
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML.
-- Razonamiento visual: interpretacion de capturas de pantalla y localizacion de elementos de interfaz.
-- Control de escritorio y GUI agents: clics de primer clic, arrastres continuos (incluidos diagonales), anotaciones sobre pantalla y gestion de ventanas.
-- Politica motora (motor-policy): ejecucion continuada de acciones de raton y teclado sobre un sistema real.
-- Tool calling / function calling mediante bloques `<tool_call>` con JSON.
-- Razonamiento multi-paso orientado a tareas de agente.
-- Cumplimiento de instrucciones de voz/espera: aceptacion de espera silenciosa y aborto por override fisico durante arrastre.
-- Refusal ante objetivo ausente: evita clics falsos cuando el elemento no existe.
-- Modo "thinking-ready" mediante etiquetas think opcionales, no activadas por defecto.
-- Capacidad de tutoring sobre pantalla mediante etiqueta `[ANNOTATE:]`.
+- Comprension de imagenes y texto (image-text-to-text): interpreta capturas de pantalla y las combina con instrucciones en lenguaje natural.
+- Control de escritorio y agentes GUI: genera acciones de raton y teclado, clics, arrastres continuos, anotaciones sobre pantalla y decisiones de siguiente paso.
+- Arrastres continuos precisos: la model card reporta 81,67 % de acierto exacto en CleanDrag v1 con 12,8 px de error medio.
+- Anotacion y tutoria visual: capacidad `[ANNOTATE:]` para marcar elementos en pantalla sin ejecutar clic.
+- Refusal ante objetivo ausente: 98-100 % en Target-Absent Refusal-50, es decir, evita clics cuando el elemento solicitado no esta.
+- Tool calling / function calling: la plantilla documenta bloques `<tool_call>` con JSON de nombre y argumentos.
+- Razonamiento en modo thinking: plantilla ChatML "Thinking-Ready" con etiquetas think, sin prefijo implicito.
+- Cumplimiento de espera por voz y aborto fisico a mitad de arrastre: 100 % en Voice Wait y 88-90 % en Mid-Drag Physical Override.
+- Capacidades multilingues: no disponible.
+- Generacion de codigo y matematicas: el modelo base se evalua en tareas de agente, no se publican resultados especificos de generacion de codigo o matematicas.
 
 ## Casos de uso
 
-- Automatizacion de escritorio corporativo: el modelo puede sustituir macros fragiles ejecutando tareas GUI reproducibles (abrir aplicaciones, rellenar formularios, mover ventanas) con una tasa de 40,00% en OSWorld Holdout-60, valor util como componente de una pila multi-agente.
-- Testing end-to-end de aplicaciones GUI: con 76,04% en ComponentBench v1_96 y latencia mediana de 5,46 s, sirve para validar flujos de navegador antes de release en pipelines de QA.
-- Arrastres precisos en interfaces de diseno y CAD: con 81,67% en CleanDrag v1 exacto y error medio de 12,8 px, es adecuado para operaciones de arrastre en lienzos donde una accion imprecisa rompe el flujo.
-- Asistente de accesibilidad por voz: su 100% en Voice Wait / Quiet Hold y 90% en Mid-Drag Physical Override permite uso asistido donde el usuario interrumpe o pausa acciones por voz.
-- Tutorizacion visual sobre pantalla: la capacidad `[ANNOTATE:]` con 93,3% de aciertos permite marcar elementos sobre capturas para guiar al usuario sin ejecutar clics (0% de clic involuntario).
-- Agentes RPA sobre Ubuntu 1080p: la tasa de 93,3% en first-click hit a 1080p lo hace viable para flujos de escritorio Linux estandarizados.
-- Guardia anti-error en tareas criticas: su 98-100% en Target-Absent Refusal-50 reduce el riesgo de clics erroneos cuando la pantalla no contiene el objetivo esperado.
-- Integracion en asistentes locales con LM Studio o Ollama para prototipar agentes de escritorio en equipos de desarrollo sin GPU de datacenter.
+- Automatizacion de escritorio en local: el modelo recibe capturas de pantalla y decide clics o arrastres para completar tareas repetitivas en Ubuntu o entornos 1080p; su 93,3 % de acierto en primer clic en 1080p lo hace apto para tareas de seleccion precisa.
+- Agentes RPA con control visual: sustituye selectores DOM o coordenadas fijas por decisiones visuales; los 76,04 % en ComponentBench v1_96 con mediana de 5,46 s indican viabilidad en flujos de navegador.
+- Tutoria asistida sobre interfaz: con `[ANNOTATE:]` puede senalar en pantalla donde esta un control sin hacer clic, util en soporte remoto y onboarding de aplicaciones.
+- Agente con salvaguardas: el 98-100 % de rechazo cuando el objetivo no esta presente permite integrarlo en entornos donde un clic erroneo tiene coste alto (pagos, formularios, borrado).
+- Automatizacion con interrupcion humana: el 88-90 % de aborto en arrastre a mitad de gesto permite combinarlo con botones de parada o comandos de voz en estaciones compartidas.
+- Pipeline de testing de interfaces GUI: ejecucion automatizada de casos de prueba sobre builds de escritorio con verificacion visual, aprovechando la velocidad reportada en ComponentBench (2,83x mas rapido que v0.1).
+- Despliegue embebido con cuantizacion Q4_K_M: el formato GGUF y los pesos reducidos permiten ejecutar el modelo con Ollama o llama.cpp en maquinas sin GPU de datacenter para prototipos y demos.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del modelo base pre-cuantizacion y comparan la version v0.1-pre-alpha con la v0.2 publicada:
+Los datos proceden de la model card del repositorio cuantizado, que a su vez reproduce las cifras del modelo base approximatelabs/OpenSkydive-9B-preview. Se comparan `v0.1-pre-alpha` (base congelada) y `OpenSkydive-9B-v0.2` (lanzado). Son cifras de referencia previas a la cuantizacion.
 
-| Benchmark / Capacidad | v0.1-pre-alpha | v0.2 (publicada) | Delta |
+| Benchmark / capacidad | v0.1-pre-alpha | OpenSkydive-9B-v0.2 | Delta |
 |---|---:|---:|---:|
-| Sealed Live OSWorld Holdout-60 (stack 3-lane frontier) | 29,17% | 40,00% (24/60, 0 errores, 125,4 ms) | +10,83 pts |
-| Sealed Live OSWorld Holdout-60 (same-harness plain) | 29,17% (18/60) | 33,33% (20/60, 0 errores, 149,5 ms) | +4,16 pts |
-| ComponentBench v1_96 (96 tareas UI navegador) | 65,62% (mediana 15,47 s) | 76,04% (mediana 5,46 s) | +10,42 pts (2,83x mas rapido) |
-| CleanDrag v1 drag exacto (120 drags) | 30,83% / 28,33% (56,4 px err) | 81,67% / 81,67% (12,8 px err) | +50,84 pts |
-| Live 1080p Ubuntu first-click hit (N=3, 51 trials) | 72,5% | 93,3% (90%, 100%, 90%) | +20,8 pts |
-| Live 1080p continuous diagonal drag (0 breaks) | 50,0% (0/3) | 100,0% (3/3) | +50,0 pts |
-| Live `[ANNOTATE:]` Screen Tutor Hit (0% clic) | 0,0% | 93,3% / 91,7% | +92,5 pts |
-| Target-Absent Refusal-50 (sin clic falso) | 26,0% | 98,0% / 100,0% | +73,0 pts |
-| Voice Wait / Quiet Hold Compliance | 75,0% | 100,0% / 100,0% | +25,0 pts |
-| Mid-Drag Physical Override / Voice Abort | 20,0% | 90,0% / 88,0% | +69,0 pts |
-| OSWorld-G Refined Dense K=880 (564) | 34,22% / 33,87% | 37,94% / 39,89% (43,73% G-only) | +4,70 pts |
-| OSWorld-G Refined 2-Look Fovea (564) | 50,00% | 52,84% / 54,96% (86,9% crop recall) | +3,90 pts |
-| GroundCUA MIT Click (203) / 2-Frame (68) | 71,92% / 83,82% | 72,91% / 72,41% (83,82% 2f) | +0,74 pts |
-| ScreenSpot-Pro Full (1.581, 2-Look s1=1) | 45,79% | 41,37% / 39,47% (40,42% medio) | -5,37 pts |
+| Sealed Live OSWorld Holdout-60 (Frontier 3-Lane Stack) | 29,17 % | 40,00 % (24/60, 0 errs, 125,4 ms) | +10,83 pts |
+| Sealed Live OSWorld Holdout-60 (Same-Harness Plain) | 29,17 % (18/60) | 33,33 % (20/60, 0 errs, 149,5 ms) | +4,16 pts |
+| Live ComponentBench v1_96 (96 tareas de UI de navegador) | 65,62 % (63/96, med 15,47 s) | 76,04 % (73/96, med 5,46 s) | +10,42 pts (2,83x mas rapido) |
+| CleanDrag v1 Continuous Drag Exact (120 arrastres) | 30,83 % / 28,33 % (56,4 px err) | 81,67 % / 81,67 % (12,8 px err) | +50,84 pts |
+| Live 1080p Ubuntu First-Click Hit (N=3, 51 ensayos) | 72,5 % | 93,3 % (90 %, 100 %, 90 %) | +20,8 pts |
+| Live 1080p Continuous Diagonal Drag | 50,0 % | 100,0 % (3/3) | +50,0 pts |
+| Live [ANNOTATE:] Screen Tutor Hit | 0,0 % | 93,3 % / 91,7 % | +92,5 pts |
+| Target-Absent Refusal-50 (sin clic falso) | 26,0 % | 98,0 % / 100,0 % | +73,0 pts |
+| Voice Wait / Quiet Hold Compliance | 75,0 % | 100,0 % / 100,0 % | +25,0 pts |
+| Mid-Drag Physical Override / Voice Abort | 20,0 % | 90,0 % / 88,0 % | +69,0 pts |
+| OSWorld-G Refined — Dense K=880 (564) | 34,22 % / 33,87 % | 37,94 % / 39,89 % (43,73 % G-only) | +4,70 pts |
+| OSWorld-G Refined — 2-Look Fovea (564) | 50,00 % | 52,84 % / 54,96 % (86,9 % crop recall) | +3,90 pts |
+| GroundCUA MIT Click (203) / 2-Frame (68) | 71,92 % / 83,82 % | 72,91 % / 72,41 % (83,82 % 2f) | +0,74 pts |
+| ScreenSpot-Pro Full (1.581, 2-Look s1=1) | 45,79 % | 41,37 % / 39,47 % (media 40,42 %) | -5,37 pts (trade-off asumido) |
 
-No se han publicado resultados de benchmarks de MMLU, HumanEval o GSM8K para este modelo; el foco del autor esta en tareas de computer-use. Los resultados son del modelo base sin cuantizar, por lo que la cuantizacion a Q4_K_M puede degradar ligeramente estas cifras.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5-6 GB en Q4_K_M (mas ~0,5-1 GB del fichero mmproj de vision), 6,5-7,5 GB en Q5_K_M, ~8 GB en Q6_K y ~10 GB en Q8_0.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para Q6_K/Q8_0 con vision activa; RTX 4070/4060 Ti 16 GB para Q5_K_M; L4/A10G para despliegue servido.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superior para Q4_K_M; en GPU de 8 GB requiere descarga parcial o cuantizacion mas agresiva no publicada en este repo.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio se marca como `endpoints_compatible`. No se indica soporte de vLLM ni TGI para GGUF con mmproj.
-- Latencia y throughput estimados: no disponible para la version cuantizada. Como referencia del modelo base, la model card cita medianas de 5,46 s en ComponentBench (frente a 15,47 s en v0.1) y latencias por accion de 125-150 ms en OSWorld Holdout-60.
+- VRAM estimada para inferencia: no se publican cifras en la model card. Como referencia orientativa a partir del tamano del checkpoint (9,41 B) y de las cuantizaciones ofrecidas, Q4_K_M ronda el rango de 5-6 GB de pesos, Q5_K_M los 6-7 GB y Q6_K los 7-8 GB; habria que anadir el proyector mmproj y la memoria de la cache KV dependiente del contexto, dato no disponible.
+- GPU recomendadas: no disponibles en la informacion. Para un modelo de ~9,4 B cuantizado a Q4_K_M o Q5_K_M, una GPU consumer de 8-12 GB seria el minimo razonable; para Q6_K o Q8_0 conviene 12-16 GB o mas, aunque el perfil no esta verificado por el autor.
+- Cabida en GPU consumer: no confirmado por la documentacion; el formato GGUF y la existencia de Q4_K_M apuntan a que puede ejecutarse en GPU consumer gama alta y en Apple Silicon con memoria unificada, pero no se ofrecen mediciones.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card. Tambien etiquetado como endpoints_compatible. No se menciona vLLM ni TGI.
+- Latencia y throughput: no se publican datos de tokens por segundo. Si se reportan latencias de decision del modelo base en tareas de agente: 125,4 ms en el modo Frontier 3-Lane y 149,5 ms en modo plain sobre OSWorld Holdout-60, y mediana de 5,46 s por tarea en ComponentBench v1_96.
+- Repositorio: 22,6 GB en total, por lo que conviene descargar solo la cuantizacion deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento computer-use | Licencia | Formato |
-|---|---|---|---|---|---|
-| OpenSkydive-9B-preview (este) | 9,41B | no disponible | OSWorld Holdout-60 40,00%; ComponentBench 76,04% | other | GGUF, safetensors (base) |
-| approximatelabs/OpenSkydive-9B-preview (base) | 9,41B | no disponible | Mismos valores; pre-cuantizacion | other | safetensors |
-| LumineResearch/Lumine2 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otros GUI agents abiertos del segmento 7-9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye modelos comparables con datos verificables de parametros, contexto y licencia. La comparativa directa es entre la version previa y la version v0.2 del propio modelo base (ver tabla de benchmarks). Frente a alternativas de agentes GUI de la misma categoria no se dispone de cifras en la documentacion.
 
-La model card no referencia competidores directos, por lo que la comparativa con alternativas de la misma categoria queda como no disponible. Cualquier comparacion con modelos propietarios de computer-use (tipo agentes de escritorio comerciales) requeriria datos que no aparecen en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|
+| OpenSkydive-9B (v0.2) | 9,41 B | No disponible | other | HF (base + GGUF) | OSWorld Holdout-60 40,00 %; ComponentBench 76,04 %; ScreenSpot-Pro 40,42 % |
+| OpenSkydive-9B v0.1-pre-alpha | 9,41 B | No disponible | other | Referencia interna | OSWorld Holdout-60 29,17 %; ComponentBench 65,62 % |
+| Alternativas de agentes GUI | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia "other": los terminos exactos no estan detallados en la model card; es obligatorio revisar el archivo LICENSE del modelo base antes de uso comercial o distribucion.
-- Caida publicada en ScreenSpot-Pro: la version v0.2 cae 5,37 puntos frente a v0.1-pre-alpha (41,37% frente a 45,79%), un trade-off reconocido por el autor. El modelo puede ser menos fiable en tareas genericas de grounding fuera de escritorio.
-- Sesgo de dominio: los benchmarks son de automatizacion de escritorio y navegador. No hay evaluacion de MMLU, HumanEval ni conocimiento general, por lo que no es recomendable como modelo conversacional generalista.
-- Riesgo de alucinacion visual y clic erroneo: incluso con 98-100% en Target-Absent Refusal-50, el 2% restante en pruebas amplias implica ejecucion de acciones sobre elementos inexistentes. En produccion conviene capa de validacion y confirmacion.
-- Idiomas no declarados: la model card no lista idiomas soportados; no asumir buen rendimiento en castellano sin prueba propia.
-- Contexto no declarado: al no publicarse longitud de contexto, el diseno de flujos multi-paso debe validarse empiricamente.
-- Cuantizacion y vision: el fichero mmproj debe cargarse junto con el GGUF; ejecutar solo el GGUF desactiva la vision y lo inutiliza para computer-use.
-- Etiquetas think: el checkpoint se entreno sin prefijo de pensamiento implicito; forzar modo thinking por prompt puede alterar el formato de salida esperado por el parser de acciones.
-- Repo de 22,6 GB: requiere espacio en disco y ancho de banda considerables si se descargan todas las cuantizaciones.
+- Licencia `other`: no se concretan los terminos; antes de uso comercial es necesario leer el texto completo en el repositorio del modelo base, no en este artefacto cuantizado.
+- La model card indica explicitamente un trade-off negativo en ScreenSpot-Pro: pasa de 45,79 % en v0.1 a 40,42 % de media en v0.2, una caida de 5,37 puntos. Es relevante si el uso previsto esta dominado por grounding de elementos pequenos.
+- No se especifica la longitud de contexto ni el comportamiento con prompts largos o capturas de alta resolucion; en tareas de control de escritorio hay que asumir cansancio de contexto no documentado.
+- No se documentan idiomas soportados: la unica evidencia es la plantilla ChatML de estilo Qwen, no una evaluacion multilingue.
+- Riesgo de alucinacion y de acciones erroneas: el propio modelo incorpora metricas de refusal (Target-Absent Refusal-50) porque el fallo tipico en agentes GUI es actuar sobre un objetivo inexistente. En produccion conviene mantener las salvaguardas y los umbrales de confianza.
+- El 0 % de clic en la tarea `[ANNOTATE:]` es intencional (solo etiqueta), no un fallo; si se integra en un pipeline hay que interpretar correctamente la salida.
+- Las cifras publicadas corresponden al modelo base sin cuantizar; las cuantizaciones Q4_K_M y Q5_K_M pueden degradar la precision de decisiones finas (coordenadas, arrastres) y no se han publicado evaluaciones del artefacto GGUF.
+- La cuantizacion usa Q8_0, Q6_K, Q5_K_M y Q4_K_M estaticas; no se ofrecen variantes iQuant en este repositorio, solo en el repo separado `ggufvault/OpenSkydive-9B-preview-i1-GGUF`.
+- Requiere el proyector multimodal mmproj para el procesamiento de imagenes; sin el, el modelo no puede funcionar como vision-language.
+- El tamano del repositorio (22,6 GB) exige descarga selectiva de archivos en entornos con ancho de banda limitado.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/ggufvault/OpenSkydive-9B-preview-GGUF
+- Hugging Face (artefacto GGUF): https://huggingface.co/ggufvault/OpenSkydive-9B-preview-GGUF
 - Modelo base: https://huggingface.co/approximatelabs/OpenSkydive-9B-preview
-- Linea upstream (Lumine2): https://huggingface.co/LumineResearch/Lumine2
-- Repo alternativo de iQuants (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/OpenSkydive-9B-preview-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Lineage Lumine2: https://huggingface.co/LumineResearch/Lumine2
+- Variantes iQuant: https://huggingface.co/ggufvault/OpenSkydive-9B-preview-i1-GGUF
+- Perfil de ggufvault: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Figura de comparativa hero (v0.1-pre-alpha a v0.2): https://huggingface.co/approximatelabs/OpenSkydive-9B-preview/resolve/main/figures/openskydive_v02_hero_comparison.png

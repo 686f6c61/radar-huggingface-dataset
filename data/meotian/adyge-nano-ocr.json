@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "meotian/adyge-nano-ocr",
+  "slug": "meotian-adyge-nano-ocr",
+  "author": "meotian",
+  "url": "https://huggingface.co/meotian/adyge-nano-ocr",
+  "created_at": "2026-12-28T18:57:34.000Z",
+  "updated_at": "2026-12-28T18:58:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "kbd",
+    "ady"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "ctc",
+    "circassian",
+    "adyghe",
+    "kabardian",
+    "image-to-text",
+    "kbd",
+    "ady",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11732994,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

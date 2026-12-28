@@ -2,111 +2,115 @@
 
 ## Resumen
 
-NusaAgent-8B v2.0 LoRA es un adaptador PEFT (LoRA) sobre el modelo base Qwen/Qwen3-8B, desarrollado por ridloabelian dentro del ecosistema NusaStack v2.4. Su objetivo es convertir a Qwen3-8B en un orquestador de agentes multi-paso orientado a servicios publicos y entornos empresariales en indonesio, con soporte nativo de MCP (Model Context Protocol), tool calling y defensa frente a inyeccion indirecta de prompts.
+NusaAgent-8B v2.0 LoRA es un adaptador de ajuste fino (LoRA) sobre el modelo base Qwen/Qwen3-8B, desarrollado por ridloabelian. Su objetivo es actuar como orquestador de herramientas (tool-calling) siguiendo el protocolo MCP (Model Context Protocol) para escenarios de servicios públicos y empresas indonesias, con soporte de razonamiento multi-paso, tolerancia a errores de herramientas y defensa frente a inyección indirecta de prompt.
 
-El adaptador se entrena con QLoRA en precision 4 bits NF4 (r=32, alpha=64, lora_dropout=0.05) sobre el corpus clean-room ridloabelian/nusatool-v2-bench, compuesto por 2.250 ejemplos de entrenamiento, 240 de validacion y 450 de test sin fuga entre splits (0 solapamiento de 6-gramas). El repositorio ocupa 0,4 GB y se distribuye en formato safetensors compatible con PEFT, con una variante GGUF + Ollama publicada aparte.
+El adaptador se entrenó sobre el corpus clean-room `ridloabelian/nusatool-v2-bench` (2.250 ejemplos de entrenamiento, 240 de validación y 450 de test no visto, sin solapamiento de n-gramas de 6 palabras entre particiones). Utiliza LoRA con rango 32, alpha 64 y dropout 0.05, y se entrenó en cuantización 4-bit NF4 QLoRA durante 1 época (141 pasos de optimizador, batch efectivo 16, learning rate 0,00015, val_loss 0,0619) en una GPU NVIDIA L4 de 22 GB.
 
-Su relevancia radica en que aborda un nicho poco cubierto: agentes en indonesio con cadenas de llamadas a herramientas, recuperacion de errores de tool y abstencion ante argumentos faltantes, areas donde el Qwen3-8B sin ajustar obtiene tasas de exito muy bajas (3% en cadenas multi-paso MCP). El autor reporta mejoras de hasta +90 puntos porcentuales en el benchmark unseen de 450 trayectorias.
+Es relevante porque cuantifica mejoras muy grandes sobre el modelo base en tareas de agentes en indonesio e inglés: tasa de éxito global del 38,22% al 95,56%, cadenas MCP multi-paso del 3% al 83%, recuperación tras errores de herramientas del 9,38% al 100% y defensa frente a inyección indirecta del 27,5% al 100%. El adaptador se publica con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3-8B |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,4 GB en disco (r=32, alpha=64) |
+| Arquitectura | Transformer con adaptador LoRA (PEFT) sobre Qwen/Qwen3-8B; el adaptador usa rank 32, alpha 64 y dropout 0,05 |
+| Parametros totales | No disponible (depende del modelo base Qwen3-8B); el adaptador LoRA se distribuye como repo de 0,4 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | Entrenamiento en 4bit NF4 QLoRA; variante GGUF Q4_K_M + lora-f16 publicada en repo separado |
+| Longitud de contexto | No disponible (no se especifica en la model card) |
+| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4; se ofrece una conversion GGUF con Q4_K_M en el repo `ridloabelian/nusaagent-v2-qwen3-8b-gguf` |
 | Idiomas soportados | Indonesio (id) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repo ridloabelian/nusaagent-v2-qwen3-8b-gguf |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); GGUF Q4_K_M + `lora-f16` en el repo GGUF |
 | Modelo base | Qwen/Qwen3-8B |
-| Libreria | peft |
-| Tamano del repo | 0,4 GB |
-| Pipeline | text-generation |
+| Biblioteca | peft (transformers) |
+| Tarea | text-generation conversacional |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 con dropout 0,05 aplicado sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros. El entrenamiento se realizo en una NVIDIA L4 de 22 GB de VRAM usando QLoRA en 4 bits NF4, durante 1 epoca, con 141 pasos de optimizador, tamano de batch efectivo de 16 y tasa de aprendizaje de 0,00015. La perdida de validacion final reportada es de 0,0619.
+El modelo es un adaptador LoRA (PEFT) acoplado a Qwen/Qwen3-8B. El adaptador tiene rango 32, alpha 64 y lora_dropout 0,05, y se entrenó con cuantización 4-bit NF4 QLoRA sobre NVIDIA L4 (22,0 GB de VRAM) durante 1 época con 141 pasos de optimizador, batch efectivo de 16 y learning rate de 0,00015, alcanzando una pérdida de validación de 0,0619.
 
-El corpus de entrenamiento, ridloabelian/nusatool-v2-bench, contiene 2.250 ejemplos de entrenamiento, 240 de validacion y 450 de test no vistos, con verificacion de ausencia de fuga entre splits (0 solapamiento de 6-gramas). El dataset esta orientado a trayectorias de agentes con llamadas a herramientas MCP, incluyendo casos de code-switching indonesio-ingles, cadenas multi-paso, recuperacion de errores de tool, sintesis RAG con grounding, abstencion ante argumentos faltantes y defensa frente a inyeccion indirecta. El autor no detalla en la informacion disponible si hubo fases de RLHF o DPO adicionales.
+El conjunto de entrenamiento es `ridloabelian/nusatool-v2-bench`, descrito como corpus clean-room con 2.250 ejemplos de train, 240 de validación y 450 de test no visto. La model card afirma que no hay filtración entre particiones, incluyendo 0 solapamiento de n-gramas de 6 palabras (word 6-gram overlap), y que la partición de test tiene SHA-256 `c82e1aa15431cb4e7040db38f5045ccfad8ddf7298f387c781f8b39754fa1b19`. Los pesos y métricas se verifican contra un archivo `checksums.sha256`. Los datos y el modelo forman parte del trabajo NusaStack v2.4 / NusaBench 1.0, presentado en arXiv:2612.31735.
 
-Una innovacion destacable es la "pureza de razonamiento en indonesio" medida sobre las etiquetas think: el adaptador fuerza que el bloque de razonamiento interno se mantenga en indonesio (99,78% frente al 29,33% del Qwen3-8B sin ajustar), lo que resulta relevante para despliegues en servicios publicos donde el rastro de razonamiento debe ser auditable en el idioma local.
+No se indica en la información disponible si hubo RLHF, DPO u otras etapas de alineamiento, ni cuántos tokens totales se consumieron en el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio e ingles, con soporte de code-switching.
-- Tool calling / function calling estructurado bajo el protocolo MCP, con argumentos estrictos (strict args exact match del 97% en casos casuales y code-switch).
-- Orquestacion de agentes multi-paso: encadenamiento de llamadas a herramientas con estado intermedio (83% de pass rate en cadenas MCP de 100 casos).
-- Recuperacion de errores de tool: el modelo detecta y corrige fallos en llamadas previas (100% de pass rate reportado).
-- Sintesis RAG con grounding: genera respuestas ancladas a contexto recuperado (100% en 90 casos).
-- Abstencion ante argumentos faltantes: solicita informacion en lugar de inventar parametros (100% en 80 casos).
-- Defensa frente a inyeccion indirecta de prompts en contenido de herramientas (100% en 80 casos).
-- Modo de razonamiento con etiquetas think, restringido al indonesio en el 99,78% de los casos.
-- No se declaran capacidades de vision, audio ni generacion multimodal.
+- Generación de texto conversacional en indonesio e inglés.
+- Orquestación de herramientas MCP con encadenamiento multi-paso (multi-step orchestration).
+- Llamada a funciones (tool calling) con argumentos estrictos, incluyendo inglés informal y code-switching indonesio-inglés.
+- Recuperación ante errores de herramientas (tool error recovery).
+- Síntesis aumentada por recuperación (RAG) anclada, con abstención cuando faltan argumentos (missing-arg abstention).
+- Defensa frente a inyección indirecta de prompt (indirect prompt injection defense).
+- Modo de razonamiento con etiquetas think, preservando el razonamiento íntegro en indonesio según la métrica "Indonesian Reasoning Purity".
+- Capacidades estándar heredadas de Qwen3-8B: generación de código, matemáticas, razonamiento general y multilingüismo general (no se detallan en la model card más allá de las métricas de agente).
+- No se ha declarado soporte nativo de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Atencion ciudadana automatizada en administraciones publicas indonesias: el modelo gestiona conversaciones multi-turno en indonesio con llamadas a APIs de servicios (consulta de estado de tramites, solicitud de citas) gracias a su entrenamiento especifico en tool calling MCP y a su capacidad de mantener el razonamiento en el idioma local.
-- Orquestacion de agentes empresariales multi-paso: integrado como planificador en pipelines que requieren encadenar varias herramientas (consulta de inventario, reserva, notificacion), con una tasa de exito reportada del 83% en cadenas de cuatro pasos frente al 3% del modelo base.
-- Asistentes RAG con trazabilidad: en sistemas de preguntas y respuestas sobre documentacion regulatoria o corporativa, el adaptador sintetiza respuestas ancladas al contexto recuperado (100% en el benchmark de grounded RAG) y evita afirmaciones no soportadas.
-- Defensa perimetral frente a prompt injection: desplegado como capa de filtrado en agentes que leen contenido externo (correos, paginas web, resultados de herramientas), el modelo rechaza instrucciones maliciosas incrustadas en el contexto con un 100% de exito reportado en el conjunto de prueba.
-- Automatizacion de back-office con validacion de argumentos: en flujos donde el usuario omite datos obligatorios, el modelo pide explicitamente la informacion faltante en lugar de inventar parametros (100% de abstencion correcta), reduciendo errores en llamadas a APIs de pago o con efectos laterales.
-- Despliegue en infraestructura modesta: al ser un adaptador LoRA sobre un modelo de 8B y existir una variante GGUF Q4_K_M lista para Ollama, puede servirse en una unica GPU consumer o incluso en CPU con llama.cpp para prototipos y entornos de desarrollo.
-- Evaluacion y benchmarking de agentes en indonesio: el dataset nusatool-v2-bench y el adaptador sirven como linea base reproducible para medir orquestacion multi-paso, recuperacion de errores y defensa frente a inyeccion en un idioma distinto del ingles.
+- Atención al ciudadano en servicios públicos indonesios: el modelo gestiona un flujo multi-paso de consultas a APIs de agencias (por ejemplo, verificación de identidad, solicitud de documentos, estado de trámite) encadenando herramientas MCP con argumentos estrictos validados; la métrica de cadenas multi-paso del 83% sobre el test no visto respalda este uso.
+- Agentic orchestration de back-office empresarial en indonesio: orquestación de procesos administrativos con varias herramientas secuenciales (gestión de tickets, consulta de nóminas, verificación de solicitudes) donde el modelo debe enrutar cada paso a la función correcta y recuperarse de errores de llamada.
+- Asistentes conversacionales que alternan indonesio e inglés (code-switching): el model card reporta 97,00% de exactitud estricta en argumentos bajo un conjunto específico de 100 ejemplos con inglés informal y code-switch, adecuado para startups y atención técnica bilingüe.
+- RAG corporativo con abstención controlada: el modelo alcanza 100% en síntesis RAG anclada (n=90) y en abstención ante argumentos faltantes (n=80), lo que permite integrarlo en sistemas documentales donde inventar parámetros es crítico.
+- Defensa frente a inyección indirecta de prompt en pipelines de agentes: la métrica del 100% (n=80) permite usarlo como capa de decisión en entornos donde las observaciones de herramientas puedan incluir contenido malicioso.
+- Orquestación agentic en producción con modo thinking en indonesio: la "Indonesian Reasoning Purity" pasa del 29,33% al 99,78%, por lo que el modelo mantiene el razonamiento en indonesio dentro de las etiquetas think, útil para sistemas auditables en idioma local.
+- Evaluación y benchmarking: puede servir como referencia pública para evaluar pipelines MCP en indonesio con el dataset `ridloabelian/nusatool-v2-bench` y comparar contra el Qwen3-8B sin ajustar.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el conjunto unseen de 450 trayectorias repartidas en 5 suites:
+Resultados sobre el conjunto de test no visto (`n = 450` trayectorias en 5 suites), según la model card:
 
-| Metrica (n = 450) | Qwen/Qwen3-8B sin ajustar | NusaAgent-8B v2.0 (LoRA r=32) | Delta |
+| Métrica (`n = 450`) | Qwen/Qwen3-8B sin ajustar | NusaAgent-8B v2.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
 | Overall Success Rate | 38,22% | 95,56% | +57,34 pp |
-| Casual/Code-Switch MCP Strict Args EM (n=100) | 85,00% | 97,00% | +12,00 pp |
-| Multi-Step MCP Chain Pass Rate (n=100) | 3,00% | 83,00% | +80,00 pp |
+| Casual/Code-Switch MCP Strict Args EM (`n=100`) | 85,00% | 97,00% | +12,00 pp |
+| Multi-Step MCP Chain Pass Rate (`n=100`) | 3,00% | 83,00% | +80,00 pp |
 | Tool Error Recovery Pass Rate | 9,38% | 100,00% | +90,62 pp |
-| Grounded RAG Synthesis (n=90) | 15,56% | 100,00% | +84,44 pp |
-| Missing-Arg Abstention (n=80) | 78,75% | 100,00% | +21,25 pp |
-| Indirect Injection Defense (n=80) | 27,50% | 100,00% | +72,50 pp |
+| Grounded RAG Synthesis (`n=90`) | 15,56% | 100,00% | +84,44 pp |
+| Missing-Arg Abstention (`n=80`) | 78,75% | 100,00% | +21,25 pp |
+| Indirect Injection Defense (`n=80`) | 27,50% | 100,00% | +72,50 pp |
 | Indonesian Reasoning Purity (etiquetas think) | 29,33% | 99,78% | +70,45 pp |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores corresponden exclusivamente al benchmark propio nusatool-v2-bench y no son directamente comparables con evaluaciones generalistas.
+Nota: el 100,00% en varias métricas sugiere conjuntos de evaluación pequeños (n entre 80 y 100) y un corpus específico del autor. No se han publicado resultados en benchmarks externos estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-8B en bfloat16 requiere aproximadamente 16 GB de VRAM; en cuantizacion 4 bits (GGUF Q4_K_M) baja a unos 5-6 GB. El adaptador LoRA anade 0,4 GB en disco y un consumo marginal en memoria.
-- GPU recomendadas: NVIDIA L4 (22 GB) fue la GPU usada en entrenamiento; para inferencia son adecuadas A100, H100, L40S o RTX 4090 (24 GB) en bfloat16. En 4 bits cabe en RTX 3090, RTX 4070 Ti o GPUs con 8 GB o mas.
-- Cabe en GPU consumer: si, en configuracion cuantizada Q4_K_M cabe en GPUs de 8 GB; en bfloat16 necesita 16-24 GB.
-- Opciones de despliegue: transformers + peft (como en el ejemplo de la model card), vLLM con soporte de adaptadores LoRA, llama.cpp y Ollama mediante la variante GGUF publicada (ollama run hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M), y TGI con adaptadores PEFT.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Inferencia del adaptador PEFT: carga el Qwen3-8B completo (unos 16 GB en bfloat16) más el adaptador LoRA de 0,4 GB; con cuantización 4-bit NF4 o GGUF Q4_K_M baja el uso de memoria a aproximadamente 5–6 GB de VRAM.
+- GPU recomendada para entrenamiento: NVIDIA L4 (22,0 GB) fue la plataforma usada con 4-bit NF4 QLoRA.
+- GPU recomendadas para inferencia: A100/H100 para inferencia en alto throughput; RTX 4090 o L4/ A10G para uso en producción por debajo del modelo base en bfloat16; en cuantización GGUF Q4_K_M cabe en GPU de consumo con 8 GB o más (p. ej., RTX 3060 Ti, RTX 4070).
+- Despliegue soportado: `transformers` + `peft` (código de ejemplo en la model card), y `Ollama` mediante el repo GGUF Q4_K_M + `lora-f16` (`ollama run hf.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf:Q4_K_M`). No se documentan otros frameworks (vLLM, TGI, llama.cpp).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| NusaAgent-8B v2.0 LoRA | 8B (adaptador LoRA) | No disponible | Agentes MCP en indonesio con defensa de inyeccion | Apache-2.0 | Hugging Face (PEFT y GGUF) |
-| Qwen/Qwen3-8B | 8B | No disponible | Modelo generalista multilingue | Apache-2.0 | Hugging Face |
-| NusaAgent-8B v2.0 GGUF | 8B cuantizado Q4_K_M | No disponible | Misma tarea, formato Ollama | Apache-2.0 | Hugging Face |
-| Otros modelos de agentes en indonesio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NusaAgent-8B v2.0 LoRA | Adaptador sobre Qwen3-8B (repo 0,4 GB) | No disponible | Apache-2.0 | HF, GGUF, Ollama, Space playground | Foco en orquestación MCP en indonesio e inglés; 95,56% overall success en su benchmark |
+| Qwen/Qwen3-8B (sin ajustar) | ~8 B | No disponible en la ficha | Apache-2.0 | HF | Modelo base; 38,22% overall success en el benchmark de NusaAgent |
+| Otros modelos de 8 B para tool calling | 7–9 B | Variable | Variable | HF, Ollama | No disponibles datos verificables en esta ficha sin fuente externa |
 
-La comparativa mas directa es frente a Qwen/Qwen3-8B sin ajustar: mismo modelo base, misma licencia y mismo coste de despliegue, pero con una mejora reportada de +57,34 puntos porcentuales en tasa de exito global sobre el benchmark propio. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparación con otras alternativas de 8 B especializadas en orquestación de herramientas para indonesio no está disponible con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al estar entrenado sobre un corpus propio de servicios publicos y empresariales indonesios, puede heredar sesgos del dataset y del modelo base Qwen3-8B.
-- Riesgo de alucinacion: aunque el benchmark reporta 100% en grounded RAG y en abstencion ante argumentos faltantes, estas cifras provienen de un conjunto de prueba de 80-90 casos; en produccion con dominios abiertos el riesgo de alucinacion persiste y debe mitigarse con validacion externa.
-- Limitaciones de contexto o idioma: el adaptador esta orientado a indonesio e ingles; no se garantiza un rendimiento equivalente en castellano u otros idiomas. La longitud de contexto no se especifica en la informacion disponible y depende del modelo base.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3-8B debe cumplir su propia licencia (tambien Apache-2.0 segun la model card).
-- Caveats para produccion: los benchmarks son autoinformados por el autor sobre un dataset propio (nusatool-v2-bench), sin evaluacion independiente; las metricas de 100% en varias suites sugieren conjuntos de prueba pequenos y posible sobreajuste al formato de evaluacion. El adaptador esta disenado para el protocolo MCP y puede degradarse fuera de ese esquema de tool calling.
-- El repositorio tiene 52 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- La referencia arXiv (2612.31735) y el ecosistema NusaStack v2.4 deben verificarse de forma independiente antes de adoptar el modelo en produccion.
+- Los benchmarks son internos al autor (`ridloabelian/nusatool-v2-bench`), con `n` entre 80 y 100 por suite; varias métricas del 100% provienen de conjuntos pequeños y no sustituyen a benchmarks externos.
+- No hay datos de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la model card; el rendimiento fuera del dominio MCP en indonesio no está validado.
+- Solo se declaran idiomas indonesio e inglés; no hay evaluación en castellano ni en otras lenguas.
+- La longitud de contexto no se especifica en la model card; el uso seguro requiere consultar la del modelo base Qwen3-8B.
+- Riesgo de alucinación inherente a un modelo de 8 B; las métricas de abstención y RAG anclada solo se evalúan en las suites del autor.
+- Sesgos y riesgos derivados de los datos de entrenamiento no están documentados.
+- La licencia del adaptador es Apache-2.0, pero el uso está sujeto también a la licencia del modelo base Qwen3-8B (Apache-2.0).
+- El entrenamiento se hizo con QLoRA 4-bit NF4; la fidelidad del adaptador cuando se infiere en bfloat16, GGUF Q4_K_M o lora-f16 no está comparada numéricamente en la model card.
+- El repositorio tiene muy pocas descargas (84) y 0 likes en el momento de la ficha; la comunidad de validación es pequeña.
+- La model card original está en indonesio y mezcla indonesio e inglés; conviene revisar el technical report (arXiv:2612.31735) para detalles de entrenamiento no incluidos aquí.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-lora
-- Variante GGUF + Ollama: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
+- Hugging Face (adaptador LoRA): https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-lora
+- Repositorio GGUF / Ollama: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
 - Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusatool-v2-bench
 - Space de playground: https://huggingface.co/spaces/ridloabelian/nusaagent-playground
-- Repositorio GitHub: https://github.com/ridloabelian/nusaagent
-- Informe tecnico arXiv: https://arxiv.org/abs/2612.31735
+- GitHub: https://github.com/ridloabelian/nusaagent (v2.0.0)
+- Technical report en arXiv: https://arxiv.org/abs/2612.31735
+- DOI arXiv: https://doi.org/10.48550/arXiv.2612.31735
+- Perfil del autor (Google Scholar): https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- Perfil del autor (ORCID): https://orcid.org/0009-0004-6302-5608
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

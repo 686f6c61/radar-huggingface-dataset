@@ -2,89 +2,90 @@
 
 ## Resumen
 
-meddroid-v9-second-opinion-gguf es una cuantizacion GGUF en formato Q4_K_M de MedDroid-v9, un ajuste fino de google/medgemma-4b-it (familia MedGemma de Google, 4B parametros) orientado a razonamiento clinico y "segundas opiniones" medicas. Lo publica el usuario mehmetabak en Hugging Face como derivado del modelo de CryptoGod97/meddroid-v9, desarrollado para el hackathon MedDroid-v9.
+meddroid-v9-second-opinion-gguf es un fine-tune de MedGemma-4B-it (Google) publicado por el usuario mehmetabak, exportado en formato GGUF Q4_K_M para ejecución offline. Se ha entrenado sobre el checkpoint CryptoGod97/meddroid-v9 con una receta de SFT multitarea orientada a producir salidas JSON estructuradas en formato "segunda opinión clínica": diagnóstico unificador de sistemas, sesgos de anclaje, redFlags accionables, códigos ICD-10 válidos, probabilidades calibradas y preguntas discriminantes.
 
-El modelo conserva unicamente las capas de lenguaje de MedGemma-4B-it (el tower de vision queda congelado) y se ha exportado a GGUF Q4_K_M para inferencia offline en hardware modesto. El repositorio ocupa 2,5 GB y los metadatos del Hub indican 3.880.263.168 parametros en los pesos completos.
+El modelo tiene 3.880.263.168 parámetros (capas de lenguaje de MedGemma-4B-it, con la torre de visión congelada; el tamaño efectivo de capas de texto es 4B). Se distribuye únicamente en inglés, bajo licencia HAI-DEF de Google complementada con restricciones del autor original, y está orientado a investigación y apoyo a la decisión clínica por profesionales cualificados. Su relevancia actual radica en que empaqueta un pipeline de validación de esquema (validator-gated) dentro del propio fine-tune y lo hace desplegable en entornos con hardware modesto gracias a la cuantización Q4_K_M.
 
-Su relevancia radica en que permite ejecutar un modelo medico de ~4B en local con llama.cpp u Ollama, algo util para prototipos de soporte a la decision clinica. No obstante, esta explicitamente marcado como herramienta de apoyo para clinicos cualificados: no es un dispositivo medico ni emite diagnosticos, la licencia es restrictiva (HAI-DEF de Google mas condiciones propias de MedDroid) y solo soporta ingles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de MedGemma-4B-it, solo capas de lenguaje; tower de vision congelado) |
-| Parametros totales | 3.880.263.168 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only derivado de Gemma 3 / MedGemma-4B-it (torre de visión congelada, solo capas de lenguaje entrenadas) |
+| Parámetros totales | 3.880.263.168 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
-| Licencia | other / health-ai-developer-foundations (terminos HAI-DEF de Google + condiciones de MedDroid; uso comercial con permiso) |
-| Formato de pesos | GGUF |
+| Tipos de cuantización | GGUF Q4_K_M (exportación principal); otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Health AI Developer Foundations (HAI-DEF) de Google + restricciones adicionales del autor (uso no comercial libre; comercial con permiso) |
+| Formato de pesos | GGUF (Q4_K_M); repo de 7,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado de MedGemma-4B-it, la variante de 4B parametros de la familia MedGemma de Google, construida sobre una arquitectura transformer decoder-only. Segun la model card, el ajuste fino de MedDroid-v9 se aplico solo sobre las capas de lenguaje, manteniendo congelado el tower de vision del modelo original. La exportacion a GGUF Q4_K_M reduce el peso a 2,5 GB en el repositorio, lo que facilita su ejecucion offline.
+El modelo parte de google/medgemma-4b-it, un modelo multimodal médico de aproximadamente 4B parámetros construido sobre la familia Gemma 3. En esta variante solo se entrenan las capas de lenguaje; la torre de visión permanece congelada, por lo que el fine-tune es efectivamente de texto. Sobre el adaptador CryptoGod97/meddroid-v9-lora se continúa el entrenamiento con LR=3e-5, 2 épocas, pérdida de solo-respuesta mediada por `train_on_responses_only` (sin cómputo de pérdida sobre el prompt).
 
-El entrenamiento de MedDroid-v9 utilizo unicamente el split de entrenamiento de MedCaseReasoning (Zou Lab / Stanford, licencia MIT); segun el autor, no se emplearon val.parquet ni test.parquet. No se detallan en la informacion disponible el numero de tokens, la composicion completa del dataset ni si hubo etapas de RLHF o DPO. La model card tampoco describe innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+La receta "V4 Gold-curriculum + validator-gated schema-calibrated" combina tres fuentes de datos: (1) un currículo de segunda opinión clínica autorado por clínicos (MIT) con 48 viñetas multisistema originales expandidas a 144 pares JSON validados; (2) 26 pares JSON derivados de self-distill y reranking sobre el split de entrenamiento de MedCaseReasoning (MIT, Stanford Zou Lab), filtrados y validados con meddroid_eval.validate(); y (3) 90 pares de razonamiento clínico de MedCaseReasoning como ancla para preservar cobertura diagnóstica de enfermedades raras. Aproximadamente el 78 % de las actualizaciones de gradiente corresponden al formato JSON de segunda opinión. No se reportan número total de tokens de entrenamiento ni uso explícito de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles orientada a razonamiento clinico y segundas opiniones medicas.
-- Razonamiento sobre casos clinicos derivado del entrenamiento con MedCaseReasoning.
-- Formato conversacional (etiqueta conversational en el Hub y endpoints_compatible).
-- Capacidad multimodal: no disponible en esta exportacion, ya que el tower de vision del modelo base queda congelado y la cuantizacion es solo de texto.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: solo ingles.
-- Modo thinking, vision o audio: no disponible.
+- Generación de salidas JSON estructuradas con campos de diagnóstico unificador, probabilidades calibradas y `redFlags` accionables.
+- Razonamiento diagnóstico clínico multisistema con identificación de sesgos de anclaje.
+- Producción de códigos ICD-10 válidos y planes con pruebas diagnósticas costeadas en INR.
+- Formulación de preguntas clínicas discriminantes (3 por caso según la especificación del formato).
+- Detección de banderas rojas y recomendaciones urgentes (acciones inmediatas, medicamentos a suspender, pruebas a evitar).
+- Capacidad conversacional multiturno (el repositorio está etiquetado como `conversational`).
+- Capacidad multimodal heredada del base MedGemma-4B-it en la arquitectura, aunque la torre de visión no se ha reentrenado en esta versión.
+- Tool calling / function calling: no disponible en la información.
+- Soporte de agentes y multi-step reasoning: soportado parcialmente a través del esquema JSON y anchors de razonamiento; no documentado como framework de agentes.
 
 ## Casos de uso
 
-- Apoyo a la decision clinica para profesionales: un medico puede plantear un caso en ingles al modelo local para obtener una segunda opinion estructurada sobre el razonamiento diferencial, con la advertencia de que no sustituye el juicio clinico.
-- Formacion medica y simulacion de casos: el modelo sirve para generar discusiones razonadas sobre casos de MedCaseReasoning en entornos docentes, ejecutandose offline en un portatil con GPU de consumo.
-- Prototipos de investigacion en razonamiento medico: permite experimentar con modelos de ~4B cuantizados sin depender de APIs externas, util en entornos con restricciones de privacidad de datos.
-- Evaluacion de pipelines GGUF: como ejemplo de exportacion Q4_K_M de un modelo medico, se puede usar para medir latencia y calidad en llama.cpp u Ollama antes de escalar a variantes mayores.
-- Sistemas de triaje documental en ingles: el modelo puede resumir y estructurar notas clinicas en texto, siempre con revision humana obligatoria.
-- Benchmarking de cuantizacion: comparar la calidad de Q4_K_M frente a los pesos originales de MedGemma-4B-it en tareas de razonamiento clinico para medir la perdida por cuantizacion.
+- Segunda opinión diagnóstica en investigación clínica: el modelo produce un JSON estructurado con diagnóstico unificador, probabilidades calibradas y preguntas discriminantes que un clínico puede revisar caso a caso sobre viñetas de MedCaseReasoning u otros conjuntos.
+- Detección de sesgos de anclaje en literatura clínica: se puede alimentar un caso con un diagnóstico de trabajo "working" y comprobar la salida del modelo frente a diagnósticos alternativos sostenidos y no sostenidos.
+- Formación médica y simulación: los `redFlags` y las preguntas discriminantes generadas sirven para construir bancos de casos para residentes de medicina interna o urgencias.
+- Validación de esquemas en pipelines de investigación: al estar validado por `meddroid_eval.validate()`, se puede integrar como generador de propuestas que luego un validador JSON/ICD-10 filtra antes de ser añadidas a un dataset.
+- Apoyo al triaje en entornos sin conectividad: al distribuirse como GGUF Q4_K_M y pesar ~7,5 GB en el repo, cabe en portátiles o estaciones de trabajo modestas con llama.cpp para demostraciones offline.
+- Revisión de notas clínicas simuladas con coste: el modelo produce planes con 4-5 pruebas costeadas en INR, útil para ejercicios de optimización de recursos en entornos con recursos limitados.
+- Evaluación de fine-tunes de MedGemma: sirve como base cuantizada de referencia para comparar nuevos fine-tunes médicos sobre MedGemma-4B-it.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con cuantizacion Q4_K_M (tamano del repo: 2,5 GB), mas overhead de contexto.
-- GPU recomendadas: no disponible; por tamano, cabe en cualquier GPU con 4 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en modelos como RTX 3050 8GB, RTX 4060, RTX 4090, etc.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia del Hub.
+- VRAM estimada para inferencia: ~2,5–3 GB con GGUF Q4_K_M (4B parámetros a ~4 bits por peso) más overhead de contexto.
+- GPU recomendadas: H100, A100 40GB/80GB para servir a múltiples usuarios; L4 o RTX A6000 para uso individual; RTX 4090 sobrada para un solo usuario.
+- Cabe en GPU de consumidor: sí, cualquier GPU con ≥6 GB de VRAM (RTX 3060, RTX 4060, etc.); también cabe en Apple Silicon vía llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, ejecución CPU con llama.cpp; vLLM con soporte GGUF no disponible; TGI no disponible para este formato.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| meddroid-v9-second-opinion-gguf | 3,88B | no disponible | HAI-DEF + condiciones MedDroid | GGUF en Hugging Face |
-| google/medgemma-4b-it | ~4B | no disponible | HAI-DEF | Hugging Face |
-| CryptoGod97/meddroid-v9 | ~4B | no disponible | no disponible | Hugging Face (pesos base) |
-| MedGemma-27B-text | ~27B | no disponible | HAI-DEF | Hugging Face |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| meddroid-v9-second-opinion-gguf | 3.880.263.168 | no disponible | GGUF Q4_K_M | HAI-DEF + restricciones MedDroid | Hugging Face (869 descargas) |
+| google/medgemma-4b-it (base) | ~4B | no disponible | safetensors | HAI-DEF | Hugging Face |
+| CryptoGod97/meddroid-v9 | no disponible | no disponible | no disponible | HAI-DEF (presumiblemente) | Hugging Face |
+| MedGemma-27B-it | 27B | no disponible | safetensors | HAI-DEF | Hugging Face |
 
-La comparativa se limita a derivados de la misma familia MedGemma; no se dispone de datos de rendimiento para comparar benchmarks.
+La ventaja diferencial de esta variante es la salida JSON validada por esquema y su empaquetado GGUF, que la hace desplegable en hardware de consumidor; frente a MedGemma-27B-it pierde capacidad paramétrica pero gana portabilidad. Frente al base medgemma-4b-it, añade entrenamiento específico de formato de segunda opinión clínica a costa de restringirse al inglés y a la tarea.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico ni emite diagnosticos: la model card lo restringe a apoyo a la decision de clinicos cualificados.
-- Riesgo de alucinacion en contenido clinico: cualquier salida debe verificarse por un profesional.
-- Solo ingles: no soporta castellano ni otros idiomas.
-- Licencia restrictiva: los terminos HAI-DEF de Google aplican a todos los derivados de MedGemma; las adiciones de MedDroid-v9 son libres solo para investigacion y uso no comercial, y el uso comercial requiere permiso de MedDroid (support@medicalandroid.com).
-- Vision no operativa: el tower de vision esta congelado y la exportacion GGUF es solo de texto.
-- Cuantizacion Q4_K_M: puede degradar la precision en tareas de razonamiento frente a los pesos originales.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria ni resultados publicados.
-- Longitud de contexto y rendimiento no documentados: no se puede planificar produccion sin medirlos.
+- Aviso explícito del autor: no es un dispositivo médico ni produce diagnósticos; solo sirve como apoyo a la decisión para clínicos cualificados.
+- Riesgo de alucinación en códigos ICD-10, dosis y pruebas: el propio entrenamiento introduce un validador, pero no se garantiza ausencia de errores; la salida debe validarse externamente.
+- Idioma: únicamente inglés; no se ha entrenado en castellano ni en otros idiomas.
+- Licencia doble: HAI-DEF de Google restringe usos clínicos; adicionalmente el autor exige permiso para uso comercial (contacto indicado en la model card).
+- No apto para producción clínica sin supervisión médica, auditoría y validación regulatoria local.
+- La torre de visión no se ha reentrenado; las capacidades multimodales heredadas no están garantizadas ni documentadas.
+- No se ha publicado información sobre sesgos demográficos, de género o raciales del modelo.
+- La model card no incluye benchmarks ni métricas de evaluación independientes, por lo que no hay evidencia pública de mejora frente a MedGemma-4B-it.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mehmetabak/meddroid-v9-second-opinion-gguf
-- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Hackathon MedDroid-v9: https://www.kaggle.com/competitions/meddroid-v9-hackathon
-- Modelo base (MedDroid-v9): https://huggingface.co/CryptoGod97/meddroid-v9
-- Modelo base original (MedGemma-4B-it): https://huggingface.co/google/medgemma-4b-it
+- Repositorio Hugging Face: https://huggingface.co/mehmetabak/meddroid-v9-second-opinion-gguf
+- Modelo base intermedio: https://huggingface.co/CryptoGod97/meddroid-v9
+- Modelo base original: https://huggingface.co/google/medgemma-4b-it
+- Términos Google HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Hackathon MedDroid-v9 en Kaggle: https://www.kaggle.com/competitions/meddroid-v9-hackathon
+- Dataset MedCaseReasoning (Stanford Zou Lab): https://huggingface.co/datasets/zou-lab/MedCaseReasoning

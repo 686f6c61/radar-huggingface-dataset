@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "WynnD/Qwen3.8-Flash-Next-exl3-1.32bpw-v2-EidoCal-QAD",
+  "slug": "wynnd-qwen3-8-flash-next-exl3-1-32bpw-v2-eidocal-qad",
+  "author": "WynnD",
+  "url": "https://huggingface.co/WynnD/Qwen3.8-Flash-Next-exl3-1.32bpw-v2-EidoCal-QAD",
+  "created_at": "2026-12-28T06:02:31.000Z",
+  "updated_at": "2026-12-28T07:15:27.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen4_exp",
+    "qwen",
+    "qwen3.8",
+    "qsa",
+    "gdn",
+    "moe",
+    "exl3",
+    "qad",
+    "eidocal",
+    "mckp",
+    "latticeq",
+    "quantization",
+    "tp1-3090",
+    "rtx-3090",
+    "24gb",
+    "text-generation",
+    "conversational",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 13325926912,
+  "parameters_human": "13.33B",
+  "storage_bytes": 53072702825,
+  "storage_human": "53.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "My Best Buy® Credit Card - Sign On or Apply Online",
+      "url": "https://citiretailservices.citibankonline.com/RSnextgen/svc/launch/index.action?siteId=PLCN_BESTBUY&pagename=authenticate",
+      "snippet": "Sign on and manage your credit card account. Don't have an account? Apply online today."
+    },
+    {
+      "title": "My Best Buy® Credit Card - Sign On or Apply Online",
+      "url": "https://citiretailservices.citibankonline.com/RSnextgen/svc/launch/index.action?langId=en_US&pagename=authenticate&siteId=PLCN_BESTBUY",
+      "snippet": "Sign on and manage your credit card account. Don't have an account? Apply online today."
+    },
+    {
+      "title": "My Best Buy® Credit Card - Sign On or Apply Online",
+      "url": "https://citiretailservices.citibankonline.com/RSnextgen/svc/launch/index.action?langId=en_US&pagename=authenticateundefined&siteId=PLCN_BESTBUY",
+      "snippet": "Sign on and manage your credit card account. Don't have an account? Apply online today."
+    }
+  ]
+}

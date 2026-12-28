@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Granite 3.1 1B-A400M Instruct NBX es una adaptación del modelo IBM Granite 3.1 MoE de 1.000 millones de parámetros totales y 400 millones activos, publicada por Neurobrix bajo el formato propietario NBX orientado a inferencia local con kernels de Triton. El modelo base es un transformer MoE instruido con licencia Apache 2.0, pensado para tareas de generación de texto, razonamiento, código y uso de herramientas en entornos con recursos limitados.
+`Neurobrix/granite-3.1-1b-a400m-instruct-nbx` es una conversión del modelo IBM Granite 3.1 1B A400M Instruct al formato y runtime propietarios de Neurobrix (etiquetas `nbx`, `triton`, `local-inference`). Se trata de un fine-tune del checkpoint oficial `ibm-granite/granite-3.1-1b-a400m-instruct`, empaquetado para ejecutarse mediante la librería `neurobrix` en lugar de las herramientas estándar del ecosistema (transformers, llama.cpp, vLLM).
 
-La variante NBX se distribuye mediante la librería `neurobrix`, ocupa 2,8 GB en el repositorio y requiere acceso restringido (aceptar condiciones en Hugging Face). Su relevancia radica en que permite ejecutar un modelo MoE de 1B parámetros con un kernel Triton propio en hardware consumer, compitiendo en la categoría de modelos pequeños para local inference.
+El modelo base es un transformer denso de 1.000 millones de parámetros con 400 millones de parámetros activos según la nomenclatura de IBM (A400M), orientado a instrucciones y despliegue en entornos con recursos limitados. La relevancia de esta ficha radica en que ofrece una alternativa de inferencia local con kernels Triton, pero con acceso restringido (gated) y sin documentación pública de idiomas, cuantizaciones ni benchmarks en la información disponible.
 
-No se dispone de información sobre idiomas soportados, benchmarks ni detalles del proceso de cuantización específico de esta variante NBX en los datos proporcionados.
+El repositorio ocupa 2,8 GB, lo que sugiere pesos en precisión completa o semi-precisa junto con artefactos del runtime. No se dispone de información sobre el proceso de conversión, la fidelidad numérica respecto al original ni el soporte multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (basado en ibm-granite/granite-3.1-1b-a400m-instruct) |
-| Parametros totales | 1.000 millones (1B) |
-| Parametros activos | 400 millones (A400M) |
-| Longitud de contexto | 128K-128 (ver nota) |
-| Tipos de cuantizacion | No disponible para la variante NBX |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (heredada de IBM Granite 3.1 1B A400M) |
+| Parametros totales | 1B (según nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE; la nomenclatura A400M de IBM no implica mezcla de expertos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NBX (formato propio de la librería `neurobrix`, basado en Triton) |
-
-Nota sobre la longitud de contexto: no aparece en la información proporcionada; se indica "no disponible". El valor 128K-128 no se puede confirmar con los datos disponibles, por lo que la celda queda como no disponible. Los datos disponibles no permiten verificar el contexto de la variante NBX ni el del modelo base.
+| Formato de pesos | Formato propietario Neurobrix (`.nbx`), librería `neurobrix`; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de IBM Granite 3.1 1B-A400M: un transformer con atención multi-cabeza estándar y mezcla de expertos (MoE) donde de los 1.000 millones de parámetros totales se activan 400 millones por token. Esta configuración reduce el coste computacional por inferencia respecto a un modelo denso de 1B, manteniendo capacidad.
+La arquitectura subyacente corresponde al modelo base `ibm-granite/granite-3.1-1b-a400m-instruct`, un transformer denso de 1B parámetros afinado para instrucciones por IBM. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
 
-La variante NBX de Neurobrix no modifica la arquitectura del modelo base, sino que la reempaqueta con kernels Triton y la librería `neurobrix` para ejecución local. El modelo original de IBM se entrenó con datos públicos y de código, e incluye etapas de ajuste fino supervisado y preferencia (RLHF/DPO), como es habitual en las versiones Instruct de la familia Granite. No se dispone de detalles sobre el número de tokens de entrenamiento ni de la composición del dataset en la información proporcionada.
+La innovación de esta variante es el empaquetado para el runtime Neurobrix con kernels Triton, orientado a inferencia local. No se documenta si la conversión introduce cambios en la arquitectura, en la tokenización o en el comportamiento respecto al checkpoint original, ni si se ha validado la equivalencia numérica entre ambos.
 
 ## Capacidades
 
-- Generación de texto instruida y seguimiento de instrucciones en inglés (el modelo base Granite 3.1 1B-A400M Instruct es un modelo instruct).
-- Razonamiento basico y resolución de problemas simples.
-- Generación de código y uso de herramientas (tool calling), herencia del modelo base.
-- Capacidad de ejecución local en hardware consumer gracias a la librería `neurobrix` y los kernels Triton.
-- Soporte de agentes y razonamiento multi-paso: no se ha confirmado en los datos disponibles; el modelo base tiene soporte básico de tool calling.
-- Capacidades multilingües: no disponible (los idiomas no están listados).
-- Capacidad especial: no se dispone de información sobre modo "thinking" ni "etiquetas think" en la model card proporcionada.
+- Generación de texto condicionada a instrucciones, heredada del modelo base Instruct.
+- Razonamiento y respuesta a preguntas de propósito general (capacidad inferida del modelo base; no verificada en esta variante).
+- Generación de código y matemáticas básicas (capacidad típica de Granite 3.1 1B Instruct; no documentada específicamente aquí).
+- Soporte de tool calling / function calling: no disponible en la información de esta variante.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas no está informado).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátil o GPU consumer: ejecutar el modelo con `neurobrix` y kernels Triton en una GPU con 4-8 GB de VRAM para asistencia de texto o generación de código sin enviar datos a la nube.
-- Generación de código asistida en local: el modelo base está ajustado para instruct y puede integrarse en editores (por ejemplo, extensiones de tipo autocompletado) en una máquina personal, dado su tamaño de 1B parámetros totales y 400M activos.
-- Chatbots de bajo consumo: atención al cliente o asistentes internos con presupuesto de latencia y memoria reducido, donde un modelo MoE de 400M activos ofrece menor coste por token que un denso de 1B.
-- Investigación de inferencia eficiente: servir como banco de pruebas para medir el rendimiento de kernels Triton frente a vLLM, llama.cpp u otras alternativas en un MoE pequeño.
-- Pipelines de CI/CD con verificación de código: generación de segmentos de código o revisión automática en máquinas de integración con GPU compartida, gracias al bajo peaje de memoria del modelo.
-- Prototipado de agentes: experimentar con tool calling y flujos multi-paso en un entorno local antes de escalar a modelos mayores, gracias a la licencia Apache 2.0 sin coste.
-- Educación y demos: despliegue en talleres o cursos de IA open source donde se requiere un modelo rápido que quepa en una GPU de gama media.
+- Inferencia local en estaciones de trabajo sin GPU de datacenter: el tamaño de 1B parámetros permite ejecutar el modelo en CPU o en GPUs consumer mediante el runtime Neurobrix con kernels Triton, adecuado para prototipos y pruebas de concepto.
+- Clasificación y extracción de información en pipelines internos: un modelo Instruct de 1B puede etiquetar textos, resumir documentos cortos o extraer campos estructurados en entornos con requisitos de privacidad donde no se permite enviar datos a APIs externas.
+- Asistente de código en editores locales: el modelo base Granite 3.1 1B Instruct está orientado a tareas de programación; esta variante permitiría autocompletado y explicación de fragmentos si el runtime Neurobrix expone una API compatible.
+- Generación de borradores y reescritura de textos: útil para tareas de redacción asistida de baja latencia en aplicaciones de escritorio o servidores modestos.
+- Evaluación de la cadena de herramientas Neurobrix: este checkpoint sirve como banco de pruebas para medir el rendimiento de los kernels Triton frente a implementaciones estándar (llama.cpp, transformers) en el mismo modelo base.
+- Chatbot de soporte de alcance limitado: con contexto corto y tareas acotadas, un modelo de 1B puede gestionar diálogos simples de FAQ o triaje de tickets, siempre que se valide su calidad frente al original.
 
 ## Benchmarks y rendimiento
 
@@ -55,31 +52,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en los datos. Como referencia, un modelo de 1B parámetros en fp16 requiere aproximadamente 2 GB de VRAM más overhead; en cuantización de 4 bits, alrededor de 0,7-1 GB. La variante NBX ocupa 2,8 GB en disco, por lo que el despliegue en GPU de 4-8 GB es plausible, aunque no confirmado.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU consumer: sí, previsiblemente en GPUs de 4-8 GB o superiores, siempre que `neurobrix` soporte el hardware (no confirmado).
-- Opciones de despliegue: `neurobrix` con kernels Triton (formato nativo NBX). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están confirmadas para el formato NBX.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repo (2,8 GB) y los 1B parámetros, se estima en torno a 2-4 GB en fp16/bf16 y menos con cuantización, aunque no se documentan formatos cuantizados.
+- GPU recomendadas: no disponible; el uso de Triton sugiere compatibilidad con GPUs NVIDIA (A100, H100, RTX serie 30/40) y posiblemente AMD ROCm, sin confirmación.
+- GPU consumer: previsiblemente cabe en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares por el tamaño del modelo, pero no está verificado.
+- Opciones de despliegue: únicamente la librería `neurobrix` según la metadata; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Granite 3.1 1B-A400M Instruct NBX (Neurobrix) | 1B | 400M | No disponible | Apache 2.0 | Acceso restringido (gated) en HF |
-| Granite 3.1 1B-A400M Instruct (IBM, base) | 1B | 400M | No disponible | Apache 2.0 | Público en HF |
-| Alternativas de ~1B densos (no se especifican en la información) | — | — | — | — | — |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/granite-3.1-1b-a400m-instruct-nbx | 1B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| ibm-granite/granite-3.1-1b-a400m-instruct | 1B | no disponible en esta ficha | Apache 2.0 | Público en Hugging Face |
+| Llama 3.2 1B Instruct | 1,24B | 128K (según documentación pública de Meta) | Llama 3.2 Community License | Público con aceptación |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K (según documentación pública de Alibaba) | Apache 2.0 | Público en Hugging Face |
 
-No se dispone de datos de rendimiento ni de contexto del modelo base o de otros comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa.
+La comparativa se limita a datos públicos de los modelos alternativos; no hay benchmarks de esta variante que permitan comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Librería propietaria `neurobrix`: el formato NBX y los kernels Triton pueden tener compatibilidad limitada con herramientas estándar (vLLM, llama.cpp, transformers), lo que dificulta el despliegue en infraestructuras ya existentes.
-- Idiomas no especificados: no hay información sobre el soporte multilingüe; el modelo base Granite 3.1 está orientado principalmente al inglés, por lo que el rendimiento en castellano puede ser limitado.
-- Riesgo de alucinación: como todo LLM de 1B parámetros, el riesgo de alucinación es elevado y conviene validar las salidas en producción.
-- Sesgos: el modelo base se entrenó con datos públicos; no se proporcionan análisis de sesgos en la información disponible, por lo que deben evaluarse antes de uso sensible.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de los términos de acceso gated y de la librería `neurobrix`.
-- Capacidad de contexto: no se ha confirmado la longitud de contexto de esta variante NBX; conviene verificarla antes de diseño de aplicaciones con ventanas largas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que complica la automatización en CI/CD.
+- Formato propietario: los pesos no están en safetensors ni GGUF, por lo que no se pueden cargar con herramientas estándar del ecosistema; dependencia total de la librería `neurobrix`.
+- Sin documentación de idiomas: no se puede asumir soporte multilingüe más allá de lo que ofrezca el modelo base.
+- Sin benchmarks publicados: no hay evidencia de que la conversión preserve la calidad del checkpoint original.
+- Riesgo de alucinación: inherente a modelos de 1B parámetros, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Sesgos: no documentados en esta variante; se heredan los del modelo base IBM Granite 3.1 1B Instruct.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del runtime Neurobrix por separado.
+- Contexto no especificado: no se conoce la ventana máxima efectiva tras la conversión.
+- Repositorio con 0 likes y 717 descargas: adopción limitada, lo que reduce la probabilidad de soporte comunitario.
 
 ## Enlaces
 

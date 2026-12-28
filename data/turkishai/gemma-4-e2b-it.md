@@ -1,99 +1,88 @@
 # turkishai/gemma-4-E2B-it
 
 ## Resumen
+`turkishai/gemma-4-E2B-it` es una copia redistribuida por Turkish AI de los pesos de `google/gemma-4-E2B-it`, el modelo multimodal pequeno de la familia Gemma 4 de Google DeepMind. Se trata de un modelo any-to-any que acepta texto, imagen, video y audio (el audio es nativo en las variantes E2B, E4B y 12B) y genera texto, pensado para ejecucion local en portatiles y dispositivos moviles.
 
-Gemma 4 E2B-it es la variante instructiva de menor tamano de la familia Gemma 4 de Google DeepMind, un modelo multimodal abierto que procesa texto, imagen y audio y genera texto. Su rasgo diferencial es el diseno "effective 2B": combina 2,3B de parametros efectivos con 5,1B totales incluyendo embeddings, mediante tablas de Per-Layer Embeddings (PLE) de consulta rapida, lo que permite ejecucion local en movil, portatil y dispositivos de borde con un coste de computo equivalente a un modelo de 2B.
+El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y Mixture-of-Experts en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B). La variante E2B es la mas pequena y esta optimizada para on-device; incluye modos de razonamiento configurables, soporte nativo de function calling y del rol `system`, y una ventana de contexto de 128K tokens en los modelos pequenos.
 
-El repositorio `turkishai/gemma-4-E2B-it` es un espejo comunitario de `google/gemma-4-E2B-it`: no modifica pesos, solo anade documentacion de atribucion y licencia. Incluye soporte de ventana de contexto de 128K tokens, mas de 140 idiomas, modos de razonamiento configurables through etiquetas think, llamada nativa a funciones y rol `system` nativo.
-
-Su relevancia actual radica en que lleva capacidades de nivel frontera (razonamiento, codigo, agentes, audio e imagen) a un envelope de memoria compatible con GPU de consumo y telefonos, algo que hasta la generacion anterior requeria modelos sensiblemente mayores.
+Su relevancia ahora radica en que combina capacidades multimodales completas (incluido audio) con un tamano lo suficientemente reducido para inferencia local, bajo licencia Apache 2.0. Esta copia concreta de Turkish AI mantiene los pesos originales y anade material divulgativo en turco con ejemplos de transcripcion y comprension de audio.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only hibrida (atencion global + sliding window) con Per-Layer Embeddings (PLE) |
-| Parametros totales | 5.123.178.051 (~5,1B, incluyendo embeddings) |
-| Parametros activos | 2,3B efectivos (no es MoE; "E" = effective) |
-| Longitud de contexto | 128K tokens (sliding window de 512 tokens) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Mas de 140 idiomas (segun la model card del modelo base) |
-| Licencia | Apache 2.0 (con license_link a la licencia de Gemma 4) |
-| Formato de pesos | Safetensors (libreria transformers; tamano del repo 10,3 GB) |
-
-Datos adicionales: 35 capas, vocabulario de 262K tokens, codificador de vision de ~150M de parametros y codificador de audio de ~300M. Pipeline declarado: `any-to-any`.
+| Arquitectura | Transformer hibrido con atencion local de ventana deslizante intercalada con atencion global completa (ultima capa siempre global); multimodal any-to-any |
+| Parametros totales | 5.123.178.051 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128K tokens (modelos pequenos de la familia Gemma 4) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible en la ficha; la familia Gemma 4 declara soporte en mas de 140 idiomas |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo emplea un mecanismo de atencion hibrido que intercala atencion local de ventana deslizante con atencion global completa, garantizando que la ultima capa sea siempre global. Esta diseno busca mantener la velocidad de procesamiento con contextos largos. La familia Gemma 4 incluye variantes densas y MoE; la variante E2B es un modelo pequeno orientado a ejecucion en dispositivo.
 
-El modelo emplea una atencion hibrida que intercala capas de atencion local con ventana deslizante de 512 tokens y capas de atencion global completa, garantizando que la ultima capa sea siempre global. Las capas globales usan Keys y Values unificadas y Proportional RoPE (p-RoPE) para reducir el coste de memoria en contextos largos. La innovacion estructural clave son las Per-Layer Embeddings (PLE): en lugar de anadir capas o parametros densos, cada capa decodificadora dispone de su propia tabla de embeddings por token, de gran tamano pero de consulta barata, lo que explica la diferencia entre 2,3B efectivos y 5,1B totales.
-
-La multimodalidad se resuelve con codificadores dedicados: uno de vision (~150M) con soporte de relacion de aspecto y resolucion variables, y uno de audio (~300M), ambos presentes de forma nativa en E2B, E4B y 12B. El modelo base se distribuye en variantes preentrenada e instruction-tuned; la model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF, DPO u otras tecnicas de alineamiento, por lo que esos datos no estan disponibles. El informe tecnico de referencia es el arXiv 2607.02770.
+La model card indica que Gemma 4 se distribuye en versiones preentrenadas e instruction-tuned, con modos de razonamiento configurables. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La copia de Turkish AI conserva los pesos de `google/gemma-4-E2B-it` sin modificaciones y acredita la version original.
 
 ## Capacidades
-
-- Generacion de texto multilingue en mas de 140 idiomas con soporte nativo del rol `system`.
-- Razonamiento con modos de "thinking" configurables (etiquetas think en la model card).
-- Comprension de imagen con relacion de aspecto y resolucion variables.
-- Comprension de audio e integracion de video (segun la descripcion de la familia).
-- Generacion de codigo y tareas de programacion con mejoras notables en benchmarks de coding respecto a la generacion anterior.
-- Llamada nativa a funciones (function calling), orientada a flujos agente y multi-paso.
-- Capacidad de agente autonomo con razonamiento multi-step y uso de herramientas.
-- Contexto largo de 128K tokens, adecuado para documentos extensos y conversaciones largas.
-- Optimizado para ejecucion on-device en portatiles y dispositivos moviles.
+- Generacion de texto con razonamiento configurable (modos think).
+- Procesamiento multimodal: texto, imagen con soporte de relacion de aspecto y resolucion variables, video y audio (audio nativo en E2B, E4B y 12B).
+- Generacion de codigo y tareas de programacion.
+- Soporte nativo de function calling / tool calling.
+- Capacidades agenticas y razonamiento multi-paso.
+- Soporte nativo del rol `system` para conversaciones estructuradas.
+- Soporte multilingue (la familia declara mas de 140 idiomas).
+- Comprension de audio: transcripcion y analisis de grabaciones de voz, incluyendo preguntas sobre el contenido de la grabacion.
 
 ## Casos de uso
-
-- Asistente en dispositivo movil sin conexion: con 2,3B efectivos y PLE, el modelo cabe en memoria de telefono o portatil y puede mantener conversaciones multi-turno de hasta 128K tokens sin enviar datos a la nube, lo que resulta util para privacidad y latencia.
-- Atencion al cliente automatizada: el rol `system` nativo permite fijar politicas y tono de forma estructurada, y la ventana de 128K permite arrastrar historial y documentacion de producto en una sola sesion.
-- Agentes con uso de herramientas: el function calling nativo y el razonamiento multi-paso permiten construir agentes que consulten APIs, bases de datos o sistemas internos y encadenen acciones con verificacion intermedia.
-- Generacion de codigo en pipelines de desarrollo: el modelo puede actuar como asistente de autocompletado, revision de parches o generacion de tests integrado en CI/CD, con coste bajo por ejecucion al ser un modelo de 2,3B efectivos.
-- Analisis de documentos con imagenes y audio: al aceptar imagen y audio de entrada, sirve para extraer informacion de capturas, formularios escaneados o notas de voz transcritas dentro de un flujo unico de decoder.
-- Moderacion y clasificacion multilingue: los mas de 140 idiomas y la ventana larga permiten clasificar y resumir contenido en idiomas minoritarios con un unico modelo desplegado en borde.
-- Accesibilidad: transcripcion y comprension de audio en local para subtitulado o asistencia a personas con discapacidad auditiva, sin depender de servicios externos.
+- Asistentes de voz locales: el modelo acepta audio directamente y puede transcribir y responder sobre grabaciones sin depender de un ASR externo, gracias al soporte nativo de audio de la variante E2B.
+- Atencion al cliente automatizada: gestiona conversaciones multi-turno con hasta 128K tokens de contexto y soporta el rol `system` para definir instrucciones de comportamiento.
+- Agentes autonomos en local: el soporte nativo de function calling permite integrar herramientas y flujos multi-paso en entornos de escritorio o moviles.
+- Analisis de imagenes y video en dispositivo: la capacidad any-to-any permite describir, clasificar o extraer informacion de contenido visual sin enviar datos a la nube.
+- Asistente de programacion en el IDE: la mejora declarada en benchmarks de codigo y el tool calling lo hacen adecuado para autocompletado y resolucion de tareas de codigo en local.
+- Accesibilidad: transcripcion y resumen de audio y video para generar subtitulos o resumenes de reuniones en dispositivos con recursos limitados.
+- Procesamiento de documentos con imagenes: extraccion de texto y estructuracion de informacion a partir de capturas o escaneos, combinando vision y texto.
+- Prototipado educativo e investigacion: su tamano y licencia Apache 2.0 facilitan experimentos reproducibles en portatiles.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mejoras en benchmarks de coding y razonamiento respecto a la generacion anterior, pero no incluye cifras concretas comparables (MMLU, HumanEval, GSM8K u otros).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada (no disponible en la informacion proporcionada de forma explicita; estimacion coherente con el tamano): en bf16, los 5,1B parametros totales suponen del orden de 10-11 GB de pesos, por lo que caben en GPU de 16 GB o mas; con cuantizacion a 8 bits se situaria en torno a 5-6 GB y a 4 bits en torno a 3-4 GB.
-- GPU recomendadas: para bf16, A100 40 GB, H100 o RTX 4090 (24 GB) dejan margen amplio para KV cache de 128K tokens; para cuantizado, RTX 3060 12 GB o GPUs integradas de portatil pueden ser suficientes.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, 3090 y 4080 en bf16, y en GPUs de 8-12 GB con cuantizacion. El modelo esta explicitamente optimizado para on-device.
-- Opciones de despliegue: transformers (libreria declarada); el resto de backends (vLLM, llama.cpp, Ollama, TGI) no estan confirmados en la informacion disponible para esta version.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 5.123.178.051 parametros, la inferencia en FP16 requiere aproximadamente 10-11 GB solo para pesos; en cuantizaciones de 8 bits rondaria 5-6 GB y en 4 bits unos 3-4 GB (estimaciones derivadas del tamano, no publicadas por el autor).
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, el modelo encaja en GPUs de consumo como RTX 4090 o RTX 3090 en FP16, y en GPUs con 8 GB o menos mediante cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB o superiores en FP16; con cuantizacion, en tarjetas de 8 GB e incluso inferiores.
+- Opciones de despliegue: al estar en formato transformers/safetensors, es directamente compatible con la libreria transformers; no se detallan en la informacion disponible soporte especifico de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 E2B-it (este) | 5,1B totales / 2,3B efectivos | 128K | Texto, imagen, audio, video | Apache 2.0 | Hugging Face (mirror turkishai y original google) |
-| Gemma 4 E4B-it | 8B totales / 4,5B efectivos | 128K | Texto, imagen, audio | Apache 2.0 | Hugging Face |
-| Gemma 4 12B Unified | 11,95B | 256K | Texto, imagen, audio | Apache 2.0 | Hugging Face |
-| Gemma 4 31B Dense | 30,7B | 256K | Texto, imagen | Apache 2.0 | Hugging Face |
+| Gemma 4 E2B it | ~5.123 M | 128K | Texto, imagen, video, audio | Apache 2.0 | Hugging Face (este repo y original de Google) |
+| Gemma 4 E4B it | no disponible en la informacion | 128K | Texto, imagen, video, audio | Apache 2.0 | Hugging Face |
+| Gemma 4 12B it | no disponible en la informacion | 256K | Texto, imagen, video, audio | Apache 2.0 | Hugging Face |
 
-Dentro de la familia, E2B-it es la opcion de menor huella de memoria con soporte de audio; E4B-it dobla parametros efectivos manteniendo 128K de contexto, y 12B Unified elimina codificadores separados (arquitectura encoder-free) a cambio de una huella mayor. No hay datos de rendimiento comparativo en la informacion disponible para contrastar con modelos de otros proveedores.
+La informacion disponible no incluye modelos comparables de otros fabricantes en la misma categoria; los unicos datos de comparacion son las variantes de la propia familia Gemma 4.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se documentan en la model card; al ser un modelo entrenado de forma masiva, cabe esperar sesgos culturales y linguisticos, no cuantificados aqui.
-- Riesgo de alucinacion: propio de modelos generativos pequenos; el mayor riesgo en tareas facticas sin verificacion externa.
-- Contexto: 128K tokens es amplio, pero el sliding window de 512 tokens implica que la mayor parte de la atencion es local y la recuperacion de informacion dispersa en contextos muy largos dependera de las capas globales.
-- Idioma: se declaran mas de 140 idiomas, pero el rendimiento por idioma puede variar ampliamente; no hay datos por idioma publicados.
-- Licencia: el campo del repositorio indica Apache 2.0, pero el enlace de licencia apunta a la licencia especifica de Gemma 4 en ai.google.dev; conviene revisar los terminos aplicables antes de un uso comercial a gran escala.
-- Duplicado comunitario: este repositorio es un espejo sin modificacion de pesos; para soporte, actualizaciones y trazabilidad se recomienda la referencia original google/gemma-4-E2B-it.
-- Datos de cuantizacion y backends de inferencia no confirmados: hay que validar experimentalmente el despliegue elegido.
+- Riesgo de alucinacion: no se detallan tasas en la informacion disponible; como modelo generativo de ~5B parametros, puede producir contenido incorrecto, especialmente en tareas de razonamiento complejo.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card disponible.
+- Idiomas: la ficha no declara idiomas concretos; la familia indica soporte en mas de 140 idiomas, pero el rendimiento por idioma no esta cuantificado.
+- Restricciones de licencia: el modelo se publica bajo Apache 2.0, pero la model card enlaza tambien a la licencia de Gemma 4 en `ai.google.dev/gemma/docs/gemma_4_license`; conviene revisar ambas antes de uso comercial.
+- Esta copia de Turkish AI conserva los pesos originales y anade material divulgativo; para citas y trazabilidad debe usarse la version original de Google.
+- Al tratarse de un modelo pequeno, su capacidad de razonamiento profundo y de tareas de codigo complejas sera inferior a la de las variantes 12B, 26B A4B y 31B de la misma familia.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/turkishai/gemma-4-E2B-it
 - Modelo original: https://huggingface.co/google/gemma-4-E2B-it
-- Revision original citada: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
-- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
-- GitHub: https://github.com/google-gemma
+- Version fuente referenciada: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
+- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- GitHub de Google Gemma: https://github.com/google-gemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
 - Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Pagina del fabricante: https://deepmind.google/models/gemma/
+- Articulo tecnico (arXiv): https://arxiv.org/abs/2607.02770
+- Pagina de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Tarjeta divulgativa de Turkish AI: https://turkishai-blog.static.hf.space/kartlar/gemma-4-e2b-it.html
+- Articulo sobre datos de voz en turco: https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Catalogo de modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
+- Dataset de ejemplo (FLEURS): https://huggingface.co/datasets/google/fleurs

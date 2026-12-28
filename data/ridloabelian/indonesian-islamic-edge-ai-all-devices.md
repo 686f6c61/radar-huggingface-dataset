@@ -2,122 +2,122 @@
 
 ## Resumen
 
-`ridloabelian/Indonesian-Islamic-Edge-AI-All-Devices` no es un modelo unico, sino un hub de despliegue publicado en Hugging Face que agrupa una suite de modelos, convertidores, contenedores y benchmarks de IA neuro-simbolica orientada a cumplimiento regulatorio indonesio (RegTech) e Islamic compliance. Lo desarrolla el usuario `ridloabelian` en colaboracion con organizaciones comunitarias de Hugging Face (`litert-community`, `mlx-community`, `onnx-community`, `hugging-science`).
+Indonesian-Islamic-Edge-AI-All-Devices es un espacio de agregación y despliegue publicado por el usuario ridloabelian en Hugging Face, concebido como un punto único de acceso a su suite de modelos neuro-simbólicos orientados a RegTech indonesio e IA islámica. No se trata de un único modelo con pesos propios, sino de un hub que enumera artefactos heterogéneos (modelos MLX, ONNX, LiteRT, contenedores REST y datasets de evaluación) junto con comandos de descarga y un manifiesto de metadatos enrutables.
 
-El repositorio funciona como punto de entrada para ejecutar localmente, sin dependencias de APIs en la nube, distintos artefactos adaptados por hardware: modelos en formato ONNX para navegador y CPU, `.litertlm` para Android e iOS, mlx 4-bit para Apple Silicon y un contenedor Docker con un REST API de guards deterministicos. La propuesta tecnica central es un enfoque neuro-simbolico: combinar un LLM generalista con validadores deterministicos (HalalGuard, MuamalahGuard, HisabGuard, LembagaGuard) para tareas de cumplimiento donde el LLM puro obtiene resultados bajos.
+El objetivo declarado es ejecutar modelos de forma local en dispositivos con recursos limitados, desde navegadores con 0 GB de instalación hasta smartphones con 4-6 GB de RAM, portátiles Apple Silicon con 8-24 GB y servidores VPS con 256 MB de RAM, sin dependencia de APIs en la nube. La propuesta combina modelos generativos con "guards" deterministas (HalalGuard, MuamalahGuard, HisabGuard, LembagaGuard) que actúan como capas de validación simbólica sobre dominios normativos: certificación halal (BPJPH y fatuas MUI), finanzas islámicas (DSN-MUI y OJK DSN), ilmu falak (cálculo de qibla y astronomía islámica) y protección de datos indonesia (UU PDP y PP 33/2026).
 
-La relevancia de este hub es que documenta y hace reproducibles baselines medidos localmente en Apple M4 sobre cuatro benchmarks propios (800 items JSONL), mostrando una brecha de rendimiento entre LLM generalistas y guards deterministicos en dominio regulatorio indonesio. La licencia es Apache 2.0 y el hub esta etiquetado con la libreria `mlx`.
+La relevancia actual radica en que la model card documenta que los LLM puros de 8B obtienen resultados muy bajos en estas tareas normativas (42,1 % de media en cuatro suites de 200 ítems), mientras que las capas deterministas alcanzan el 100 % en el mismo conjunto. El repositorio declara licencia Apache 2.0, soporte para indonesio, inglés y árabe, y referencia dos preprints de arXiv (2612.31735 y 2612.34617).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hub con artefactos heterogeneos: transformers, ONNX, LiteRT-LM y MLX) |
-| Parametros totales | no disponible (no hay un unico modelo en el repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); INT4 (LiteRT-LM); ONNX (precision no especificada) |
-| Idiomas soportados | id (indonesio), en (ingles), ar (arabe) |
+| Arquitectura | Hub multiartefacto; no es un único modelo. Incluye transformadores (Qwen3-4B, Gemma, Nemotron, Qwen 9B, Whisper Base) y capas deterministas neuro-simbólicas |
+| Parametros totales | No disponible de forma agregada; los artefactos enlazados cubren desde 4B hasta 9B (Gemma-SEA-LION-v5-E2B, Nemotron-SEA-LION-v5-E4B, Qwen-SEA-LION-v5-9B, Qwen3-4B Guard, Whisper Base) |
+| Parametros activos | No disponible (los artefactos referenciados no son MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit MLX, INT4 LiteRT, ONNX (precision no especificada en la model card) |
+| Idiomas soportados | Indonesio (id), inglés (en), árabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX, ONNX, LiteRT-LM (`.litertlm`), contenedor Docker (`cr.hf.co`), JSONL de benchmarks |
+| Formato de pesos | MLX, ONNX, LiteRT (`.litertlm`), contenedores OCI (`cr.hf.co`), datasets JSONL; manifiesto `manifest.json` con `checksums.sha256` |
 
 ## Arquitectura y entrenamiento
 
-El hub no describe una arquitectura unica. Los artefactos enlazados son modelos de terceros reconvertidos y, segun la model card, verificados por el autor: `TamengNusa mmBERT Guard ONNX` (basado en mmBERT), `TamengNusa Qwen3-4B Guard INT4` en LiteRT-LM (sobre Qwen3-4B), `Qur'anic Arabic Whisper Base MLX` (Whisper base adaptado a arabe coranico), `Gemma-SEA-LION-v5-E2B-MLX-4bit`, `Nemotron-SEA-LION-v5-E4B-MLX-4bit` y `Qwen-SEA-LION-v5-9B-MLX-4bit`, todos estos derivados de la familia SEA-LION v5 cuantizados a 4 bits en MLX.
+El hub agrupa artefactos producidos o convertidos por el autor, según su nota de transparencia, en organizaciones comunitarias de Hugging Face (`litert-community`, `mlx-community`, `onnx-community`, `hugging-science`). Los modelos base identificados son:
 
-El enfoque del hub es neuro-simbolico: los guards deterministicos (`HalalGuard`, `MuamalahGuard`, `HisabGuard`, `LembagaGuard`) se combinan con modelos de lenguaje para validar reglas regulatorias y religiosas. La model card no detalla los datos de entrenamiento (token counts, composicion del dataset), ni si hubo RLHF o DPO. Tampoco se especifica que la evaluacion del LLM corresponda a un fine-tuning propio: los resultados mostrados usan `mlx-community/Qwen3-8B-4bit` como baseline general, sin ajuste, frente a los guards probabilisticos/deterministicos. Los articulos asociados (arXiv:2612.31735 y arXiv:2612.34617) describen NusaStack v2.4/NusaBench 1.0 y Turath-Nusantara v0.2, pero el hub no detalla su contenido tecnico.
+- **TamengNusa mmBERT Guard ONNX** (300,8 MB): clasificador basado en mmBERT ejecutado con ONNX Runtime, orientado a CPU de borde y navegador (2-4 GB de RAM), descrito como "guardrail" para contenido indonesio.
+- **TamengNusa Qwen3-4B Guard INT4** (2,19 GB): modelo Qwen3 de 4B cuantizado en INT4 y empaquetado en LiteRT `.litertlm` para Android e iOS.
+- **Qur'anic Arabic Whisper Base MLX** (137 MB): Whisper Base ajustado para árabe coránico, en formato MLX Audio para Apple Silicon.
+- **Gemma-SEA-LION-v5-E2B-MLX-4bit** (3,31 GB): variante Gemma E2B en 4-bit MLX, ejecutable con `mlx-vlm`.
+- **Nemotron-SEA-LION-v5-E4B-MLX-4bit** (3,91 GB): Nemotron E4B en 4-bit MLX, para `mlx-lm`.
+- **Qwen-SEA-LION-v5-9B-MLX-4bit** (5,54 GB): Qwen 9B en 4-bit MLX, para `mlx-vlm`.
+- **Islamic Guards Zero-Dep HTTP REST API** (~55 MB): contenedor con la API REST autocontenida de los guards deterministas HalalGuard, MuamalahGuard y HisabGuard, y presumiblemente LembagaGuard, ejecutable en VPS de 256 MB.
+
+No se proporcionan en la información disponible datos sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones de atención o decodificación. Los dos preprints citados (**NusaStack v2.4 & NusaBench 1.0**, arXiv:2612.31735, y **Turath-Nusantara**, arXiv:2612.34617) describen, según sus títulos, un benchmark Unicode 16.0 en entorno limpio y un toolkit neuro-simbólico para kitab kuning, pegon, jawi y pesantren makna gandul, lo que sugiere énfasis en escritura arabo-javanesa y validación simbólica sobre texto normativo.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y codigo con modelos de lenguaje de la familia SEA-LION v5 y Qwen3 (en los artefactos correspondientes).
-- Clasificacion y validacion de cumplimiento religioso y regulatorio mediante guards deterministicos: Halal (BPJPH y fatwa MUI), Finanzas Syariah (DSN-MUI y OJK DES), Ilmu Falak y Qibla (HisabGuard) y proteccion de datos (UU PDP y PP 33/2026).
-- Procesamiento de audio en arabe coranico con Whisper base MLX.
-- Capacidad multimodal en los artefactos que usan `mlx-vlm` (Gemma-SEA-LION-v5-E2B y Qwen-SEA-LION-v5-9B).
-- Ejecucion 100% local en dispositivo, sin llamadas a API en la nube, con soporte para navegador, movil Android/iOS, Apple Silicon y contenedor Docker.
-- Multilingue en indonesio, ingles y arabe, con foco en vocabulario regulatorio y religioso indonesio.
-- API HTTP REST con `islamic-guards-api` en contenedor (~55 MB, 256 MB+ RAM).
-- Playground web de 9 pestanas con ejecucion estatica en navegador (0 MB de instalacion).
-- Tamano de los modelos de guardrail: mmBERT Guard ONNX (300,8 MB), Qwen3-4B Guard INT4 (2,19 GB), Whisper Arabic MLX (137 MB), Gemma-SEA-LION E2B MLX (3,31 GB), Nemotron-SEA-LION E4B MLX (3,91 GB), Qwen-SEA-LION 9B MLX (5,54 GB).
+- Generación de texto multilingüe en indonesio, inglés y árabe mediante los modelos SEA-LION convertidos a MLX y LiteRT.
+- Validación determinista de cumplimiento halal (HalalGuard), finanzas islámicas (MuamalahGuard), ilmu falak y qibla (HisabGuard) y normativa PDP indonesia (LembagaGuard).
+- Reconocimiento de voz en árabe coránico con Whisper Base en MLX.
+- Capacidades multimodales a través de los modelos invocados con `mlx-vlm` (Gemma-SEA-LION-v5-E2B y Qwen-SEA-LION-v5-9B); la model card no detalla las tareas concretas.
+- Ejecución local en dispositivos de borde con enrutamiento por RAM, incluido un playground HTML/JS de 9 pestañas y 0 MB de instalación.
+- API REST autocontenida en contenedor Docker para exponer los guards en servidores de baja capacidad.
+- Suite de evaluación reproducible: 800 ítems JSONL en cuatro benchmarks validados.
+- No se documentan en la información disponible tool calling, function calling, uso como agente multi-paso ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Verificacion de certificacion halal: usar `HalalGuard` para validar productos y establecimientos frente a BPJPH y fatwa MUI a traves del contenedor REST API, ya que el LLM general obtiene 55,5% en HalalBench-ID mientras que el guard alcanza el 100,0%.
-- Revision de operaciones financieras syariah: aplicar `MuamalahGuard` a contratos y transacciones para validar cumplimiento con DSN-MUI y OJK DES, donde el LLM aislado cae al 51,0%.
-- Calculo de fechas y direccion de Qibla: emplear `HisabGuard` en aplicaciones de culto con `FalakBench-ID`, donde el LLM tan solo resuelve el 44,0% de los casos.
-- Cumplimiento de proteccion de datos personales (UU PDP): usar `LembagaGuard` en flujos de privacy compliance regulatorio indonesio, dado que el LLM general obtiene 18,0% en IndoRegBench-PDP y el guard lo eleva al 100,0%.
-- Despliegue en movil a traves de LiteRT-LM: empacar `TamengNusa Qwen3-4B Guard INT4` en una app Android/iOS de 2,19 GB para guardrails sin conexion y latencia local.
-- Transcripcion de contenido arabe coranico: usar `Qur'anic Arabic Whisper Base MLX` (137 MB) en Mac y aplicaciones de audio para transcripcion de recitacion.
-- Investigacion reproducible de benchmarks: consumir los 800 items JSONL del Storage Bucket (`hf buckets sync`) para reproducir los resultados en Apple M4 u otro hardware.
-- Despliegue ligero en VPS: levantar `cr.hf.co/ridloabelian/islamic-guards-api` con `docker run` en una maquina de 256 MB+ de RAM para exponer un endpoint de validacion.
+- **Verificación de cumplimiento halal en aplicaciones de consumo:** integrar HalalGuard como microservicio en un flujo de moderación de etiquetas o descripciones de productos; según la model card, alcanza 100 % en HalalBench-ID v0.1 frente al 55,5 % de Qwen3-8B-4bit.
+- **Asistente financiero conforme a DSN-MUI y OJK:** usar MuamalahGuard como capa de validación de respuestas en un chatbot bancario; obtiene 100 % en SyariahFin-Bench ID v0.1 según los datos del autor, frente al 51 % del LLM puro.
+- **Cálculo de orientación y calendario islámico:** HisabGuard como componente determinista en apps móviles de qibla o calendario; 100 % en FalakBench-ID v0.1 frente al 44 % del LLM puro.
+- **Cumplimiento de UU PDP en sistemas de atención al ciudadano:** LembagaGuard en un pipeline de validación normativa antes de responder consultas regulatorias; 100 % en IndoRegBench-PDP v0.1 frente al 18 % del LLM QR3-8B.
+- **Transcripción de recitación coránica en local:** Qur'anic Arabic Whisper Base MLX (137 MB) en un Mac con 8 GB de RAM para transcripción offline sin enviar audio a servicios externos.
+- **Despliegue de chatbot en smartphone sin nube:** TamengNusa Qwen3-4B Guard INT4 (2,19 GB) empaquetado en `.litertlm` para aplicaciones Android/iOS con 4-6 GB de RAM, ideal para casos donde no se puede salir de la red local.
+- **Evaluación y benchmark reproducible:** sincronizar los 800 ítems con `hf buckets sync` y ejecutar la suite en un pipeline CI para validar que una actualización del modelo no degrada el cumplimiento normativo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados localmente en Apple M4 con `mlx-community/Qwen3-8B-4bit`, `n = 200` items por suite y `0` errores de parseo en Halal, SyariahFin y Falak:
+Los únicos resultados publicados en la información disponible corresponden a los cuatro benchmarks propios del autor, medidos en Apple M4 con `mlx-community/Qwen3-8B-4bit`, 200 ítems por suite y 0 errores de parseo en Halal/SyariahFin/Falak.
 
-| Benchmark | LLM puro (Qwen3-8B-4bit) | Guard deterministico | Dataset |
-|---|---|---|---|
-| HalalBench-ID v0.1 (BPJPH y fatwa MUI) | 55,5% (111/200) | 100,0% (`HalalGuard`) | [halalbench-id](https://huggingface.co/datasets/ridloabelian/halalbench-id) |
-| SyariahFin-Bench ID v0.1 (DSN-MUI y OJK DES) | 51,0% (102/200) | 100,0% (`MuamalahGuard`) | [syariahfin-bench-id](https://huggingface.co/datasets/ridloabelian/syariahfin-bench-id) |
-| FalakBench-ID v0.1 (Ilmu Falak y Qibla) | 44,0% (88/200) | 100,0% (`HisabGuard`) | [falakbench-id](https://huggingface.co/datasets/hugging-science/falakbench-id) |
-| IndoRegBench-PDP v0.1 (UU PDP y PP 33/2026) | 18,0% (36/200) | 100,0% (`LembagaGuard`) | [indoregbench-pdp](https://huggingface.co/datasets/ridloabelian/indoregbench-pdp) |
-| Macro average (800 items) | 42,1% | 100,0% | [Hub Space](https://huggingface.co/spaces/ridloabelian/islamic-guards-benchmark-hub) |
+| Benchmark | LLM puro (Qwen3-8B-4bit) | Guard determinista | Dataset |
+|---|---:|---:|---|
+| HalalBench-ID v0.1 (BPJPH y fatuas MUI) | 55,5 % (111/200) | 100,0 % (`HalalGuard`) | `ridloabelian/halalbench-id` |
+| SyariahFin-Bench ID v0.1 (DSN-MUI y OJK DES) | 51,0 % (102/200) | 100,0 % (`MuamalahGuard`) | `ridloabelian/syariahfin-bench-id` |
+| FalakBench-ID v0.1 (ilmu falak y qibla) | 44,0 % (88/200) | 100,0 % (`HisabGuard`) | `hugging-science/falakbench-id` |
+| IndoRegBench-PDP v0.1 (UU PDP y PP 33/2026) | 18,0 % (36/200) | 100,0 % (`LembagaGuard`) | `ridloabelian/indoregbench-pdp` |
+| **Media macro (800 ítems)** | **42,1 %** | **100,0 %** | Hub interactivo |
 
-No se han publicado resultados de benchmarks para los modelos SEA-LION v5 en el hub mas alla de lo anterior, ni para los artefactos individuales en sentido aislado.
+No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Navegador (0 GB de instalacion): playground estatico de 9 pestanas con HTML y JS.
-- CPU o edge en navegador: 2-4 GB de RAM para `TamengNusa mmBERT Guard ONNX` (300,8 MB) con ONNX Runtime.
-- Movil Android e iOS: 4-6 GB de RAM para `TamengNusa Qwen3-4B Guard INT4` en LiteRT-LM (2,19 GB).
-- Apple Silicon Mac con 8 GB de RAM: Whisper Arabic MLX (137 MB) y `Gemma-SEA-LION-v5-E2B-MLX-4bit` (3,31 GB) via `mlx-vlm`.
-- Apple Silicon Mac con 16-24 GB de RAM: `Nemotron-SEA-LION-v5-E4B-MLX-4bit` (3,91 GB) via `mlx-lm` y `Qwen-SEA-LION-v5-9B-MLX-4bit` (5,54 GB) via `mlx-vlm`.
-- VPS o Docker: 256 MB+ de RAM para `islamic-guards-api` (~55 MB) con `docker run -p 8080:8080`.
-- GPU dedicadas (A100, H100, RTX 4090) y despliegue con vLLM, llama.cpp, Ollama o TGI: no disponible en la documentacion; el hub no publica rutas para GPU NVIDIA ni para esos runtimes.
-- Latencia y throughput: no disponibles; la model card solo menciona evaluacion local en Apple M4 sin porcentajes de throughput ni latencia.
+- **VRAM y RAM estimadas (según tamaños declarados):** Whisper Base MLX 137 MB; TamengNusa mmBERT Guard ONNX 300,8 MB; API REST de guards ~55 MB de imagen y ejecutable en VPS con 256 MB+ de RAM; TamengNusa Qwen3-4B Guard INT4 2,19 GB; Gemma-SEA-LION-v5-E2B-MLX-4bit 3,31 GB (Mac de 8 GB); Nemotron-SEA-LION-v5-E4B-MLX-4bit 3,91 GB (Mac de 16-24 GB); Qwen-SEA-LION-v5-9B-MLX-4bit 5,54 GB (Mac de 16-24 GB).
+- **GPU recomendadas:** Apple Silicon M-series (M4 es la plataforma de las mediciones publicadas). El hub no cita requisitos para NVIDIA A100, H100 ni RTX 4090.
+- **Consumer GPU:** los modelos de 137 MB a 3,9 GB pueden ejecutarse en Mac con 8 GB o más de memoria unificada; en smartphones de 4-6 GB de RAM se recomienda el artefacto LiteRT de 2,19 GB. No se documenta compatibilidad con GPUs consumer NVIDIA.
+- **Opciones de despliegue:** `mlx-lm` y `mlx-vlm` para Apple Silicon; Google LiteRT para Android/iOS; ONNX Runtime para navegador y CPU de borde; Docker con `cr.hf.co/ridloabelian/islamic-guards-api:latest` y `hf download`/`hf buckets sync` para el contenido auxiliar.
+- **Latencia y throughput:** no se aportan cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Uso en dominio |
-|---|---|---|---|---|---|
-| `Indonesian-Islamic-Edge-AI-All-Devices` (este hub) | Hub con guards deterministicos y LLMs reconvertidos | No unico (artefactos de 2B a 9B y guards) | no disponible | Apache 2.0 | 100,0% macro en 4 benchmarks propios (guards) |
-| `mlx-community/Qwen3-8B-4bit` | LLM general cuantizado 4-bit | 8B | no disponible | Apache 2.0 | 42,1% macro en los mismos benchmarks |
-| `Qwen-SEA-LION-v5-9B-MLX-4bit` | LLM regional SEA-LION | 9B aprox. | no disponible | no disponible en la info | no disponible en el hub mas alla de la lista de artefactos |
-| `TamengNusa Qwen3-4B Guard INT4` | Guardrail derivado de Qwen3-4B | 4B | no disponible | parte del hub Apache 2.0 | no disponible en benchmarks separados |
+| Modelo comparado | Tipo | Parametros | Contexto | Rendimiento descrito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Indonesian-Islamic-Edge-AI-All-Devices | Hub de artefactos (MLX/ONNX/LiteRT/Docker) | 4B-9B en modelos base referenciados | No disponible | 100 % en 4 suites propias vía guards; 42,1 % LLM puro | Apache 2.0 | Hugging Face (este repositorio; 0 descargas, 0 likes) |
+| Qwen3-8B-4bit (`mlx-community`) | LLM cuantizado 4-bit | 8B | No disponible en la información | 55,5 % / 51,0 % / 44,0 % / 18,0 % en las mismas suites | Apache 2.0 | mlx-community |
+| Gemma-SEA-LION-v5-E2B-MLX-4bit | LLM 4-bit MLX | E2B | No disponible | No publicado | No disponible | Repositorio del autor |
+| TamengNusa Qwen3-4B Guard INT4 | LLM 4B guardrail LiteRT | 4B | No disponible | No publicado | No disponible | `litert-community` |
 
-Comparativas con modelos de cumplimiento regulatorio indonesio externos: no disponible.
+La comparativa detallada con modelos de la misma categoría (guards simbólicos para cumplimiento islámico o normativo en indonesio) no está disponible en la información consultada.
 
 ## Limitaciones y advertencias
 
-- El hub no es un unico modelo entrenado de cero: contiene artefactos de terceros reconvertidos y validados por el autor, por lo que la calidad depende del modelo base y del proceso de cuantizacion.
-- No se detallan datos de entrenamiento, procesos de RLHF/DPO ni composicion del dataset en la model card. La evaluacion del LLM base no indica fine-tuning especifico para los dominios regulatorios.
-- Los benchmarks los define y publica el propio autor; los guards deterministicos alcanzan 100,0% por construccion sobre reglas explicitas, lo que hace la comparativa estructuralmente favorable a los guards y no necesariamente generalizable a casos no vistos.
-- Los LLM generalistas muestran bajo rendimiento en el dominio regulatorio (macro 42,1%), con especial debilidad en UU PDP (18,0%). No usar LLM puros en produccion para validacion regulatoria sin guardrail adicional.
-- Las restricciones de los guards no implican cobertura total de las normativas BPJPH, fatwa MUI, DSN-MUI, OJK DES, UU PDP ni PP 33/2026; no se documenta la exhaustividad de las reglas.
-- La cuantizacion 4-bit e INT4 reduce precision frente a pesos completos; no hay evaluaciones de degradacion en el hub.
-- Cobertura idiomatica limitada a indonesio, ingles y arabe; puede bajar el rendimiento en otros idiomas o variantes dialectales.
-- No hay rutas publicadas para GPU NVIDIA (vLLM, TGI, llama.cpp); el despliegue esta orientado a Apple Silicon, movil y Docker CPU, con 256 MB de RAM como minimo del contenedor.
-- Riesgo de alucinacion no medido en los LLM del hub; los parametros de decodificacion recomendados no estan documentados.
-- La licencia Apache 2.0 permite uso comercial de los artefactos del hub, pero cada modelo base (Qwen, Gemma, Nemotron, Whisper, mmBERT) tiene sus propias condiciones; no se detallan en la model card.
+- **Resultados auto-reportados:** los benchmarks son creados y evaluados por el propio autor; no hay comparativa independiente ni revisión por pares confirmada en la información disponible.
+- **Cobertura normativa reducida:** los datasets tienen 200 ítems por suite; el 100 % de los guards deterministas no implica cobertura universal de la normativa, solo del conjunto de evaluación.
+- **Riesgo de alucinación en la parte generativa:** los LLM puros usados en los baselines caen hasta el 18 % en IndoRegBench-PDP, por lo que no se recomienda usar el modelo generativo sin capa de validación en contextos regulatorios.
+- **Idiomas limitados:** solo indonesio, inglés y árabe; no se declaran otros idiomas.
+- **Contexto y arquitectura no documentados:** no hay información sobre longitud de contexto, datos de entrenamiento ni procesos de alineación.
+- **Licencia:** Apache 2.0 en el repositorio; las licencias de los modelos base referenciados (Gemma, Qwen, Nemotron) deben verificarse por separado antes de uso comercial.
+- **Estado del repositorio:** 0 descargas y 0 likes a fecha de consulta; el ecosistema citado debe evaluarse con cautela por su escasa adopción pública.
+- **Dependencias de plataforma:** los artefactos MLX requieren Apple Silicon; LiteRT requiere Android/iOS; ONNX Runtime no garantiza el mismo rendimiento en todas las CPUs.
 
 ## Enlaces
 
-- Repo del hub: https://huggingface.co/ridloabelian/Indonesian-Islamic-Edge-AI-All-Devices
-- Perfil del autor: https://huggingface.co/ridloabelian
-- Coleccion: https://huggingface.co/collections/ridloabelian/indonesian-regtech-and-islamic-neuro-symbolic-ai-suite-6b29a96cdb19b869525be46d
-- Space playground: https://huggingface.co/spaces/ridloabelian/mizan-takhrij-playground
-- Space hub de benchmarks: https://huggingface.co/spaces/ridloabelian/islamic-guards-benchmark-hub
-- Artefacto ONNX (mmBERT Guard): https://huggingface.co/onnx-community/tamengnusa-mmbert-guard-ONNX
-- Artefacto LiteRT-LM (Qwen3-4B Guard INT4): https://huggingface.co/litert-community/tamengnusa-qwen3-4b-guard-litert-lm
-- Artefacto MLX (Whisper arabe coranico): https://huggingface.co/mlx-community/whisper-base-ar-quran-mlx
-- Artefacto MLX (Gemma-SEA-LION-v5-E2B): https://huggingface.co/ridloabelian/Gemma-SEA-LION-v5-E2B-MLX-4bit
-- Artefacto MLX (Nemotron-SEA-LION-v5-E4B): https://huggingface.co/ridloabelian/Nemotron-SEA-LION-v5-E4B-MLX-4bit
-- Artefacto MLX (Qwen-SEA-LION-v5-9B): https://huggingface.co/ridloabelian/Qwen-SEA-LION-v5-9B-MLX-4bit
-- Contenedor: https://huggingface.co/containers/ridloabelian/islamic-guards-api
+- Repositorio en Hugging Face: https://huggingface.co/ridloabelian/Indonesian-Islamic-Edge-AI-All-Devices
+- Playground neuro-simbólico (9 pestañas): https://huggingface.co/spaces/ridloabelian/mizan-takhrij-playground
+- Hub interactivo de benchmarks: https://huggingface.co/spaces/ridloabelian/islamic-guards-benchmark-hub
+- TamengNusa mmBERT Guard ONNX: https://huggingface.co/onnx-community/tamengnusa-mmbert-guard-ONNX
+- TamengNusa Qwen3-4B Guard LiteRT: https://huggingface.co/litert-community/tamengnusa-qwen3-4b-guard-litert-lm
+- Whisper Base árabe coránico MLX: https://huggingface.co/mlx-community/whisper-base-ar-quran-mlx
+- Gemma-SEA-LION-v5-E2B-MLX-4bit: https://huggingface.co/ridloabelian/Gemma-SEA-LION-v5-E2B-MLX-4bit
+- Nemotron-SEA-LION-v5-E4B-MLX-4bit: https://huggingface.co/ridloabelian/Nemotron-SEA-LION-v5-E4B-MLX-4bit
+- Qwen-SEA-LION-v5-9B-MLX-4bit: https://huggingface.co/ridloabelian/Qwen-SEA-LION-v5-9B-MLX-4bit
+- Contenedor API REST de guards: https://huggingface.co/containers/ridloabelian/islamic-guards-api
 - Bucket de benchmarks: https://huggingface.co/buckets/ridloabelian/islamic-ai-benchmarks
 - Dataset HalalBench-ID: https://huggingface.co/datasets/ridloabelian/halalbench-id
 - Dataset SyariahFin-Bench ID: https://huggingface.co/datasets/ridloabelian/syariahfin-bench-id
 - Dataset FalakBench-ID: https://huggingface.co/datasets/hugging-science/falakbench-id
 - Dataset IndoRegBench-PDP: https://huggingface.co/datasets/ridloabelian/indoregbench-pdp
-- Paper NusaStack v2.4 y NusaBench 1.0: https://arxiv.org/abs/2612.31735
-- Paper Turath-Nusantara v0.2: https://arxiv.org/abs/2612.34617
-- Blog tecnico: https://huggingface.co/blog/ridloabelian/islamic-indonesian-neuro-symbolic-benchmarks-mlx
+- Artículo técnico (blog): https://huggingface.co/blog/ridloabelian/islamic-indonesian-neuro-symbolic-benchmarks-mlx
+- Colección de 10 ítems: https://huggingface.co/collections/ridloabelian/indonesian-regtech-and-islamic-neuro-symbolic-ai-suite-6b29a96cdb19b869525be46d
+- Preprint NusaStack v2.4 y NusaBench 1.0: https://arxiv.org/abs/2612.31735
+- Preprint Turath-Nusantara v0.2: https://arxiv.org/abs/2612.34617

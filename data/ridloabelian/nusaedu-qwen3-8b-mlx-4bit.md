@@ -1,91 +1,92 @@
 # ridloabelian/nusaedu-qwen3-8b-mlx-4bit
 
 ## Resumen
+NusaEdu-8B v1.0 (MLX 4-bit for Apple Silicon) es una version cuantizada en formato MLX de 4 bits del modelo NusaEdu-8B v1.0, un modelo de lenguaje orientado a tutorizacion STEM en indonesio (curriculum Merdeka, examenes UTBK-SNBT, CPNS/PPPK) con verificacion simbolica mediante SymPy. Lo publica el autor ridloabelian como parte de su ecosistema NusaStack/NusaBench, y se obtiene fusionando el modelo base Qwen/Qwen3-8B con un adaptador LoRA especifico (ridloabelian/nusaqa-qwen3-8b-lora) y convirtiendo el resultado con mlx_lm.convert a cuantizacion afina de 4 bits con tamano de grupo 64.
 
-NusaEdu-8B v1.0 (MLX 4-bit) es una versión cuantizada para Apple Silicon del modelo NusaEdu-8B v1.0, un ajuste fino de Qwen/Qwen3-8B orientado a tutoría educativa en indonesio (UTBK-SNBT, CPNS/PPPK y STEM del currículo Merdeka). Lo desarrolla ridloabelian como parte del ecosistema NusaStack, una suite de IA soberana para indonesio, y se publica bajo licencia Apache-2.0.
+El objetivo es ofrecer una variante ligera del modelo que pueda ejecutarse localmente en equipos Apple Silicon con memoria unificada moderada (~6 GB minimos), manteniendo capacidades conversacionales y de resolucion de problemas matematicos en indonesio e ingles. Es relevante para desarrolladores que despliegan modelos educativos en portatiles Mac sin GPU dedicada, y para investigadores que necesitan un checkpoint reproducible y verificable (incluye checksums SHA-256 y un smoke test de inferencia).
 
-El modelo se obtiene fusionando (`merge_and_unload`) el modelo base Qwen/Qwen3-8B con el adaptador PEFT LoRA `ridloabelian/nusaedu-qwen3-8b-lora` y convirtiendo el resultado a MLX 4-bit affine safetensors con `q-bits=4` y `q-group-size=64` mediante `mlx_lm.convert`. Su relevancia radica en ofrecer un modelo educativo en indonesio ejecutable en hardware Apple Silicon con aproximadamente 6 GB de memoria unificada mínima, sin necesidad de GPU dedicada.
+Al tratarse de una cuantizacion de un modelo base de 8 mil millones de parametros, hereda las caracteristicas del Qwen3-8B original y anade el ajuste especifico del adaptador LoRA NusaEdu. El repositorio ocupa 4,6 GB y ha registrado 58 descargas y 0 likes en el momento de redactar esta ficha.
 
-El repositorio ocupa 4,6 GB y está pensado para inferencia local en Mac mediante la librería `mlx-lm`. No se dispone de datos verificados sobre el número de parámetros del checkpoint cuantizado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-8B); detalles internos no disponibles |
-| Parámetros totales | No disponible (el recuento del repositorio no está verificado) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | MLX 4-bit affine (`q-bits=4`, `q-group-size=64`); existe variante GGUF `Q4_K_M` en otro repositorio |
-| Idiomas soportados | Indonesio (id), inglés (en) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3-8B; sin detalles adicionales en la informacion disponible) |
+| Parametros totales | 8B (segun el identificador del modelo y el modelo base Qwen/Qwen3-8B) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible en la informacion proporcionada (se recomienda Mac de 16 GB o mas para contextos largos) |
+| Tipos de cuantizacion | 4 bits afin MLX (q-bits=4, q-group-size=64); existe tambien una variante GGUF Q4_K_M publicada en otro repositorio |
+| Idiomas soportados | indonesio (id) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors cuantizados (4-bit affine); también disponible en GGUF en `ridloabelian/nusaedu-qwen3-8b-gguf` |
+| Formato de pesos | safetensors en formato MLX 4-bit affine |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3-8B, un transformer autoregresivo de 8 mil millones de parametros publicado bajo licencia Apache-2.0. Sobre ese base se ha entrenado un adaptador PEFT LoRA (ridloabelian/nusaedu-qwen3-8b-lora) orientado a tutorizacion STEM y preparacion de examenes indonesios, con verificacion simbolica mediante SymPy segun la descripcion del autor. El adaptador se ha fusionado (merge_and_unload) con el modelo base y el conjunto resultante se ha convertido a formato MLX 4-bit usando mlx_lm.convert con q-bits=4 y q-group-size=64.
 
-La arquitectura subyacente es la de Qwen/Qwen3-8B, un transformer de la familia Qwen3. Sobre ese modelo base se entrenó un adaptador PEFT LoRA (`ridloabelian/nusaedu-qwen3-8b-lora`) orientado a tareas educativas en indonesio, y posteriormente se fusionó con el modelo base y se cuantizó a 4-bit para MLX. La model card menciona verificación con SymPy en el dominio de matemáticas (UTBK-SNBT y STEM), aunque no se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
-
-La innovación destacable es de despliegue más que de arquitectura: la cuantización affine de 4 bits con grupo de 64 para el runtime MLX de Apple, que permite ejecutar el modelo en memoria unificada de Apple Silicon. El autor incluye pruebas de humo de inferencia (`mlx_smoke_test.txt`) y sumas de verificación (`checksums.sha256`) para validar la integridad de los pesos.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF, DPO u otras tecnicas de alineacion. Tampoco se detalla si el modelo conserva el modo de razonamiento (etiquetas think) del Qwen3 original. Se asocia al conjunto de datos ridloabelian/nusaedu-bench (NusaBench 1.0, presentado como benchmarks "zero-leakage" en el informe tecnico arXiv:2612.31735), aunque no se ofrece en la model card informacion sobre la metodologia de evaluacion del adaptador.
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Resolución de problemas matemáticos paso a paso, con énfasis en preparación de exámenes indonesios (UTBK-SNBT, CPNS/PPPK) y STEM del currículo Merdeka.
-- Tutoría educativa en indonesio e inglés.
-- Razonamiento guiado mediante prompts de tipo "resuelve paso a paso" (la model card muestra un ejemplo de ecuación lineal).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generacion de texto conversacional en indonesio e ingles, enfocada a explicaciones pedagogicas paso a paso.
+- Resolucion de problemas matematicos y de fisica/quimica con verificacion simbolica (SymPy) segun la descripcion del autor.
+- Tutorizacion preparatoria para examenes UTBK-SNBT y oposiciones CPNS/PPPK en Indonesia.
+- Cobertura del curriculum Merakdeka STEM (segun el nombre y la descripcion del modelo; sin evaluacion publica disponible).
+- Ejecucion local en Apple Silicon mediante MLX (mlx_lm.generate, mlx_lm.chat).
+- Capacidades heredadas del Qwen3-8B base: generacion de codigo y razonamiento general (no verificadas especificamente en este checkpoint).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Tutoría de matemáticas para preparación de UTBK-SNBT: el modelo está ajustado específicamente para resolver problemas de examen paso a paso en indonesio, con verificación SymPy mencionada en el entrenamiento, lo que lo hace adecuado para explicaciones didácticas de álgebra y cálculo.
-- Preparación de oposiciones CPNS/PPPK: puede generar explicaciones y preguntas de práctica en indonesio para los temarios de estos concursos, aprovechando el ajuste fino sobre ese dominio.
-- Apoyo a estudiantes de STEM del currículo Merdeka: útil como asistente local en aulas o entornos con conectividad limitada, ejecutándose en un Mac sin GPU dedicada.
-- Despliegue local en Apple Silicon para privacidad educativa: al requerir unos 6 GB de memoria unificada, puede correr en un Mac de 16 GB para que centros educativos procesen consultas de estudiantes sin enviar datos a la nube.
-- Generación de material de estudio bilingüe indonesio-inglés: el soporte de ambos idiomas permite crear resúmenes y ejercicios en las dos lenguas.
-- Integración en aplicaciones de chat educativo mediante `mlx_lm.chat`: el formato conversacional y la librería MLX facilitan prototipos rápidos de asistentes de estudio en macOS.
-- Evaluación comparativa con el benchmark NusaEdu: el modelo forma parte del ecosistema NusaStack/NusaBench, por lo que puede usarse como referencia en experimentos de cuantización y ajuste fino en indonesio.
+- Tutorizacion matematica paso a paso en indonesio: el modelo genera explicaciones detalladas de problemas de algebra, trigonometria y calculo orientadas a estudiantes que preparan UTBK, aprovechando el ajuste especifico sobre el LoRA NusaEdu.
+- Preparacion de oposiciones CPNS/PPPK: permite generar preguntas, resolverlas y justificar las respuestas en indonesio, aunque no se han publicado metricas especificas del rendimiento en estas tareas.
+- Prototipado de aplicaciones educativas en Mac sin GPU dedicada: al caber en aproximadamente 6 GB de memoria unificada, se puede integrar en aplicaciones de escritorio o notebooks locales mediante mlx-lm, evitando dependencias de la nube.
+- Investigacion academica sobre modelos de bajo coste: investigadores que necesitan comparar modelos ajustados para educacion en lenguas con pocos recursos (indonesio) pueden usar este checkpoint como referencia reproducible.
+- Evaluacion reproducible: la presencia de checksums.sha256 y mlx_smoke_test.txt facilita validar integridad y comportamiento basico antes de experimentos comparativos.
+- Generacion de material didactico (ejercicios resueltos, explicaciones de conceptos STEM): util para docentes que quieren un borrador rapido de explicaciones en indonesio e ingles que luego revisan manualmente.
+- Despliegue en entornos de investigacion sin PyTorch: el autor lo enmarca en una suite "zero-PyTorch" (MLX nativo y GGUF/Ollama alternativos), util para entornos Apple donde el stack PyTorch no es la via principal.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio referencia el dataset `ridloabelian/nusaedu-bench` y el informe técnico arXiv:2612.31735 (NusaBench 1.0), pero no se incluyen cifras de evaluación en la model card proporcionada.
+El autor menciona el conjunto ray/ridloabelian/nusaedu-bench (NusaBench 1.0) como benchmark asociado y el informe tecnico arXiv:2612.31735, pero no se proporcionan aqui los numeros obtenidos ni las metricas comparativas con otros modelos.
 
 ## Requisitos de hardware
-
-- Memoria mínima: aproximadamente 6 GB de memoria unificada según la model card; se recomienda un Mac con 16 GB o más para contextos largos.
-- Hardware objetivo: Apple Silicon (MLX); no está pensado para GPU NVIDIA/AMD en este formato.
-- GPU consumer: ejecutable en Mac con chip de la serie M; no aplica a RTX 4090 u otras GPU dedicadas en formato MLX (para esas, usar la variante GGUF `Q4_K_M`).
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`) para MLX; la variante GGUF permite llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Memoria minima: aproximadamente 6 GB de memoria unificada en Apple Silicon segun la model card; se recomienda un Mac con 16 GB o mas para contextos largos.
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es compatible con CUDA al estar en formato MLX; para uso en GPU NVIDIA se debe usar la variante GGUF publicada por el autor.
+- Caben en GPU de consumo: si, en Mac con al menos 8 GB de memoria unificada (6 GB como minimo indicado por el autor), con margen para el sistema operativo.
+- Opciones de despliegue: mlx-lm (mlx_lm.generate y mlx_lm.chat); alternativamente GGUF con llama.cpp u Ollama mediante el repositorio ridloabelian/nusaedu-qwen3-8b-gguf (Q4_K_M).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Integridad del checkpoint: se incluyen checksums.sha256 y mlx_smoke_test.txt para verificacion en el propio repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NusaEdu-8B MLX 4-bit (este) | No disponible (base Qwen3-8B) | No disponible | Sin benchmarks publicados | Apache-2.0 | Hugging Face, formato MLX 4-bit |
-| Qwen/Qwen3-8B (base) | 8B (según nombre del modelo) | No disponible en la información | No disponible | Apache-2.0 | Hugging Face, safetensors |
-| NusaEdu-8B GGUF Q4_K_M | No disponible | No disponible | Sin benchmarks publicados | Apache-2.0 | Hugging Face, GGUF/Ollama |
+| NusaEdu-8B v1.0 (MLX 4-bit) | 8B | no disponible | Apache-2.0 | MLX 4-bit safetensors | Ajuste LoRA educativo en indonesio sobre Qwen3-8B |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en esta ficha | Apache-2.0 | safetensors | Modelo base original; sin adaptacion a indonesio educativo |
+| ridloabelian/nusaedu-qwen3-8b-lora | Adapter PEFT | heredado de Qwen3-8B | Apache-2.0 | LoRA safetensors | Adaptador sin cuantizar; requiere cargar el modelo base |
+| ridloabelian/nusaedu-qwen3-8b-gguf | 8B (cuantizado Q4_K_M) | no disponible | Apache-2.0 | GGUF | Variante para llama.cpp/Ollama |
 
-La comparativa se limita a las variantes del mismo ecosistema; no se dispone de datos de modelos alternativos de tutoría en indonesio en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El ajuste fino está orientado a dominios educativos indonesios concretos (UTBK-SNBT, CPNS/PPPK, STEM Merdeka); el rendimiento fuera de esos dominios no está documentado.
-- No hay benchmarks publicados que respalden la calidad del ajuste fino ni de la cuantización 4-bit frente al modelo base.
-- La cuantización a 4 bits puede degradar la precisión en tareas matemáticas y de razonamiento; no se aportan mediciones de esa pérdida.
-- Riesgo de alucinación inherente a modelos de 8B; en contexto educativo conviene validar las soluciones matemáticas.
-- Soporte lingüístico limitado a indonesio e inglés; no se garantiza calidad en otros idiomas.
-- El formato MLX restringe el despliegue a Apple Silicon; para otros entornos hay que usar la variante GGUF.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen3-8B.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- Modelo cuantizado a 4 bits: puede perder precision numerica y calidad en tareas que requieran calculo exacto, especialmente en problemas simbolicos complejos.
+- Orientado a un dominio concreto (educacion STEM en indonesio e ingles): su uso fuera de ese dominio o en otros idiomas (incluido espanol) no esta soportado explicitamente y puede degradar la calidad.
+- Riesgo de alucinacion en resoluciones matematicas: aunque el autor menciona verificacion con SymPy durante la construccion, no hay evidencia en la informacion disponible de que todas las salidas del modelo esten validadas; cualquier uso en contexto educativo debe consumir las respuestas con supervisa humana.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible; el modelo hereda los sesgos del Qwen3-8B base y los del dataset de ajuste.
+- Licencia Apache-2.0 permite uso comercial, pero el aviso de copyright y la licencia deben incluirse; conviene verificar el cumplimiento de los terminos del modelo base Qwen3-8B.
+- Dependencia exclusiva de Apple Silicon para el uso con MLX: no ejecutable en GPUs NVIDIA/AMD con este formato; para otros entornos es necesario recurrir a la variante GGUF.
+- Winndo de contexto no especificado: aunque se recomienda Mac de 16 GB para contextos largos, no se publica el numero maximo de tokens.
+- El identificador del autor indica que el modelo esta en una fase temprana (0 likes, 58 descargas); no existe auditoria externa ni evaluacion independiente publicada en la informacion disponible.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-mlx-4bit
 - Adaptador LoRA: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-lora
 - Variante GGUF: https://huggingface.co/ridloabelian/nusaedu-qwen3-8b-gguf
 - Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusaedu-bench
-- Space de demostración: https://huggingface.co/spaces/ridloabelian/nusaedu-playground
-- Colección NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
-- Colección Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
-- Informe técnico (arXiv): https://arxiv.org/abs/2612.31735
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusaedu-playground
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.31735
+- Coleccion NusaStack: https://huggingface.co/collections/ridloabelian/nusastack-sovereign-indonesian-ai-ecosystem-6b1a3696a86cd3f073295032
+- Coleccion Local LLM & Edge Quantization: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization-6b122280f52a0da39242f84c
+- Perfil del autor (Google Scholar): https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- Perfil del autor (ORCID): https://orcid.org/0009-0004-6302-5608

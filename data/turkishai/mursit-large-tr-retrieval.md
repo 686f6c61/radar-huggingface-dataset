@@ -1,102 +1,95 @@
 # turkishai/Mursit-Large-TR-Retrieval
 
 ## Resumen
+Mursit-Large-TR-Retrieval es un modelo de embeddings en castellano de la familia Mursit, desarrollado por NewMindAI y redistribuido en un repositorio de Turkish AI. Se basa en la arquitectura ModernBERT-large (403M parámetros) y está entrenado desde cero sobre un corpus de aproximadamente 112.700 millones de tokens predominantemente en turco, con un ajuste posterior específico para tareas de recuperación densa de información.
 
-Mursit-Large-TR-Retrieval es un modelo de embeddings en castellano (sentence-transformers) de tipo encoder, basado en la arquitectura ModernBERT-large con 403.629.056 parámetros, entrenado para recuperación densa (dense retrieval) y similitud semántica, con especial orientación al dominio jurídico turco. Lo desarrolla NewMindAI y esta ficha corresponde a un espejo comunitario de turkishai que no altera los pesos originales.
+El modelo resuelve la búsqueda semántica en textos legales turcos: permite formular una pregunta con lenguaje cotidiano y recuperar la cláusula contractual o el artículo correspondiente, superando la dependencia de coincidencias léxicas exactas. Destaca por su especialización en el dominio jurídico, un tokenizador propio entrenado sobre documentos legales y una ventana de contexto de 2.048 tokens.
 
-El modelo destaca por haberse preentrenado desde cero (no partió de un checkpoint inglés generalista) sobre aproximadamente 112.700 millones de tokens de un corpus de dominancia turca, que incluye 13.150 millones de tokens de fuentes legales turcas (Yargıtay, Danıştay y tesis YÖKTEZ) y 96.170 millones de tokens de fuentes generales turcas (FineWeb2 y CulturaX). Posteriormente se afinó con aprendizaje contrastivo sobre 920.106 tripletas de MS MARCO-TR.
-
-Es relevante ahora porque cubre el hueco de modelos de embedding de alta calidad en turco con contexto de 2.048 tokens, vocabulario específico de 59.008 tokens adaptado a documentos legales y una licencia Apache 2.0 permisiva para uso comercial, lo que lo hace apto para sistemas RAG y búsqueda semántica en producción sobre corpus turcos.
+Es relevante ahora porque alcanza 56,87 en MTEB y 46,56 en Legal Score, con licencia Apache 2.0 y formatos safetensors y ONNX, lo que facilita su integración en pipelines RAG y en sistemas de búsqueda y contratación automatizada en turco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-large (encoder transformer, atención alterna local/global, RoPE theta=20.000, RMSNorm pre-norm, GeGLU) |
-| Parametros totales | 403.629.056 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | ModernBERT-large (transformer encoder) |
+| Parametros totales | 403,6 M (403.629.056 pesos en metadatos Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (safetensors y ONNX disponibles; no se detallan formatos cuantizados) |
-| Idiomas soportados | tr, en |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | safetensors y ONNX; cuantizacion GGUF no indicada (existe referencia a base_model:quantized) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
-Datos adicionales de arquitectura: 28 capas, dimensión oculta 1.024, tamaño de FFN 2.624, 16 cabezas de atención de 64 dimensiones, ventana deslizante de 128 en capas locales, dimensión del embedding 1.024 y vocabulario de 59.008 tokens.
+Otras especificaciones: dimension del embedding 1.024, 28 capas, hidden size 1.024, FFN 2.624, 16 cabezas de atención de 64 dimensiones, ventana deslizante de 128 y vocabulario de 59.008 tokens.
 
 ## Arquitectura y entrenamiento
+ModernBERT-large con atención alterna local y global, normalización previa a cada capa mediante RMSNorm, activaciones GeGLU en las capas MLP y embeddings posicionales rotatorios (RoPE) con θ=20.000. Emplea 28 capas, 1.024 de dimensión oculta y 16 cabezas de atención, con ventana de 128 tokens en las capas de atención local.
 
-El modelo emplea ModernBERT-large, con atención que alterna capas locales de ventana deslizante (128 tokens) y globales, normalización RMSNorm previa a cada capa, activaciones GeGLU en las capas MLP y codificación posicional rotatoria (RoPE) con theta=20.000. Tiene 28 capas encoder y produce representaciones de dimensión 1.024.
+El preentrenamiento utilizó enmascaramiento de lenguaje (MLM) con probabilidad de enmascarado del 15% y una estrategia de enmascarado que la model card detalla parcialmente (80%). El corpus asciende a unos 112.700 millones de tokens: fuentes legales como Yargıtay (10,3M secuencias, ~3.430M tokens), Danıştay (151K secuencias, ~110M tokens) y tesis académicas YÖKTEZ (21,1M secuencias, ~9.610M tokens tras procesado DocsOCR); y fuentes generales en turco como FineWeb2 y CulturaX (~212M secuencias, ~96.170M tokens). Se aplicó deduplicación semántica con SemHash, filtrado de calidad de FineWeb, filtrado por URL y page-packing para los documentos de YÖKTEZ.
 
-El preentrenamiento se realizó con enmascaramiento de lenguaje (MLM) al 15% con estrategia 80-10-10 usando MosaicML Composer y el optimizador Decoupled StableAdamW (tasa de aprendizaje 8x10^-4, esquema warmup_stable_decay, BF16). Se ejecutó en el MareNostrum 5 ACC del Barcelona Supercomputing Center con 128 GPU NVIDIA Hopper H100 de 64 GB repartidas en 32 nodos (4 GPU por nodo conectadas por NVLink) y red InfiniBand de 800 Gb/s. El corpus se deduplicó semánticamente con SemHash y se filtró con criterios de calidad FineWeb y filtrado por URL.
-
-El postentrenamiento para el objetivo de embedding usó 920.106 tripletas de MS MARCO-TR con la función de pérdida CachedGISTEmbedLoss guiada por el modelo BGE-M3 (568M parámetros, embeddings de 1.024 dimensiones), mediante Sentence Transformers y AdamW (lr 2x10^-5, weight decay 0.01) en 4 GPU H100. El tokenizador es personalizado y se entrenó sobre documentos legales turcos. No se menciona el uso de RLHF ni DPO en la información disponible.
+El ajuste posterior para embeddings se realizó mediante aprendizaje contrastivo sobre el conjunto MS MARCO-TR, y el tokenizador fue entrenado sobre documentos legales. No se indica en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de embeddings de 1.024 dimensiones aptos para similitud semántica y recuperación densa (dense retrieval).
-- Recuperación en contexto jurídico turco, entrenado sobre jurisprudencia del Tribunal de Casación (Yargıtay), el Consejo de Estado (Danıştay) y tesis académicas (YÖKTEZ).
-- Soporte bilingüe turco-inglés (tr, en).
-- Extracción de características (feature-extraction) además de similitud entre frases.
-- Ventana de contexto de 2.048 tokens, adecuada para pasajes y párrafos legales de longitud media.
-- No es un modelo generativo: no produce texto, no hace razonamiento generativo, no soporta tool calling ni agentes, ni visión, audio o modo de pensamiento.
+- Generación de embeddings de frase y documento para similitud semántica y extracción de características.
+- Recuperación densa de información (dense retrieval) en turco, con especial énfasis en el dominio jurídico.
+- Similitud semántica entre consultas en lenguaje coloquial y cláusulas contractuales formales.
+- Bilingüe tr/en según los metadatos del modelo.
+- Compatible con la librería sentence-transformers y con text-embeddings-inference.
+- No se indican capacidades de generación de texto, visión, audio, tool calling ni agentes.
 
 ## Casos de uso
-
-- Búsqueda semántica sobre jurisprudencia turca: indexar sentencias de Yargıtay y Danıştay como embeddings y recuperar pasajes relevantes mediante similitud coseno, aprovechando el entrenamiento específico sobre esas fuentes legales.
-- RAG para asistentes jurídicos: recuperar fragmentos de leyes y sentencias para alimentar a un modelo generativo que redacte respuestas fundamentadas, con contexto de 2.048 tokens por pasaje.
-- Búsqueda documental en tesis académicas (YÖKTEZ): el modelo se preentrenó con 21,1 millones de secuencias de tesis, por lo que puede servir como motor de recuperación sobre un corpus académico turco.
-- Sistemas de preguntas y respuestas en banca legal interna: clasificación y enlazado de consultas a expedientes y normativa mediante recuperación densa con embeddings de 1.024 dimensiones.
-- Deduplicación y clustering de documentos legales: agrupar expedientes o sentencias semánticamente similares usando la representación vectorial, útil para gestión documental masiva.
-- Búsqueda multiplataforma tr/en: por ser bilingüe, permite consultas en inglés sobre corpus en turco o viceversa, escenario típico de equipos internacionales que operan en Turquía.
-- Ordenación y re-ranking inicial de resultados en motores de búsqueda legales: como modelo de recuperación de primera etapa con embeddings rápidos, combinado con un re-ranking más costoso.
+- Búsqueda de cláusulas contractuales: codificar una pregunta cotidiana como "¿quién paga el transporte?" y recuperar el artículo que atribuye el gasto al comprador, gracias a la ventana de 2.048 tokens y al ajuste contrastivo en el dominio legal.
+- Asistentes jurídicos RAG: indexar sentencias de Yargıtay y Danıştay como embeddings y recuperar los pasajes más relevantes para alimentar un LLM generador.
+- Atención al cliente en comercio electrónico: enlazar consultas de usuarios con condiciones de servicio y políticas de devolución mediante similitud densa.
+- Sistemas de preguntas y respuestas sobre tesis académicas: usar los embeddings para localizar fragmentos de tesis YÖKTEZ relevantes a una consulta.
+- Deduplicación y clasificación de documentos legales: calcular la similitud coseno entre fragmentos para detectar duplicados o agrupar textos por temática.
+- Motor de búsqueda semántica multilingüe tr/en: combinar consultas en ambos idiomas sobre un corpus mixto aprovechando el soporte bilingüe.
+- Evaluación y filtrado en pipelines de contratación automatizada: emparejar requisitos y ofertas mediante puntuaciones de similitud producidas por el modelo.
 
 ## Benchmarks y rendimiento
+Solo se dispone de puntuaciones agregadas en la información proporcionada:
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| MTEB-Turkish (17 tareas, 5 tipos de tarea) | MTEB Score | 56,87 |
-| Conjunto legal turco | Legal Score | 46,56 |
+| Benchmark | Resultado |
+|---|---|
+| MTEB Score | 56,87 |
+| Legal Score | 46,56 |
 
-La model card indica que estos resultados lo sitúan entre los mejores modelos de embedding en turco en el momento del entrenamiento. No se publican cifras desglosadas por tarea (MMLU, HumanEval, GSM8K no aplican a un modelo de embedding). Para el detalle comparativo se incluye una visualización (model_performance_2d.png) que contrasta Legal Score frente a MTEB Score con modelos de embedding y MLM, pero no se proporcionan los números exactos de cada competidor.
+Las métricas declaradas en los metadatos son ndcg@10, mrr@10 y map@100. No se han publicado resultados desglosados por tarea ni comparativas numéricas con modelos concretos en la información disponible.
 
 ## Requisitos de hardware
-
-- Inferencia en FP32: aproximadamente 1,6 GB de VRAM (403M parámetros a 4 bytes).
-- Inferencia en BF16/FP16: aproximadamente 0,8 GB de VRAM.
-- Caben holgadamente en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs de menor capacidad; también se pueden ejecutar en CPU para lotes pequeños.
-- Entrenamiento del modelo se realizó con 128 H100 64GB (preentrenamiento) y 4 H100 (postentrenamiento), datos relevantes para quien quiera reproducir el pipeline.
-- Opciones de despliegue: compatible con Hugging Face Text Embeddings Inference (TEI), sentence-transformers, vLLM (soporte de embeddings), endpoints compatibles del Hub; la model card menciona también formas ONNX para entornos sin framework PyTorch.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 403M y contexto de 2.048, el coste es comparable a ModernBERT-large en TEI.
+- VRAM estimada: alrededor de 0,8–1,6 GB en pesos fp32 (403M parámetros) y aproximadamente 0,4–0,8 GB en fp16/bf16, más el consumo de activaciones y batch.
+- GPU recomendadas: cualquier GPU con 4 GB o más; RTX 3060, RTX 4090, A100 y H100 son adecuadas según el volumen de peticiones.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna con 4 GB o más de VRAM, incluso en fp32 para lotes pequeños.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (se declara compatibilidad con endpoints), ONNX Runtime y, presumiblemente, vLLM mediante backend de embeddings; no se detalla soporte de llama.cpp ni Ollama.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
+No se dispone de datos numéricos de modelos comparables en la información proporcionada.
 
-| Modelo | Parametros | Contexto | Dominio/Idioma | Licencia |
-|---|---|---|---|---|
-| Mursit-Large-TR-Retrieval | 403M | 2.048 | Turco/inglés, jurídico | Apache 2.0 |
-| BGE-M3 (guía usada en entrenamiento) | 568M | 8.192 | Multilingüe general | MIT (según release pública) |
-| Modelos MLM turcos de MTEB-Turkish | no disponible | no disponible | Turco | no disponible |
-
-La model card indica que los modelos de embedding superan a los modelos MLM en MTEB-Turkish según su visualización, y sitúa a Mursit-Large-TR-Retrieval entre los mejores de esta categoría. No se ofrecen números exactos de los competidores en la información disponible, por lo que la comparación cuantitativa detallada no está disponible.
+| Modelo | Parametros | Contexto | MTEB | Legal Score | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Mursit-Large-TR-Retrieval | 403M | 2.048 | 56,87 | 46,56 | Apache 2.0 | Hugging Face |
+| Alternativas turcas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un modelo de embedding, no generativo: no debe esperarse generación de texto, razonamiento en múltiples pasos ni uso como base de chat.
-- Sesgos: entrenado sobre corpus predominantemente turco y jurídico; puede tener menor rendimiento en otros dominios (conversacional, código, técnico no legal) o en el subconjunto literario o coloquial.
-- Riesgo de alucinación: aunque no genera texto, los vectores pueden no distinguir matices legales finos si los documentos superan 2.048 tokens o si la terminología es muy especializada fuera del corpus.
-- Contexto limitado a 2.048 tokens: documentos más largos deben trocearse y gestionarse con estrategias de chunking.
-- Soporte de idiomas limitado a turco e inglés; otros idiomas (castellano, por ejemplo) no están garantizados.
-- Licencia Apache 2.0: permisiva para uso comercial; no obstante, la ficha indica que este repositorio es un espejo y los créditos y la obligación de citar al autor original (NewMindAI) deben respetarse.
-- En producción, validar el rendimiento con un conjunto de evaluación propio del dominio objetivo, ya que las métricas publicadas son sobre MTEB-Turkish y no garantizan resultados en otros corpus.
+- Sesgos: entrenado sobre corpus predominantemente turco con fuentes legales concretas (Yargıtay, Danıştay, YÖKTEZ, web general); el rendimiento fuera de esos dominios o registros puede degradarse.
+- Riesgo de alucinación: como modelo de embeddings no genera texto, pero la recuperación puede devolver fragmentos léxicamente parecidos y semánticamente irrelevantes si la consulta es ambigua.
+- Limitación de contexto: 2.048 tokens; documentos más largos deben trocearse antes de la codificación.
+- Idioma: el uso principal es turco; el soporte de inglés no está cuantificado en los benchmarks disponibles.
+- Licencia: Apache 2.0 permite uso comercial con atribución; el repositorio de Turkish AI indica que se deben citar los trabajos originales.
+- Caveat de producción: el repositorio es una redistribución de newmindai/Mursit-Large-TR-Retrieval; conviene verificar la versión original y su fecha de actualización antes de desplegar.
 
 ## Enlaces
-
-- Hugging Face (espejo): https://huggingface.co/turkishai/Mursit-Large-TR-Retrieval
-- Repositorio original: https://huggingface.co/newmindai/Mursit-Large-TR-Retrieval
-- Versión concreta original: https://huggingface.co/newmindai/Mursit-Large-TR-Retrieval/tree/eb97c09f1dc97d531f8a42e9e8bb966f84e12768
+- Repositorio Hugging Face (redistribución Turkish AI): https://huggingface.co/turkishai/Mursit-Large-TR-Retrieval
+- Modelo original: https://huggingface.co/newmindai/Mursit-Large-TR-Retrieval
+- Modelo base: https://huggingface.co/newmindai/Mursit-Large
 - Repositorio GitHub: https://github.com/newmindai/mecellem-models
-- Demo Hugging Face Space (Mizan): https://huggingface.co/spaces/newmindai/Mizan
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Artículo referenciado: arxiv:2601.16018
-- Artículo referenciado: arxiv:2402.03216
-- Dataset MS MARCO-TR: https://huggingface.co/datasets/newmindai/ms-marco-turkish-triplets
+- Espacio Hugging Face Mizan: https://huggingface.co/spaces/newmindai/Mizan
+- Dataset MS MARCO-TR triplets: https://huggingface.co/datasets/newmindai/ms-marco-turkish-triplets
 - Dataset EuroHPC-Legal: https://huggingface.co/datasets/newmindai/EuroHPC-Legal
+- Dataset contract-retrieval: https://huggingface.co/datasets/newmindai/contract-retrieval
+- Tarjeta interactiva: https://turkishai-blog.static.hf.space/kartlar/mursit-large-tr-retrieval.html
+- Artículo: https://turkishai-blog.static.hf.space/posts/turkce-rag-arama.html
+- Catálogo de modelos: https://turkishai-blog.static.hf.space/modeller.html
+- Pappers referenciados: arxiv:2601.16018 y arxiv:2402.03216 (ModernBERT)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

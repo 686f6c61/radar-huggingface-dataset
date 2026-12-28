@@ -2,58 +2,58 @@
 
 ## Resumen
 
-GLM-4.7-Flash-NVFP4 es una cuantización en formato NVFP4 (4 bits con punto flotante en escala microscópica) del modelo zai-org/GLM-4.7-Flash, publicada por Xylolabs el 22 de diciembre de 2026. El modelo original es un MoE de 30B de parámetros totales con 3B activos (30B-A3B), diseñado por Z.ai como la opción de despliegue ligero dentro de la familia GLM-4.7. La cuantización reduce el peso de 62,44 GB a 21,79 GB, lo que permite servirlo en una única GPU de consumo alto o en equipos tipo NVIDIA DGX Spark.
+GLM-4.7-Flash-NVFP4 es una cuantizacion en formato NVFP4 (4 bits en pesos, W4A16) del modelo GLM-4.7-Flash de Zhipu AI / zai-org, publicada por Xylolabs. El modelo base es un MoE de 30B parametros totales con 3B activos (30B-A3B), pensado para despliegue ligero con un equilibrio entre rendimiento y eficiencia. La cuantizacion reduce el peso en disco de 62,44 GB (BF16) a 21,79 GB, lo que permite servirlo en una GPU de 32 GB.
 
-La ficha corresponde a la variante cuantizada, no al modelo base: las capas MLP densas y las de expertos están en NVFP4 (W4A16, solo pesos cuantizados), mientras que la atención, los routers, los embeddings, `lm_head` y la capa de predicción extra (MTP) permanecen en BF16. El paquete está pensado para vLLM con cuantización `modelopt_fp4` y mantiene la licencia MIT del original.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de la clase 30B con capacidades agenticas y de razonamiento en hardware de consumo o estaciones de trabajo modestas, manteniendo una divergencia KL media de 0,055 frente al BF16 y un 91,13% de acuerdo top-1. Las capas MLP densas y de expertos estan cuantizadas, mientras que la atencion, los routers, los embeddings, `lm_head` y la capa de prediccion extra (MTP) permanecen en BF16.
 
-Su relevancia radica en que permite ejecutar localmente un modelo con capacidad de agente y contexto largo (hasta 32.768 tokens en la configuración de arranque recomendada) con una pérdida de calidad medida (KL medio de 0,05498 y 91,13 % de acuerdo top-1 frente a BF16), a un coste de memoria asumible en hardware de una sola máquina. A cambio, sigue siendo un artefacto experimental con muy poco tráfico en Hugging Face (90 descargas, 1 like en el momento de la consulta).
+El modelo esta orientado a generacion de texto conversacional en ingles y chino, con soporte para vLLM mediante el backend `modelopt_fp4` y una ventana de contexto configurable de hasta 32.768 tokens en la configuracion recomendada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tipo `glm4_moe_lite`, con capa de predicción extra MTP) |
-| Parametros totales | 30B (modelo base 30B-A3B; tamaño sin verificar en el repositorio) |
-| Parametros activos | 3B (configuración A3B del modelo base) |
-| Longitud de contexto | Establecida a 32.768 tokens en el comando de arranque recomendado; el tensor de contexto del modelo base no se indica explícitamente en la información disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16, pesos en 4 bits con escalas FP4) para MLPs densas y de expertos; BF16 para atención, routers, embeddings, `lm_head` y capa MTP. Existe una variante del exportador con activaciones de 4 bits, pero este fichero no la usa |
-| Idiomas soportados | Inglés (en) y chino (zh) declarados en la model card y en los tags |
+| Arquitectura | Transformer MoE (glm4_moe_lite) con capa de prediccion extra (MTP) |
+| Parametros totales | 30B (modelo base GLM-4.7-Flash, 30B-A3B) |
+| Parametros activos | 3B (aproximado, segun nomenclatura 30B-A3B) |
+| Longitud de contexto | 32.768 tokens en la configuracion recomendada de vLLM (`--max-model-len 32768`); el modelo base soporta hasta 131.072 tokens de generacion segun parametros de evaluacion |
+| Tipos de cuantizacion | NVFP4 (W4A16, pesos en 4 bits, activaciones en 16 bits); cuantizacion de capas MLP densas y de expertos; atencion, routers, embeddings, `lm_head` y MTP en BF16 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repositorio 21,8 GB; fichero cuantizado 21,79 GB) |
+| Formato de pesos | safetensors (repo de 21,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, GLM-4.7-Flash, es un transformer de mezcla de expertos con 30B de parámetros totales y 3B activos por token, perteneciente a la familia GLM-4.7 de Z.ai y documentado en el informe técnico enlazado (arXiv:2508.06471, que corresponde a GLM-4.5). Incluye una capa de predicción extra (*multi-token prediction*, MTP) que no se cuantiza en este artefacto. La model card del autor de la cuantización detalla que las capas cuantizadas son las MLP densas y las MLP de los expertos, mientras que la atención, los routers, los embeddings, `lm_head` y la capa MTP se mantienen en BF16 para preservar la estabilidad numérica y la calidad de enrutado.
+El modelo base GLM-4.7-Flash es un transformer de tipo Mixture-of-Experts (MoE) con 30B parametros totales y 3B activos, identificado en los tags como `glm4_moe_lite`. Incluye una capa adicional de prediccion (MTP, multi-token prediction) que permanece en BF16 tras la cuantizacion. La cuantizacion NVFP4 aplicada por Xylolabs utiliza el formato de 4 bits en pesos con activaciones en 16 bits (W4A16), cuantizando las capas MLP densas y de expertos, pero dejando en BF16 la atencion, los routers, los embeddings, `lm_head` y la capa MTP. El proceso de cuantizacion se realiza con ModelOpt y esta pensado para el backend `modelopt_fp4` de vLLM.
 
-El proceso de cuantización es post-entrenamiento, con la herramienta ModelOpt de NVIDIA y el formato NVFP4 (W4A16). No se indica en la información disponible ni el número de tokens de entrenamiento del modelo base ni la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La evaluación publicada por Xylolabs se centra en la fidelidad respecto a BF16 (divergencia KL y acuerdo top-1 sobre ventanas de 512 tokens de WikiText-2, datos de chat y un conjunto reservado), no en capacidades nuevas.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. El informe tecnico referenciado (arxiv:2508.06471) corresponde a GLM-4.5, no especificamente a GLM-4.7-Flash, por lo que los detalles de entrenamiento de esta version concreta no estan disponibles. La innovacion destacable de esta publicacion es la cuantizacion NVFP4 con evaluacion de divergencia KL y perplejidad frente al BF16, asi como la inclusion de una capa MTP en precision completa para preservar la decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento de varios pasos y modo de pensamiento (*thinking mode*), mencionado en la model card del modelo base con la variante "Preserved Thinking" para tareas agénticas multiturno.
-- Razonamiento matemático y de competición (evaluado en AIME 25 y HLE).
-- Capacidad de resolución de problemas de software (SWE-bench Verified, Terminal Bench 2, LCB v6).
-- Uso de herramientas y agentes (evaluado en τ²-Bench y BrowseComp).
-- Cuantización NVFP4 compatible con vLLM mediante `--quantization modelopt_fp4`; el repositorio no declara soporte específico de otras herramientas (llama.cpp, Ollama, TGI).
-- Contexto de trabajo amplio en la configuración recomendada: `--max-model-len 32768`.
-- Evaluación de fidelidad de la cuantización: KL medio de 0,05498 y 91,13 % de acuerdo top-1 con BF16 sobre 159 ventanas (80 de WikiText-2, 39 de chat, 40 reservadas).
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento avanzado y resolucion de problemas matematicos (AIME 25, GPQA).
+- Generacion y edicion de codigo, con resultados destacados en SWE-bench Verified (59,2) y LiveCodeBench v6 (64,0).
+- Soporte de tool calling y function calling, con rendimiento alto en τ²-Bench (79,5).
+- Capacidades agenticas multi-paso, incluyendo navegacion web (BrowseComp, 42,8) y tareas de terminal.
+- Modo de pensamiento preservado (Preserved Thinking) para tareas agenticas multi-turno.
+- Decodificacion especulativa mediante la capa MTP mantenida en BF16.
+- Capacidades multilingues limitadas a ingles y chino.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede mantener conversaciones multiturno con hasta 32.768 tokens de contexto en la configuración de arranque recomendada, lo que permite incluir historial e información de producto sin reentrenamiento. El chino nativo y el inglés cubren los dos idiomas de usuario principales.
-- Generación y revisión de código en pipelines de CI/CD: las evaluaciones publicadas en SWE-bench Verified (59,2) y LCB v6 (64,0) indican capacidad para tareas de reparación y generación sobre repositorios, aunque un solo equipo con DGX Spark limita la concurrencia a 43,4 tokens/s por petición.
-- Agentes de automatización de tareas con herramientas: la combinación de τ²-Bench (79,5) y BrowseComp (42,8) sugiere viabilidad para agentes que llaman a APIs o navegan, siempre activando el modo de pensamiento preservado en flujos multiturno.
-- Despliegue local en estación de trabajo con GPU única: el formato NVFP4 reduce el peso a 21,79 GB frente a 62,44 GB en BF16, lo que permite cargar el modelo en una GPU de 32 o 48 GB junto con la caché KV del contexto.
-- Asistente de código para desarrolladores con requisitos de soberanía de datos: al ser un artefacto MIT servido localmente con vLLM, no requiere salida a servicios en la nube, algo relevante en entornos con restricciones de datos.
-- Evaluación e investigación sobre cuantización: la ficha publica KL, acuerdo top-1 y perplejidad (13,8 en WikiText-2 y 8,1 en el conjunto reservado, frente a 13,3 y 8,0 en BF16) y compara con otros tres ficheros NVFP4 públicos, lo que lo convierte en una referencia útil para estudiar el compromiso calidad-tamaño en modelos MoE.
-- Prototipado de asistentes bilingües inglés-chino con moderados requisitos de latencia: 272 tokens/s agregados con 16 peticiones simultáneas en DGX Spark.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles y chino gracias a su ventana de contexto de hasta 32.768 tokens en la configuracion recomendada, con un rendimiento solido en τ²-Bench (79,5) que indica buena capacidad para interacciones dialogicas complejas.
+- Generacion de codigo en produccion: con SWE-bench Verified de 59,2 y LiveCodeBench v6 de 64,0, el modelo es adecuado para tareas de resolucion de issues en repositorios y generacion de parches, integrándose en pipelines de CI/CD mediante tool calling.
+- Agentes autonomos de navegacion web: BrowseComp de 42,8 lo posiciona como opcion para agentes que deben buscar y sintetizar informacion en la web, con soporte de modo de pensamiento preservado para tareas multi-paso.
+- Despliegue local en estaciones de trabajo: al ocupar 21,8 GB en pesos, cabe en una GPU de 32 GB (por ejemplo, NVIDIA DGX Spark o RTX 5090), permitiendo ejecutar un modelo de clase 30B en hardware no empresarial.
+- Asistentes de razonamiento matematico: AIME 25 de 91,6 y GPQA de 75,2 lo hacen util para tutoria y resolucion de problemas cientificos en entornos educativos o de investigacion.
+- Automatizacion de tareas de terminal: Terminal Bench 2 y SWE-bench Verified lo habilitan para agentes que operan entornos de linea de comandos y reparan codigo en produccion.
+- Servicio de inferencia de alto rendimiento con vLLM: en una DGX Spark genera 43,4 tokens/s para una peticion y 272 tokens/s para 16 concurrentes, adecuado para despliegues con requisitos moderados de throughput.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base GLM-4.7-Flash publicados en la model card del autor de la cuantización:
+Resultados del modelo base GLM-4.7-Flash (BF16) comparados con modelos de la misma clase:
 
 | Benchmark | GLM-4.7-Flash | Qwen3-30B-A3B-Thinking-2507 | GPT-OSS-20B |
-|---|---:|---:|---:|
+|---|---|---|---|
 | AIME 25 | 91,6 | 85,0 | 91,7 |
 | GPQA | 75,2 | 73,4 | 71,5 |
 | LCB v6 | 64,0 | 66,0 | 61,0 |
@@ -62,71 +62,64 @@ Resultados del modelo base GLM-4.7-Flash publicados en la model card del autor d
 | τ²-Bench | 79,5 | 49,0 | 47,7 |
 | BrowseComp | 42,8 | 2,29 | 28,3 |
 
-Fidelidad de esta cuantización NVFP4 respecto a BF16 (80 ventanas de WikiText-2, 39 de chat, 40 reservadas, 512 tokens):
+Metricas de fidelidad de la cuantizacion NVFP4 frente al BF16 (80 ventanas WikiText-2, 39 de chat y 40 held-out de 512 tokens):
 
-| Metrica | Xylolabs NVFP4 (W4A16) |
-|---|---:|
-| Tamaño | 21,79 GB |
-| KL WikiText-2 | 0,04279 |
-| KL chat | 0,07851 |
-| KL held-out | 0,04364 |
-| KL medio | 0,05498 |
-| Acuerdo top-1 | 91,13 % |
-| Respuestas correctas | 6/7 |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 21,79 GB | 0,04279 | 0,07851 | 0,04364 | 0,05498 | 91,13% |
 
-Perplejidad servido en vLLM con DGX Spark:
+Perplejidad servida en vLLM en NVIDIA DGX Spark:
 
-| Configuracion | WikiText-2 | Held-out |
-|---|---:|---:|
-| Xylolabs NVFP4 (solo pesos) | 13,8 | 8,1 |
-| BF16 | 13,3 | 8,0 |
+| Configuracion | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4 | solo pesos | 13,8 | 8,1 |
+| BF16 | - | 13,3 | 8,0 |
 
-Advertencia de interpretación: las filas de benchmark de GLM-4.7-Flash corresponden al modelo base en BF16, no a este artefacto NVFP4. La ficha no publica resultados de benchmarks de capacidades ejecutados sobre la versión cuantizada.
+Con activaciones tambien en 4 bits, la perplejidad en DGX Spark fue de 14,1 y 8,3 en lugar de 13,8 y 8,1. El throughput en DGX Spark fue de 43,4 tokens/s para una peticion y 272 tokens/s para 16 concurrentes (1.024 tokens de entrada y 256 de salida por peticion); con activaciones en 4 bits, 43,5 y 276 tokens/s respectivamente.
 
 ## Requisitos de hardware
 
-- Peso en disco y memoria de pesos: 21,79 GB en NVFP4.
-- GPU recomendadas: una NVIDIA DGX Spark es el entorno validado por el autor; en GPU con memoria propia se requiere al menos 24-32 GB de VRAM para cargar los pesos y dejar espacio a la caché KV, aunque la model card no da cifras cerradas de VRAM total.
-- Cabe en GPU de consumo: la información disponible no confirma ejecución en GPU de consumo estándar (por ejemplo RTX 4090 con 24 GB) y solo documenta DGX Spark con `--gpu-memory-utilization 0.8`, dejando memoria del sistema compartida con la GPU.
-- Despliegue: vLLM (validado en 0.35.0rc1.dev1031 con `--quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`). No se indica soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en DGX Spark, 43,4 tokens/s con una petición y 272 tokens/s con 16 peticiones simultáneas (1.024 tokens de entrada y 256 de salida por petición). Con activaciones de 4 bits: 43,5 y 276 tokens/s.
-- La model card indica que el modelo base se puede servir también con SGLang, pero la cuantización NVFP4 está documentada solo para vLLM.
-- Parámetros de generación por defecto del modelo base: temperatura 1,0, top-p 0,95, máximo de tokens nuevos 131.072; para agénticas como τ²-Bench, temperatura 0 y 16.384 tokens nuevos.
+- VRAM estimada: los pesos ocupan 21,8 GB y la cache para un contexto de 32K anade 3,4 GB; con los buffers de vLLM se recomienda planificar una GPU de 32 GB.
+- GPU recomendadas: NVIDIA DGX Spark (validada por el autor), GPUs de 32 GB o superiores como RTX 5090 o A100 40GB; en GPUs con memoria dedicada se puede omitir `--gpu-memory-utilization 0.8`.
+- Cabe en GPU de consumo: si, en GPUs de 32 GB o mas; no cabe en GPUs de 24 GB con contexto de 32K completo.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (probado en vLLM 0.35.0rc1.dev1031); no se mencionan otras opciones como llama.cpp u Ollama en la informacion disponible.
+- Latencia y throughput: 43,4 tokens/s para una peticion y 272 tokens/s para 16 concurrentes en DGX Spark con 1.024 tokens de entrada y 256 de salida por peticion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| GLM-4.7-Flash (NVFP4, este) | 30B totales / 3B activos | 32.768 en arranque recomendado | SWE-bench 59,2; τ²-Bench 79,5; AIME 25 91,6 | MIT | Hugging Face, 90 descargas, 1 like |
-| Qwen3-30B-A3B-Thinking-2507 | 30B totales / 3B activos | No disponible | AIME 25 85,0; GPQA 73,4; SWE-bench 22,0 | No disponible en la información suministrada | No disponible |
-| GPT-OSS-20B | 20B (no se detalla activos) | No disponible | AIME 25 91,7; GPQA 71,5; SWE-bench 34,0 | No disponible en la información suministrada | No disponible |
-| Otros ficheros NVFP4 públicos de GLM-4.7-Flash | 30B / 3B | No disponible | Tamaños de 18,94 a 21,26 GB; KL medio superior a 0,05498 según la ficha | MIT (heredada) | Hugging Face, citados en BENCHMARKS.md |
+|---|---|---|---|---|---|
+| GLM-4.7-Flash-NVFP4 (esta ficha) | 30B totales / 3B activos (MoE) | 32K configurado (hasta 131K en base) | SWE-bench Verified 59,2; τ²-Bench 79,5; AIME 25 91,6 | MIT | Hugging Face, vLLM |
+| Qwen3-30B-A3B-Thinking-2507 | 30B totales / 3B activos (MoE) | no disponible en la informacion | AIME 25 85,0; GPQA 73,4; SWE-bench Verified 22,0 | no disponible en la informacion | no disponible en la informacion |
+| GPT-OSS-20B | 20B (no se especifica si MoE) | no disponible en la informacion | AIME 25 91,7; GPQA 71,5; SWE-bench Verified 34,0 | no disponible en la informacion | no disponible en la informacion |
 
-Los tres comparadores de la tabla de benchmarks proceden de la model card del modelo base; no se han confirmado sus licencias ni su disponibilidad en la información proporcionada.
+GLM-4.7-Flash supera a Qwen3-30B-A3B-Thinking-2507 en seis de los siete benchmarks comparados (todas excepto LCB v6) y a GPT-OSS-20B en GPQA, LCB v6, HLE, SWE-bench Verified, τ²-Bench y BrowseComp, con AIME 25 practicamente empatado (91,6 frente a 91,7). La ventaja mas pronunciada se da en tareas agenticas (τ²-Bench y BrowseComp) y en SWE-bench Verified.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados (AIME, GPQA, LCB, SWE-bench, τ²-Bench, BrowseComp) corresponden al modelo base en BF16; no se ha publicado una re-evaluación completa de capacidades sobre el fichero NVFP4.
-- La cuantización introduce una pérdida medible: KL medio 0,05498 y 91,13 % de acuerdo top-1 frente a BF16; la perplejidad en WikiText-2 pasa de 13,3 a 13,8. En tareas sensibles a errores muy sutiles conviene validar con evaluaciones propias.
-- No se incluye cuantización de activaciones en este fichero; el propio autor indica que con activaciones de 4 bits la perplejidad empeora (14,1 y 8,3).
-- Idiomas declarados solo inglés y chino; no hay evidencia publicada de rendimiento en castellano.
-- Riesgo de alucinación inherente a modelos de lenguaje; no hay datos de tasas de alucinación en la ficha.
-- La cuantización NVFP4 depende de vLLM y de `modelopt_fp4`; no se documenta compatibilidad con llama.cpp, Ollama, TGI u otros runtimes, lo que limita la portabilidad en plataformas no NVIDIA.
-- La comprobación de conformidad de respuestas (6/7 correctas) procede de un conjunto muy pequeño; no es indicativa de fiabilidad general.
-- El número de parámetros y los datos de entrenamiento del modelo base no se detallan en la model card de la cuantización; el informe técnico enlazado cubre GLM-4.5, no GLM-4.7 en detalle.
-- El artefacto es muy reciente (publicado el 22 de diciembre de 2026, actualizado el 24 de diciembre de 2026) y cuenta con 90 descargas y 1 like: la validación comunitaria es mínima.
-- La licencia MIT se hereda del original; hay que conservar el fichero NOTICE y revisar el aviso legal antes de redistribuir.
+- Idiomas limitados a ingles y chino; no se declara soporte para castellano ni otros idiomas.
+- La cuantizacion NVFP4 introduce una divergencia KL media de 0,055 y un acuerdo top-1 del 91,13% frente al BF16, lo que puede degradar tareas sensibles a la precision numerica.
+- El modelo base es un MoE con 3B parametros activos; el rendimiento por token es menor que el de un modelo denso de 30B en tareas que requieren conocimiento enciclopedico amplio.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mecanismos especificos de mitigacion en la informacion disponible.
+- La licencia MIT permite uso comercial, pero se debe consultar el archivo NOTICE del repositorio para avisos adicionales.
+- El despliegue requiere vLLM con soporte de `modelopt_fp4` (probado en 0.35.0rc1.dev1031); versiones anteriores pueden no reconocer el formato.
+- La evaluacion de τ²-Bench requirio prompts adicionales y correcciones de dominio en el conjunto de evaluacion, por lo que los resultados pueden no ser directamente comparables con evaluaciones estandar.
+- La cache de contexto de 32K anade 3,4 GB sobre los 21,8 GB de pesos, lo que deja poco margen en GPUs de 24 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Blog técnico GLM-4.7: https://z.ai/blog/glm-4.7
-- Informe técnico GLM-4.5: https://arxiv.org/abs/2508.06471
-- Documentación de la API Z.ai: https://docs.z.ai/guides/llm/glm-4.7
-- Chat GLM-4.7: https://chat.z.ai
-- Modo de pensamiento (thinking mode): https://docs.z.ai/guides/capabilities/thinking-mode
-- Repositorio GLM-4.5 / GLM: https://github.com/zai-org/GLM-4.5
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/glm-4.7-flash-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Blog tecnico de GLM-4.7: https://z.ai/blog/glm-4.7
+- Informe tecnico GLM-4.5 (arxiv): https://arxiv.org/abs/2508.06471
+- Documentacion de la API de Z.ai: https://docs.z.ai/guides/llm/glm-4.7
+- Documentacion del modo de pensamiento: https://docs.z.ai/guides/capabilities/thinking-mode
+- Chat de GLM-4.7: https://chat.z.ai
+- Repositorio de cuantizacion (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv (referenciado en la model card): https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/GLM-4.7-Flash-NVFP4/blob/main/NOTICE
 - Discord de la comunidad GLM: https://discord.gg/QR7SARHRxK
-- Ficheros de referencia del repositorio: BENCHMARKS.md, accuracy-by-size.csv, LICENSE y NOTICE (dentro de la misma URL de Hugging Face)

@@ -2,109 +2,95 @@
 
 ## Resumen
 
-ufakzeka-2 es un modelo de lenguaje de 1.507 millones de parametros (1,51B) desarrollado por ufak AI, orientado prioritariamente al turco. Se construye a partir de `Qwen/Qwen3.5-2B-Base`, conservando la parte textual del modelo base pero sustituyendo su vocabulario por uno de 65.536 tokens que incorpora 20.000 tokens nuevos aprendidos de texto turco. Sobre esa base se realizo un preentrenamiento continuado con 35.000 millones de tokens (aproximadamente el 70 % en turco) y un postentrenamiento especifico para chat en turco, tool calling nativo, respuesta basada en texto proporcionado, respuestas orales cortas para uso por voz y matematicas.
+ufakzeka-2 es un modelo de lenguaje de 1.507 millones de parametros orientado al turco, desarrollado por ufak AI (publicado bajo la organizacion turkishai en Hugging Face) a partir de `Qwen/Qwen3.5-2B-Base`. Conserva la parte textual del modelo base pero sustituye su vocabulario por uno de 65.536 tokens que incorpora 20.000 tokens nuevos aprendidos de texto turco, seguido de un preentrenamiento continuado sobre 35.000 millones de tokens (aproximadamente el 70 % en turco) y un post-entrenamiento especifico para chat en turco, llamada nativa a herramientas, respuesta fundamentada en texto proporcionado, respuestas habladas breves para uso por voz y matematicas.
 
-El modelo se distribuye en formato safetensors (bf16) para la libreria transformers y como GGUF (Q4_K_M y Q3_K_M) para llama.cpp, lo que permite ejecutarlo en CPU, GPU y en el navegador. La licencia es Apache 2.0 y soporta turco e ingles. Su relevancia radica en cubrir el hueco de modelos pequenos con buen desempeno en turco, un idioma con menos recursos que el ingles, manteniendo un tamano apto para hardware de consumo.
-
-La ficha se basa en un espejo comunitario (`turkishai/ufakzeka-2`) del repositorio original `ufakai/ufakzeka-2`, sin cambios en los pesos; solo se anadieron la atribucion y la documentacion de licencia.
+El modelo se distribuye en pesos bf16 para `transformers` y deriva de `ufakai/ufakzeka-2-base`, el checkpoint posterior al preentrenamiento continuado. Los archivos GGUF (Q4_K_M y Q3_K_M) se publican por separado en `ufakai/ufakzeka-2-GGUF` y funcionan en CPU, GPU y navegador mediante llama.cpp estandar. Es relevante porque combina un tamano pequeno (1,5 B) con vocabulario y datos de post-entrenamiento especificos de turco, un idioma historicamente infrarrepresentado en modelos abiertos, y porque el autor publica de forma explicita sus puntos debiles medidos en ingles, codigo y seguimiento de instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3.5 (qwen3_5_text) con vocabulario extendido |
-| Parametros totales | 1.507.483.456 (1,51B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer tipo Qwen3.5 (etiqueta `qwen3_5_text`), solo texto |
+| Parametros totales | 1.507.483.456 (1,51 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (transformers), GGUF Q4_K_M y Q3_K_M (llama.cpp) |
-| Idiomas soportados | Turco (tr) e ingles (en) |
+| Tipos de cuantizacion | bf16 en el repo principal; GGUF Q4_K_M y Q3_K_M en `ufakai/ufakzeka-2-GGUF` |
+| Idiomas soportados | turco (principal), ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp) |
+| Formato de pesos | safetensors (repo principal); GGUF (repo GGUF separado) |
 
 ## Arquitectura y entrenamiento
 
-ufakzeka-2 parte de `Qwen/Qwen3.5-2B-Base` y conserva su parte textual. La modificacion principal del vocabulario: se reemplazo por uno de 65.536 tokens que anade 20.000 tokens nuevos aprendidos de texto turco, lo que mejora la eficiencia de codificacion del idioma. Tras ello, el modelo paso por un preentrenamiento continuado con 35.000 millones de tokens, aproximadamente el 70 % en turco. El checkpoint resultante se publica como `ufakai/ufakzeka-2-base`.
+ufakzeka-2 parte de `Qwen/Qwen3.5-2B-Base` y mantiene la parte text del modelo base. El cambio principal es el vocabulario: un tokenizador de 65.536 tokens al que se anaden 20.000 tokens nuevos aprendidos a partir de texto turco. Tras esa sustitucion se realizo un preentrenamiento continuado con 35.000 millones de tokens, de los que cerca del 70 % son turcos, usando fuentes como fineweb-2, fineweb-edu, finemath, HPLT3.0, DocHPLT-v3-clean, finepdfs-edu, UltraData-Stack-v3-L2, AcademicDerlem y compilaciones sinteticas del BILGEM-AI.
 
-El postentrenamiento se centro en chat en turco, tool calling nativo, respuesta basada en texto, respuestas cortas para voz y matematicas. Para el ajuste se empleo una amplia mezcla de datasets, entre ellos colecciones turcas (AkademikDerlem, BILGE-Synthetic-*, muri-it, Marul-SFT-TR, Turkce-Atlas-Instruct, entre otras), datasets de tool calling y function calling en turco (turkey-tool-calling-10k, turkish-function-calling-20k, Turkish-Hermes-Function-Calling), datasets generales de instruccion (tulu-3-sft-mixture, smol-smoltalk), matematicas (OpenMathReasoning, GSM8K, orca-math) y datasets de seguridad y alineacion (Nemotron-SFT-Safety-v2, tr-alignment-dataset, Nemotron-RL-instruction_following). También se realizo una ultima pasada de entrenamiento para reducir que el modelo copie sus propias respuestas previas cuando el usuario pide continuar, alargar o reescribir. Existe un articulo asociado (arXiv 2612.39131) y un repositorio de codigo con los entrenadores, simulacion de cuantizacion y arnes de evaluacion.
+El post-entrenamiento se orienta a cinco objetivos: chat en turco, llamada nativa a herramientas, respuesta a partir de texto dado (estilo RAG), respuestas habladas cortas para voz y matematicas. Para ello se emplean mezclas de datasets turcos de instrucciones y conversacion (Turkish-SFT-Dataset, Turkce-Atlas-Instruct, Marul-SFT-TR, muri-it, turkish_instructions, everyday-conversations-tur), conjuntos de tool calling especificos de turco (turkish-tool-calling-10k, turkish-function-calling-20k, turkish-tool-calling, turkish-hermes-function-calling, oellm-eu-tooluse-v1, When2Call), datos de razonamiento matematico (OpenMathReasoning, Nemotron-SFT-Math-v4, orca-math-word-problems-200k, gsm8k) y datos agenticos y de codigo (Nemotron-SFT-Agentic-v4, OpenCodeInstruct, Magicoder-OSS-Instruct-75K, tulu-3-sft-mixture, Toucan-1.5M). Tambien hay mezclas de seguridad (Nemotron-SFT-Safety-v2) y alineamiento (tr-alignment-dataset) y datos de RL para seguimiento de instrucciones (Nemotron-RL-instruction_following). Una ultima pasada de entrenamiento redujo la tendencia del modelo a copiar sus respuestas previas cuando el usuario pide continuar, alargar o reescribir un texto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco e ingles.
-- Tool calling y function calling nativo, con seleccion de funcion correcta en el 96,0 % de un conjunto de prueba turco de 150 elementos.
-- Respuesta a preguntas basada en un texto proporcionado (grounded QA), pensada para un formato con system text de grounding.
-- Razonamiento matematico y resolucion de problemas aritmeticos en ingles y turco.
-- Respuestas orales cortas para interfaces basadas en voz.
-- Generacion de codigo (con rendimiento medido inferior al modelo de comparacion).
+- Generacion de texto y chat multi-turno en turco, con ingles como idioma secundario.
+- Llamada nativa a herramientas y funciones (function calling), entrenada con varios datasets especificos de turco y de tool use europeo.
+- Razonamiento agentico de varios pasos y ejecucion de tareas con herramientas, apoyado por datos de Nemotron-SFT-Agentic-v4 y When2Call.
+- Respuesta a partir de un texto proporcionado (extractive / grounded QA), orientada a pipelines RAG.
+- Respuestas cortas de estilo hablado, pensadas para interfaces de voz.
+- Resolucion de problemas matematicos y aritmeticos, incluidos problemas de enunciado.
+- Generacion y asistencia de codigo, aunque el propio autor advierte que su rendimiento en codigo esta por debajo del modelo de referencia.
 - Capacidades multilingues limitadas a turco e ingles.
-- Soporte de modo conversacional y utilidades de continuacion/reescritura parcialmente mejoradas.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atencion al cliente: el modelo mantiene conversaciones multi-turno y gestiona tool calling para consultar herramientas o APIs desde un backend.
-- Agente de automatizacion con function calling: integrado en un orquestador que expone tareas como consultar datos o ejecutar acciones, el modelo selecciona funciones y rellena argumentos (con tasa de acierto estricta limitada, ~54 %, y 89,9 % cuando todos los argumentos son inferibles del contexto).
-- Preguntas y respuestas sobre documentos turcos: dado un texto de referencia y una pregunta, responde en el formato de grounding entrenado, adecuado para asistentes sobre manuales o bases de conocimiento (63,9 F1 en XQuAD-tr).
-- Interfaz de voz para turco: genera respuestas orales cortas, adecuadas para asistentes de voz.
-- Asistencia matematica escolar: resuelve problemas extremo a extremo en turco e ingles, con rendimiento en GSM8K de 63,0.
-- Tutor de idioma o chatbot educativo bilingue: ayuda a estudiantes turcos en tareas de redaccion e instruccion (con limitaciones en textos largos).
-- Prototipos en el navegador: la version GGUF ejecuta en el navegador via llama.cpp, permitiendo demos interactivos.
+- Atencion al cliente en turco: el modelo gestiona conversaciones multi-turno con respuestas breves y naturales; su post-entrenamiento en dialogos turcos cotidianos lo hace adecuado para soporte textual en ese idioma.
+- Asistente RAG sobre documentacion turca: al haberse entrenado explicitamente para responder a partir de un texto dado, se puede integrar en un pipeline de recuperacion y generacion donde las respuestas deban citar el contexto recuperado.
+- Agentes con herramientas en backend turco: su soporte de function calling permite conectarlo a APIs internas (consultas de pedidos, calendarios, busquedas de catalogo) con esquemas de herramientas en turco.
+- Ejecucion local en portatil o edge: con cuantizaciones GGUF Q4_K_M y Q3_K_M se puede desplegar en CPU o en GPU de consumo, util para prototipos o entornos sin acceso a la nube.
+- Interfaz de voz en turco: su entrenamiento en respuestas habladas cortas lo hace apto como capa de generacion de texto para asistentes conversacionales por voz.
+- Tutoria matematica basica: puede resolver y explicar problemas aritmeticos de enunciado, con soporte para preguntas frecuentes en educacion secundaria o refuerzo escolar.
+- Preprocesado y clasificacion de texto turco: generacion de resumenes, extraccion de campos y normalizacion de documentos turcos antes de indexarlos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles comparan ufakzeka-2 con el modelo instruct sin podar Qwen3.5-2B, ejecutado bajo el mismo arnes de evaluacion.
-
-| Benchmark | ufakzeka-2 | Qwen3.5-2B instruct (referencia) |
-|---|---|---|
-| GSM8K (ingles) | 63,0 | 73,3 |
-| MMLU (ingles) | 52,6 | 58,9 |
-| HumanEval+ | 29,3 | 50,6 |
-| MBPP+ | 39,2 | 46,3 |
-| IFEval (prompt strict) | 55,6 | 65,2 |
-| XQuAD-tr (F1, formato grounding) | 63,9 | no disponible |
-| XQuAD-tr (F1, formato compacto) | 57,2 | no disponible |
-| Tool calling estricto (150 items, turco) | 54,0 % | no disponible |
-| Seleccion de funcion correcta | 96,0 % | no disponible |
-
-Los resultados muestran que ufakzeka-2 esta por debajo de la referencia en ingles, codigo e instrucciones en ingles. Ademas, en comparacion con dos modelos de 4B incluidos en la tabla original, los 4B superan a ufakzeka-2 en la mayoria de filas medidas.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card indica de forma cualitativa que el ingles, el codigo y el seguimiento de instrucciones en ingles estan por debajo del modelo de referencia (Qwen3.5-2B instruct sin podar) evaluado con el mismo harness, y que existen evaluaciones propias descritas en la card pero cuyo detalle no se ha incluido en la informacion proporcionada. En particular se menciona el benchmark English GSM8K como ejemplo de punto debil.
 
 ## Requisitos de hardware
 
-- VRAM estimada para bf16: en torno a 3 GB solo para los pesos; con overhead de inferencia se recomienda 4-6 GB.
-- Cuantizacion Q3_K_M y Q4_K_M en GGUF: cabe en CPU y GPUs consumer; Q3_K_M es la opcion mas ligera (entorno a 1 GB) y Q4_K_M en torno a 1,5-2 GB.
-- GPUs recomendadas: cualquier GPU consumer moderna (RTX 3060/4060 en adelante) puede ejecutar la version cuantizada; A100/H100 permiten ejecutar bf16 sin problemas y con mayor throughput.
-- Despliegue: transformers (safetensors), llama.cpp, Ollama. El autor indica compatibilidad con endpoints (endpoints_compatible) en metadatos del Hub.
-- Latencia y throughput: no disponibles.
-- Ejecucion en navegador: disponible mediante llama.cpp para las variantes GGUF.
+- VRAM estimada para inferencia: en bf16, alrededor de 3 GB de pesos mas margen para KV cache y activaciones (tipicamente 4-6 GB segun longitud de contexto). En GGUF Q4_K_M, aproximadamente 1 GB de peso mas overhead; en Q3_K_M, por debajo de 1 GB.
+- GPU recomendadas: cualquiera con 6-8 GB o mas en bf16 (RTX 3060, RTX 4070, RTX 4090, L4, A100, H100). Para cuantizado, GPUs de 4 GB o menos son suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas en bf16, y en GPUs de gama entrada con cuantizacion Q4_K_M o Q3_K_M.
+- Opciones de despliegue: `transformers` (pesos bf16), llama.cpp (GGUF Q4_K_M y Q3_K_M), Ollama (a partir de los GGUF), y otros runners compatibles con Qwen3.5 textual.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento clave | Disponibilidad |
-|---|---|---|---|---|---|
-| ufakzeka-2 | 1,51B | no disponible | Apache 2.0 | GSM8K EN 63,0; MMLU 52,6 | Hugging Face, GGUF, navegador |
-| Qwen3.5-2B instruct (sin podar) | ~2B | no disponible | no disponible | GSM8K EN 73,3; MMLU 58,9 | Hugging Face |
-| Modelos de 4B de la comparativa del autor (sin identificar) | ~4B | no disponible | no disponible | mejor en 15-16 de 20-24 filas | no disponible |
+| Modelo | Parametros | Contexto | Enfoque idiomatico | Licencia |
+|---|---|---|---|---|
+| ufakzeka-2 | 1,51 B | no disponible | Turco primero, ingles secundario | Apache 2.0 |
+| Qwen/Qwen3.5-2B-Base (origen) | ~2 B | no disponible | Multilingue general | Qwen (no especificada) |
+| ufakai/ufakzeka-2-base | ~1,51 B | no disponible | Turco preentrenado, sin post-entrenamiento | Apache 2.0 |
 
-No se dispone de datos detallados de la prueba de modelos 4B concretos ni de otros modelos turcos comparables. Tampoco se dispone de la longitud de contexto de los modelos de comparacion.
+La model card indica que, en el mismo harness, ufakzeka-2 es inferior al Qwen3.5-2B instruct sin podar en ingles, codigo y seguimiento de instrucciones en ingles. No se han publicado comparaciones numericas con otros modelos turcos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a la referencia en ingles, codigo y seguimiento de instrucciones en ingles (HumanEval+ 29,3, IFEval 55,6).
-- Tool calling estricto limitado: 54,0 % en el test turco de 150 items; en 61 casos el modelo invento valores en 4 (6,6 %) o pidio el dato en 2. La seleccion de funcion correcta tiene variabilidad entre checkpoints (84,0-96,0), con 96,0 sobre una muestra de prueba.
-- Sesgos: sesgos potenciales derivados de los datos turcos y de los datasets de alineacion; no se detallan sesgos especificos.
-- Riesgo de alucinacion en tareas mal cubiertas (codigo y matemáticas en ingles), y en tool calling cuando faltan argumentos.
-- Respuestas en formato texto libre tienen peor resultado que el formato grounded (57,2 F1 vs 63,9 F1; rechazo erroneo del 10,3 %).
-- La reparacion de continuaciones copiadas es parcial: en 48 de 218 peticiones de seguimiento el modelo aun copia o repite casi su respuesta previa; la generacion de textos largos es debil (solo 4 de 41 peticiones nuevas de texto largo alcanzaron al menos el 90 % de los parrafos solicitados).
-- Contexto: no hay dato publicado de longitud de contexto; puede limitar casos de uso con textos largos.
-- Licencia Apache 2.0, apta para uso comercial con las condiciones de atribucion.
-- Advertencia de atribucion: este repositorio es un espejo comunitario; debe citarse al autor original ufak AI / ufakai.
+- El propio autor declara puntos debiles medidos en ingles, codigo y seguimiento de instrucciones en ingles frente a Qwen3.5-2B instruct.
+- Es un modelo de 1,5 B: cabe esperar alucinaciones en preguntas factuales fuera de su ventana de conocimiento y errores en razonamiento complejo.
+- La longitud de contexto no se especifica en la informacion disponible; no se debe asumir una ventana larga sin verificar la configuracion del modelo.
+- Capacidad multilingue limitada a turco e ingles: no se garantiza buen comportamiento en castellano ni en otros idiomas.
+- Para uso comercial, la licencia Apache 2.0 permita reutilizacion, pero la model card recomienda citar el trabajo original `ufakai/ufakzeka-2` y no la copia redistribuida por Turkish AI.
+- Al estar entrenado con datos sinteticos (BILGE-Synthetic-*, EuroMultiSynth) y mezclas de instrucciones, puede reflejar sesgos de esas fuentes y de los prompts sinteticos.
+- La model card de la copia redistribuida por Turkish AI no incluye los detalles completos de evaluacion del autor original; conviene consultar el repositorio `ufakai/ufakzeka-2` para las evaluaciones definitivas.
+- Al ser un modelo reciente (publicado en diciembre de 2026), puede faltar soporte de herramientas de terceros (plantillas de chat, integraciones de vLLM/TGI) y conviene validar el formato de prompt antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/turkishai/ufakzeka-2
-- Repositorio original: https://huggingface.co/ufakai/ufakzeka-2
+- Modelo en Hugging Face: https://huggingface.co/turkishai/ufakzeka-2
+- Modelo original: https://huggingface.co/ufakai/ufakzeka-2
 - Modelo base: https://huggingface.co/ufakai/ufakzeka-2-base
 - GGUF: https://huggingface.co/ufakai/ufakzeka-2-GGUF
+- Paper: https://arxiv.org/abs/2612.39131
+- Repositorio de codigo: https://github.com/ufakai/ufakzeka-2
 - Demo en navegador: https://sohbet.ufakzeka.com/en
 - Pagina del modelo: https://ufakzeka.com/en/ufakzeka-2
-- Articulo (arXiv): https://arxiv.org/abs/2612.39131
-- Codigo: https://github.com/ufakai/ufakzeka-2
+- Demostracion interactiva (Turkish AI): https://turkishai-blog.static.hf.space/kartlar/ufakzeka-2.html
+- Entrada de blog relacionada: https://turkishai-blog.static.hf.space/posts/turkce-rag-arama.html
+- Lista de modelos de Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
+- Dataset de evaluacion: https://huggingface.co/datasets/boun-tabilab/XQuAD-TR
 - Licencia: https://www.apache.org/licenses/LICENSE-2.0

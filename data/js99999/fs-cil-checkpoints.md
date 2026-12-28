@@ -2,115 +2,112 @@
 
 ## Resumen
 
-FS-CIL (Free-Slot Cache-in-the-Loop) es una familia de checkpoints de investigación publicados por el usuario js99999 en Hugging Face, asociados al repositorio GitHub `jaeseo-park/fs-cil`. El trabajo estudia si un modelo de mezcla de expertos (MoE) puede aprender a reutilizar expertos en caché durante el entrenamiento, manteniendo el enrutamiento top-2 estándar en inferencia. Para ello, el entrenamiento simula una caché LRU por capa con un número fijo de ranuras (6 u 8 expertos de 32 por capa).
+FS-CIL (Free-Slot Cache-in-the-Loop) es una familia de checkpoints de investigación publicados por js99999 (repositorio de código de jaeseo-park) que explora si un modelo de mezcla de expertos (MoE) puede aprender a reutilizar expertos en caché durante el entrenamiento manteniendo el enrutamiento top-2 estándar en inferencia. El modelo simula una caché LRU con ranuras libres durante el preentrenamiento, de modo que el enrutador aprende a sesgar sus peticiones hacia expertos ya residentes, reduciendo los fallos de caché cuando los expertos se descargan a RAM anfitriona.
 
-El repositorio contiene 9 checkpoints en PyTorch FP32 (entre 0.54 y 1.40 GB cada uno, 10.9 GB en total) para dos tamaños: 135M (par seed 0) y 350M (pares seeds 0, 1 y 2), además de una variante de entrenamiento `fscil_b005_350m_s2`. Los resultados reportados muestran reducciones de la tasa de fallos de caché superiores al 50% en todos los pares de seeds, con incrementos de perplejidad (PPL) limitados en prosa y código.
+El repositorio incluye pares de checkpoints (línea base frente a FS-CIL) en dos escalas, 135M y 350M parámetros, con 9 archivos en total en formato PyTorch FP32 (0,54–1,40 GB cada uno). Cada capa tiene 32 expertos y el enrutamiento es top-2; la caché nominal del 20% equivale a 6 expertos por capa y la del 25% a 8. El contexto evaluado es de 1.024 tokens y el entrenamiento emplea únicamente inglés, con FineWeb-Edu y CodeParrot-Clean como conjuntos de datos.
 
-La relevancia práctica está en la inferencia eficiente con expert offloading: almacenando los expertos en RAM de host y manteniendo una caché LRU en VRAM, el modelo reduce los bytes transferidos por token (1.99x con 6 ranuras y 2.28x con 8) y acelera la decodificación completa en una RTX 4060 Ti (1.42x y 1.47x respectivamente). Es, por tanto, un artefacto de investigación sobre enrutamiento y offloading, no un modelo de propósito general listo para producción.
+La relevancia práctica es que el método reduce la tasa de fallos de caché más del 50% en todos los pares de semillas evaluados, lo que se traduce en una reducción de bytes transferidos por token de hasta 2,28× y aceleraciones de hasta 1,47× en decodificación completa sobre una GPU de consumo RTX 4060 Ti de 8 GB. No obstante, el compromiso en perplejidad es desigual: solo uno de los tres pares de 350M mantuvo el aumento de PPL por debajo del 1% en prosa y código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), enrutamiento top-2, 32 expertos por capa |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con enrutamiento top-2; 32 expertos por capa |
 | Parametros totales | 135M y 350M (según checkpoint) |
-| Parametros activos | no disponible (top-2 de 32 expertos por capa) |
-| Longitud de contexto | no disponible (evaluación con secuencias de 1.024 tokens) |
-| Tipos de cuantizacion | no disponible (checkpoints publicados en FP32) |
+| Parametros activos | no disponible (enrutamiento top-2 sobre 32 expertos por capa) |
+| Longitud de contexto | 1.024 tokens (secuencias de evaluación) |
+| Tipos de cuantizacion | no disponible (checkpoints en FP32; el benchmark usa pesos FP32 en VRAM/RAM anfitriona) |
 | Idiomas soportados | inglés (en) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt` con diccionario `config`, `state_dict` y `meta`) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`model.pt` con diccionario `config`, `state_dict` y `meta`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos, con 32 expertos por capa y enrutamiento top-2 en inferencia. La innovación FS-CIL (Free-Slot Cache-in-the-Loop) simula durante el entrenamiento una caché LRU por capa con un número fijo de ranuras (6 expertos con caché nominal del 20% y 8 expertos con caché del 25%), de modo que el modelo aprende a reutilizar los expertos ya cargados sin modificar el mecanismo de enrutamiento en producción.
+Es un transformer de mezcla de expertos puro con 32 expertos por capa y enrutamiento top-2. FS-CIL introduce una innovación de entrenamiento: simula una caché LRU con ranuras libres durante el preentrenamiento, de forma que el enrutador aprende a priorizar expertos que ya están en caché sin cambiar la política de inferencia. La configuración final redujo la tasa de fallos de caché al menos a la mitad en los 8 pares de semillas evaluados.
 
-El entrenamiento usa los datasets `HuggingFaceFW/fineweb-edu` (prosa) y `codeparrot/codeparrot-clean` (código). No se dispone de información sobre el número de tokens, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La evaluación se realiza con un evaluador congelado (`rerun/eval_frozen.py`): cada secuencia de 1.024 tokens parte de una caché vacía y se cuentan los fallos por solicitud de experto tras el forward pass, ponderando por igual prosa, código y flujo mixto.
+Los datos de entrenamiento proceden de HuggingFaceFW/fineweb-edu (prosa) y codeparrot/codeparrot-clean (código). El número total de tokens no está disponible en la información proporcionada. El modelo se evalúa con un evaluador congelado (`eval_frozen.py`) en prosa, código y un flujo mixto, con secuencias de 1.024 tokens que comienzan siempre con caché vacía. No se menciona RLHF ni DPO; son checkpoints de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto en inglés (modelo base preentrenado, sin ajuste instructivo documentado).
-- Modelado de lenguaje sobre prosa y código, con evaluación de perplejidad en ambos dominios.
-- Enrutamiento MoE top-2 con 32 expertos por capa.
-- Reutilización de expertos en caché LRU aprendida durante el entrenamiento (FS-CIL), con tasa de fallos reducida.
-- Compatibilidad con esquemas de expert offloading desde RAM de host hacia VRAM.
-- Variante de enrutamiento sesgado hacia la caché en inferencia (δ = 0.5), documentada con su coste en PPL.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
-- Capacidad multilingüe limitada al inglés.
+- Generación de texto y modelado de lenguaje en inglés mediante enrutamiento top-2 sobre 32 expertos por capa.
+- Modelado de código (entrenado con CodeParrot-Clean) y de prosa educativa (FineWeb-Edu).
+- Enrutamiento reutilizador de caché: el enrutador entrenado con FS-CIL reduce los fallos de caché en configuraciones de 6 y 8 ranuras por capa.
+- Descarga de expertos a RAM anfitriona (expert offloading) con caché LRU por capa en VRAM.
+- Evaluación reproducible mediante scripts de auditoría sin GPU y evaluador congelado.
+- No se describe soporte de tool calling, agentes, visión, audio ni modo de razonamiento; son checkpoints de preentrenamiento, no instruidos.
 
 ## Casos de uso
 
-- Investigación sobre enrutamiento MoE: el modelo permite estudiar cómo influye la simulación de caché LRU en la distribución de expertos activados, comparando pares baseline/FS-CIL con la misma seed.
-- Evaluación de políticas de offloading de expertos: reproduce el banco `offload_bench.py` en GPUs con VRAM limitada (por ejemplo, RTX 4060 Ti de 8 GB) para medir bytes transferidos y latencia de decodificación.
-- Diseño de sistemas de inferencia con memoria restringida: los checkpoints de 350M con caché de 6 u 8 ranuras sirven para dimensionar cachés LRU por capa y estimar el impacto en latencia (2,77 → 1,95 ms/token con 6 ranuras; 2,54 → 1,73 ms/token con 8).
-- Reproducibilidad y auditoría de resultados: el repositorio incluye un script `audit_moe.py` ejecutable con Python 3.9+ sin GPU ni descarga de checkpoints, lo que facilita verificar las métricas publicadas.
-- Experimentación académica sobre perplejidad en prosa y código: los pares permiten medir el coste en PPL de introducir conciencia de caché en el entrenamiento.
-- Análisis de variabilidad entre seeds: los tres pares de 350M (seeds 0–2) permiten cuantificar la dispersión de la PPL de código (−0,055%, +1,573% y +1,222%) y evitar conclusiones basadas en una sola semilla.
-- Base para desarrollo de modelos MoE pequeños en hardware de consumo: los 135M y 350M son adecuados para prototipado en GPUs de 8 GB o menos.
+- Investigación sobre enrutamiento MoE: comparar pares línea base/FS-CIL del mismo tamaño y semilla para medir cómo afecta la simulación de caché LRU a la tasa de fallos y a la perplejidad.
+- Estudio de descarga de expertos en VRAM limitada: usar los checkpoints de 350M para reproducir los benchmarks de la RTX 4060 Ti y analizar la reducción de bytes transferidos por token.
+- Prototipado de motores de inferencia: integrar el código del proyecto (`rerun/model.py`) en motores con caché LRU por capa para validar la aceleración de decodificación completa.
+- Auditoría de checkpoints y reproducibilidad: ejecutar `audit_moe.py` para verificar resultados registrados sin GPU ni descargas.
+- Análisis de salud de expertos: comprobar que no hay expertos muertos (criterio de aprobación de los pares) y estudiar la variabilidad entre semillas en perplejidad de código.
+- Experimento de políticas sesgadas a caché: probar el enrutamiento con sesgo de caché (δ = 0,5) frente a la línea base para evaluar el compromiso entre velocidad y perplejidad.
+- Docencia y estudio de técnicas de eficiencia: ilustrar cómo el enrutamiento consciente de caché puede reducir el tráfico de memoria en modelos MoE dispersos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación de FS-CIL frente al baseline del mismo tamaño:
+Resultados de los registros de evaluación originales (comparación de medias FS-CIL frente a línea base por tamaño):
 
-| Modelo | Pares de seeds | Cambio tasa de fallos (6 ranuras) | Cambio tasa de fallos (8 ranuras) | Cambio PPL prosa | Cambio PPL código | Pares que cumplen todos los criterios |
+| Modelo | Pares de semillas | Cambio tasa de fallos, 6 ranuras | Cambio tasa de fallos, 8 ranuras | Cambio PPL prosa | Cambio PPL código | Pares que pasan todos los criterios |
 |---|---:|---:|---:|---:|---:|---:|
 | 135M | 5 | −52,44% | −59,67% | +0,04% | +0,38% | 4/5 |
 | 350M | 3 | −53,54% | −60,18% | +0,32% | +0,91% | 1/3 |
 
-Criterio de aprobación de un par: reducción de fallos de al menos 30% en cada capacidad, incremento de PPL de como máximo 1% en cada dominio y 0 expertos muertos. En 350M, el cambio de PPL de código por seed (0–2) fue de −0,055%, +1,573% y +1,222%. En el flujo mixto de 350M, los fallos cambiaron −51,7% / −57,9% a 6 y 8 ranuras; en prosa, −50,9% / −56,6%; en código, −58,9% / −67,6%.
+Cambios de tasa de fallos en el flujo mixto de 350M: −51,7% / −57,9% (20% y 25% de caché); prosa: −50,9% / −56,6%; código: −58,9% / −67,6%. En 350M, el cambio de PPL de código por semilla fue −0,055%, +1,573% y +1,222% (semillas 0–2).
 
-Mediciones de offloading en RTX 4060 Ti (8 GB, PCIe 4.0 x8, Windows 11), media de seeds 0–2 en 350M, batch 1:
+Rendimiento de descarga de expertos en RTX 4060 Ti (8 GB, PCIe 4.0 x8, Windows 11), media de semillas 0–2, batch 1 con teacher forcing:
 
 | Medición | Caché 20% (6 ranuras) | Caché 25% (8 ranuras) |
 |---|---:|---:|
-| Reducción de bytes transferidos por token | 1,99x | 2,28x |
-| `offload_bench.py` original, replay solo MoE | 1,35x | 1,37x |
-| Motor de bajo overhead, replay solo MoE | 1,69x | 1,83x |
-| Motor de bajo overhead, decodificación completa | 1,42x (2,77 → 1,95 ms/token) | 1,47x (2,54 → 1,73 ms/token) |
-| Motor dirigido por host, decodificación completa | 1,28x | 1,27x |
-| FS-CIL con enrutamiento sesgado a caché (δ = 0,5) vs. baseline | 1,70x | 1,73x |
+| Reducción de bytes transferidos por token | 1,99× | 2,28× |
+| `offload_bench.py` original, repetición solo MoE | 1,35× | 1,37× |
+| Motor de bajo overhead, repetición solo MoE | 1,69× | 1,83× |
+| Motor de bajo overhead, decodificación completa | 1,42× (2,77 → 1,95 ms/token) | 1,47× (2,54 → 1,73 ms/token) |
+| Motor dirigido por anfitrión, decodificación completa | 1,28× | 1,27× |
+| FS-CIL con enrutamiento sesgado a caché (δ = 0,5) frente a línea base | 1,70× | 1,73× |
 
-Con todos los expertos residentes en VRAM (540 MiB), la decodificación alcanza 1,04 ms/token, más rápida que cualquier configuración con offloading. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en la información disponible.
+Con todos los expertos en VRAM (540 MiB), la decodificación fue de 1,04 ms/token, más rápida que cualquier configuración con descarga.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los pesos están en FP32; el modelo de 135M ocupa aproximadamente 0,54 GB por checkpoint y el de 350M entre 1,0 y 1,40 GB. Los expertos del modelo de 350M suman 540 MiB, que caben íntegramente en VRAM.
-- GPU recomendadas: RTX 4060 Ti (8 GB) es la plataforma de referencia de los benchmarks; también cabe en GPUs consumer de 6–8 GB y en cualquier GPU de datacenter (A100, H100) sin necesidad de offloading.
-- Offloading: el modo de interés almacena expertos en RAM de host con paginación (pinned host RAM) y una caché LRU por capa en VRAM; requiere PCIe 4.0 para aproximarse a las cifras reportadas (PCIe 4.0 x8 en el banco).
-- Despliegue: no se documenta integración con vLLM, llama.cpp, Ollama ni TGI. El uso previsto es el código del proyecto (`rerun/model.py` y `rerun/eval_frozen.py`) con PyTorch.
-- Latencia y throughput: decodificación con teacher forcing y batch 1 en RTX 4060 Ti: 1,04 ms/token sin offloading; entre 1,73 y 2,77 ms/token con offloading según configuración. No hay datos de throughput para lotes mayores.
+- VRAM para inferencia: los expertos del modelo de 350M ocupan 540 MiB en FP32; con caché del 20–25% (6–8 expertos por capa) el resto de expertos reside en RAM anfitriona fijada.
+- GPU recomendadas: RTX 4060 Ti (8 GB) es la GPU de referencia del benchmark; GPUs de consumo con 8 GB o más pueden ejecutar el modelo con descarga de expertos o con todos los expertos en VRAM.
+- Cabe en GPU de consumo: sí, el benchmark completo se realizó en una RTX 4060 Ti de 8 GB.
+- Opciones de despliegue: código propio del proyecto (`rerun/model.py`), evaluador congelado (`eval_frozen.py`) y motores de descarga de expertos incluidos en el repositorio; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y los checkpoints son `model.pt` en FP32.
+- Latencia y throughput: 2,77 → 1,95 ms/token (caché 20%) y 2,54 → 1,73 ms/token (caché 25%) con decodificación completa y motor de bajo overhead; 1,04 ms/token con todos los expertos en VRAM. El rendimiento se midió con batch 1 y teacher forcing.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FS-CIL 135M / 350M | 135M, 350M | no disponible (eval. 1.024 tokens) | MoE top-2 con caché LRU simulada en entrenamiento | no disponible | Hugging Face (js99999/fs-cil-checkpoints) |
-| Baselines del mismo proyecto | 135M, 350M | no disponible | MoE top-2 sin conciencia de caché | no disponible | Hugging Face (mismas carpetas `baseline_*`) |
-| Alternativas MoE pequeñas de propósito general | no disponible | no disponible | MoE estándar | no disponible | no disponible |
+No se han publicado comparaciones con modelos externos en la información disponible. La comparativa interna del propio proyecto es la siguiente:
 
-La comparación más directa disponible es interna al proyecto: los checkpoints `baseline_*` con la misma seed y tamaño, frente a los `fscil_*`. No se han identificado en la información proporcionada modelos externos comparables en la misma categoría (MoE de 135M–350M con offloading de expertos).
+| Pareja | Tamaño | Semilla | Enrutamiento | Licencia | Tasa de fallos y PPL frente a línea base |
+|---|---|---|---|---|---|
+| baseline_135m_s0 vs fscil_135m_s0 | 135M | 0 | Top-2 | MIT | Reducción de fallos ≥50%; PPL +0,04% prosa / +0,38% código (medias de tamaño) |
+| baseline_350m_s0/s1/s2 vs fscil_350m_s0/s1/s2 | 350M | 0, 1, 2 | Top-2 | MIT | Reducción de fallos ≥53%; PPL +0,32% prosa / +0,91% código (media); 1/3 pares pasan todos los criterios |
+| fscil_b005_350m_s2 | 350M | 2 | Top-2 con variante de entrenamiento | MIT | Excluido de las medias finales de FS-CIL |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación: los checkpoints son diccionarios `model.pt` con `config`, `state_dict` y `meta`, no un modelo cargable con `transformers` sin el código del repositorio.
-- No hay pipeline declarado ni licencia especificada; el uso comercial queda sin autorización explícita y debe consultarse con el autor.
-- Solo inglés: no hay soporte multilingüe documentado.
-- Resultados frágiles en 350M: solo 1 de 3 pares cumple todos los criterios, y la PPL de código varía entre −0,055% y +1,573% según la seed; el promedio oculta esa dispersión.
-- La referencia de comparación cambia qué runs se consideran aprobados en 135M (4/5 frente a baseline de la misma seed; 3/5 frente a la media de todas las seeds).
-- El enrutamiento sesgado hacia la caché (δ = 0,5), que da las mayores aceleraciones (1,70x–1,73x), modifica el enrutamiento en inferencia y tiene un coste en PPL reportado en el informe original.
-- El beneficio de offloading desaparece si todos los expertos caben en VRAM: en ese caso conviene mantener 540 MiB residentes (1,04 ms/token).
-- Riesgo de alucinación no evaluado: no se reportan métricas de fidelidad ni de generación abierta, solo perplejidad.
-- No se documentan sesgos, datos de entrenamiento completos ni número de tokens; no se recomienda su uso en producción sin una evaluación propia.
-- Las cifras de latencia proceden de un único entorno (RTX 4060 Ti, PCIe 4.0 x8, Windows 11) y pueden no trasladarse a otras configuraciones.
+- Solo inglés: el modelo está entrenado y evaluado en inglés; no hay datos multilingües.
+- Contexto limitado a 1.024 tokens en la evaluación; no se documenta ventana mayor.
+- El compromiso en perplejidad no es uniforme: en 350M, los cambios de PPL de código van de −0,055% a +1,573% según la semilla, y solo 1 de 3 pares cumple todos los criterios.
+- Los resultados de 135M dependen de la referencia: 4/5 pares pasan comparando con la línea base de la misma semilla, pero 3/5 si se compara con la media de todas las semillas de línea base.
+- El enrutamiento sesgado a caché (δ = 0,5) modifica el enrutamiento en inferencia y tiene un coste en PPL documentado en el informe original, sección 7.
+- Son checkpoints de preentrenamiento sin ajuste de instrucciones: no se han validado capacidades de diálogo, tool calling ni agentes.
+- No hay cuantizaciones publicadas ni formatos GGUF/safetensors; el despliegue requiere el código del proyecto y pesos FP32.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: es material de investigación sin validación comunitaria.
+- Licencia MIT: permite uso comercial con atribución, pero no hay garantías de idoneidad para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/js99999/fs-cil-checkpoints
 - Archivos de checkpoints: https://huggingface.co/js99999/fs-cil-checkpoints/tree/main
 - Repositorio GitHub: https://github.com/jaeseo-park/fs-cil
-- Checksums SHA-256: https://github.com/jaeseo-park/fs-cil/blob/main/checkpoints_final/README.md
+- Sumas de verificación SHA-256: https://github.com/jaeseo-park/fs-cil/blob/main/checkpoints_final/README.md
 - Benchmark en RTX 4060 Ti: https://github.com/jaeseo-park/fs-cil/blob/main/LOCAL_4060TI_BENCH.md
-- Informe original: https://github.com/jaeseo-park/fs-cil/blob/main/record/REPORT.md
-- Registros de evaluación: https://github.com/jaeseo-park/fs-cil/tree/main/record/runs
 - Código del modelo: https://github.com/jaeseo-park/fs-cil/blob/main/rerun/model.py
 - Evaluador congelado: https://github.com/jaeseo-park/fs-cil/blob/main/rerun/eval_frozen.py
+- Registros de evaluación originales: https://github.com/jaeseo-park/fs-cil/tree/main/record/runs
+- Informe original: https://github.com/jaeseo-park/fs-cil/blob/main/record/REPORT.md

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "islashez13/eyas-qwen25-1.5b-test-gguf",
+  "slug": "islashez13-eyas-qwen25-1-5b-test-gguf",
+  "author": "islashez13",
+  "url": "https://huggingface.co/islashez13/eyas-qwen25-1.5b-test-gguf",
+  "created_at": "2026-12-28T19:10:34.000Z",
+  "updated_at": "2026-12-28T19:10:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 986054688,
+  "storage_human": "986 MB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

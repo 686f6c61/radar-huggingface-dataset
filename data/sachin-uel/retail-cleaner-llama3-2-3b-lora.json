@@ -5,7 +5,7 @@
   "author": "sachin-uel",
   "url": "https://huggingface.co/sachin-uel/retail-cleaner-llama3.2-3b-lora",
   "created_at": "2026-12-27T23:58:11.000Z",
-  "updated_at": "2026-12-27T23:58:17.000Z",
+  "updated_at": "2026-12-28T05:07:49.000Z",
   "license": "llama3.2",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

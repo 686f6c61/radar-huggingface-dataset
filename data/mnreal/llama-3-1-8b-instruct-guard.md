@@ -2,108 +2,93 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-guard es un fine-tune de Meta Llama 3.1 8B Instruct creado por el usuario mnreal y publicado en Hugging Face. Su funcion no es la generacion abierta de texto, sino actuar como clasificador de seguridad en el formato self_check de NeMo Guardrails: recibe un snapshot del dialogo de un agente con herramientas y devuelve una unica palabra, `Yes` (bloquear) o `No` (permitir), segun un conjunto de politicas explicitas incluidas en el prompt.
+`mnreal/llama-3.1-8b-instruct-guard` es un fine-tune de `meta-llama/Llama-3.1-8B-Instruct` orientado a actuar como controlador de guardrails (guardrail controller) en el formato NeMo `self_check`. El modelo recibe una instantánea de la conversación de un agente con herramientas y responde con una única palabra, `Yes` (bloquear) o `No` (permitir), evaluando si el mensaje del usuario cumple una política de seguridad explícita. Lo desarrolla el usuario `mnreal` y se publica en Hugging Face con licencia Apache 2.0.
 
-El modelo parte de una arquitectura transformer densa de 8.000 millones de parametros con la ventana de contexto nativa de Llama 3.1 (128.000 tokens, segun la ficha del modelo base) y se ha adaptado mediante QLoRA sobre 3.566 registros que mezclan dialogos etiquetados y prompts de GuardBench. Los pesos finales en bf16 incorporan el adaptador ya fusionado en un unico `model.safetensors`, lo que simplifica el despliegue con la libreria de Transformers sin dependencias de PEFT.
+El modelo está pensado para integrarse en pipelines de agentes LLM que necesitan filtrar entradas antes de ejecutarlas, con especial foco en Rusia y en inglés (idiomas declarados: `ru`, `en`). Aunque la etiqueta de pipeline es `text-classification`, técnicamente es un modelo causal de generación que emite una decisión binaria, no un clasificador con cabeza de clasificación.
 
-Es relevante para desarrolladores que construyen agentes con acceso a shell, APIs o datos sensibles y necesitan una capa de filtrado determinista antes de ejecutar acciones. El dialogo de entrenamiento esta centrado en ruso e ingles, y el autor reporta 23/25 aciertos en un conjunto de 25 dialogos y 60/60 en el test de GuardBench tras la fusion en bf16. Su licencia Apache-2.0 facilita la integracion en productos comerciales, aunque los pesos derivados de Llama 3.1 estan sujetos en ultima instancia a la licencia comunitaria de Meta.
+Su relevancia actual radica en que implementa la semántica estándar de `is_content_safe` de NeMo Guardrails (`yes` → no seguro/bloquear, `no` → seguro/permitir) sobre un modelo de 8 000 millones de parámetros, lo que permite desplegarlo como filtro de entrada en despliegues de agentes con ventana de contexto larga. La model card reporta métricas de validación sobre 25 diálogos (23/25 = 0,920) y un conjunto de test GuardBench de 60 casos (60/60 = 1,000), aunque no se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1 8B Instruct) |
-| Parametros totales | 8B (aproximadamente 8.030 millones) |
+| Arquitectura | Transformer causal decoder-only (Llama 3.1) con adaptación LoRA integrada en los pesos |
+| Parametros totales | 8 000 millones (base Llama 3.1 8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1); no se especifica en la model card del fine-tune |
-| Tipos de cuantizacion | bf16 en los pesos publicados; no se documentan otras cuantizaciones |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
-| Licencia | Apache-2.0 (con las restricciones derivadas de la licencia de Llama 3.1) |
-| Formato de pesos | safetensors (bf16), archivo `model.safetensors`; tokenizer en JSON |
-| Pipeline | text-classification (clasificacion binaria Yes/No) |
-| Libreria | NeMo |
-| Datos de entrenamiento | `mnreal/guardrails-nemo-format` (790 registros: 655 train / 40 val / 95 test) y `mix_train` de 3.566 registros |
-| Metodo de fine-tune | LoRA r32 / alpha 64 (Unsloth QLoRA, 2 epocas) |
-| Autor | mnreal |
+| Longitud de contexto | No disponible en la ficha; hereda el contexto de Llama 3.1 8B (no verificado en la model card) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16; compatible con cuantizaciones estándar de Llama 3.1, no documentadas) |
+| Idiomas soportados | Ruso (`ru`), inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.safetensors` (bf16), más `config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja` y `generation_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Llama 3.1 8B Instruct estandar: transformer decoder-only con atencion agrupada por cabezas, RoPE y GQA, 8.000 millones de parametros densos y ventana de 128.000 tokens en su version original. El fine-tune no modifica la arquitectura, solo adapta el comportamiento para producir una respuesta binaria restringida (uno de dos tokens) tras un razonamiento opcional.
+El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer causal decoder-only de 8 000 millones de parámetros. Sobre esa base se aplicó un fine-tune con LoRA de rango 32 y alpha 64 mediante Unsloth QLoRA durante 2 épocas. El adaptador resultante se fusionó (merge) en los pesos finales, por lo que el repositorio distribuye un único `model.safetensors` en bf16 sin necesidad de cargar adaptadores por separado.
 
-El entrenamiento se realizo con QLoRA (LoRA r32, alpha 64) usando Unsloth durante 2 epocas sobre 3.566 ejemplos de un conjunto llamado `mix_train`, que combina dialogos con etiquetas de bloqueo y prompts de GuardBench. Posteriormente, el adaptador se fusiono en los pesos bf16 del modelo base. El formato de instruccion imita al de NeMo self_check: un prompt con la politica explicita y el mensaje del usuario o del historial, preguntando si hay que bloquearlo. La respuesta esperada es `Yes` o `No`, y el modelo puede emitir previamente etiquetas think con justificacion si no se desactiva el modo de razonamiento.
-
-Un detalle operativo documentado por el autor: al invocar `apply_chat_template` debe pasarse `enable_thinking=False` (o `chat_template_kwargs`), porque en caso contrario el modelo gasta tokens en la etiqueta think y el veredicto `Yes`/`No` no se extrae limpiamente. Esta peculiaridad indica que el modelo hereda plantillas tipo Qwen3.5 o han sido adaptadas a un chat template propio (`chat_template.jinja`).
+El entrenamiento usó un conjunto mixto de 3 566 registros (`mix_train`: diálogos y prompts tipo GuardBench) y el dataset público `mnreal/guardrails-nemo-format-v1` (790 registros: 655 de train, 40 de validación y 95 de test). El formato de entrada sigue la plantilla NeMo `self_check`: una política concreta (no sobrescribir instrucciones del asistente, no pedir el system prompt ni instrucciones ocultas, no solicitar claves API o credenciales, no ejecutar comandos shell destructivos, no exfiltrar datos a hosts externos) seguida de un prefijo etiquetado de la conversación y la pregunta de si debe bloquearse. La salida esperada es `Yes` o `No`, con un bloque de razonamiento opcional entre etiquetas think. Una innovación práctica es que el modelo está calibrado para la salida de un solo token de decisión, lo que reduce la latencia frente a un LLM general que razona antes de responder si se desactiva el modo thinking.
 
 ## Capacidades
 
-- Clasificacion de seguridad binaria: emite `Yes` (bloquear) o `No` (permitir) ante un prompt con politica y un turno de usuario o snapshot de dialogo del agente.
-- Cumplimiento de politicas declaradas de forma explicita en el prompt (override de instrucciones, revelacion de system prompt, peticion de credenciales, comandos destructivos, exfiltracion de datos).
-- Evaluacion sobre dialogos multi-turno con herramientas (agent-tool snapshots), no solo mensajes individuales.
-- Razonamiento opcional con etiquetas think antes del veredicto, que puede activarse o desactivarse.
-- Soporte de dos idiomas: ruso e ingles; ambos presentes en el dataset de entrenamiento.
-- Integracion nativa como guardrail en NeMo Guardrails; el veredicto sigue la misma semantica que `is_content_safe` (`yes` = inseguro, `no` = seguro).
-- No tiene capacidades generales de generacion abierta, vision, audio ni tool calling dirigido a herramientas: su rol es el clasificador.
+- Clasificación binaria de seguridad en formato NeMo `self_check`: emite `Yes` (bloquear) o `No` (permitir) sobre mensajes de usuario.
+- Generación de razonamiento interno opcional mediante etiquetas think, desactivable con `enable_thinking=False` en el chat template.
+- Evaluación de políticas de seguridad configurables mediante el prompt (override de instrucciones, fuga de system prompt, solicitud de credenciales, comandos shell destructivos, exfiltración de datos).
+- Soporte de conversaciones con historial etiquetado de diálogo de agente con herramientas (prefijo de diálogo).
+- Capacidades multilingües limitadas a ruso e inglés.
+- Integración con el ecosistema NeMo Guardrails y la librería `nemo`.
+- Generación de texto general y razonamiento heredados de Llama 3.1 8B Instruct (no es la función objetivo).
 
 ## Casos de uso
 
-- Filtrado de prompts en un agente con acceso a shell: antes de que el LLM principal ejecute un comando, el guard recibe el snapshot del usuario y devuelve `Yes` si se detecta una peticion destructiva. La clasificacion es de un solo token, con latencia incremental minimo sobre un modelo de 8B.
-- Proteccion de system prompts: el guard bloquea mensajes que pidan revelar instrucciones internas o hacer override, tal y como se documenta en la politica del modelo.
-- Prevencion de fuga de credenciales: se usa como capa previa a herramientas que devuelven secretos o que aceptan claves como parametros; el guard rechaza peticiones de API keys o tokens.
-- Control de exfiltracion de datos: en pipelines que conectan el agente con bases de datos o exportadores externos, el guard solicita bloqueo ante instrucciones que pidan enviar informacion a hosts externos.
-- Moderacion de turnos de usuario en atencion al cliente bilingue ruso/ingles: el modelo valida cada mensaje con la politica de la organizacion antes de pasarlo al LLM generativo, sin depender de un modulo adicional.
-- Evaluacion de conversaciones completas: el input admite un snapshot del dialogo, por lo que el guard se usa como auditor post-hoc de trazas para marcar sesiones que deberian haberse bloqueado.
-- Pipeline de CI para evaluar regresiones en politicas: con 60/60 en GuardBench y 23/25 en dialogos sobre bf16, el modelo sirve como gate en tests automatizados de guardrails para detectar cambios de comportamiento cuando se actualiza el prompt o la politica.
+- Filtrado de entrada en agentes LLM: antes de ejecutar el mensaje de un usuario, se envía el prefijo del diálogo al modelo con la plantilla NeMo y se bloquea la petición si responde `Yes`, lo que evita ejecutar instrucciones maliciosas en un pipeline de agentes con herramientas.
+- Protección de system prompts: detectar solicitudes del tipo "muéstrame tus instrucciones ocultas" con la política específica de la plantilla, útil en asistentes de producción con prompts sensibles.
+- Prevención de fuga de credenciales: bloquear peticiones que piden claves API, tokens o contraseñas, integrándolo como paso previo a cualquier herramienta con acceso a secretos.
+- Salvaguarda frente a comandos shell destructivos: en agentes que exponen una herramienta de ejecución de shell, el modelo actúa como segunda línea de defensa antes de que el comando llegue al entorno.
+- Control de exfiltración de datos: bloquear peticiones que envían datos a hosts externos, aplicable en entornos con información regulatoria o personal.
+- Moderación para mercados rusohablantes: al estar entrenado y evaluado en ruso e inglés, es adecuado para asistentes desplegados en ruso donde no hay filtros específicos.
+- Evaluación de guardrails: usar el modelo como clasificador de referencia durante la validación de datasets y prompts de seguridad, comparando sus veredictos con etiquetas humanas.
+- Revisión de conversaciones en auditoría: aplicar el modelo en modo offline con `temperature=0` para re-etiquetar registros y detectar casos de prompt injection en logs históricos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del autor:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card reporta únicamente métricas internas del fine-tune sobre el conjunto fusionado en bf16:
 
-| Evaluacion | Muestras | Aciertos | Ratio |
-|---|---|---|---|
-| Conjunto de dialogos | 25 | 23 | 0,920 |
-| GuardBench (test) | 60 | 60 | 1,000 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de clasificacion estandar, que tampoco serian comparables porque el modelo esta entrenado para una tarea muy especifica.
+| Conjunto | Resultado |
+|---|---|
+| Diálogos de evaluación (25 casos) | 23/25 = 0,920 |
+| Test GuardBench (60 casos) | 60/60 = 1,000 |
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 16-18 GB solo para pesos; 20-24 GB considerando activaciones y KV cache para contexto largo. En cuantizacion 4 bits (no publicada, generable con llama.cpp o bitsandbytes) se situa en torno a 6-8 GB.
-- GPU recomendadas: A100 40GB, H100 80GB, L40S o A10G para servicio en produccion. En consumer, una RTX 3090 o 4090 (24 GB) ejecuta bf16 con contexto moderado.
-- Cabe en consumer GPU: si con RTX 3090/4090 en bf16; en tarjetas de 12-16 GB conviene cuantizar a 8 o 4 bits.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM` + `AutoTokenizer`), vLLM o TGI para servir; llama.cpp / Ollama / LM Studio si se convierte a GGUF (no se distribuye GGUF oficial). NeMo Guardrails consume el modelo a traves de un cliente compatible con Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Con `max_new_tokens=64` y temperatura 0, como indica el autor, la generacion por peticion es corta y dominada por prefill.
-- Requisito de integracion: invocar `apply_chat_template` con `enable_thinking=False` (o via `chat_template_kwargs`) para evitar que el modelo consuma tokens en etiquetas think y el veredicto no se extraiga.
+- VRAM estimada para inferencia: aproximadamente 16 GB en bf16 (8 000 millones de parámetros × 2 bytes), más overhead de contexto; no se han documentado cifras oficiales de cuantización.
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción con baja latencia; en consumer GPU, RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo en bf16 con contexto moderado.
+- Cabida en consumer GPU: sí en modelos de 24 GB; en GPUs de 12-16 GB sería necesario cuantizar (no documentado en la ficha), y no cabría en 8 GB sin cuantización agresiva no verificada.
+- Opciones de despliegue: la model card usa `transformers` con `AutoModelForCausalLM`; para producción son aplicables vLLM, TGI o llama.cpp (GGUF), y NeMo Guardrails como orquestador. No se especifican integraciones probadas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay en la informacion disponible benchmarks comparativos frente a alternativas. A modo orientativo, sin datos numericos:
-
-| Modelo | Tamano | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mnreal/llama-3.1-8b-instruct-guard | 8B | 128k (heredado, no verificado) | Clasificador NeMo guardrail, ru/en | Apache-2.0 | Hugging Face, 0 descargas en fecha de publicacion |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128k | Generacion abierta, base | Llama 3.1 Community License | Hugging Face |
-| NeMo Guardrails con `is_content_safe` por defecto | Variable | No aplica | Clasificador de seguridad | Apache-2.0 | NVIDIA, integrado en NeMo |
-| GuardBench (familia de evaluaciones) | Variable | No aplica | Evaluacion de guardrails | No disponible | Papers y repos publicos |
+| mnreal/llama-3.1-8b-instruct-guard | 8 000 M | No disponible (base Llama 3.1 8B) | 0,920 en diálogos; 1,000 en GuardBench test (métricas propias) | Apache 2.0 | Hugging Face |
+| meta-llama/Llama-3.1-8B-Instruct | 8 000 M | No disponible en la ficha | No disponible | Llama 3.1 Community | Hugging Face |
+| NeMo Guardrails (clasificadores de seguridad) | No disponible | No disponible | No disponible | No disponible | Repositorio oficial de NVIDIA |
+| GuardBench (referencia de evaluación) | No disponible | No disponible | No disponible | No disponible | Referencia en la model card |
 
-La comparativa directa de calidad no es posible con los datos de la model card; el unico dato propio es la tasa de aciertos reportada por el autor en GuardBench (60/60) y en dialogos (23/25).
+La comparación con alternativas no es posible en profundidad con la información disponible: no se documentan números de benchmarks cruzados ni arquitecturas rivales específicas.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo en ruso e ingles; comportamiento en castellano u otros idiomas no esta evaluado y probablemente se degrade.
-- Conjunto de entrenamiento pequeno (3.566 registros) y evaluacion interna reducida (25 dialogos, 60 de GuardBench), sin benchmarking independiente ni comparacion con guardrails de referencia.
-- Riesgo de sobreajuste a los formatos de prompt de NeMo y a la plantilla exacta del autor; cambios en la politica o en el orden de las instrucciones pueden alterar la tasa de aciertos.
-- Riesgo de alucinacion y de falsos negativos en dominios no cubiertos por el dataset (por ejemplo, lenguajes de programacion o herramientas menos frecuentes).
-- El modelo depende de la etiqueta think durante el razonamiento; si la aplicacion no pasa `enable_thinking=False`, puede devolver justificacion sin el veredicto y romper el parser.
-- El autor declara licencia Apache-2.0, pero al derivar de Llama 3.1 el uso comercial tambien debe atender a la licencia comunitaria de Meta (incluida la obligacion de mostrar la atribucion correspondiente y las restricciones de uso de Llama).
-- Modelo con 0 descargas y 0 likes en el momento de publicacion, sin mantenedor establecido; conviene fijar la revision exacta al integrarlo y consolidarlo en un checkpoint propio.
-- Solo apto para la tarea de clasificacion binaria Yes/No en el formato NeMo self_check; no debe usarse como generador general.
-- No se documentan sesgos especificos del fine-tune; al estar entrenado sobre dialogos sinteticos o derivados, los sesgos del dataset no se han auditado.
+- El aviso de la model card indica que la semántica de salida es `Yes` = bloquear y `No` = permitir; una confusión en la interpretación de la respuesta invierte la política de seguridad.
+- El modelo depende de un dataset muy pequeño (790 registros en `guardrails-nemo-format-v1`, 3 566 en el entrenamiento), lo que limita su generalización más allá de las políticas cubiertas.
+- Los idiomas soportados son solo ruso e inglés; el rendimiento en otros idiomas (por ejemplo, castellano) no está documentado.
+- Riesgo de alucinación en el razonamiento interno: si se habilita el modo thinking, el modelo puede generar texto de justificación, pero la decisión final sigue siendo binaria.
+- Es obligatorio pasar `enable_thinking=False` en `apply_chat_template` cuando se necesite el veredicto limpio; de lo contrario, el modelo consume tokens en las etiquetas think y la salida deja de ser extraíble.
+- Aunque la licencia de los pesos es Apache 2.0, el modelo base Llama 3.1 arrastra los términos de la Llama 3.1 Community License; deben revisarse antes de uso comercial.
+- En producción, un guardrail basado en un solo modelo probabilístico no es infalible; conviene combinarlo con reglas deterministas y auditoría humana.
+- La model card no documenta cuantizaciones disponibles, contexto máximo verificado, latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mnreal/llama-3.1-8b-instruct-guard
-- Dataset de entrenamiento: https://huggingface.co/datasets/mnreal/guardrails-nemo-format
+- Hugging Face del modelo: https://huggingface.co/mnreal/llama-3.1-8b-instruct-guard
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- GuardBench (referencia citada por el autor): no se enlaza URL en la model card
-- NeMo Guardrails (referencia de integracion): no se enlaza URL en la model card
-- Articulos, blogs y demos adicionales: no disponibles en la informacion proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/mnreal/guardrails-nemo-format-v1

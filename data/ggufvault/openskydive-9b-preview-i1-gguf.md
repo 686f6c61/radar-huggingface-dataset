@@ -1,82 +1,89 @@
 # ggufvault/OpenSkydive-9B-preview-i1-GGUF
 
 ## Resumen
-OpenSkydive-9B-preview-i1-GGUF es una cuantización en formato GGUF del modelo approximatelabs/OpenSkydive-9B-preview, realizada por ggufvault mediante llama.cpp con el perfil de cuantización no lineal i1 (IQ4_XS) y protección de tensores de salida/embedding en Q8_0. El modelo base pertenece a la familia Lumine2 (LumineResearch/Lumine2) y está orientado a agentes de uso de ordenador (computer-use), control de GUI de escritorio y políticas motoras ("motor-policy"), además de ser un modelo de lenguaje y visión (vision-language) listado también para generación de texto.
 
-Arquitectónicamente se corresponde con Qwen3_5ForConditionalGeneration, con 9,41B parámetros (9.197.093.888 pesos según metadatos del Hub) y un tamaño de repositorio de 6,2 GB, lo que lo sitúa en la categoría de modelos de ~9B aptos para despliegue local. Es relevante ahora porque permite ejecutar en equipos de consumo una política de agente de escritorio con capacidad de visión en tiempo real, algo que normalmente requiere modelos de mayor tamaño o infraestructura en la nube.
+OpenSkydive-9B-preview-i1-GGUF es la edicion cuantizada en formato GGUF del modelo OpenSkydive-9B-preview, desarrollado por approximatelabs. Se trata de un modelo de generacion de texto con arquitectura Qwen3_5ForConditionalGeneration, orientado a tareas de computer-use y control de escritorio, con capacidades de vision y lenguaje (VLM) segun las etiquetas de la model card. El paquete de pesos alcanza los 9.197.093.888 parametros (etiqueta de la card: 9.41B).
 
-Se trata de un research-preview: no hay datos publicados de benchmarks cuantitativos en la información disponible y la licencia es "other", por lo que su uso comercial requiere revisar los términos del modelo base.
+La publicacion corre a cargo de ggufvault, que distribuye una cuantizacion IQ4_XS generada con llama.cpp e iMatrix, con proteccion de tensores de salida/embedding en Q8_0. El objetivo es facilitar el despliegue local del modelo en entornos como Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de infraestructura de GPU de gran escala. Es relevante porque permite probar un modelo de agentes GUI en hardware de consumo con un perfil de cuantizacion calibrado con un corpus mixto de chat, tool calling, codigo y cadena de pensamiento.
+
+El modelo se distribuye como research preview y hereda la licencia "other" del modelo base, por lo que su uso comercial requiere revisar los terminos del modelo original. El repositorio tiene 6.2 GB de tamano y 1271 descargas registradas en el Hub a la fecha de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer, vision-language) |
-| Parametros totales | 9,41B (9.197.093.888 pesos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration |
+| Parametros totales | 9.197.093.888 (etiquetado 9.41B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (iMatrix, i1); cuantizaciones K estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repo separado |
+| Tipos de cuantizacion | IQ4_XS (iMatrix); K-quants estaticos Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (con tokenizer.chat_template Jinja2 embebido) |
+| Formato de pesos | GGUF (generado con llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal con soporte de visión (plantilla de chat con marcadores `<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`), heredada de la línea Lumine2. Los metadatos indican 9,41B parámetros densos; no se especifica si hay componentes MoE ni parámetros activos.
 
-Esta versión concreta no reentrena el modelo: aplica cuantización IQ4_XS con iMatrix sobre el corpus de calibración bartowski_v6 (mezcla de chat multi-turno, tool calling, CoT matemático y código: Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca). El perfil de cuantización se denomina kaggle_27b_q8, con protección Q8_0 de tensores de salida y embedding. No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, un modelo multimodal de tipo vision-lenguaje capaz de procesar imagenes y video segun el template de chat embebido. El formato de prompt es ChatML (Qwen / Thinking-Ready) heredado del modelo base, con `--jinja` listo para llama.cpp y tokens EOS `<|im_end|>` y `<|im_start|>`. El template incluye soporte explicito de marcadores de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video.
+
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La cuantizacion se genero con llama.cpp usando iMatrix y un corpus de calibracion "bartowski_v6 Hybrid" compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, lo que busca preservar calidad en chat multi-turno, tool calling, matematicas y codigo.
 
 ## Capacidades
-- Control de interfaz gráfica de escritorio y agentes GUI (computer-use), incluyendo políticas motoras para interacción con entornos de escritorio.
-- Modelo vision-language: procesa imágenes y vídeo mediante tokens de visión, con soporte de conversaciones que combinan texto e imagen (las imágenes no pueden ir en el mensaje de sistema).
-- Generación de texto conversacional multi-turno con plantilla ChatML (Qwen), con etiquetas think para razonamiento.
-- Tool calling / function calling: plantilla documentada con bloque `<tools>` y salida `<tool_call>` en JSON.
-- Evaluación de juegos: el modelo base indica 35 juegos evaluados (según las figuras de Lumine2).
-- Modo de razonamiento opcional (chat template "Thinking-Ready").
-- Capacidad de agente de varios pasos derivada de las etiquetas que mencionan multi-step y motor-policy.
-- Idiomas: no confirmados en los metadatos.
+
+- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Capacidades vision-lenguaje (etiqueta vision-language-model) con soporte de imagenes y video en el template.
+- Computer-use y control de escritorio: etiquetas gui-agent, desktop-control y motor-policy.
+- Procesamiento en tiempo real (etiquetas real-time, lumine2).
+- Soporte de tool calling / function calling segun el template ChatML con bloque `<tools>` y `<tool_call>`.
+- Compatible con modo "thinking" (el template es Thinking-Ready; no se usa prefijo de pensamiento implicito en este checkpoint).
+- Razago de cadena de pensamiento, matematicas y generacion de codigo (segun la calibracion y las etiquetas de la card).
 
 ## Casos de uso
-- Agente de automatización de escritorio: el modelo puede recibir capturas de pantalla y emitir acciones de ratón/teclado, integrándose como política en entornos tipo OSWorld; los 9,41B y la cuantización IQ4_XS permiten ejecutarlo en GPU de consumo.
-- Asistente de operaciones con GUI en tiempo real: para soporte remoto o monitorización de pantallas donde el modelo analiza el estado visual y propone pasos concretos; la capacidad vision-language es imprescindible aquí.
-- Orquestación con tool calling: en pipelines de automatización que invocan herramientas mediante el formato `<tool_call>` JSON documentado, p. ej. lanzar scripts o consultar APIs desde el agente.
-- Prototipado de investigación sobre agentes multimodal: al ser research-preview y GGUF, permite experimentar localmente con llama.cpp/Ollama sin depender de la nube.
-- Evaluación de políticas motoras en simulación: se puede usar como base para pruebas de entornos interactivos (juegos o simuladores), como sugiere la evaluación de 35 juegos del modelo base.
-- Despliegue en estación local con privacidad: mediante LM Studio, Jan u Open WebUI, útil cuando los datos de pantalla no pueden salir del equipo del usuario.
-- Asistente con visión para documentación: análisis de capturas para generar instrucciones o extraer datos estructurados mediante chat multi-turno.
+
+- Agente de control de escritorio: el modelo puede interpretar capturas de pantalla y emitir acciones sobre interfaz grafica, adecuado para automatizacion de tareas repetitivas en entornos locales.
+- Automatizacion de pruebas GUI: combinado con llama.cpp u Ollama, sirve para ejecutar scripts de prueba sobre aplicaciones de escritorio y validar estados visuales.
+- Asistente multimodal local: su soporte de imagenes y video en el formato ChatML permite consultas sobre capturas, documentos escaneados o clips en equipos de gama media.
+- Tool calling en pipelines de datos: la compatibilidad con bloques `<tools>` y `<tool_call>` permite integrar el modelo en flujos de agentes que invocan APIs como paso intermedio.
+- Prototipado de agentes de navegador o escritorio en investigacion: al ser research preview permite validar politicas motoras antes de pasar a produccion.
+- Despliegue offline en estaciones de trabajo: al caber en stacks de consumo con cuantizacion IQ4_XS, es viable en entornos sin conexion con privacidad local.
+- Asistente de codigo y matematicas: la calibracion con gsm8k y Python permite tareas de resolucion de problemas y generacion de snippets, aunque sin garantias de calidad de un modelo especializado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente figuras del modelo base (Lumine2) sobre 35 juegos evaluados, sin cifras numéricas.
+
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card remite a las figuras del modelo base LumineResearch/Lumine2 (imagenes de evaluacion sobre 35 juegos), sin cifras explicitas en el texto.
 
 ## Requisitos de hardware
-- VRAM estimada: con un fichero GGUF IQ4_XS de ~5,5–6 GB (el repo ocupa 6,2 GB), la inferencia requiere aproximadamente 6–8 GB de VRAM para el modelo más memoria para el contexto y el procesador de visión; con Q8_0/K-quants sube a ~10–12 GB.
-- GPU recomendadas: RTX 4060 Ti 16 GB, RTX 4090, RTX 3090 para local; A100/H100 si se quiere mayor throughput sin cuantización agresiva o con contextos largos.
-- Cabe en GPU de consumo: sí, en GPUs con ≥8 GB (RTX 4060/4070, RTX 3060 12 GB) usando IQ4_XS; en 8 GB puede requerir contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; también transformers con soporte GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con IQ4_XS para 9.2B parametros (4 bits por peso mas overhead de KV cache y tensores Q8_0 protegidos).
+- GPU recomendadas: tarjetas con 8 GB o mas de VRAM permiten ejecutar la cuantizacion IQ4_XS; A100/H100 no son necesarias para este perfil.
+- Cabe en GPU de consumo: si, en RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070/4080/4090 y GPUs de 8 GB con cuidado en contexto largo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; los K-quants estaticos (Q4_K_M, Q5_K_M, Q6_K, Q8_0) estan en repositorio separado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenSkydive-9B-preview-i1-GGUF | 9,41B | no disponible | sin benchmarks publicados | other | GGUF (Ollama/llama.cpp/LM Studio) |
-| approximatelabs/OpenSkydive-9B-preview | 9,41B | no disponible | no disponible | other | Hugging Face (pesos completos) |
-| LumineResearch/Lumine2 | no disponible | no disponible | 35 juegos evaluados (sin cifras) | no disponible | Hugging Face |
-| ggufvault/OpenSkydive-9B-preview-GGUF (K-quants) | 9,41B | no disponible | no disponible | other | GGUF (Q8_0/Q6_K/Q5_K_M/Q4_K_M) |
+| ggufvault/OpenSkydive-9B-preview-i1-GGUF | 9.2B | no disponible | si (segun tags) | other | GGUF en HF |
+| approximatelabs/OpenSkydive-9B-preview | 9.2B aprox. | no disponible | si (modelo base) | other | HF |
+| ggufvault/OpenSkydive-9B-preview-GGUF | 9.2B aprox. | no disponible | si | other | GGUF K-quants en HF |
+
+No se dispone de benchmarks comparativos publicados en la informacion proporcionada para contrastar rendimiento frente a otras alternativas de agentes GUI.
 
 ## Limitaciones y advertencias
-- Es un research-preview: no hay validación publicada de robustez ni cifras de benchmarks; no debería usarse como política de producción sin evaluación propia.
-- Riesgo de alucinación inherente a modelos de 9B sin datos de alineación publicados.
-- La licencia es "other": hay que revisar los términos del modelo base y de Lumine2 antes de uso comercial.
-- El sistema de mensajes no admite imágenes ni vídeo (la plantilla lanza excepción si se intenta).
-- No se conocen idiomas soportados; no hay confirmación de castellano.
-- La cuantización IQ4_XS introduce degradación adicional frente a los pesos originales, especialmente en tareas de percepción visual o salida estructurada de tool calling.
-- La longitud de contexto no está documentada; en GGUF dependerá de la configuración de `n_ctx` en tiempo de ejecución.
-- No se dispone de requisitos mínimos de VRAM para el procesador de visión del modelo.
+
+- Es una research preview: el comportamiento en produccion no esta garantizado y puede requerir ajustes de prompt.
+- Etiqueta de licencia "other": es imprescindible revisar los terminos del modelo base aproximatelabs/OpenSkydive-9B-preview antes de uso comercial.
+- La cuantizacion IQ4_XS introduce perdida de precision frente a pesos completos; tareas sensibles (GUI, vision) pueden degradarse respecto al modelo base.
+- Riesgo de alucinacion en tareas de control de escritorio: las acciones sugeridas deben ejecutarse en entornos aislados o supervisados.
+- Idiomas soportados no disponibles; no hay garantia de cobertura multilingue.
+- Longitud de contexto no disponible; conviene validar el limite efectivo con el runtime elegido.
+- Sesgos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
-- Repo GGUF: https://huggingface.co/ggufvault/OpenSkydive-9B-preview-i1-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/OpenSkydive-9B-preview-i1-GGUF
+- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/OpenSkydive-9B-preview-GGUF
 - Modelo base: https://huggingface.co/approximatelabs/OpenSkydive-9B-preview
 - Linaje Lumine2: https://huggingface.co/LumineResearch/Lumine2
-- Repo de K-quants: https://huggingface.co/ggufvault/OpenSkydive-9B-preview-GGUF
+- Perfil de ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del cuantizador: https://huggingface.co/ggufvault

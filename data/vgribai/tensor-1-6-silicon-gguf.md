@@ -2,89 +2,104 @@
 
 ## Resumen
 
-Tensor 1.6 Silicon es un modelo de chat en ingles de 126 millones de parametros desarrollado por VGribAI. Esta ficha corresponde a la distribucion en formato GGUF del checkpoint original, pensada para ejecucion local mediante llama.cpp. El modelo emplea capas de decodificador de Qwen3, pero con un vocabulario propio de tipo byte-level BPE de 32.768 tokens, lo que lo aleja del tokenizador estandar de la familia Qwen.
+Tensor 1.6 Silicon es un modelo de lenguaje conversacional en ingles de 125.858.560 parametros desarrollado por VGribAI. Se trata de un modelo pequeno orientado a generacion de texto y conversacion, construido sobre la arquitectura Qwen3 con vocabulario BPE propio de 32.768 tokens. Su proposito declarado es ofrecer respuestas conversacionales breves y adecuadas, evitando que un saludo derive en una respuesta excesivamente larga, pero manteniendo capacidad para respuestas extensas cuando la pregunta lo requiere.
 
-La relevancia practica de esta publicacion es su huella minima: el archivo Q8_0 ocupa 128,7 MiB e incluye tokenizador y plantilla de chat, de modo que puede ejecutarse en CPU o en GPU de gama baja sin infraestructura dedicada. El repositorio ofrece tres exportaciones del mismo entrenamiento (F16, Q8_0 y Q4_K_M) con sumas de comprobacion SHA-256.
+El modelo se distribuye en dos formatos: un checkpoint completo en FP32 con pesos Safetensors (480,1 MiB) y esta release en GGUF para su uso con llama.cpp. La ventana de contexto es de 4.096 posiciones, aunque el ultimo ajuste supervisado utilizo secuencias de hasta 2.048 tokens. Esta ficha corresponde a la variante GGUF del modelo base `VGribAI/Tensor-1.6-silicon`.
 
-No se trata de un modelo de proposito general competitivo con modelos frontera: es un modelo conversacional pequeno, orientado a pruebas de despliegue, prototipado de plantillas y experimentacion con llama.cpp, con limitaciones explicitamente reconocidas por el autor.
+Su relevancia radica en su tamano reducido (aproximadamente 126 millones de parametros), que permite ejecucion en CPU y en GPU de consumo, lo que lo hace adecuado para pruebas locales, prototipado y despliegues con recursos muy limitados. No obstante, sus resultados en benchmarks de conocimiento estan practicamente en el nivel del azar, por lo que debe tratarse como un modelo conversacional de proposito general limitado y no como un modelo de conocimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con capas de decodificador de Qwen3 |
-| Parametros totales | 125.858.560 (126M) |
+| Arquitectura | Transformer decoder-only (arquitectura Qwen3), 16 capas, ancho 768, feed-forward 2.048 |
+| Parametros totales | 125.858.560 (embeddings de entrada y salida compartidos) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 posiciones; ultimo fine-tune con ejemplos de hasta 2.048 tokens |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (y FP32 en el checkpoint base) |
+| Longitud de contexto | 4.096 posiciones (ultimo fine-tune con secuencias de hasta 2.048 tokens) |
+| Tipos de cuantizacion | GGUF (esta release); checkpoint base en FP32 Safetensors |
 | Idiomas soportados | Ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp); checkpoint base en FP32 |
+| Formato de pesos | GGUF (esta release); Safetensors FP32 en el modelo base |
+| Atencion | 6 cabezas de query, 2 cabezas key/value, tamano de cabeza 128 |
+| Vocabulario | 32.768 tokens (BPE a nivel de byte) |
+| Tamano del repo | 0,5 GB |
+| Modelo base | VGribAI/Tensor-1.6-silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza las capas de decodificador de Qwen3, pero sustituye el tokenizador por un vocabulario byte-level BPE propio de 32.768 tokens. Esta combinacion es importante en produccion: una plantilla de chat estandar de Qwen inyecta marcadores de rol distintos, por lo que hay que usar la plantilla Jinja incrustada en el GGUF. El primer turno exacto, con el salto de linea inicial incluido, es `\n### User:\nHello!<|endoftext|>\n### Assistant:\n`, sin token de inicio de secuencia y con parada en `<|endoftext|>` (ID 0).
+Tensor 1.6 Silicon emplea la arquitectura Qwen3 en configuracion decoder-only, con 16 capas, dimension de modelo de 768, ancho de feed-forward de 2.048, 6 cabezas de atencion de query y 2 cabezas key/value con tamano de cabeza 128. Los embeddings de entrada y salida estan compartidos. El vocabulario es un BPE a nivel de byte propio del autor, de 32.768 tokens. El modelo usa una plantilla de chat propia distinta del formato estandar de Qwen, con el token `<|endoftext|>` (ID 0) como fin de turno y como token de padding.
 
-La conversion se realizo exportando el checkpoint FP32 a F16 GGUF con `gguf-py`, conservando los pesos de normalizacion en FP32. Sobre ese F16 se ejecuto `llama-quantize` de forma separada para Q8_0 y Q4_K_M. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento consistio en un primer ajuste supervisado (SFT) con ejemplos en ingles de UltraData-SFT-2605 y SmolTalk2, cubriendo seguimiento de instrucciones, conocimiento general y codigo. Posteriormente se continuo desde esos pesos durante una epoca sobre 5.331 conversaciones: 2.400 de UltraChat 200k (preguntas y seguimientos), 1.150 de SmolTalk de instrucciones con restricciones, 850 de reescritura, 600 de resumen, 280 de conversaciones cotidianas y 51 saludos, presentaciones y despedidas escritas a mano. Solo las respuestas del asistente contribuyeron a la funcion de perdida, promediando la perdida sobre los tokens de respuesta de cada conversacion antes de promediar sobre el lote, de modo que una respuesta larga tuviera el mismo peso que una corta. El proceso duro 334 pasos de optimizador con una tasa de aprendizaje maxima de 6e-6. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat de un turno o multiturno.
-- Razonamiento basico y matematicas simples, con fiabilidad limitada segun el propio autor.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes o razonamiento multi-paso.
+- Generacion de texto conversacional en ingles, con respuestas breves para saludos y capacidad de extender la respuesta cuando la pregunta lo requiere.
+- Seguimiento de instrucciones basicas, incluyendo instrucciones con restricciones.
+- Reescritura y simplificacion de texto (aunque con fallos documentados en prompts cortos).
+- Resumen de texto.
+- Conversaciones cotidianas y mantenimiento de turnos multi-turno mediante la plantilla de chat incluida.
+- Conocimiento general y codigo a nivel basico, segun los datos de entrenamiento (UltraData-SFT-2605 y SmolTalk2), sin garantia de calidad.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (etiquetas think), vision ni audio.
 - Capacidad multilingue limitada al ingles.
-- Sin capacidades de vision, audio ni modo de razonamiento extendido.
-- No es un modelo de codigo especializado; no hay evidencia de rendimiento en generacion de codigo.
 
 ## Casos de uso
 
-- Prototipado rapido de interfaces de chat en local: con 128,7 MiB en Q8_0 y plantilla incrustada, permite validar la integracion de un cliente de chat con llama.cpp en cuestion de minutos, aunque el repo no publique datos de benchmark.
-- Pruebas de cuantizacion comparativa: el repositorio incluye F16, Q8_0 y Q4_K_M del mismo entrenamiento y el autor recomienda comparar Q4_K_M con Q8_0 cuando importa la redaccion, lo que lo convierte en un caso de laboratorio accesible para medir degradacion por cuantizacion.
-- Validacion de plantillas Jinja y tokenizadores en pipelines propios: al usar un vocabulario BPE de 32.768 tokens distinto del de Qwen, sirve para comprobar que un cliente respeta la plantilla incrustada y no inyecta marcadores de rol ajenos.
-- Demos educativas de LLM sin GPU: el modelo responde saludos en CPU con builds recientes de llama.cpp (verificado por el autor en b13712 para Windows CPU), lo que permite montar talleres sobre inferencia local sin hardware acelerado.
-- Pruebas de regresion de inferencia en CI: al ser un archivo unico con sumas SHA-256 publicadas y una salida determinista conocida (`Hi! How can I help?` con temperatura 0), puede usarse como smoke test de versiones de llama.cpp.
-- Evaluacion de latencia en entornos de borde: con 4.096 posiciones de contexto y menos de 130 MiB de pesos, es adecuado para medir throughput en dispositivos con memoria restringida antes de escalar a modelos mayores.
+- Prototipado local en CPU: el modelo puede ejecutarse con PyTorch y Transformers en CPU, lo que permite probar rapidamente una plantilla de chat y un flujo conversacional basico sin GPU.
+- Asistentes conversacionales de baja latencia en dispositivos con recursos limitados: con aproximadamente 126 millones de parametros, cabe en memoria de un portatil y responde en milisegundos, adecuado para demos y pruebas de concepto.
+- Generacion de respuestas breves a saludos y preguntas simples: el ajuste incluyo 51 ejemplos de saludos, presentaciones y despedidas, por lo que es util como base para un bot de bienvenida o FAQ muy acotado.
+- Reescritura y resumen de textos cortos en ingles: el entrenamiento incluyo tareas de reescritura (850 ejemplos) y resumen (600 ejemplos), aunque debe validarse la calidad antes de usarlo en produccion.
+- Evaluacion y comparacion de pipelines de inferencia GGUF: al ser un modelo pequeno, sirve como banco de pruebas para medir throughput y latencia en llama.cpp o en servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`).
+- Educacion y experimentacion en aprendizaje automatico: su tamano y su checkpoint FP32 permiten estudiar el efecto del SFT, la plantilla de chat y el token de padding en un modelo manejable.
+- Generacion de codigo basica en entornos de prueba: los datos de entrenamiento incluyen codigo, pero no se recomienda su uso en produccion sin revision y ejecucion en entorno seguro.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de comportamiento reportado por el autor es cualitativo: los tres archivos respondieron `Hi! How can I help?` ante el prompt "Hello!" en llama.cpp build b13712 sobre CPU de Windows, lo que verifica el saludo y el token de parada, no la calidad de respuestas largas.
+Resultados publicados por el autor con `lm-eval` 0.4.9 en modo zero-shot sobre una RTX 3090. El propio autor advierte que deben interpretarse como linea base local y no como comparacion con leaderboards.
+
+| Benchmark | Tensor 1.6 Silicon | Tensor 1.5 Small | Gemma 3 270M IT |
+|---|---:|---:|---:|
+| MMLU (completo, 14.042 preguntas) | 24,24 % | 23,98 % | no disponible |
+| MMLU-STEM (subconjunto de 200 preguntas) | 23,20 % | no disponible | 23,68 % |
+| ARC-Easy (subconjunto de 200 preguntas) | 49,80 % | no disponible | no disponible |
+| HellaSwag (subconjunto de 200 preguntas) | 33,60 % | no disponible | no disponible |
+
+La linea base de azar de MMLU en cuatro opciones es del 25 %. El resultado del modelo en MMLU completo esta practicamente en ese nivel de azar, por lo que no debe considerarse una medida de conocimiento. ARC-Easy y HellaSwag se evaluaron sobre subconjuntos reducidos unicamente en Tensor; Gemma 3 270M IT no completo esas ejecuciones en la misma sesion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 128,7 MiB en Q8_0, 78,4 MiB en Q4_K_M y 241,2 MiB en F16; hay que sumar memoria para el contexto (4.096 posiciones) y buffers del runtime.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU con mas de 1 GB de memoria libre es suficiente.
-- Cabe holgadamente en GPU de consumo (RTX 3050, RTX 4060, GTX 1660 y inferiores), ademas de CPU y Apple Silicon.
-- Opciones de despliegue: llama.cpp (llama-cli con `-hf` o con archivo local), y cualquier runtime compatible con GGUF; no hay datos de integracion con vLLM, TGI, Ollama ni endpoints compatibles verificados mas alla de la etiqueta del Hub.
-- Latencia y throughput estimados: no disponibles. El autor solo confirma ejecucion funcional en CPU de Windows con llama.cpp b13712.
-- Comando de referencia del autor: `llama-cli -hf VGribAI/Tensor-1.6-silicon-GGUF:Q8_0 --jinja -c 2048 -n 160`.
+- VRAM estimada: en FP32 el checkpoint ocupa 480,1 MiB, por lo que la inferencia requiere aproximadamente 1 GB de memoria incluyendo activaciones y overhead. En cuantizaciones GGUF (Q8, Q4) el peso se reduce a decenas o centenares de MB, con requisitos de memoria proporcionalmente menores.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; el autor evaluo en una RTX 3090, pero el modelo es sobredimensionado para esa GPU.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.) y tambien en CPU.
+- Opciones de despliegue: llama.cpp (esta release GGUF), Transformers con PyTorch (checkpoint FP32), y servidores compatibles con la API de OpenAI segun la etiqueta `endpoints_compatible`. No se documenta compatibilidad con vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no se publican cifras de latencia ni de throughput. El autor menciona que el ejemplo de Python se ejecuta en CPU y que la evaluacion se hizo en una RTX 3090, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tensor 1.6 Silicon (GGUF) | 126M | 4.096 | Ingles | no disponible | GGUF en Hugging Face (F16, Q8_0, Q4_K_M) |
-| Qwen3 0.6B | 0,6B | mayor que 4.096 (no detallado en la informacion) | Multilingue | no disponible en la informacion | Pesos y GGUF en Hugging Face |
-| SmolLM2 135M | 135M | no disponible en la informacion | Ingles | no disponible en la informacion | Pesos y GGUF en Hugging Face |
+| Tensor 1.6 Silicon | 125,8 M | 4.096 | 24,24 % | no disponible | Hugging Face (GGUF y FP32) |
+| Tensor 1.5 Small | no disponible | no disponible | 23,98 % | no disponible | Hugging Face |
+| Gemma 3 270M IT | 270 M (aproximado, segun nombre) | no disponible | no disponible (MMLU-STEM: 23,68 %) | no disponible en la informacion | Hugging Face |
 
-La comparativa no incluye metricas de rendimiento porque no se han publicado datos de benchmarks para Tensor 1.6 Silicon en la informacion disponible. En parametros, el modelo se situa en la liga de los modelos de menos de 200 millones, pero con un contexto de 4.096 posiciones, inferior al habitual en modelos conversacionales de 2024-2026.
+La comparativa se limita a los modelos que el autor incluye en su tabla de evaluacion. Tensor 1.6 Silicon mejora ligeramente a Tensor 1.5 Small en MMLU completo (24,24 % frente a 23,98 %) y queda ligeramente por debajo de Gemma 3 270M IT en el subconjunto MMLU-STEM (23,20 % frente a 23,68 %). No se dispone de datos suficientes para comparar con otros modelos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que el modelo puede repetirse o ignorar instrucciones simples incluso en precision alta; conviene comparar con F16 antes de atribuir un fallo a la cuantizacion.
-- Solo soporta ingles; no hay evidencia de calidad multilingue.
-- Ventana de contexto reducida (4.096 posiciones) y entrenamiento limitado a ejemplos de hasta 2.048 tokens, segun el ultimo fine-tune.
-- Riesgo de alucinacion alto por tamano y falta de datos de evaluacion; no hay benchmarks que coticen fiabilidad.
-- Licencia no disponible: no puede asumirse uso comercial seguro sin consultar al autor.
-- Uso obligatorio de la plantilla Jinja incrustada: plantillas estandar de Qwen rompen el formato de rol.
-- No hay soporte documentado de tool calling, agentes ni modo de razonamiento extendido.
-- Popularidad nula en el momento de la ficha (0 descargas, 0 likes) y creacion reciente; no hay evidencia de mantenimiento ni de casos de produccion.
+- Riesgo de alucinacion: el autor documenta que el modelo puede inventar un nombre para si mismo, repetir un parrafo o dar una respuesta segura pero incorrecta. Deben verificarse las afirmaciones factuales.
+- Conocimiento limitado: el resultado en MMLU completo (24,24 %) esta practicamente en el nivel del azar (25 %), por lo que no debe usarse como fuente de conocimiento.
+- Fallos en prompts cortos: en una prueba local, el modelo repitio una frase que se le pidio simplificar.
+- Idioma: solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Contexto: la ventana es de 4.096 posiciones, pero el ultimo fine-tune uso secuencias de hasta 2.048 tokens, por lo que el rendimiento mas alla de esa longitud no esta garantizado.
+- Licencia: no disponible en la informacion proporcionada; debe consultarse el repositorio antes de cualquier uso comercial.
+- Formato de chat no estandar: usa una plantilla propia distinta del formato de Qwen; debe usarse la plantilla incluida y no la plantilla estandar de Qwen.
+- Token de padding: `<|endoftext|>` (ID 0) actua como fin de turno y como padding; al procesar lotes debe pasarse la mascara de atencion.
+- Codigo: aunque el entrenamiento incluye codigo, debe ejecutarse en un entorno seguro y revisarse antes de usarlo.
+- Produccion: no se documentan garantias de robustez, seguridad ni evaluaciones de sesgo; no se recomienda su uso en produccion sin validacion adicional.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/VGribAI/Tensor-1.6-silicon-GGUF
-- Checkpoint base FP32: https://huggingface.co/VGribAI/Tensor-1.6-silicon
-- Archivo Q8_0: https://huggingface.co/VGribAI/Tensor-1.6-silicon-GGUF/resolve/main/Tensor-1.6-silicon-Q8_0.gguf?download=true
-- Archivo Q4_K_M: https://huggingface.co/VGribAI/Tensor-1.6-silicon-GGUF/resolve/main/Tensor-1.6-silicon-Q4_K_M.gguf?download=true
-- Archivo F16: https://huggingface.co/VGribAI/Tensor-1.6-silicon-GGUF/resolve/main/Tensor-1.6-silicon-F16.gguf?download=true
-- llama.cpp (releases): https://github.com/ggml-org/llama.cpp/releases
+- Modelo base (FP32 Safetensors): https://huggingface.co/VGribAI/Tensor-1.6-silicon
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

@@ -1,95 +1,86 @@
 # NotHereNorThere/QwasiLinear-4B
 
 ## Resumen
+QwasiLinear-4B es un experimento de investigación de NotHereNorThere que parte del checkpoint oficial Qwen/Qwen3.5-4B y sustituye la mayoría de sus capas de atención completa por capas nativas Gated DeltaNet (GDN) de Qwen3.5, reduciendo la mezcla final a 29 capas GDN y solo 3 de atención completa (capas 3, 19 y 31). El objetivo es demostrar una conversión híbrida que recorta drásticamente la caché KV —de 32 KiB/token a 12 KiB/token en BF16— manteniendo una calidad conversacional aceptable tras un ajuste fino supervisado (SFT) con ejemplos de chat generados por el propio modelo original.
 
-QwasiLinear-4B es un experimento de investigacion publicado por el usuario NotHereNorThere que parte del checkpoint base Qwen/Qwen3.5-4B y sustituye la mayoria de sus capas de atencion completa por capas nativas Gated DeltaNet (GDN) del propio Qwen3.5. El resultado es una mezcla hibrida de 29 capas GDN y solo 3 capas de atencion completa (capas 3, 19 y 31), seguida de un ajuste fino supervisado (SFT) sobre ejemplos de conversacion generados por el profesor original. El objetivo es reducir el coste del cache KV manteniendo un comportamiento conversacional aceptable.
-
-La motivacion tecnica es la eficiencia en inferencia: el cache KV baja de 32 KiB/token en el Qwen3.5-4B original a 12 KiB/token en BF16, una reduccion de aproximadamente 2,7 veces. El autor lo describe explicitamente como una prueba de investigacion mas que como un modelo listo para produccion, aunque senala que es capaz de mantener una conversacion. El modelo se distribuye en safetensors y GGUF bajo licencia Apache-2.0, con idioma declarado ingles.
-
-Es relevante ahora porque explora una via practica de hibridacion atencion lineal/atencion completa sobre un modelo reciente de Qwen, con metricas publicadas de perplejidad y de recuperacion exacta, lo que permite evaluar el coste real de sustituir atencion por GDN en un modelo small de 4B.
+El modelo se publica en BF16 y GGUF, con licencia Apache 2.0 y soporte únicamente en inglés. El autor lo describe explícitamente como una prueba de concepto: conserva la conversación multi-turno, pero repite contenido con frecuencia y el modo de razonamiento está roto. Para desarrolladores e investigadores resulta relevante como referencia práctica de cuánto se puede comprimir el coste de atención en un transformer moderno y cuáles son los compromisos de perplejidad y latencia resultantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas Gated DeltaNet (GDN) y atencion completa (29 GDN : 3 full attention) |
-| Parametros totales | No disponible (el autor no publica recuento; el tag de parametros de Hugging Face no esta verificado) |
+| Arquitectura | Transformer híbrido Qwen3.5 con capas Gated DeltaNet (29 GDN : 3 atención completa en capas 3, 19, 31) |
+| Parametros totales | No disponible (etiqueta de modelo 4B; recuento sin verificar) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se publican pesos en BF16 y en formato GGUF; no se detallan variantes de cuantizacion) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Capas de atencion completa | 3, 19 y 31 |
-| Cache KV | 12 KiB/token en BF16 (frente a 32 KiB/token del Qwen3.5-4B original) |
+| Longitud de contexto | No disponible de forma explícita; apenas cambia la ventana nominal de Qwen3.5-4B |
+| Tipos de cuantizacion | BF16 en el checkpoint principal; pesos GGUF publicados por el autor |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo surge de modificar un checkpoint stock de Qwen3.5-4B sustituyendo las capas de atención completa 7, 11, 15, 23 y 27 por capas nativas Qwen3.5 Gated DeltaNet, un mecanismo de estado recurrente lineal que sustituye parte de la atención cuadrática. El resultado es una mezcla de 29 capas GDN y 3 de atención completa, manteniendo las capas 3, 19 y 31 como atención clásica para preservar ciertas capacidades de recuperación exacta. Los sesgos `in_proj_z` e `in_proj_b` de los módulos ajustados se plegaron en sus matrices de proyección para que el checkpoint cargue con el módulo stock `Qwen3_5GatedDeltaNet` (bias=False).
 
-El modelo parte de un checkpoint stock de Qwen3.5-4B y reemplaza las capas de atencion completa 7, 11, 15, 23 y 27 por capas nativas Qwen3.5 Gated DeltaNet. Tras el reemplazo, la distribucion final es de 29 capas GDN frente a 3 capas de atencion completa, situadas en las capas 3, 19 y 31. Los sesgos originales `in_proj_z` e `in_proj_b` de los modulos ajustados se plegaron en sus matrices de proyeccion para que el checkpoint cargue con la implementacion stock `Qwen3_5GatedDeltaNet` con `bias=False`, lo que evita modificaciones en el codigo de inferencia de Qwen.
-
-El ajuste posterior es un SFT sobre ejemplos de conversacion generados por el modelo profesor original, con el dataset Salesforce/wikitext citado en la model card. El autor reporta una NLL de 0,698 en el split v2 de completaciones held-out del profesor y una NLL de 2,6816 en WikiText-103, lo que supone un aumento del 9,45 % en perplejidad respecto al modelo stock. La sonda de recuperacion exacta (exact-recall probe) obtiene 3/3. No se documentan datos sobre numero de tokens de entrenamiento, composicion del dataset de SFT, ni uso de RLHF o DPO.
+Tras la conversión, el autor aplicó un ajuste fino supervisado (SFT) sobre ejemplos de chat generados por el propio modelo profesor (stock Qwen3.5-4B), sin detalles sobre el número de tokens de entrenamiento. Los datos del autor reportan una NLL de finalización sobre held-out de 0,698 y una NLL en WikiText-103 de 2,6816 (+9,45 % de perplejidad frente al modelo stock), con una sonda de recuperación exacta de 3/3. No hay evidencia de RLHF ni DPO. La reducción de caché KV a 12 KiB/token BF16 frente a los 32 KiB/token del original (y 128 KiB/token si las 32 capas fueran atención completa) es el beneficio arquitectónico clave.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles, con capacidad declarada por el autor de sostener una conversacion.
-- Recuperacion exacta de informacion en pruebas acotadas (3/3 en la sonda del autor).
-- Inferencia con cache KV reducido (12 KiB/token en BF16), adecuada para contextos largos con menor consumo de memoria.
-- Compatible con endpoints de inferencia estandar (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue no disponible: el modelo declara unicamente ingles.
+- Generación de texto y conversación básica multi-turno; el autor indica que "mantiene una conversación, aunque repite mucho".
+- Recuperación exacta limitada (sonda 3/3) gracias a las tres capas de atención completa remanentes.
+- Sin modo de razonamiento funcional: el autor declara que "thinking está completamente roto".
+- Capacidad multilingüe limitada al inglés.
+- No se reporta soporte de tool calling, function calling ni uso de agentes.
+- No se reportan capacidades de visión, audio ni modularidades adicionales.
+- Los casos de uso expuestos en la model card (recetas SFT, conversión de capas) sugieren que el modelo está pensado para experimentación, no para despliegue.
 
 ## Casos de uso
-
-- Servicio de chat conversacional en ingles con restricciones de memoria: el cache KV de 12 KiB/token permite atender sesiones con contextos mas largos en la misma GPU que un Qwen3.5-4B stock, manteniendo turnos de conversacion generados por SFT con profesor.
-- Despliegue en GPUs de gama media con vLLM o llama.cpp: al reducir el coste por token en cache, se puede aumentar el numero de peticiones concurrentes en un servidor de inferencia con presupuesto de VRAM ajustado.
-- Base para experimentos de investigacion sobre hibridacion atencion lineal/atencion completa: sirve como punto de partida reproducible para medir el impacto de sustituir capas de atencion por GDN sobre perplejidad y recuperacion exacta.
-- Evaluacion comparativa de perplejidad y recuperacion: util en pipelines academicos que comparan arquitecturas hibridas frente al modelo base usando WikiText-103 y sondas de recall.
-- Generacion de texto en local con GGUF: los pesos en GGUF permiten ejecutar el modelo en portatiles o estaciones con llama.cpp, aunque con la advertencia de que es un experimento de investigacion.
-- Prototipado de asistentes conversacionales de bajo coste en ingles, con la advertencia de validar exhaustivamente la calidad antes de pasar a produccion.
+- Investigación sobre arquitecturas híbridas: usar el checkpoint como referencia reproducible para medir el impacto de sustituir atención completa por GDN en modelos de ~4B, partiendo del código Qwen3.5 y del peso BF16 publicado.
+- Experimentos de compresión de caché KV: desplegar el modelo con vLLM o llama.cpp para medir empíricamente latencia y memoria en escenarios de contexto medio con caché de 12 KiB/token en lugar de 32 KiB/token.
+- Estudios de ajuste fino continuado: partir de QwasiLinear-4B para probar SFT adicional sobre dominios específicos y comparar la retención frente al Qwen3.5-4B stock.
+- Benchmarks de perplejidad en corpora textuales: reproducir la NLL WikiText-103 reportada (2,6816) y comprobar la penalización de +9,45 % de PPL en configuraciones propias de evaluación.
+- Evaluación de procesos de conversión de pesos: utilizar el checkpoint como caso de prueba para pipelines que pliegan sesgos en pesos `bias=False` y verifican la compatibilidad con librerías stock.
+- Prototipado de chatbots en inglés con restricciones de memoria: aprovechar el menor footprint de caché para servir sesiones multi-turno en GPU con VRAM limitada, aceptando la repetición y la ausencia de thinking mode como limitaciones conocidas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | QwasiLinear-4B | Qwen3.5-4B (stock) | Diferencia |
-|---|---|---|---|
-| NLL held-out de completaciones del profesor (split v2) | 0,698 | No disponible | No disponible |
-| WikiText-103 NLL | 2,6816 | No disponible | +9,45 % PPL |
-| Sonda de recuperacion exacta | 3/3 | No disponible | No disponible |
-| Cache KV BF16 | 12 KiB/token | 32 KiB/token | ~2,7x menor |
+| Metrica | Valor |
+|---|---|
+| NLL de finalización del profesor (split v2, held-out) | 0,698 |
+| NLL WikiText-103 | 2,6816 |
+| PPL relativa vs Qwen3.5-4B stock | +9,45 % |
+| Sonda de recuperación exacta | 3/3 |
+| Caché KV BF16 | 12 KiB/token (vs 32 KiB/token stock) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma exacta. El checkpoint en BF16 ocupa en torno a 8 GB en pesos para un modelo de 4B; el repo ocupa 21,1 GB en total porque incluye safetensors y GGUF. El modelo base es de 4B, por lo que se espera un consumo en torno a 9-10 GB en BF16 con cache KV pequeno.
-- GPUs recomendadas: no documentadas por el autor. Por tamano, encaja en GPUs consumer con 12-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) en BF16, y en GPUs profesionales tipo A100 o H100 para despliegues con concurrencia.
-- Compatibilidad con GPU consumer: previsiblemente si, en tarjetas con 12 GB o mas en BF16 y en tarjetas de 8 GB usando GGUF cuantizado.
-- Opciones de despliegue: vLLM, llama.cpp u Ollama (via GGUF), TGI si la implementacion de Qwen3.5 GDN esta soportada. El checkpoint carga con la implementacion stock `Qwen3_5GatedDeltaNet` con `bias=False`, lo que facilita el despliegue sin cambios de codigo propios.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio completo ocupa 21,1 GB e incluye pesos safetensors en BF16 y variantes GGUF; no se han detallado las cuantizaciones GGUF concretas.
+- VRAM estimada: no determinada por el autor; para un checkpoint de etiqueta 4B con contexto moderado se requerirán varios GB, pero no hay cifras verificadas. La reducción a 12 KiB/token alivia la huella de caché frente al stock, pero no se aportan medidas de memoria total.
+- GPU recomendadas: no disponibles; una GPU consumer con ≥ 8 GB podría bastar para BF16 si la magnitud real de pesos es coherente con la etiqueta 4B, pero esto no está confirmado por el autor.
+- Despliegue: el checkpoint BF16 sigue el formato Qwen3.5 y es compatible con el stack Qwen (Carga con `Qwen3_5GatedDeltaNet` stock) y con runtimes de GGUF como llama.cpp u Ollama; también debería funcionar con vLLM si la versión soporta Qwen3.5 y la mezcla GDN.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QwasiLinear-4B | No disponible (~4B, base Qwen3.5-4B) | No disponible | Hibrida 29 GDN : 3 full attention | Apache-2.0 | Hugging Face, safetensors y GGUF |
-| Qwen/Qwen3.5-4B | 4B | No disponible | Transformer con atencion completa | Apache-2.0 | Hugging Face, modelo base |
-| Modelos 4B de atencion lineal/hibrida | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
-
-La comparativa mas directa disponible es con el Qwen3.5-4B original: QwasiLinear-4B mantiene la licencia Apache-2.0 y el formato safetensors/GGUF, reduce el cache KV a 12 KiB/token frente a 32 KiB/token y paga un coste de +9,45 % en perplejidad sobre WikiText-103. No hay datos de benchmarks estandar ni de longitud de contexto para ninguno de los dos en la informacion proporcionada.
+| QwasiLinear-4B | ~4B (etiqueta) | no disponible | NLL WikiText-103 2,6816 (+9,45 % PPL); thinking roto | Apache 2.0 | HF (756 descargas) |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible en esta ficha | Referencia de perplejidad; atención completa | Apache 2.0 | HF |
+| Alternativas GDN/lineales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El autor lo describe explicitamente como una prueba de investigacion con capacidad conversacional, no como un modelo validado para produccion.
-- Perplejidad en WikiText-103 un 9,45 % peor que el modelo stock, lo que anticipa degradacion en tareas genericas de lenguaje.
-- Idiomas: solo ingles declarado; no hay soporte multilingue documentado.
-- Longitud de contexto: no disponible, por lo que no se puede garantizar el comportamiento en contextos largos mas alla de las pruebas del autor.
-- Riesgo de alucinacion no cuantificado; sin datos de RLHF/DPO que mitiguen este comportamiento.
-- Sin benchmarks estandar (MMLU, HumanEval, GSM8K) publicados, lo que impide comparar con otros modelos de la misma categoria.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de validacion en produccion y el caracter experimental del fine-tune aconsejan evaluacion exhaustiva antes de desplegar.
-- Los sesgos conocidos no estan documentados en la informacion disponible.
+- Modelo de investigación declarado explícitamente por el autor: no está validado para producción.
+- Repetición alta de contenido en conversación, tanto en respuestas largas como en multi-turno.
+- Modo de razonamiento roto: no usar en tareas que dependan de cadenas de pensamiento o técnicas de thinking; la card menciona etiquetas think como afectadas.
+- Solo inglés; no hay capacidades multilingües anunciadas.
+- Penalización de perplejidad del +9,45 % frente al modelo stock en WikiText-103, lo que sugiere peor calidad generativa fuera de los datos de SFT.
+- Sin evaluación estándar (MMLU, HumanEval, GSM8K): no hay evidencia cuantitativa de capacidades de código, matemáticas o conocimiento factual.
+- Los parámetros reales del checkpoint no están verificados y el tamaño del repo (21,1 GB) indica que el recuento de parámetros etiquetado como 4B podría no coincidir con los pesos publicados.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de garantías hacen desaconsejado su uso en entornos de producción sin validación adicional.
+- No hay soporte documentado de tool calling, agentes ni multimodalidad; evaluar antes cualquier integración que lo requiera.
+- Los pesos GGUF publicados no detallan las cuantizaciones ni el proceso de conversión aplicado; verificar la compatibilidad antes de usar en llama.cpp u Ollama.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/NotHereNorThere/QwasiLinear-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset citado: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset citado en la card: https://huggingface.co/datasets/Salesforce/wikitext
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

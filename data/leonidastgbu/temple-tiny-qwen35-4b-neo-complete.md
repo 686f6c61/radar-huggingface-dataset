@@ -2,97 +2,109 @@
 
 ## Resumen
 
-Temple-Tiny-Qwen35-4B-Neo-Complete es un paquete de publicación autocontenido de un modelo de generación de texto de 4.205.751.296 parámetros, derivado de la arquitectura Qwen3_5ForCausalLM y empaquetado por el usuario LeonidasTGBU el 25 de diciembre de 2026. Se distribuye como un "bundle" que incluye los pesos en precisión bfloat16 (un único shard safetensors de 7,83 GiB), parches de motor de inferencia para vLLM, kernels de cuantización de 5 trits (H-Tern) y sidecars de "engram" con cartuchos Cuckoo.
+Temple-Tiny-Qwen35-4B-Neo-Complete es un paquete de publicacion auto-contenido del modelo base Qwen3_5ForCausalLM, empaquetado por el autor LeonidasTGBU el 25 de diciembre de 2026 bajo las etiquetas `temple-models` y `runa-os`. Se distribuye como un unico shard de pesos safetensors de 7,83 GiB (10,3 GB de repositorio completo) junto con parches de motor, kernels de serving, scripts de cartuchos "engram" y artefactos cuantizados H-Tern de 5 trits. El modelo base tiene 4.205.751.296 parametros y una ventana de contexto nominal de 262.144 posiciones segun la configuracion incluida.
 
-El modelo resuelve la necesidad de un checkpoint pequeño, desplegable en una sola GPU consumer o incluso en CPU con memoria DDR5, con artefactos de cuantización y una integración de serving ya empaquetada. La arquitectura es un transformer denso de 32 capas, dimensión oculta 2560, 16 cabezas de atención y 4 cabezas KV (GQA), sin mezcla de expertos.
+El interes practico radica en su combinacion de arquitectura tipo MLA (multi-head latent attention) con solo 8 capas de atencion de 32 totales, 16 cabezas de atencion y 4 cabezas KV con `head_dim` 256, lo que reduce drasticamente el coste de KV cache: el recibo de serving declara 1.056 bytes por token frente a 32.768 bytes en bf16 estandar, una compresion de 31,03x. Ademas incluye un cartucho engram v2 con ganancia de NLL declarada de 2,589 y un plugin de vLLM empaquetado.
 
-Es relevante porque incluye recibos de evaluación verificados (IFEval y GSM8K) y una estimación de roofline de serving que permite anticipar el rendimiento antes de desplegar. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados, lo que limita su uso en producción sin una revisión legal adicional.
+Conviene tratarlo con cautela: la licencia y los idiomas no estan declarados, el autor no es un laboratorio conocido y las cifras de evaluacion proceden de un "recibo" generado por el propio autor, no de un leaderboard independiente. Es un modelo relevante ahora por su interes experimental en tecnicas de compresion de KV y engramas externos, mas que como sustituto de modelos frontier.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3_5ForCausalLM), 32 capas, GQA con 16 cabezas y 4 KV heads |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (modelo denso, sin MoE) |
-| Longitud de contexto | 204.800 tokens (según el recibo de roofline; configuración recomendada en vLLM: 16.384) |
-| Tipos de cuantizacion | H-Tern de 5 trits (artefactos incluidos en `htern/` y kernel `packed_5trit_kernel.py`); no se detallan formatos GGUF/AWQ/GPTQ |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer tipo Qwen3_5ForCausalLM con MLA (multi-head latent attention), 32 capas totales y 8 capas de atencion |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | No aplica: `is_moe: false` |
+| Longitud de contexto | 262.144 posiciones (`max_position_embeddings`), RoPE con `rope_theta` 1e6 |
+| Tipos de cuantizacion | bf16 (pesos publicados), H-Tern de 5 trits (artefactos en `htern/`), sin cuantizaciones GGUF publicadas |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16, un shard de 7,83 GiB) |
+| Formato de pesos | safetensors (1 shard, 7,83 GiB) |
+| Dimension oculta | 2560 |
+| Cabezas de atencion | 16 (4 cabezas KV), `head_dim` 256 |
+| Vocabulario | 248.320 tokens |
+| Dimension latente MLA | `d_c` 256, `d_r` 64 |
+| Libreria | transformers (con `trust_remote_code=True`) |
+| Descargas / likes | 210 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia Qwen3_5 con un transformer denso de 32 capas y dimensión oculta de 2560, 16 cabezas de atención, 4 cabezas KV (GQA con head_dim de 256) y 0 expertos. El tamaño del repo es de 9,5 GB frente a los 7,83 GiB del shard de pesos, lo que indica que el resto del espacio lo ocupan los parches de motor, kernels de cuantización, sidecars y manifiesto de integridad.
+La configuracion declarada describe un modelo denso de 32 capas con `hidden_size` 2560, donde solo 8 capas son de atencion y el resto son capas de tipo feed-forward o recurrente; el fabricante no detalla la composicion exacta de las 24 capas no atencionales. El componente diferencial es la atencion MLA: proyecta claves y valores a latentes de 256 dimensiones mas una componente RoPE de 64, y la cacheaa con un perfil `k4v2_g128` que deja el coste de KV en 1.056 bytes por token. El recibo de serving reporta un `compression_ratio` de 31,03x respecto a bf16 y una prueba de aguja en pajar a 200.000 tokens con 4 aciertos de 4 (`needle_recall: 1.0`), ademas de un error maximo en fp64 de 1,192e-07 en la aplicacion de RoPE, sin factor YaRN.
 
-El paquete incluye dos componentes de "engram" separados: un sidecar Quad/Tri-Donor con `base_nll=3.378386`, `true_engram_nll=3.236585` y `shuffled_hash_nll=3.380177`, y un cartucho Cuckoo v2 con `base_nll=2.898826`, `plugged_nll=0.314448` y `nll_gain=2.584378`. También incorpora artefactos cuantizados H-Tern de 5 trits y el kernel `packed_5trit_kernel.py`. No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento no esta documentado en la model card: no se indican tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO o destilacion. Lo que si se detalla es un sistema de "engramas" o cartuchos externos indexados por hash: el sidecar `engrams/quad` reporta `base_nll=3.378386` frente a `true_engram_nll=3.236585` (con `shuffled_hash_nll=3.380177` como control), y el cartucho v2 Cuckoo reporta `base_nll=2.898826` y `plugged_nll=0.30936`, lo que implica una ganancia de NLL de 2,589. El paquete incluye tambien kernels de 5 trits empaquetados (`packed_5trit_kernel.py`) y un plugin de vLLM propio con la flag `eval.fleet_200k_mla_3x_gate_v1`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (task: text-generation, pipeline: text-generation).
-- Seguimiento de instrucciones según el recibo de IFEval (prompt_level_strict_acc de 0,717 y loose de 0,750 sobre 541 muestras).
-- Razonamiento matemático con resultados en GSM8K (exact_match flexible-extract de 0,823 sobre 1319 muestras; strict-match de 0,014, lo que sugiere un formato de salida que requiere extracción flexible).
-- Compatibilidad con endpoints de la librería transformers y vLLM con `temple_vllm_plugin`.
-- Soporte de cuantización de 5 trits mediante kernel empaquetado.
-- Sidecars de "engram" con ganancia de NLL medible para rescoring.
-- Tool calling, agentes, multilingüismo, visión y audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato de chat, con etiquetas think para razonamiento interno.
+- Razonamiento matematico de varios pasos: GSM8K con `flexible-extract` de 0,8226 en 1.319 muestras.
+- Seguimiento estricto de instrucciones: IFEval con 0,7172 en precision estricta a nivel de prompt y 0,7866 a nivel de instruccion.
+- Ventana de contexto muy larga: configuracion de 262.144 tokens y recuperacion verificada de informacion enterrada a 200.000 tokens.
+- Serving compatible con endpoint estilo OpenAI mediante el plugin de vLLM incluido.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados).
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de vision o audio: no disponible; el tipo de modelo es `text-generation` con encoder text-only.
+- Cuantizacion experimental de 5 trits mediante kernel propio empaquetado.
 
 ## Casos de uso
 
-- **Servicio de chat conversacional en una sola GPU**: el modelo cabe en bfloat16 (7,83 GiB de pesos) y el plugin de vLLM permite servir con `--max-model-len 16384` y `--gpu-memory-utilization 0.85` en una RTX 3090. La ventana de 16K cubre conversaciones multi-turno de varias decenas de mensajes.
-- **Generación de texto en servidores sin GPU**: los recibos de roofline estiman un techo de 9,4 tps en DDR5 y 5,4 tps en DDR4 a 32K de contexto, lo que permite desplegar como alternativa basada en CPU para cargas blandas.
-- **Evaluación de capacidades con sidecars "engram"**: los cartuchos Cuckoo y Quad registran ganancias de NLL (`nll_gain=2.584378`), útiles como capa de rescoring o filtrado de salidas en pipelines de generación con verificación.
-- **Cuantización de 5 trits para dispositivos con memoria limitada**: el kernel `packed_5trit_kernel.py` y los artefactos `htern/` permiten generar variantes cuantizadas para reducir huella de memoria en despliegues con poca VRAM.
-- **Prototipado rápido de pipelines transformers**: la llamada estándar con `trust_remote_code=True` y `device_map="auto"` permite integrar el modelo en una libreta o script sin configuración específica del plugin de vLLM.
-- **Investigación sobre mecanismos de memoria externa**: el bundle expone NLL base vs. NLL con engram enchufado, lo que facilita validar experimentos de aumentación de memoria en modelos de 4B.
+- Evaluacion de compresion de KV cache: el recibo de serving acredita 1.056 bytes por token frente a 32.768 en bf16, lo que convierte al modelo en un banco de pruebas para arquitecturas MLA que aspiran a atender contextos de 200.000 tokens en una sola GPU.
+- Recuperacion de informacion en documentos muy largos: con 262.144 posiciones y agujeros verificados a profundidades 0,1, 0,4, 0,7 y 0,95, sirve para prototipos de busqueda semantica dentro de repositorios legales o tecnicos extensos.
+- Investigacion sobre memoria externa tipo engrama: el paquete incluye `engram_cartridge_v2.py` y `dual_engram_coadapt.py`, util para reproducir la reduccion de perplejidad declarada de 2,589 sin reentrenar pesos.
+- Despliegue con razonamiento matematematico asistido: el resultado de 0,8226 en GSM8K con extraccion flexible permite usarlo como tutor o corrector paso a paso en entornos academicos donde no se requiera exactitud rigida.
+- Generacion de texto conversacional con seguimiento de instrucciones: los 0,7866 de IFEval a nivel de instruccion lo hacen viable para asistentes con plantillas estrictas de formato.
+- Experimentacion con cuantizacion no binaria: los artefactos H-Tern de 5 trits mas `packed_5trit_kernel.py` permiten medir perdida de calidad frente a bf16 en un modelo de 4,2 B.
+- Serving compatible con clientes OpenAI: el plugin `temple_vllm_plugin` habilita `vllm serve` con `--trust-remote-code`, integrable en pruebas de carga y pipelines de inferencia internos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| IFEval (541 muestras) | prompt_level_strict_acc | 0,717 |
-| IFEval | prompt_level_loose_acc | 0,750 |
-| IFEval | inst_level_strict_acc | 0,787 |
-| IFEval | inst_level_loose_acc | 0,815 |
-| GSM8K (1319 muestras, 5-shot) | exact_match strict-match | 0,014 |
-| GSM8K | exact_match flexible-extract | 0,823 |
+| Benchmark | Metrica | Valor | Muestras | Desviacion estandar |
+|---|---|---|---|---|
+| IFEval | Prompt-level strict accuracy | 0,7172 | 541 | 0,0194 |
+| IFEval | Instruction-level strict accuracy | 0,7866 | 541 | no disponible |
+| IFEval | Prompt-level loose accuracy | 0,7505 | 541 | 0,0186 |
+| IFEval | Instruction-level loose accuracy | 0,8153 | 541 | no disponible |
+| GSM8K | Exact match (strict-match) | 0,0144 | 1.319 | 0,0033 |
+| GSM8K | Exact match (flexible-extract) | 0,8226 | 1.319 | 0,0105 |
+| GSM8K | Numero de shots | 5 | - | - |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
-
-En cuanto a roofline (RTX 3090, bfloat16): a 4096 de contexto el techo es de 109,5 tps; a 32768 baja a 98,7 tps; a 204800 cae drásticamente (el valor exacto no aparece en el recorte). En CPU, el techo a 32K es de 9,4 tps en DDR5 y 5,4 tps en DDR4.
+Advertencia sobre la evaluacion: el resultado de GSM8K con extraccion estricta (0,0144) frente a extraccion flexible (0,8226) indica que el modelo no sigue el formato de respuesta esperado por el evaluador, por lo que su rendimiento "real" penalizado es practicamente nulo pese a acertar cuando el evaluador parsea libremente. No hay comparativas independientes disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bfloat16, los pesos ocupan 7,83 GiB más el espacio de KV cache (32 KiB por token). Para 16K de contexto, sumar unos 512 MiB de KV.
-- GPU recomendadas: RTX 3090 (referencia del recibo de roofline) con techo de ~98 tps a 32K; cualquier GPU con 16 GiB o más de VRAM es apropiada en bfloat16.
-- Cabe en consumer GPU: sí, en RTX 3090, RTX 4080/4090 y GPUs con ≥16 GiB. En 12 GiB requeriría cuantización o contexto reducido.
-- Despliegue: vLLM con el plugin `engine_patches/temple_vllm_plugin`; transformers con `trust_remote_code=True`. La información no menciona soporte de llama.cpp, Ollama, TGI.
-- Latencia y throughput: techos estimados de 98–109 tps en RTX 3090, 9,4 tps en DDR5 (32K) y 5,4 tps en DDR4 (32K). Las mediciones reales frente al techo están en 0,39–0,77, es decir, operación entre el 39% y el 77% de la roofline.
+- VRAM estimada en bf16: aproximadamente 8,4 GB de pesos (8.411.558.400 bytes), mas KV cache reducida; el recibo mide 6,104 GiB de contexto en bf16 a longitud maxima frente a 0,1967 GiB con la compresion MLA sub4.
+- GPU recomendadas: NVIDIA H100 o A100 80 GB para contextos de 200.000 tokens con margen; A10G o L40S 48 GB para despliegues de hasta 32.000 tokens.
+- Consumer GPU: cabe en una RTX 4090 de 24 GB en bf16 con slots reducidos, ya que los pesos ocupan unos 8,4 GB y el KV cache MLA es ancho de 1.056 bytes por token.
+- Despliegue: `transformers` con `trust_remote_code=True`, vLLM previa instalacion del plugin empaquetado (`pip install -e ./engine_patches/temple_vllm_plugin`), scripts propios `run_with_engrams.py`, y por la arquitectura MLA y los kernels personalizados el uso de llama.cpp u Ollama no esta documentado ni confirmado.
+- Throughput y latencia: no hay cifras completas en la informacion disponible; el recibo menciona un bloque `check3_3x_tok_s_roofline` pero su contenido esta truncado y no permite citar valores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Temple-Tiny-Qwen35-4B-Neo-Complete | 4,2 B | 204.800 (roofline) / 16.384 recomendado en vLLM | no disponible | Hugging Face, 0 descargas |
-| Qwen3 4B (referencia nominal de la familia qwen3_5) | ~4 B | no disponible | no disponible | no disponible |
-| Llama 3.2 3B | 3,2 B | 128K | Llama 3.2 Community License | Hugging Face |
-| Phi-3.5 Mini | 3,8 B | 128K | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Benchmarks clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Temple-Tiny-Qwen35-4B-Neo-Complete | 4,2 B | 262.144 | GSM8K flex 0,8226; IFEval strict 0,7172 | no disponible | Hugging Face, 210 descargas |
+| Modelos de la familia Qwen 4B | ~4 B | no disponible en esta ficha | no disponible | no disponible | Hugging Face |
+| Llama 3.2 3B Instruct | 3,2 B | 128.000 (segun documentacion publica) | no disponible en esta ficha | Llama 3.2 Community | Hugging Face |
+| Gemma 3 4B | ~4 B | no disponible en esta ficha | no disponible | Gemma Terms of Use | Hugging Face |
 
-Los datos de los modelos comparativos son valores de referencia conocidos de la industria; no están en la información proporcionada y se incluyen solo como contexto. El modelo analizado no declara licencia ni idiomas, y no hay benchmarks comparativos directos con los alternativos en el bundle.
+No se dispone de datos verificados en la informacion proporcionada para comparar cifras benchmark, licencia o contexto de las alternativas; las filas de terceros se incluyen solo como referencia de categoria y deben verificarse en sus fichas originales antes de citarse.
 
 ## Limitaciones y advertencias
 
-- **Licencia no disponible**: no se puede confirmar el uso comercial ni la redistribución; requiere contacto con el autor antes de cualquier despliegue en producción.
-- **Idiomas no declarados**: solo hay evidencia de inglés en los benchmarks (IFEval, GSM8K); no hay evaluación multilingüe.
-- **GSM8K strict-match anormalmente bajo (0,014)**: aunque flexible-extract alcanza 0,823, el formato de salida no cumple con el patrón estricto, lo que puede exigir postprocesado.
-- **Modelo sin tracción**: 0 descargas y 0 likes en el momento de la consulta, sin versión previa conocida.
-- **Trust remote code**: la carga exige `trust_remote_code=True`, lo que implica ejecutar código del autor; auditar antes de producción.
-- **Kernels y sidecars incluidos**: el bundle incorpora código Python personalizado (plugin de vLLM, kernel de 5 trits, cartuchos) sin pruebas externas publicadas; requiere revisión de seguridad.
-- **Riesgo de alucinación**: no hay información sobre alineación (RLHF/DPO); el recibo de IFEval moderado (0,717 strict) sugiere adherencia razonable a instrucciones, pero no garantiza precisión factual.
-- **Rendimiento real por debajo de la roofline**: las ratios medidas (0,39–0,77) indican que la implementación no exprime el hardware al máximo.
-- **Contexto largo**: los techos a 204.800 se hunden; no se recomienda superar 16.384 sin validación empírica.
+- Licencia no declarada: sin terminos publicados no puede asumirse permiso de uso comercial; hay que contactar con el autor antes de produccion.
+- Idiomas no documentados: los resultados multilingues son desconocidos y no debe asumirse cobertura en castellano.
+- Resultado estricto de GSM8K de 0,0144: el modelo no respeta el formato de respuesta esperado y penaliza fuertemente en evaluaciones automaticas rigidas.
+- Evaluaciones auto-reportadas: los recibos JSON los genera el autor, incluyen bloques truncados (`check3_3x_tok_s_roofline`) y no han sido replicados por terceros.
+- Los datasets de entrenamiento no se describen, lo que impide evaluar sesgos, contaminacion de benchmarks o memorizacion.
+- Requiere `trust_remote_code=True` tanto en transformers como en vLLM: implica ejecutar codigo de terceros en la carga del modelo.
+- Arquitectura MLA y kernels de 5 trits experimentales: el soporte fuera del plugin del autor no esta garantizado y puede requerir parches manuales.
+- Riesgo de alucinacion en contextos muy largos: la prueba de aguja con 4 de 4 aciertos es una verificacion minima y no garantiza calidad consistente a 200.000 tokens.
+- Sin historial de mantenimiento ni comunidad (0 likes, 210 descargas): el proyecto puede quedar sin soporte.
+- Este fichero no debe considerarse recomendacion de produccion sin validacion independiente de calidad y seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Qwen35-4B-Neo-Complete
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Repositorio del paquete: safetensors, `engine_patches/`, `engrams/`, `htern/`, `SHA256SUMS.txt` dentro del propio repo.
+- Paper o blog del autor: no disponible.
+- Demos o Spaces: no disponible.
+- Otros enlaces relevantes en la busqueda web: no disponible.

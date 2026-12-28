@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "sosa-the-builder/glimmer-compass",
+  "slug": "sosa-the-builder-glimmer-compass",
+  "author": "sosa-the-builder",
+  "url": "https://huggingface.co/sosa-the-builder/glimmer-compass",
+  "created_at": "2026-12-28T19:55:45.000Z",
+  "updated_at": "2026-12-28T19:57:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pathfinding",
+    "pytorch",
+    "weight-space-programming",
+    "research",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 53483,
+  "parameters_human": "53483",
+  "storage_bytes": 107638,
+  "storage_human": "107638 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

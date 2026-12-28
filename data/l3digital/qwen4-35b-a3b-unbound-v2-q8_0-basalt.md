@@ -2,134 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt es un empaquetado cuantizado en Q8_0 del modelo Qwen4-35B-A3B-Unbound v2.0, una edicion sin censura del Qwen4-35B-A3B realizada por nokeep. El modelo original es un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales, con 3.000 millones activos por token, 40 capas y 256 expertos por capa, capaz de procesar texto e imagenes.
+Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt es un pack de pesos cuantizados en Q8_0 del modelo Qwen4-35B-A3B-Unbound v2.0, una edición sin censura del Qwen4-35B-A3B desarrollada por nokeep y convertida por L3Digital para el motor de inferencia Basalt. El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales, 3.000 millones activos, 40 capas y 256 expertos por capa, con capacidad nativa de lectura de texto e imágenes y una ventana de contexto de 1.048.576 tokens.
 
-La conversion la firma L3Digital y esta pensada para el motor de inferencia Basalt (version 0.10.0, familia `qwen4exp`). El paquete es un unico fichero de 58,0 GiB (62,3 GB) que incluye los pesos, el codificador visual, un drafter DFlash 2 y el drafter MTP propio del modelo. Segun las mediciones del autor, esta conversion Q8_0 queda mas cerca de los pesos BF16 originales que el paquete MXFP8 de nokeep (divergencia KL media inferior en 0,0070 y 0,0069 segun referencia), aunque es entre un 18 % y un 28 % mas lenta en prefill y consume unos 800 MiB mas de VRAM.
+El pack empaqueta en un único archivo de 58,0 GiB (62,3 GB) los pesos cuantizados, el codificador visual y dos drafters (DFlash 2 y el drafter MTP propio del modelo) para decodificación especulativa. Requiere una GPU NVIDIA Blackwell y Basalt 0.10.0 compilado con la familia `qwen4exp`. Su relevancia radica en que, según las mediciones del autor, esta conversión Q8_0 queda ligeramente más cerca de los pesos BF16 originales que el pack MXFP8 de nokeep (divergencia KL media inferior en 0,0070 y 0,0069 con dos referencias), a costa de una velocidad de prefill entre un 18% y un 28% menor.
 
-Su relevancia practica es doble: ofrece una ventana de contexto nativa de 1.048.576 tokens verificada funcionalmente hasta 1.000.306 tokens, y lo hace con un modelo multimodal de 3B activos, lo que abarata el coste por token en comparacion con un modelo denso de 35B. Requiere una GPU NVIDIA Blackwell, por lo que su despliegue esta restringido a ese hardware.
+La ficha describe el pack tal como lo publica su autor; los datos de arquitectura, entrenamiento y benchmark proceden de la model card y de los metadatos de Hugging Face, y todo lo no documentado se indica como no disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), 40 capas, 256 expertos por capa; multimodal texto-imagen |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), 40 capas, 256 expertos por capa; codificador visual incluido |
+| Parámetros totales | 35B |
+| Parámetros activos | 3B |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | Q8_0 (esquema de cuantizacion); otros formatos del modelo base publicados por nokeep: MXFP8 y NVFP4 |
-| Idiomas soportados | Ingles, chino y multilingue |
+| Tipos de cuantización | Q8_0 (expertos enrutados, proyecciones de atención y experto compartido, cabeza de salida; una escala por cada 32 pesos); tabla n-gram en Q8_0 |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt pack (fichero unico de 62,3 GB; no es safetensors ni GGUF) |
-
-Detalles adicionales del empaquetado:
-
-| Componente | Cuantizacion |
-|---|---|
-| Expertos enrutados | Q8_0 |
-| Proyecciones de atencion, experto compartido y cabeza de salida | Q8_0, una escala por cada 32 pesos |
-| Tabla de n-gramas | Q8_0 |
-| Codificador visual | Incluido en el paquete |
-| Drafters | DFlash 2 y MTP propio del modelo, incluidos |
+| Formato de pesos | Basalt pack (formato propio del motor Basalt; no es safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con 40 capas y 256 expertos por capa, 35B de parametros totales y 3B activos por token. Incorpora un codificador visual que le permite leer imagenes junto con texto (`pipeline_tag: image-text-to-text`). Cuenta con dos drafters para decodificacion especulativa: DFlash 2, incluido en el paquete, y el MTP (multi-token prediction) propio del modelo. El drafter esta activado por defecto y, segun el autor, no altero la salida en 7 de 7 prompts evaluados en modo greedy.
+El modelo base es un MoE de 35B parámetros totales con 3B activos, distribuidos en 40 capas con 256 expertos cada una, según la model card. Incluye un codificador visual que permite entrada de imagen y texto (pipeline `image-text-to-text`), además de un drafter MTP propio del modelo y el drafter DFlash 2 para decodificación especulativa, ambos empaquetados en el mismo archivo que los pesos. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO; esos datos figuran como no disponibles.
 
-Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Se sabe que Qwen4-35B-A3B-Unbound es una edicion sin censura ("uncensored") realizada por nokeep sobre el Qwen4-35B-A3B de la familia Qwen; no se detalla el procedimiento de edicion ni los datos empleados. Esta conversion Q8_0 se obtuvo partiendo de los pesos BF16 completos del modelo Unbound v2.0, verificados por muestreo frente al checkpoint original.
+La innovación técnica principal del pack es la cuantización Q8_0 con doble drafter integrado y una tabla n-gram (el embedding grande por capa del modelo, que Basalt lee desde SSD) también en Q8_0. Según las mediciones del autor, la decodificación especulativa está activada por defecto y no alteró la salida en 7 de 7 prompts greedy. El modelo base es una edición "uncensored" de Qwen4-35B-A3B publicada por nokeep, versión 2.0, de la que este pack es una conversión independiente no avalada por el equipo Qwen, nokeep, RadixArk ni el autor de Basalt.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y modo de pensamiento ("thinking") activable y desactivable.
-- Lectura de imagenes (entrada image-text-to-text) mediante el codificador visual incluido en el paquete.
-- Tool calling y function calling: evaluado en tool-eval-bench con 96, 91 y 90 aciertos de 100 en tres ejecuciones.
-- Razonamiento de multiples pasos y matemáticas: 97,0 % en los primeros 200 problemas de GSM8K con thinking desactivado.
-- Generacion de codigo: 93,3 % en HumanEval con thinking desactivado.
-- Multilingue: ingles, chino y otras lenguas bajo el tag `multilingual`.
-- Contexto largo verificado: el autor localizo un dato concreto en prompts de 8.176, 131.098 y 1.000.306 tokens (un intento por cada caso).
-- Decodificacion especulativa: con DFlash 2 a 0, 32.768 y 131.072 tokens de profundidad se midieron 413, 362 y 361 tokens/s.
-- Baja tasa de rechazo: 2 de 100 respuestas rechazadas por los dos modelos juez empleados en el modo servido por defecto; 12 de 100 con thinking desactivado.
-- Validacion funcional: 28 de 28 comprobaciones superadas por el modelo (texto, thinking on/off, herramientas e imagenes).
+- Generación de texto con modo de razonamiento (thinking) activable y desactivable.
+- Entrada multimodal de imagen y texto (image-text-to-text).
+- Tool calling y function calling: 96, 91 y 90 aciertos sobre 100 en tres ejecuciones de tool-eval-bench.
+- Razonamiento de múltiples pasos y uso en agentes, con recuperación de hechos verificada en prompts de 8.176, 131.098 y 1.000.306 tokens (un intento cada uno).
+- Capacidades multilingües con soporte declarado de inglés, chino y multilingüe.
+- Decodificación especulativa integrada (drafters DFlash 2 y MTP) activada por defecto.
+- Edición sin censura ("uncensored"): 2 de 100 respuestas de rechazo tal como se sirve el modelo y 12 de 100 con thinking desactivado, según dos modelos juez.
+- 28 de 28 comprobaciones funcionales superadas (texto, thinking on/off, herramientas e imágenes).
 
 ## Casos de uso
 
-- Analisis de repositorios completos y documentacion tecnica extensa: con 1.048.576 tokens de contexto nativo puede cargar decenas de miles de lineas de codigo en una sola pasada y responder preguntas sobre ellos sin trocear el documento.
-- Atencion al cliente multimodal con historial largo: admite capturas de pantalla o fotos junto a texto y mantiene conversaciones de cientos de miles de tokens dentro del contexto, lo que permite conservar el historial completo sin resumen.
-- Generacion y revision de codigo en produccion: el soporte de tool calling (90-96 % en tool-eval-bench) y su 93,3 % en HumanEval lo hacen adecuado para integrarse como asistente en pipelines de CI/CD que invocan herramientas de compilacion o linters.
-- Razonamiento matematico encadenado con herramientas: el 97,0 % en GSM8K con thinking desactivado y el control de modo thinking permiten elegir entre latencia baja o mayor profundidad de razonamiento segun el caso.
-- Investigacion y analisis de documentos largos con datos no censurados: la edicion Unbound evita rechazos en consultas de seguridad, forense o analisis de contenido sensible, donde los modelos alineados suelen bloquear.
-- Asistente de analisis de imagenes tecnicas: planos, capturas, diagramas o tablas fotografiadas junto a una pregunta textual, aprovechando el codificador visual integrado.
-- Evaluacion de cuantizaciones y fidelidad de formatos: util para laboratorios que comparan Q8_0 frente a MXFP8 o NVFP4 midiendo divergencia KL respecto a BF16 y deciden compromiso entre memoria y velocidad.
-- Procesamiento de alto rendimiento en modo servidor: con 361-413 tokens/s de decodificacion y 22.000-24.000 tokens/s de prefill en rangos de 32K-131K, es apto para cargas concurrentes en una unica GPU Blackwell.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite mantener historiales largos y documentos de referencia sin truncar; el soporte de tool calling permite consultar sistemas de pedidos o CRM.
+- Generación de código en producción: con 93,3% en HumanEval (thinking off) y soporte de function calling, puede integrarse en pipelines de CI/CD para revisión, generación de tests o autocompletado asistido.
+- Análisis de documentos extensos con imágenes: la combinación de ventana de 1M tokens y codificador visual permite procesar informes, facturas o planos con texto y figuras en una sola pasada.
+- Agentes autónomos de múltiples pasos: el razonamiento con thinking y el tool calling lo hacen apto para flujos donde el modelo planifica, invoca herramientas y verifica resultados.
+- Resolución de problemas matemáticos y científicos: 97,0% en los primeros 200 problemas de GSM8K y 87,9% en GPQA Diamond (174 de 198) con thinking off, adecuado para asistencia técnica o educativa.
+- Investigación sobre cuantización y fidelidad de pesos: el pack sirve como referencia Q8_0 para comparar divergencia KL frente a BF16 y frente a packs MXFP8 o NVFP4.
+- Despliegue en un solo nodo con GPU Blackwell de 96 GB: el modelo cabe en una RTX PRO 6000 Blackwell con 36.776 MiB de VRAM tras la carga, lo que facilita servir el modelo completo en una máquina.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (una sola ejecucion salvo indicacion):
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| GPQA Diamond | 87,9% (174 de 198) | Una ejecución; pack MXFP8 de nokeep: 85,9% |
+| GSM8K (primeros 200) | 97,0% | Thinking off |
+| HumanEval | 93,3% | Thinking off |
+| Tool-eval-bench | 96, 91 y 90 de 100 | Tres ejecuciones |
+| Rechazos (refusals) | 2 de 100 tal como se sirve; 12 de 100 con thinking off | Dos modelos juez |
+| Comprobaciones funcionales | 28 de 28 | Texto, thinking, herramientas, imágenes |
+| Divergencia KL media vs BF16 | 0,0070 y 0,0069 menor que MXFP8 | Dos referencias |
+| Acuerdo de siguiente token vs BF16 | 98,0% (agéntico), 96,4% (código), 95,0% (texto neutro) | Posiciones con el mismo token más probable |
 
-| Benchmark | Q8_0 (este paquete) | MXFP8 de nokeep | Notas |
-|---|---|---|---|
-| GPQA Diamond | 87,9 % (174/198) | 85,9 % | Diferencia no medible; una ejecucion cada uno |
-| GSM8K (primeros 200 problemas) | 97,0 % | 97,0 % | Thinking desactivado |
-| HumanEval | 93,3 % | 93,3 % | Thinking desactivado |
-| Tool calling (tool-eval-bench) | 96, 91 y 90 de 100 | 96, 91 y 90 de 100 | Tres ejecuciones |
-| Rechazos (dos jueces) | 2 de 100 servido por defecto; 12 de 100 con thinking off | Igual | — |
-| Comprobaciones funcionales | 28 de 28 | 28 de 28 | Texto, thinking, herramientas, imagenes |
-| Divergencia KL media frente a BF16 | Inferior en 0,0070 y 0,0069 con dos referencias | Referencia comparada | Menor = mas fiel |
+Rendimiento medido en RTX PRO 6000 Blackwell (96 GB), Basalt 0.10.0:
 
-Rendimiento medido en la misma RTX PRO 6000 Blackwell (96 GB), Basalt 0.10.0:
+| Métrica | MXFP8 (nokeep) | Q8_0 (este pack) |
+|---|---:|---:|
+| Descarga | 55,6 GiB | 58,0 GiB |
+| VRAM tras carga (contexto 1.048.576, caché vacía) | 35.880 MiB | 36.776 MiB |
+| Prefill a profundidad 0 / 32.768 / 131.072 tokens | 11.822 / 26.537 / 30.653 tok/s | 9.266 / 22.447 / 24.370 tok/s |
+| Decode con DFlash 2 a las mismas profundidades | 552 / 386 / 364 tok/s | 413 / 362 / 361 tok/s |
 
-| Profundidad de contexto | Prefill Q8_0 | Prefill MXFP8 | Decode Q8_0 (DFlash 2) | Decode MXFP8 (DFlash 2) |
-|---|---|---|---|---|
-| 0 tokens | 9.266 tokens/s | 11.822 tokens/s | 413 tokens/s | 552 tokens/s |
-| 32.768 tokens | 22.447 tokens/s | 26.537 tokens/s | 362 tokens/s | 386 tokens/s |
-| 131.072 tokens | 24.370 tokens/s | 30.653 tokens/s | 361 tokens/s | 364 tokens/s |
-
-El paquete MXFP8 de nokeep es entre un 18 % y un 28 % mas rapido en prefill. No se han publicado resultados de otros benchmarks estandar (MMLU, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA Blackwell obligatoria. El autor lo midio en una RTX PRO 6000 Blackwell de 96 GB.
-- VRAM medida tras la carga: 36.776 MiB con contexto configurado para 1.048.576 tokens y cache vacia; el consumo crece al llenarse la cache. La version MXFP8 de nokeep ocupa 35.880 MiB.
-- RAM del sistema: 29,6 GiB residentes tras la carga.
-- Tamano en disco: 62,3 GB (58,0 GiB) en un unico fichero.
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB) ni en consumer de gama alta por el tamano del paquete y el requisito de Blackwell.
-- Motor de despliegue: Basalt 0.10.0 compilado con la familia `qwen4exp`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 9.266-24.370 tokens/s y decode de 361-413 tokens/s con DFlash 2 en la RTX PRO 6000 Blackwell, segun profundidad de contexto.
-- La tabla de n-gramas (embedding grande por capa) se lee desde SSD en Basalt, por lo que conviene almacenamiento NVMe de baja latencia.
+- VRAM estimada: 36.776 MiB tras la carga con contexto configurado para 1.048.576 tokens y caché vacía; la memoria crece a medida que se llena la caché. RAM del host: 29,6 GiB residentes tras la carga.
+- GPU recomendadas: NVIDIA Blackwell; el autor probó en una RTX PRO 6000 Blackwell de 96 GB.
+- No cabe en GPU de consumo: el pack de 58,0 GiB y los 36,7 GiB de VRAM mínimos exceden las tarjetas consumer actuales.
+- Opciones de despliegue: exclusivamente el motor Basalt 0.10.0 compilado con la familia `qwen4exp`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 9.266 a 24.370 tokens/s según profundidad de contexto; decode de 361 a 413 tokens/s con DFlash 2. El pack MXFP8 de nokeep lee prompts entre un 18% y un 28% más rápido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v2 Q8_0 (este) | 35B totales / 3B activos | 1.048.576 | GPQA Diamond 87,9 %; KL mas baja frente a BF16; 18-28 % mas lento | Apache 2.0 | Hugging Face, Basalt 0.10.0, GPU Blackwell |
-| nokeepai Qwen4-35B-A3B-Unbound-Basalt MXFP8 (PLE Q8_0) | 35B / 3B | 1.048.576 | GPQA Diamond 85,9 %; 55,6 GiB; mas rapido | Apache 2.0 | Hugging Face, Basalt 0.10.0, GPU Blackwell |
-| nokeepai Qwen4-35B-A3B-Unbound-Basalt NVFP4 | 35B / 3B | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| jesdga/Qwen4-35B-A3B-Basalt (sin edicion Unbound) | 35B / 3B | no disponible | Modelo sin edicion sin censura | Apache 2.0 | Hugging Face |
-| ajgazin Q8_0 Basalt (v1.2 / v1.4) | 35B / 3B | no disponible | Conversiones de GGUF de nokeep, versiones anteriores | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound v2.0 Q8_0 Basalt (este pack) | 35B totales / 3B activos | 1.048.576 | GPQA 87,9%; GSM8K 97,0%; HumanEval 93,3%; prefill 9.266–24.370 tok/s | Apache 2.0 | Basalt pack, 58,0 GiB |
+| Qwen4-35B-A3B-Unbound MXFP8 Basalt (nokeep) | 35B / 3B | 1.048.576 | GPQA 85,9%; prefill 11.822–30.653 tok/s; decode 552 tok/s a profundidad 0 | Apache 2.0 | Basalt pack, 55,6 GiB |
+| Qwen4-35B-A3B-Unbound NVFP4 Basalt (nokeep) | 35B / 3B | no disponible | no disponible | Apache 2.0 | Basalt pack |
+| Qwen4-35B-A3B-Basalt (sin editar, jesdga) | 35B / 3B | no disponible | no disponible | no disponible | Basalt pack |
 
-ELISA/otras familias comparables no aparecen en la informacion proporcionada. La eleccion entre este paquete y el MXFP8 de nokeep es un compromiso entre fidelidad a BF16 (este Q8_0, ligeramente mejor) y velocidad y tamano (MXFP8 de nokeep).
+La diferencia medible entre este pack y el MXFP8 de nokeep es de fidelidad (KL media inferior en 0,0070 y 0,0069) y de velocidad (el MXFP8 es más rápido en prefill). En GPQA Diamond, tool calling, GSM8K, HumanEval y rechazos no hubo diferencia medible.
 
 ## Limitaciones y advertencias
 
-- Requiere GPU NVIDIA Blackwell y Basalt 0.10.0 con la familia `qwen4exp`; no hay soporte alternativo documentado en vLLM, llama.cpp, Ollama o TGI.
-- Es una conversion independiente de L3Digital, no realizada ni respaldada por el equipo de Qwen, nokeep ni el autor de Basalt.
-- El modelo base es una edicion "uncensored": la tasa de rechazo es muy baja (2 de 100 servido por defecto), lo que implica mayor riesgo de generar contenido sensible o inapropiado en produccion. Requiere filtrado y politicas de uso externas.
-- Riesgo de alucinacion presente como en cualquier LLM de su clase; no se han publicado tasas de alucinacion medidas.
-- Los benchmarks se midieron con una sola ejecucion (salvo tool-eval-bench con tres) y los autores indican que no hay diferencia medible con el MXFP8 de nokeep; la superioridad en GPQA Diamond (87,9 % frente a 85,9 %) queda dentro del ruido.
-- Idiomas: tags en ingles, chino y multilingue; el castellano no esta verificado explicitamente.
-- La fidelidad se comprobo por muestreo frente al checkpoint, no de forma exhaustiva.
-- El contexto de 1.048.576 tokens tiene un coste de VRAM que crece con la cache; las mediciones de memoria se hicieron con cache vacia.
-- La licencia Apache 2.0 cubre los pesos del paquete, pero conviene revisar las condiciones del modelo base Unbound y del Qwen4-35B-A3B original antes de un uso comercial.
-- No se detalla el dataset de entrenamiento ni el proceso de edicion sin censura, lo que dificulta evaluar sesgos y procedencia de datos.
+- El modelo base es una edición "uncensored": presenta solo 2 de 100 rechazos tal como se sirve y 12 de 100 con thinking off, lo que implica riesgo de generar contenido sensible o inapropiado sin filtros; no es apto para aplicaciones con requisitos de moderación estrictos sin capas adicionales.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados no incluyen métricas de factualidad general.
+- Requiere hardware muy específico: GPU NVIDIA Blackwell y Basalt 0.10.0 con la familia `qwen4exp`; no hay soporte documentado en otros motores (vLLM, llama.cpp, Ollama, TGI).
+- El contexto de 1.048.576 tokens exige memoria creciente de caché; la medición de VRAM corresponde a caché vacía.
+- Conversión independiente de L3Digital, no avalada por el equipo Qwen, nokeep, RadixArk ni el autor de Basalt; la validez de los pesos se comprobó por muestreo contra el checkpoint.
+- Los resultados de GPQA Diamond, GSM8K, HumanEval y rechazos provienen de una única ejecución en algunos casos; el autor no reporta intervalos de confianza.
+- Idiomas: soporte declarado de inglés, chino y multilingüe; el rendimiento en español no está medido en la información disponible.
+- Licencia Apache 2.0 en el pack, pero la model card no detalla restricciones adicionales derivadas de la edición uncensored del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Perfil del autor de la conversion: https://huggingface.co/L3Digital
-- Coleccion Basalt Model Packs: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Modelo base no censurado de nokeep: https://nokeep.ai
+- Pack en Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
+- Modelo base (nokeep): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Packs Basalt de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Modelo sin editar en Basalt (jesdga): https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Packs Q8_0 de ajgazin (v1.2): https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
+- Packs Q8_0 de ajgazin (v1.4): https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-v1.4-Q8_0-Basalt
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Paquete MXFP8/NVFP4 de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Qwen4-35B-A3B sin edicion en Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Empaquetados Q8_0 de ajgazin v1.2: https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
-- Empaquetados Q8_0 de ajgazin v1.4: https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-v1.4-Q8_0-Basalt
+- Sitio de nokeep: https://nokeep.ai

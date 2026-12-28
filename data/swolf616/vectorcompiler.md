@@ -2,110 +2,108 @@
 
 ## Resumen
 
-VectorCompiler es una familia de cabezales ejecutables ligeros (del 0,30 % al 0,61 % de los parámetros del backbone) desarrollada por el usuario swolf616 que se acoplan a modelos de lenguaje abiertos congelados —Qwen3-4B, Qwen3-14B, Qwen3-8B, Llama-3.1-8B-Instruct y Gemma-4-12B-it— para emitir directamente WebAssembly ejecutable sin generar ni un solo token de código fuente. Los cabezales proyectan estados latentes del modelo base a una representación intermedia de macro-IR (de 160 o 172 tokens según versión) que se compila a Wasm, se ejecuta en Wasmtime con límite de combustible y, opcionalmente, se verifica formalmente con Z3.
+VectorCompiler es un conjunto de cabezas ejecutables ligeras (entre el 0,30 % y el 0,61 % de los parámetros de su backbone) que se acoplan a modelos de lenguaje open weight congelados para emitir WebAssembly verificable y ejecutable directamente, sin generar tokens de código fuente. Lo desarrolla el usuario swolf616 y se publica en Hugging Face con licencia Apache 2.0, acompañado de una librería Python homónima (`vectorcompiler`), un repositorio en GitHub y un conjunto de benchmarks propio (`executable-bench-296`).
 
-Resuelve un problema concreto de los pipelines de generación de código: la imposibilidad de garantizar que la salida sea sintácticamente ejecutable y verificable. Al sustituir la decodificación autoregresiva de texto por una emisión estructurada de IR y ejecución latente, se eliminan las alucinaciones sintácticas y se obtiene procedencia auditable. El repositorio ocupa 1,5 GB e incluye checkpoints de varios backbones, gates de enrutamiento, borradores especulativos y extractores de interfaz.
+El proyecto cubre varios backbones: Qwen3-4B, Qwen3-8B, Qwen3-14B, Meta-Llama-3.1-8B-Instruct y una variante experimental sobre google/gemma-4-12B-it. Los checkpoints publicados ocupan entre 42 MiB y 126 MiB, muy por debajo del tamaño del modelo base, y se distribuyen en formato safetensors. La propuesta técnica combina ejecución latente, ejecución acotada por fuel en Wasmtime y, opcionalmente, verificación formal de contratos con Z3, lo que sitúa al proyecto en la intersección entre generación de código, compiladores y verificación formal.
 
-Es relevante ahora porque demuestra una ruta práctica de "ejecución latente" sobre pesos congelados: consume menos memoria que el modelo base completo, funciona en Apple Silicon con MLX y en GPU con PyTorch, y publica métricas de validez y trampas (traps) en lugar de solo precisión sobre tareas.
+Su relevancia ahora es experimental: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, las métricas publicadas son internas al autor y el propio model card reconoce un rendimiento muy bajo (0 a 2 aciertos sobre 12) en una línea base OOD sin solapamiento. Debe evaluarse como una prueba de concepto de investigación, no como un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal ejecutable sobre backbone transformer congelado; emite Macro-IR que compila a WebAssembly |
-| Parámetros totales | No disponible (tamaños de fichero: 42,01 MiB a 126,04 MiB por checkpoint) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (la IR tiene 160 o 172 tokens según versión) |
-| Tipos de cuantización | No disponible para el cabezal; el backbone Qwen3-14B se usa en 4-bit en MLX; compatibilidad MLX 4-bit validada en Qwen3-4B |
-| Idiomas soportados | No disponible (modelos base: Qwen3-4B, Qwen3-14B, Qwen3-8B, Meta-Llama-3.1-8B-Instruct, Gemma-4-12B-it) |
+| Arquitectura | Cabezas ejecutables ligeras acopladas a un backbone transformer congelado; emiten Macro-IR (v4 de 160 tokens, v5 de 172 tokens) traducido a WebAssembly |
+| Parametros totales | No disponible como cifra única; las cabezas pesan entre 42,01 MiB (`llama31_8b_v19_sft.safetensors`) y 126,04 MiB (`qwen3_14b_exec_v5_ir172.safetensors`), equivalentes al 0,30 %-0,61 % del backbone |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible de forma general; se menciona una puerta ternaria de 1,58 bits (`qwen3_14b_h20_ternary_gate.safetensors`) y ejecución con backbone `Qwen3-14B-4bit` en MLX |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `vectorcompiler`, con backends `mlx` y `torch`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-VectorCompiler no entrena un LLM nuevo: añade cabezales ligeros que consumen las representaciones ocultas de un modelo congelado. Según la model card, los cabezales representan entre el 0,30 % y el 0,61 % de los parámetros del backbone y operan sobre un subconjunto de capas (por ejemplo, `18/36L` en Qwen3-4B y Qwen3-8B, `20/40L` en Qwen3-14B, `24/32L` en Llama-3.1-8B-Instruct y `40/48L` en Gemma-4-12B-it). La salida no es texto sino una secuencia de Macro-IR de 160 o 172 tokens que se traduce a instrucciones WebAssembly, se ejecuta en un sandbox Wasmtime con límite de combustible y, de forma opcional, se somete a pruebas de contrato con Z3.
+Cada checkpoint es una cabeza ejecutable que se injerta sobre un backbone congelado de Qwen3, Llama 3.1 o Gemma 4. La cabeza no produce texto libre: genera una representación intermedia denominada Macro-IR (versión v4 con 160 tokens y versión v5 con 172 tokens) que se traduce a módulos WebAssembly ejecutables en Wasmtime con un presupuesto de fuel, y que opcionalmente se somete a demostración de contratos mediante Z3. El model card indica que se emiten 0 tokens de código fuente. En los checkpoints Qwen3 se seleccionan subconjuntos de capas del backbone (18/36L en Qwen3-4B y Qwen3-8B, 20/40L en Qwen3-14B, 24/32L en Llama 3.1 8B y 40/48L en Gemma 4 12B).
 
-El ecosistema incluye componentes auxiliares de un solo paso: gates de enrutamiento en FP32 y en ternario de 1,58 bits, un extractor de firmas y variables locales, borradores especulativos (un drafter Rust para IR de 160 tokens con 89,8 % de aceptación y 1,66× de aceleración, y un drafter DFlash de bloques paralelos con B=8 que alcanza 2,286×), un outliner de DAG por frentes de onda, un cabezal de reparación con 3.201 parámetros y un proyector de lectura de vocabulario completo. La model card menciona ajuste supervisado (SFT) en los checkpoints de Llama y Gemma, pero no detalla volumen de datos ni composición del dataset de entrenamiento, y no se menciona uso de RLHF o DPO.
+El repositorio incluye componentes auxiliares de una sola pasada: puertas de enrutamiento FP32 y ternarias, un extractor neuronal de firmas y variables locales, borradores especulativos (un drafter Rust de 160 tokens con 89,8 % de aceptación y 1,66x de aceleración, y un drafter DFlash de bloques paralelos con 2,286x), un esquematizador DAG de frentes de onda, una cabeza de reparación en bucle cerrado denominada `z_obs` y proyectores de vocabulario completo. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de programas WebAssembly verificables sin emitir tokens de código fuente (0 tokens emitidos de código fuente).
-- Ejecución en sandbox Wasmtime con límite de combustible y detección de trampas.
+- Generación de módulos WebAssembly ejecutables y verificables a partir de especificaciones en lenguaje natural, sin emitir tokens de código fuente.
+- Ejecución latente con ejecución acotada por fuel en Wasmtime, con 0 traps reportados en los conjuntos sellados de la versión v4.
 - Verificación formal opcional de contratos mediante Z3.
-- Extracción de firma, locales y memoria de la función objetivo (mem 99,8 %, locs 95,0 %, sig 98,3 %, fmt 100 % en el extractor de Qwen3-14B).
-- Enrutamiento bidireccional con gates: 1.320/1.320 casos enrutados o en bypass.
-- Decodificación especulativa con dos drafters distintos (Rust secuencial y DFlash paralelo por bloques).
-- Reparación en bucle cerrado de salidas erróneas mediante un cabezal de 3.201 parámetros.
-- Lectura exacta de resultados con proyector de vocabulario completo (30/30 exactos).
-- Soporte de backend `torch` y `mlx`, con verificación SHA-256 y procedencia en tiempo de ejecución (`RuntimeProvenance`).
-- No disponible: visión, audio, tool calling, agentes multi-paso o multilingüismo documentado.
+- Enrutamiento y omisión (bypass) mediante puertas neuronales: 1.320/1.320 casos enrutados con la puerta FP32 (0,062 ms) y con la ternaria (0,682 ms).
+- Extracción neuronal de firmas y variables locales con precisión del 99,8 % en memoria, 95,0 % en locals, 98,3 % en firmas y 100 % en formato.
+- Decodificación especulativa con dos borradores distintos (Rust secuencial y DFlash paralelo de bloques).
+- Lectura exacta sobre vocabulario completo mediante proyectores dedicados (30/30 en Qwen3-14B, 20/20 en Qwen3-4B).
+- Reparación en bucle cerrado con una cabeza de 12,9 KiB y 3.201 parámetros (11 rescates con 94,51 % de precisión condicional sobre `pilot_120`).
+- No se documentan capacidades de visión, audio, tool calling ni multilingüismo.
 
 ## Casos de uso
 
-- Generación de microkernels verificados: el modelo emite Wasm directamente y la comprobación con Z3 permite validar contratos de entrada/salida antes de desplegar; útil en entornos donde no se acepta código generado no probado.
-- Pipelines de streaming ETL: la categoría `streaming_etl_slices` es la de mejor rendimiento en RealWorldBench_v2 (8/10), encaja en transformaciones de datos por bloques ejecutadas en Wasmtime con límites de recursos.
-- Aritmética financiera de punto fijo: cubre la categoría `financial_fixed_point` con garantías de verificación formal, reduciendo el riesgo de errores de redondeo silenciosos.
-- Sumideros de código y hashes: la categoría `checksum_hash_codec` (2/10) apunta a funciones puras de procesado de bytes que pueden desplegarse como módulos Wasm aislados.
-- Agentes de política con restricciones duras: la categoría `policy_agent_microkernels` (3/10) sugiere reglas de decisión verificadas dentro de un sandbox con combustible limitado.
-- Evaluación de modelos como emisores de IR: el banco `eval_296` y `val_1206` y la salida de 296/296 válidos permiten usar el cabezal como sonda del estado latente del backbone en tareas de compilación.
-- Inferencia en Apple Silicon: el stack unificado `H_20` con MLX 4-bit alcanza 457,33 ms p50 en `pilot_120` con 96/100 de respuesta correcta, lo que lo hace viable en portátiles sin GPU dedicada.
-- Aceleración de compilación en servidor: el drafter DFlash con B=8 reduce el tiempo a 80,57 ms (2,286× sobre greedy), adecuado para servicios de baja latencia.
+- Compilación a WebAssembly en entornos de confianza cero: la cabeza emite WASM que se ejecuta en Wasmtime con presupuesto de fuel, de modo que un operador puede acotar el coste de ejecución del código generado antes de desplegarlo en producción.
+- Verificación de contratos en pipelines de CI: la integración con Z3 permite demostrar precondiciones y postcondiciones de funciones generadas, por ejemplo en microkernels de validación de datos, antes de aceptar un parche automáticamente.
+- Generación de microkernels para agentes de políticas: el conjunto `RealWorldBench_v2` incluye `policy_agent_microkernels`, y el checkpoint de 14B obtiene 3/10 aciertos en esa categoría, lo que permite prototipar reglas de negocio ejecutables y auditables.
+- ETL en streaming por slices: el checkpoint `qwen3_14b_exec_v5_ir172` obtiene 8/10 en `streaming_etl_slices`; un pipeline puede generar transformaciones de ventana o de corte de flujo que luego se ejecutan en el runtime acotado.
+- Cálculo financiero en coma fija: la categoría `financial_fixed_point` (2/10 aciertos en v5) permite experimentar con rutinas de aritmética exacta que evitan el uso de coma flotante, verificando la ausencia de desbordamientos mediante contratos Z3.
+- Validación de checksums y codecs: la categoría `checksum_hash_codec` (2/10) sirve para generar e iterar rutinas de hash o codificación en WASM, con la ventaja de que el resultado se ejecuta y se comprueba en Wasmtime sin revisar código fuente.
+- Sustitución de generación de texto por emisión de IR en rutas de latencia crítica: la cadena de borradores especulativos (1,66x en el drafter Rust y 2,286x en el DFlash con 80,57 ms frente a greedy) reduce el coste de inferencia cuando la salida esperada es un artefacto ejecutable y no texto.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Backbone | Tamaño | eval_296 (greedy) | val_1206 | RealWorldBench_v2 |
+Resultados publicados por el autor (todos los números provienen del model card; `eval_296` en modo greedy):
+
+| Checkpoint | Backbone | Tamano | eval_296 | val_1206 | RealWorldBench |
 |---|---|---|---|---|---|
-| qwen3_4b_exec_v5_ir172.safetensors | Qwen3-4B (18/36L) | 64,78 MiB | 208/296 (70,27 %) | 1.121/1.206 (92,95 %) | 8/40 (20,0 %) |
-| qwen3_14b_exec_v5_ir172.safetensors | Qwen3-14B (20/40L) | 126,04 MiB | 204/296 (68,92 %) | 1.091/1.206 (90,46 %) | 15/40 (37,5 %) |
+| `qwen3_4b_exec_v5_ir172` | Qwen3-4B (18/36L) | 64,78 MiB | 208/296 (70,27 %) | 1.121/1.206 (92,95 %) | v2: 8/40 (20,0 %) |
+| `qwen3_14b_exec_v5_ir172` (v9.4) | Qwen3-14B (20/40L) | 126,04 MiB | 204/296 (68,92 %) | 1.091/1.206 (90,46 %) | v2: 15/40 (37,5 %) |
+| `qwen3_14b_exec_ir160` | Qwen3-14B (20/40L) | 125,81 MiB | 196/218 | sellado 483/583 (0 traps) | v1: 8/40 (20,0 %) |
+| `qwen3_4b_exec_ir160` | Qwen3-4B (18/36L) | 64,67 MiB | 200/225 | sellado 477/550 (0 traps) | v1: 9/40 bf16 / 7/40 MLX 4-bit |
+| `qwen3_8b_exec_ir160` | Qwen3-8B (18/36L) | 85,90 MiB | 183/213 | sellado 457/546 (0 traps) | no disponible |
+| `llama31_8b_v19_sft` | Llama 3.1 8B Instruct (24/32L) | 42,01 MiB | 146/176 | no disponible | no disponible |
+| `gemma4_12b_exec_sft` (experimental) | Gemma 4 12B it (40/48L) | 43,61 MiB | no disponible | no disponible | no disponible |
 
-| Checkpoint | Backbone | Tamaño | eval_296 (G/F) | Sealed 1.000 (estricto/exacto) | RealWorldBench_v1 | CUDA p50 |
-|---|---|---|---|---|---|---|
-| qwen3_14b_exec_ir160.safetensors | Qwen3-14B | 125,81 MiB | 196/218 | 483/583 (0 traps) | 8/40 (20,0 %) | 238,84 ms |
-| qwen3_4b_exec_ir160.safetensors | Qwen3-4B | 64,67 MiB | 200/225 | 477/550 (0 traps) | 9/40 bf16, 7/40 MLX 4-bit | 205,22 ms |
-| qwen3_8b_exec_ir160.safetensors | Qwen3-8B | 85,90 MiB | 183/213 | 457/546 (0 traps) | no disponible | 252,68 ms |
-| llama31_8b_v19_sft.safetensors | Llama-3.1-8B-Instruct | 42,01 MiB | 146/176 | no disponible | no disponible | no disponible |
-| gemma4_12b_exec_sft.safetensors | Gemma-4-12B-it | 43,61 MiB | no disponible | no disponible | no disponible | no disponible |
+Desglose de `Qwen3-4B` v5 en `eval_296` (208/296 greedy, 296/296 válidos): `plb_40=37/40`, `order_20=20/20`, `slice_16=11/16`, `comp_20=20/20`, `algo_160=94/160` (107/160 con `bo8`, p=0,000244), `external_transfer_40=26/40`. Desglose de `RealWorldBench_v2` para el 14B v9.4 (15/40, 40/40 válidos): `streaming_etl_slices=8/10`, `policy_agent_microkernels=3/10`, `checksum_hash_codec=2/10`, `financial_fixed_point=2/10`.
 
-Desglose de `Qwen3-4B v5 eval_296` (208/296 greedy, 296/296 válidos): plb_40 37/40, order_20 20/20, slice_16 11/16, comp_20 20/20, algo_160 94/160 (107/160 con `bo8`, p=0,000244), external_transfer_40 26/40. El desglose de `Qwen3-14B v5 RealWorldBench_v2` (15/40, 40/40 válidos) es: streaming_etl_slices 8/10, policy_agent_microkernels 3/10, checksum_hash_codec 2/10, financial_fixed_point 2/10. En el baseline OOD `confirmation_v2` de 12 tareas sin solapamiento, todos los checkpoints v5 probados puntúan entre 0 y 2 sobre 12, con 0 aceptaciones incorrectas; `14B v9.4` obtiene 0/12.
-
-Métricas adicionales del stack `Qwen3-14B-4bit` unificado `H_20` en MLX local (`pilot_120`): 96/100 correctas, 94/100 estrictas, 100/100 enrutadas, 20/20 bypass con diferencia 0,0, 0 rescates, 0 trampas y 457,33 ms p50 (237,65 ms con serialización directa). No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Latencia medida por el autor: p50 en CUDA de 205,22 ms (Qwen3-4B ir160), 238,84 ms (Qwen3-14B ir160) y 252,68 ms (Qwen3-8B ir160). En Apple Silicon con MLX y `Qwen3-14B-4bit` (pila unificada `H_20`), `pilot_120` reporta 96/100 en respuesta y 94/100 estrictos, 100/100 enrutados, 20/20 bypass con diferencia 0,0, 0 rescates, 0 traps y 457,33 ms de p50 (237,65 ms en serialización directa).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaños, los cabezales van de 42 MiB a 126 MiB, más la memoria del backbone congelado (Qwen3-4B, Qwen3-8B, Qwen3-14B, Llama-3.1-8B o Gemma-4-12B) en bf16 o 4-bit.
-- GPU recomendadas: no disponible; la documentación reporta medidas en CUDA p50 de 205 a 253 ms para los checkpoints `ir160` y un stack `Qwen3-14B-4bit` en Apple Silicon con MLX.
-- Compatibilidad con GPU de consumo: validada indirectamente con MLX 4-bit en Apple Silicon (Qwen3-4B y Qwen3-14B 4-bit); no se especifica qué RTX soporta el stack.
-- Despliegue: backend `torch` y backend `mlx` vía `vectorcompiler.AutoExecutableModel`; ejecución Wasm en Wasmtime; soporte de verificación con Z3.
-- Latencia y throughput: 205,22 ms p50 en CUDA para Qwen3-4B ir160; 238,84 ms p50 para Qwen3-14B ir160; 252,68 ms p50 para Qwen3-8B ir160; drafter Rust 1,66× con 89,8 % de aceptación; drafter DFlash 2,286× con 80,57 ms y 1,98 rondas; gate ternario en 0,682 ms frente a 0,062 ms del gate FP32.
+- VRAM estimada: no disponible de forma explícita. Requiere cargar el backbone completo (Qwen3-4B, 8B o 14B; Llama 3.1 8B; Gemma 4 12B) más la cabeza (42-126 MiB) y los componentes auxiliares (puertas de 5-10 MiB, borradores de 37-42 MiB, extractor de 1,91 MiB, reparador de 12,9 KiB, proyectores de 2,5-5 MiB).
+- En el model card se documenta ejecución con `Qwen3-14B-4bit` en Apple Silicon con MLX, lo que implica que el 14B cuantizado a 4 bits cabe en memoria unificada de un equipo Mac de gama alta.
+- GPU recomendadas: no disponible. El model card proporciona latencias p50 en CUDA para los checkpoints ir160 (205-253 ms), pero no nombra modelos concretos de GPU ni VRAM mínima.
+- Ejecución en GPU de consumo: no disponible como recomendación; no se indica compatibilidad con RTX 4090 ni similares.
+- Opciones de despliegue: librería Python `vectorcompiler` con `AutoExecutableModel.from_pretrained`, backends `mlx` y `torch`, y un runtime Rust/Wasmtime para ejecutar los artefactos WASM generados. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 CUDA inferior a 260 ms en los checkpoints ir160; 457,33 ms de p50 en MLX para la pila `H_20` sobre `Qwen3-14B-4bit`; aceleraciones especulativas de 1,66x (drafter Rust) y 2,286x (DFlash).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| VectorCompiler Qwen3-14B v5 | Cabezal sobre LLM congelado que emite Wasm | 126,04 MiB de cabezal | Apache 2.0 | HF `swolf616/vectorcompiler` | 204/296 eval_296, 15/40 RealWorldBench_v2 |
-| VectorCompiler Qwen3-4B v5 | Cabezal sobre LLM congelado que emite Wasm | 64,78 MiB de cabezal | Apache 2.0 | HF `swolf616/vectorcompiler` | 208/296 eval_296, 8/40 RealWorldBench_v2 |
-| Modelos de generación de código convencionales | LLM autoregresivo | No disponible | Según backbone | No disponible | No disponible |
-| Compiladores neurales de IR a Wasm | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se identifican en la información disponible modelos comparables de la misma categoría (cabezas ejecutables que emiten WebAssembly verificable sobre backbones congelados). Como referencia indirecta, el propio model card compara variantes del mismo proyecto entre sí:
 
-No se han identificado en la información proporcionada alternativas directamente comparables en la misma categoría de emisión latente de WebAssembly.
+| Modelo | Backbone | Tamano | eval_296 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `qwen3_14b_exec_v5_ir172` | Qwen3-14B | 126,04 MiB | 204/296 | Apache 2.0 | HF, 0 descargas |
+| `qwen3_14b_exec_ir160` | Qwen3-14B | 125,81 MiB | 196/218 | Apache 2.0 | HF |
+| `qwen3_4b_exec_ir160` | Qwen3-4B | 64,67 MiB | 200/225 | Apache 2.0 | HF |
+| `llama31_8b_v19_sft` | Llama 3.1 8B Instruct | 42,01 MiB | 146/176 | Apache 2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en tareas fuera de distribución: entre 0 y 2 aciertos sobre 12 en `confirmation_v2` OOD, y 0/12 en `Qwen3-14B v9.4`; el modelo no generaliza de forma fiable a problemas nuevos.
-- `RealWorldBench_v2` solo alcanza 15/40 (37,5 %) en el mejor checkpoint, con categorías como `checksum_hash_codec` y `financial_fixed_point` en 2/10.
-- El repositorio tiene 0 descargas y 0 likes, creado el 2026-12-20 y actualizado el 2026-12-23; no hay evidencia de uso en producción ni validación externa.
-- Idiomas soportados no disponibles; la salida es WebAssembly, no texto conversacional.
-- Licencia Apache 2.0: permite uso comercial con atribución y conservación de avisos, pero el autor no documenta garantías de idoneidad ni soporte.
-- La model card indica que `gemma4_12b_exec_sft.safetensors` es experimental y no publica métricas; no debe considerarse para producción.
-- La verificación con Z3 es opcional y debe habilitarse explícitamente; sin ella, la ejecución en Wasmtime se limita al control de combustible y detección de trampas.
-- Depende de revisiones fijadas y de comprobación SHA-256 del checkpoint promovido (`f3c662e9e21c157257a9d88f5ee5a39336a7295e`); cambios en los backbones pueden invalidar los cabezales.
-- Existen dos modelos base con dependencias de runtime distintas (`mlx` y `torch`) y el ejemplo de `AutoExecutableModel` exige `require_neural_head=True` para asegurar la carga del cabezal, por lo que una configuración incorrecta puede degradar silenciosamente los resultados.
+- Adopción nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se indica pipeline de Hugging Face ni resultados reproducidos por terceros.
+- Generalización OOD muy débil: en la línea base `confirmation_v2` sin solapamiento (12 tareas), todos los checkpoints v5 probados obtienen 0 a 2 aciertos sobre 12, y el 14B v9.4 obtiene 0/12.
+- RealWorldBench_v2 es bajo en términos absolutos: el mejor resultado es 15/40 (37,5 %) con el 14B v9.4, y el 4B se queda en 8/40 (20 %).
+- La cobertura de idiomas no está documentada; el model card está íntegramente en inglés y no hay declaración de idiomas soportados.
+- No se documenta longitud de contexto, datos de entrenamiento, composición del dataset ni proceso de alineación.
+- Riesgo de alucinación no cuantificado fuera de los conjuntos internos; la verificación Z3 es opcional y no se indica tasa de contratos demostrados frente a no demostrados.
+- La ejecución está confinada a Wasmtime y al presupuesto de fuel, pero no se detallan límites de memoria ni sandboxing más allá de esa acotación.
+- La licencia Apache 2.0 permite uso comercial, aunque el estado de investigación del proyecto y la ausencia de validación externa desaconsejan su uso en producción sin auditoría propia.
+- Los componentes están fuertemente ligados a backbones concretos y a versiones fijadas del paquete (por ejemplo `v6.8.0+` y la revisión `f3c662e9e21c157257a9d88f5ee5a39336a7295e`), lo que introduce fricción de reproducibilidad si cambian las revisiones.
+- No se especifican requisitos de hardware ni recomendaciones de GPU; las mediciones de latencia son del propio autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/swolf616/vectorcompiler
-- GitHub: https://github.com/Alphabetsoup16/VectorComplier
-- PyPI: https://pypi.org/project/vectorcompiler/
+- Repositorio en GitHub: https://github.com/Alphabetsoup16/VectorComplier
+- Paquete en PyPI: https://pypi.org/project/vectorcompiler/
 - Dataset de benchmarks: https://huggingface.co/datasets/swolf616/executable-bench-296
-- Demo con ejemplos preparados: https://huggingface.co/spaces/swolf616/vectorcompiler-demo
-- Backbones referenciados: https://huggingface.co/Qwen/Qwen3-4B, https://huggingface.co/Qwen/Qwen3-14B, https://huggingface.co/NousResearch/Meta-Llama-3.1-8B-Instruct, https://huggingface.co/google/gemma-4-12B-it
+- Espacio de demo (ejemplos preparados, sin inferencia en vivo): https://huggingface.co/spaces/swolf616/vectorcompiler-demo

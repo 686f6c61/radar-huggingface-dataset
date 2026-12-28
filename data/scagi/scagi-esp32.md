@@ -2,113 +2,107 @@
 
 ## Resumen
 
-ScAGI ESP32-Pro v4 es una familia de checkpoints de lenguaje y conversacion de escala minima, disenados para ejecutarse en un ESP32 convencional (4 MiB de Flash, 328 KiB de DRAM real, sin PSRAM), desarrollada por ScAGI. Incluye cinco variantes con arquitecturas distintas —transformador cuantizado (`SGM3`/`SGM1` Q3_0/Q4_0), modelo de estado con memoria O(1) sin atencion (`SGD1` Q4_0), y un modelo de conteo sin multiplicaciones matriciales (`SGC1`)— que comparten un tokenizador BPE `r50k_base` de OpenAI reducido a un vocabulario V = 4096 (45,3 KiB, verificado byte a byte contra `tiktoken`).
+ScAGI ESP32-Pro es una familia de checkpoints de lenguaje de muy bajo tamaño orientados a ejecución completamente offline en placas ESP32 de gama corriente (4 MiB de flash, 328 KiB de DRAM real, sin PSRAM), en concreto la placa ESP32-2432S028R conocida como CYD. El autor, ScAGI, distribuye variantes que van desde 265 KiB hasta 2,95 MiB en disco y desde 260K hasta 7,4M de parámetros, todas con el tokenizador OpenAI `r50k_base` recortado a un vocabulario de 4096 tokens (45,3 KiB).
 
-El modelo mas grande de la familia, ScAGI-TS-7.4M v3, ocupa 2,95 MiB cuantizado en Q3_0-g64 y reporta 0,7507 bpb / 5,44 PPL en pruebas de TinyStories y 1,0345 bpb / 9,74 PPL en test de chat real no visto. La variante Turbo-O1-473K es la mas rapida y compacta en DRAM (3 KiB de estado O(1)), con 271,7 KiB de peso. Todos los checkpoints estan verificados formalmente con "Rattle" (teorema + tipado, 9/9 mutantes negativos rechazados) y se evaluan en un emulador hardware cycle-accurate de la placa ESP32-2432S028R ("CYD").
+La versión más reciente (v6, `ScAGI-PocketQA-2.1M`) incorpora un checkpoint Q3_0 de 884,5 KiB con 2.124.032 parámetros, pensado para preguntas y respuestas con contexto (grounded Q&A), abstención cuando no hay evidencia y conversación básica. El modelo se acompaña de pesos `.safetensors` en FP32 y dequantizados, una batería de pruebas formales con la herramienta Rattle (teoremas de tipado y mutantes negativos) y un emulador de hardware ESP32 que verifica paridad bit a bit entre PyTorch, C11, JavaScript y el emulador.
 
-La relevancia del proyecto reside en demostrar que LLMs extremadamente cuantizados y arquitecturas alternativas (memoria O(1), gated dyadic, sin atencion) pueden caber en microcontroladores de bajo coste con Wi-Fi activo, ofreciendo inferencia offline. No obstante, las cifras de velocidad y ajuste fisico son estimaciones de emulador, no medidas reales sobre placa.
+Es relevante ahora porque demuestra una vía viable para LLMs en microcontroladores sin PSRAM: cuantización agresiva Q3_0/Q4_0, arquitecturas de atención acotada o de memoria constante O(1), y un flujo de verificación formal que no depende de GPU. Todos los datos de rendimiento deben interpretarse con cautela: son tamaños diminutos, el idioma es solo inglés y las velocidades de inferencia son simuladas, no medidas sobre hardware físico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixta por checkpoint: transformador cuantizado (`SGM3`, `SGM1`), estado O(1) gated-dyadic sin atencion (`SGD1`), conteo hash FNV-1a-64 sin matmuls (`SGC1`) |
-| Parametros totales | ScAGI-TS-7.4M: ~7,4 M; Dyadic-2.4M: ~2,4 M; TS-2.1M: ~2,1 M; Turbo-O1-473K: ~473 K; Counts v3: 65K "slots" (sin parametros densos); no disponible el desglose exacto por capa |
-| Parametros activos | No es MoE; no aplica / no disponible |
-| Longitud de contexto | Depende de la variante: TS-7.4M `ctx=32` (Wi-Fi ON) o `ctx=64` (Wi-Fi OFF); TS-2.1M `ctx=64` (Wi-Fi ON) o `ctx=128` (Wi-Fi OFF); Turbo-O1 y Dyadic: estado O(1) sin KV cache; Counts: O(1) |
-| Tipos de cuantizacion | Q3_0-g64, Q4_0-g32; SGC1 sin cuantizacion (hash); tokenizador BPE lossless |
+| Arquitectura | Red neuronal tipo transformer con variantes propias (SGM3/SGM1 con memoria acotada, SGD1 de memoria O(1) y sin atención denominada Dyadic, y SGC1 basada en tablas de conteo FNV-1a-64 sin matmuls) |
+| Parametros totales | 2.124.032 en el checkpoint PocketQA-2.1M; hasta 7,4M en ScAGI-TS-7.4M v3; 473K en Turbo-O1 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | ctx=64 con Wi-Fi activado (87.296 B de DRAM); ctx=128 con Wi-Fi desactivado (153.088 B de DRAM) en el emulador |
+| Tipos de cuantizacion | Q3_0-g64 y Q4_0-g32; existen pesos FP32 y dequantizados en safetensors |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Binario propietario: `SGM3`, `SGM1`, `SGD1`, `SGC1`, `SGTK` (ficheros `.bin`); no safetensors ni GGUF |
+| Formato de pesos | `.bin` propietario (SGM3, SGD1, SGC1) y `.safetensors` (FP32 y dequantizado) |
 
 ## Arquitectura y entrenamiento
 
-La familia agrupa cinco arquitecturas diferentes bajo un mismo tokenizador BPE `r50k_base` de OpenAI con vocabulario truncado a 4096 tokens (45,3 KiB, verificado contra `tiktoken` 4096/4096). Los checkpoints `SGM3`/`SGM1` son transformadores cuantizados con pesos Q3_0-g64 y Q4_0-g32 respectivamente, que mantienen KV cache (64 KiB para el TS-7.4M a `ctx=32`). Los modelos `SGD1` (Dyadic-2.4M y Turbo-O1-473K) emplean una arquitectura "gated-dyadic" con memoria O(1) y cero atencion, con 9 KiB y 3 KiB de estado respectivamente. El modelo `SGC1` (Counts v3) es un n-grama basado en hash FNV-1a-64 sobre 65 000 slots, sin operaciones matriciales.
+La familia emplea arquitecturas mínimas diseñadas para caber en la SRAM de un ESP32. El checkpoint de 7,4M usa `SGM3` con 8 capas, dimensión 128, 16 cabezas, FF=512 y memoria 128, cuantizado a Q3_0 con grupos de 64. Las variantes `SGD1` (Turbo-O1 y Dyadic) eliminan la atención clásica para ofrecer memoria constante O(1) de 3 a 9 KiB de KV, y `SGC1` (Counts) sustituye las multiplicaciones de matrices por tablas de conteo con hash FNV-1a-64. El tokenizador es OpenAI `r50k_base` (tiktoken) recortado a V=4096, verificado byte a byte contra la implementación oficial.
 
-No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF/DPO. Los datasets referenciados son `roneneldan/TinyStories` y `HuggingFaceTB/everyday-conversations-llama3.1-2k`. La innovacion tecnica principal es la verificacion formal con "Rattle" (pruebas de teorema y tipado, 9/9 mutantes negativos rechazados) y la ejecucion dentro de un emulador cycle-accurate con cache XIP de 32 KiB y limite de DRAM Wi-Fi de 328 KiB.
+El entrenamiento de PocketQA-2.1M cuenta con 204.719 registros curados y 32.000 ítems de inducción de copia exacta de spans a nivel de BPE, procedentes de conjuntos públicos con separación documental: `rajpurkar/squad_v2`, `google/boolq`, `databricks/databricks-dolly-15k` y `HuggingFaceTB/everyday-conversations-llama3.1-2k`. La model card de la versión anterior también citaba `roneneldan/TinyStories`. No se detalla en la información disponible el uso de RLHF, DPO ni el número exacto de tokens de entrenamiento. Como innovación técnica destacan la cuantización de precisión muy baja, la memoria O(1) en variantes sin atención y un pipeline de verificación formal con Rattle (prueba de tipos y mutantes negativos) junto a un emulador de la placa CYD.
 
 ## Capacidades
 
-- Generacion de texto en ingles a escala de cuento corto y conversacion de dominio acotado.
-- Chat conversacional multi-turno en ventanas muy cortas (32–128 tokens segun variante).
-- Inferencia completamente offline en microcontrolador ESP32 (sin PSRAM).
-- Modo "thinking" no disponible; no se reportan capacidades de razonamiento complejo ni matematicas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Multilingue: solo ingles.
-- Capacidades especiales: arquitectura de estado O(1) en las variantes Dyadic y Turbo-O1; modelo de conteo sin matmuls en Counts; tokenizador BPE lossless compatible con `r50k_base` de OpenAI.
+- Generación de texto en inglés a escala de microcontrolador, con calidad limitada por los 2,1M de parámetros.
+- Respuesta a preguntas con contexto y abstención ante preguntas sin respuesta: 47,5% de abstención en SQuAD v2 no respondible y 92% de rechazo en trampas factuales sin fundamento.
+- Conversación cotidiana básica: 1,6121 bits por byte y perplejidad 45,84 en un conjunto de chat everyday.
+- Clasificación binaria de tipo BoolQ (52,0% en Q3_0, 59,5% en FP32 frente al modelo val de 64,2%).
+- Ejecución offline sin red y con Wi-Fi opcional; el modelo cabe junto a la pila Wi-Fi y la pantalla TFT dentro de la DRAM disponible.
+- Variante AgentCLI-2.1M (v5) orientada a tareas de agente de línea de comandos sobre dispositivo, aunque sin detalles funcionales adicionales disponibles.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni soporte explícito de tool calling o function calling.
 
 ## Casos de uso
 
-- Juguetes conversacionales offline en placas ESP32-2432S028R ("CYD"): el modelo TS-7.4M o Turbo-O1 puede generar respuestas cortas en ingles sin conexion, apropiado por su tamano de 265 KiB a 2,95 MiB y su ajuste a 328 KiB de DRAM.
-- Demostraciones educativas de inferencia LLM en microcontroladores: las variantes con cuantizacion Q3_0/Q4_0 y tokenizador reducido permiten ilustrar BPE, cuantizacion y KV cache en un aula o laboratorio con hardware de bajo coste.
-- Generacion de cuentos cortos en ingles: el modelo TS-7.4M esta entrenado sobre TinyStories y reporta 5,44 PPL en ese dominio, adecuado para narrativas simples de pocas frases.
-- Integracion en dispositivos IoT de bajo consumo con Wi-Fi: la variante Turbo-O1-473K cabe con 105 KiB de DRAM libre y ofrece estado O(1), permitiendo tareas de autocompletado o respuestas predefinidas.
-- Prototipado de tokenizadores BPE verificados contra `tiktoken`: el tokenizador compartido `tok_r50k_4096.bin` (45,3 KiB) puede reutilizarse en otros proyectos edge que necesiten el vocabulario `r50k_base` reducido.
-- Benchmarking de arquitecturas alternativas (gated-dyadic, O(1) memory, count-based) frente a transformadores cuantizados: la familia incluye varias arquitecturas comparables bajo el mismo tokenizador, util para investigacion sobre eficiencia en edge.
-- Evaluacion de pipelines de verificacion formal (Rattle) y emulacion hardware cycle-accurate: util como caso de estudio de reproducibilidad y honesty reporting en modelos tiny.
+- Asistente de preguntas y respuestas con base documental acotada en un dispositivo de campo: el modelo puede cargar el contexto de una consulta y responder o abstenerse según haya evidencia, gracias a su modo de abstención entrenado (47,5% en SQuAD v2 no respondible).
+- Kiosco o placa educativa con pantalla TFT: el checkpoint de 884,5 KiB cabe junto a la interfaz gráfica en la DRAM del ESP32-2432S028R, permitiendo un chatbot offline sin conexión ni servidores.
+- Selección binaria de tipo sí/no en flujos de sensor en el borde: el modelo emplea tabla de conteo o memoria O(1) para clasificaciones rápidas como activación de actuadores o alarmas sencillas.
+- Prototipado de agentes locales mínimos con la variante AgentCLI, para explorar cadenas de comandos sin depender de la nube en entornos sin conectividad.
+- Investigación y docencia sobre cuantización, memoria constante en atención y verificación formal de modelos en microcontroladores; las pruebas Rattle y la paridad bit a bit entre implementaciones son material reutilizable.
+- Firmware con asistente de chat para operadores en plantas aisladas o sin red: la variante TS-7.4M con 8 capas responde en inglés para consultas ligeras y relatos, dentro de los 328 KiB de DRAM.
 
 ## Benchmarks y rendimiento
 
-Resultados de perplejidad y bits por byte reportados por el autor:
+| Prueba | ScAGI PocketQA-2.1M Q3_0 | Baseline Dot 260K | Baseline TS-7.4M |
+|---|---|---|---|
+| SQuAD v2 answerable (n=200) EM | 13,0% | 0,0% | 0,0% |
+| SQuAD v2 answerable (n=200) F1 | 17,38% | 1,02% | 0,67% |
+| SQuAD v2 unanswerable (n=200) abstención | 47,5% | 0,0% (F1 armónico) | 0,0% (F1 armónico) |
+| Dolly-15k (n=100) F1 | 14,86% | 3,28% | 2,55% |
+| Trampas factuales sin fundamento (n=100) rechazo | 92,0% | 0,0% | 0,0% |
+| BoolQ (n=200) | 52,0% Q3_0 / 59,5% FP32 / 64,2% val | no disponible | no disponible |
+| Everyday Chat (n=100) | 1,6121 bpb / 45,84 ppl / 39,46% top-1 | no disponible | no disponible |
 
-| Checkpoint | TinyStories Test (bpb / PPL) | Chat real no visto (bpb / PPL) | DRAM Wi-Fi ON |
-|---|---:|---:|---|
-| ScAGI-TS-7.4M v3 | 0,7507 / 5,44 | 1,0345 / 9,74 | 64 KiB KV (`ctx=32`) |
-| ScAGI-Turbo-O1-473K | 1,0916 / 11,75 | 1,3858 / 21,09 | 3,0 KiB O(1) |
-| ScAGI-Dyadic-2.4M v3 | 0,8903 / 7,46 | 1,1020 / 11,30 | 9,0 KiB O(1) |
-| ScAGI-TS-2.1M | 0,8278 / 6,48 | 2,5833 / 293,86 | 64 KiB KV (`ctx=64`) |
-| ScAGI-Counts v3 | 2,0056 / 96,81 | 1,8558 / 60,58 | < 2 KiB O(1) |
+En las variantes anteriores, la model card recoge resultados de perplejidad sobre TinyStories y chat real: TS-7.4M v3 alcanza 0,7507 bpb (59,6% top-1) en TinyStories y 1,0345 bpb (57,8%) en chat no visto; Turbo-O1-473K obtiene 1,0916 bpb y 1,3858 bpb respectivamente; Dyadic-2.4M v3 logra 0,8903 y 1,1020 bpb sin atención; Counts v3 registra 2,0056 y 1,8558 bpb.
 
-Rendimiento en emulador Pure Rattle (estimaciones, no medidas fisicas):
-
-| Modelo | XIP Hit % | 1 nucleo (tok/s) | 2 nucleos (tok/s) | Ingles ch/s |
-|---|---:|---:|---:|---:|
-| Turbo-O1-473K | 96,87% | 11,01 | 16,34 | 36,0 / 53,4 |
-| Dyadic-2.4M v3 | 96,86% | 2,18 | 3,28 | 10,7 |
-| TS-7.4M v3 | 96,87% | 0,72 | 1,07 | 3,5 |
-| TS-2.1M | 96,86% | 2,53 | 3,78 | 12,4 |
-| Counts v3 | 99,66% | 369,5 | 385,0 | 1259 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Paridad verificada: 5 de 5 coincidencias exactas de argmax entre PyTorch Q3_0, el emulador Rattle de hardware, C11 y JavaScript, con error máximo absoluto de 5,7e-6. Velocidad emulada: 13,52 tok/s a un núcleo y 18,87 tok/s a dos núcleos (unos 61,7 caracteres por segundo). No se ha flasheado hardware físico; las cifras son simuladas.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: ESP32-2432S028R ("CYD") con 4 MiB de Flash, 328 KiB de DRAM (520 KiB SRAM) y sin PSRAM.
-- VRAM/DRAM estimada: de 3,0 KiB (Turbo-O1) a 64 KiB de KV cache (TS-7.4M a `ctx=32`). El modelo TS-7.4M a `ctx=64` produce OOM con Wi-Fi activo; TS-2.1M a `ctx=128` tambien.
-- GPU: no aplica; el proyecto no reporta ejecucion en GPU. No disponible para A100, H100, RTX 4090.
-- Despliegue: firmware propio (repositorio GitHub `scagi-esp32`), emulador Pure Rattle `-O3 --no-fallback`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: estimaciones de emulador calibradas contra la medicion reportada por Lukas Wesemann (16,6–17,0 tok/s en CYD). No son mediciones fisicas independientes.
-- Emulacion: cache XIP de 32 KiB (1024x32 B), 400 ciclos LX6 por fallo (19,2 MB/s), limite DRAM Wi-Fi de 328 KiB.
+- DRAM con Wi-Fi y TFT activados en ctx=64: 87.296 B, con 46,75 KiB libres.
+- DRAM sin Wi-Fi en ctx=128: 153.088 B, con 58,50 KiB libres.
+- El checkpoint PocketQA-2.1M ocupa 905.750 B (884,52 KiB) de flash, encajando en una placa de 4 MiB.
+- GPU no requerida para inferencia; las pruebas se ejecutan en PC con PyTorch, C11, JavaScript en navegador o el emulador Rattle.
+- Opciones de despliegue documentadas: firmware C/C++ en ESP32, emulador Rattle de la placa CYD, y laboratorio web offline de cuatro espejos HTTPS. No se citan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento emulado: 13,52 tok/s a un núcleo y 18,87 tok/s a dos núcleos, unos 61,7 caracteres por segundo; sin mediciones sobre placa real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (chat) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| ScAGI-TS-7.4M v3 | ~7,4 M | 32–64 tokens | 9,74 PPL | MIT | Hugging Face + GitHub |
-| ScAGI-Turbo-O1-473K | ~473 K | O(1) | 21,09 PPL | MIT | Hugging Face + GitHub |
-| ScAGI-Dyadic-2.4M v3 | ~2,4 M | O(1) | 11,30 PPL | MIT | Hugging Face + GitHub |
-| ScAGI-TS-2.1M | ~2,1 M | 64–128 tokens | 293,86 PPL | MIT | Hugging Face + GitHub |
-| ScAGI-Counts v3 | 65K slots | O(1) | 60,58 PPL | MIT | Hugging Face + GitHub |
+| Modelo | Parámetros | Contexto | Resultados clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ScAGI-PocketQA-2.1M (Q3_0) | 2,12M | 64–128 | SQuAD v2 F1 17,38%; abstención 47,5% | MIT | Hugging Face y GitHub |
+| ScAGI-TS-7.4M v3 | 7,4M | 32–64 | TinyStories 0,7507 bpb | MIT | Hugging Face y GitHub |
+| ScAGI-Turbo-O1-473K | 473K | O(1), 3 KiB | TinyStories 1,0916 bpb | MIT | Hugging Face y GitHub |
+| Baseline Dot 260K | 260K | no disponible | SQuAD v2 F1 1,02% | no disponible | citado en la model card |
+| Baseline TS-7.4M | 7,4M | no disponible | SQuAD v2 F1 0,67% | no disponible | citado en la model card |
 
-Alternativas externas comparables: no disponible en la informacion proporcionada.
+Frente a alternativas de tamaño comparable ejecutables en microcontrolador, la familia ScAGI se distingue por ofrecer abstención entrenada y verificación formal, cualidades ausentes en los baselines citados, a costa de rendimientos absolutos bajos.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se reportan analisis de sesgos; entrenado sobre TinyStories y un dataset conversacional acotado, por lo que puede reproducir sesgos presentes en esas fuentes.
-- Alucinacion: alta probabilidad en modelos de escala de miles o cientos de miles de parametros con perplejidades de 10–20 PPL en chat; no apto para tareas factuales.
-- Contexto e idioma: ventana de 32–128 tokens y solo ingles; no soporta multilingue ni contexto largo.
-- Licencia: MIT permite uso comercial, pero la info de atribucion queda truncada en la model card ("Code, Firmware, Ra...").
-- Caveat de produccion: las cifras de velocidad y ajuste fisico son estimaciones de emulador, no mediciones reales sobre placa; el ajuste fisico de los modelos con KV cache en ESP32 no esta establecido hasta medirlo en hardware real.
-- DRAM reportada: cuenta payloads de KV/estado antes de overhead de allocator y firmware.
-- Repositorio de 0,0 GB segun la ficha de Hugging Face: puede indicar que los pesos no estan subidos a HF, solo referencia a GitHub.
-- Descargas y likes: 0; el proyecto no tiene adopcion publica verificable todavia.
+- Solo inglés; no se documenta soporte multilingüe.
+- Los parámetros (hasta 7,4M) implican calidad de generación muy limitada, con perplejidades altas y riesgo elevado de alucinación fuera de los dominios entrenados.
+- El contexto máximo es de 64 o 128 tokens según el modo Wi-Fi, insuficiente para conversaciones largas o documentos extensos.
+- La abstención es imperfecta: 47,5% en SQuAD v2 no respondible implica que más de la mitad de las preguntas sin respuesta podrían responderse de forma incorrecta.
+- Los datos de velocidad son emulados; no se ha probado en hardware ESP32 real, por lo que rendimiento, estabilidad y consumo reales están sin verificar.
+- La licencia MIT permite uso comercial, pero los conjuntos de entrenamiento (SQuAD v2, BoolQ, Dolly, Everyday Conversations) tienen sus propias condiciones que conviene revisar.
+- La model card no detalla sesgos demográficos ni de dominio; al entrenarse sobre datasets públicos en inglés, es probable que refleje sus sesgos.
+- El formato de pesos propietario `.bin` requiere firmware o emulador específicos; los safetensors existen solo para algunos checkpoints.
+- El repositorio indica tamaño de 0,0 GB y descargas y likes a cero; el proyecto es reciente (creado el 25 de diciembre de 2026) y sin adopción verificable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ScAGI/scagi-esp32
-- Repositorio GitHub: https://github.com/Marxist-Leninist/scagi-esp32/tree/main/esp32-pro
-- Releases: https://github.com/Marxist-Leninist/scagi-esp32/releases/tag/v4.0-esp32-pro
-- Playground: https://zqx.lat/scagi-esp32/
-- Mirrors: https://opentransformers.dynv6.net/scagi-esp32/, https://sg1.opentransformers.dynv6.net/scagi-esp32/, https://sg2.opentransformers.dynv6.net/scagi-esp32/
-- Datasets: https://huggingface.co/datasets/roneneldan/TinyStories y https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k
+- Repositorio de código, firmware y pruebas Rattle: https://github.com/Marxist-Leninist/scagi-esp32/tree/main/esp32-pro
+- Release v6.0-esp32-pocket-qa: https://github.com/Marxist-Leninist/scagi-esp32/releases/tag/v6.0-esp32-pocket-qa
+- Release v5.0-esp32-agent-cli: https://github.com/Marxist-Leninist/scagi-esp32/releases/tag/v5.0-esp32-agent-cli
+- Release v5.0-esp32-pro: https://github.com/Marxist-Leninist/scagi-esp32/releases/tag/v5.0-esp32-pro
+- Laboratorio web offline: https://opentransformers.dynv6.net/scagi-esp32/
+- Espejo SG1: https://sg1.opentransformers.dynv6.net/scagi-esp32/
+- Espejo SG2: https://sg2.opentransformers.dynv6.net/scagi-esp32/
+- Espejo primario: https://zqx.lat/scagi-esp32/

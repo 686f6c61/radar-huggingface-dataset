@@ -2,99 +2,104 @@
 
 ## Resumen
 
-AuK-Flash MLX es la conversión a formato MLX (bf16) del modelo de síntesis de voz y edición de habla tencent/AuK-Flash, publicada por el usuario vanch007 para que funcione con su implementación mlx-AuK sobre Apple Silicon. No se trata de un modelo nuevo entrenado desde cero, sino de un espejo de la conversión mlx-community/AuK-Flash-bf16, distribuido con el objetivo de que el repositorio de inferencia mlx-AuK encuentre los pesos en el formato y la estructura de directorios que espera.
+AuK-Flash MLX es la conversión a formato MLX (bf16) del modelo de síntesis de voz tencent/AuK-Flash, orientada a ejecución local en Apple Silicon. Lo publica el desarrollador vanch007 como parte del proyecto mlx-AuK, y el objetivo es permitir clonación de voz zero-shot (a partir de un audio de referencia) y edición de voz, sin recurrir a GPUs CUDA. La inferencia emplea 4 pasos fijos de muestreo y no usa CFG.
 
-El modelo resuelve dos tareas relacionadas: clonación de voz zero-shot a partir de un audio de referencia y edición de habla (speech editing), es decir, modificar el contenido de un audio manteniendo la identidad vocal del hablante original. La pipeline combina un transformer Flux2Edit con fusión de capas del encoder, un VAE BigVGAN-Flow y un encoder semántico externo basado en Qwen2.5-Omni-3B-Thinker, lo que condiciona tanto los requisitos de memoria como las restricciones de licencia.
+El pipeline no es un único modelo: combina el transformer/encoder de edición (Flux2Edit, 3,06 GB) y un VAE basado en BigVGAN-Flow (0,29 GB) con un encoder semántico externo obligatorio, Qwen2.5-Omni-3B-Thinker en bf16 (7,46 GB). Ese encoder está bajo licencia Qwen Research (no comercial), de modo que el conjunto del pipeline queda restrictido a uso de investigación aunque los pesos de AuK-Flash sean MIT.
 
-Es relevante ahora porque permite ejecutar localmente en hardware Apple Silicon un sistema de clonación y edición de voz que originalmente se distribuye en PyTorch, con un muestreo de solo 4 pasos fijos y sin CFG, y porque la model card documenta explícitamente una sustitución de archivos en noviembre de 2026 tras detectarse que la versión anterior no era una conversión real. El soporte de idiomas se limita a chino e inglés.
+Es relevante ahora porque muestra la maduración de los ports de modelos de audio a MLX, permitiendo experimentar con clonación de voz y edición en portátiles Mac sin GPU dedicada. No obstante, el tamaño del repositorio (10,1 GB), la dependencia del encoder con licencia no comercial y el escaso histórico de descargas (36) implican que debe tratarse como un proyecto experimental antes que como solución de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Flux2Edit (con fusión de capas del encoder) + VAE BigVGAN-Flow + encoder semántico Qwen2.5-Omni-3B-Thinker |
-| Parametros totales | no disponible (pesos: dit.safetensors 3,06 GB, vae.safetensors 0,29 GB, encoder externo 7,46 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (este repo); 8-bit disponible en vanch007/AuK-Flash-MLX-8bit |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | MIT para los pesos AuK-Flash; el encoder Qwen2.5-Omni-3B-Thinker usa Qwen Research License (no comercial), por lo que la pipeline completa es solo para investigación |
-| Formato de pesos | safetensors (MLX), config.json; repo de 10,1 GB |
+| Arquitectura | Transformer de edición Flux2Edit con encoder por fusión de capas, más VAE BigVGAN-Flow |
+| Parametros totales | No disponible (repo de 10,1 GB en bf16, repartido entre dit.safetensors de 3,06 GB, vae.safetensors de 0,29 GB y el encoder externo Qwen2.5-Omni-3B de 7,46 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (este repo); existe variante 8-bit en vanch007/AuK-Flash-MLX-8bit |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | MIT para los pesos; el encoder semántico Qwen2.5-Omni-3B-Thinker está bajo Qwen Research License (no comercial) |
+| Formato de pesos | safetensors (dit.safetensors, vae.safetensors), librería MLX |
 
 ## Arquitectura y entrenamiento
 
-La pipeline no es un único transformer generativo de audio, sino una composición de tres piezas. El componente principal es un transformer Flux2Edit que incorpora pesos de fusión de capas del encoder y se encarga de la generación/edición propiamente dicha; le sigue un VAE BigVGAN-Flow que convierte la representación latente en forma de onda. La tercera pieza es un encoder semántico externo, Qwen2.5-Omni-3B-Thinker en bf16, que aporta la representación lingüística y semántica del texto y del audio de referencia.
+AuK-Flash se articula como un sistema de generación de audio en tres piezas. El núcleo es un transformer Flux2Edit (~3,06 GB en bf16) que procesa tanto la edición del contenido como la fusión de capas del encoder. A continuación, un decoder/vocoder BigVGAN-Flow (~0,29 GB) convierte la representación intermedia en forma de onda. Finalmente, la extracción semántica del texto y del audio de referencia corre por cuenta de Qwen2.5-Omni-3B-Thinker en bf16 (~7,46 GB).
 
-El muestreo está fijado en 4 pasos con seed configurable y sin classifier-free guidance, lo que reduce el coste de inferencia frente a esquemas de difusión con decenas de pasos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; la model card de esta conversión no los detalla y remite al modelo base tencent/AuK-Flash. La innovación técnica destacable en este repositorio es la propia conversión a MLX con pesos bf16 y la integración con el código mlx-AuK, que permite ejecutar la pipeline en Apple Silicon sin PyTorch para el transformer y el VAE.
+El muestreo declarado es fijo en 4 pasos y sin classifier-free guidance, una configuración pensada para reducir coste de inferencia en Apple Silicon. El modelo está afinado sobre tencent/AuK-Flash, pero la información disponible no detalla número de tokens de audio, composición del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO. Tampoco se describe ninguna innovación técnica adicional más allá del esquema de fusión de capas del encoder.
+
+Un detalle importante del historial: antes del 27 de noviembre de 2026 este repositorio contenía copias byte a byte de los pesos PyTorch fp32 originales, no una conversión MLX, y el código actual no puede cargarlas. Las cifras de velocidad de la tarjeta anterior no fueron medidas con este código. La conversión actual es espejo de la publicada por la comunidad en mlx-community/AuK-Flash-bf16.
 
 ## Capacidades
 
-- Clonación de voz zero-shot: genera habla con la identidad vocal de un audio de referencia proporcionado en el mensaje.
-- Edición de habla: modifica el contenido lingüístico de un audio preservando las características del hablante.
-- Síntesis texto-a-voz condicionada por referencia, con control de duración mediante el parámetro gen_seconds.
-- Salida de audio con frecuencia de muestreo devuelta por la API (wav, sr) y guardado a disco mediante save_audio.
-- Generación determinista con seed fija y muestreo de 4 pasos sin CFG.
-- Soporte bilingüe chino-inglés, incluyendo texto mixto con dígitos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de propósito general.
-- No se documenta capacidad de visión ni de audio de entrada más allá del audio de referencia para clonación.
+- Síntesis de voz a partir de texto (text-to-speech) en chino e inglés.
+- Clonación de voz zero-shot: el input puede incluir un audio de referencia (`reference.wav`) y una instrucción en lenguaje natural del tipo "Say the following with the same voice".
+- Edición de voz: el pipeline se anuncia con el tag `speech-editing`, orientado a modificar audio existente guiado por texto.
+- Salida de audio cuantificada con control de duración (`gen_seconds`) y semilla reproducible (`seed`).
+- Ejecución local en Apple Silicon mediante MLX.
+- No se documenta soporte de tool calling, function calling, agentes ni capacidades multimodales adicionales más allá de la entrada de audio de referencia y el texto.
+- Idiomas limitados a chino e inglés; no hay soporte declarado de español.
 
 ## Casos de uso
 
-- Clonación de voz para doblaje de contenido corto: se pasa un fragmento de referencia de pocos segundos y el texto a sintetizar; el modelo reproduce el timbre del hablante, útil para localizar vídeos entre chino e inglés sin contratar locutores.
-- Edición de locuciones existentes: corregir una palabra mal pronunciada o cambiar una frase de una grabación manteniendo la voz original, lo que evita regrabar la toma completa.
-- Prototipado de asistentes de voz en Mac: gracias a la conversión MLX, un desarrollador puede iterar sobre la pipeline en un portátil con Apple Silicon sin GPU dedicada ni acceso a la nube.
-- Generación de audiolibros y pódcast de demostración: con un audio de referencia del narrador se pueden producir capítulos en chino o inglés de forma local, controlando la duración por fragmento con gen_seconds.
-- Investigación en evaluación de TTS: el repositorio incluye un procedimiento de comprobación con 20 prompts de clonación zero-shot de Seed-TTS-Eval y transcripción con Qwen3-ASR 1.7B, replicable para medir WER y CER.
-- Pruebas de accesibilidad y lectura en voz alta: sintetizar contenido textual en la voz del propio usuario a partir de una muestra grabada, ejecutándose íntegramente en local.
-- Evaluación comparativa de cuantizaciones: al existir versión bf16 y 8-bit, sirve para medir el compromiso entre calidad (CER 0,46 % frente a 1,38 %) y uso de memoria.
+- Investigación en clonación de voz zero-shot: cargar un audio de referencia y generar frases en inglés o chino con la misma voz, útil para experimentos de personalización en laboratorio.
+- Edición de locuciones para podcast/vídeo: emplear el tag de speech-editing para sustituir una frase de una grabación manteniendo el timbre del hablante, sin volver a grabar.
+- Prototipado de proyectos de audio en portátiles Apple: inferencia local con MLX sobre chips M sin necesidad de GPU CUDA, ideal para desarrolladores evaluando TTS en Mac.
+- Generación de datos de audio sintéticos con seeds reproducibles: usar `seed` fijo y `gen_seconds` para construir lotes controlados en entrenamiento de modelos de ASR o pipelines de datos.
+- Evaluación comparativa de ports MLX: como referencia del rendimiento de uno de los primeros modelos de clonación de voz portados a MLX, útil para análisis de viabilidad técnica del formato.
+- Demostraciones internas de TTS bilingüe zh/en: generar avisos o pruebas de concepto en esos dos idiomas con un encoder semántico ya resuelto.
+- Integración experimental en flujos de accesibilidad: lectura de texto en inglés o chino con una voz clonada específica para usuarios concretos (siempre en contexto de investigación dada la licencia del encoder).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los de la comprobación de la model card: 20 prompts de clonación zero-shot de Seed-TTS-Eval (10 en inglés, 10 en chino), transcritos con Qwen3-ASR 1.7B.
+La única evaluación publicada en la model card es un test de fidelidad de clonación: 20 prompts de clonación zero-shot de Seed-TTS-Eval (10 en inglés, 10 en chino) transcritos con Qwen3-ASR 1.7B.
 
-| Metrica | bf16 | 8-bit |
-|---|---|---|
-| Word error rate (inglés) | 0,00 % | no disponible |
-| Character error rate (chino) | 0,46 % | 1,38 % |
+| Metric | Valor |
+|---|---|
+| WER inglés (bf16) | 0,00 % |
+| CER chino (bf16) | 0,46 % |
+| CER chino (8-bit) | 1,38 % |
+| Tamaño de muestra | 20 prompts (10 EN, 10 ZH) |
 
-El propio autor advierte que se trata de una muestra pequeña. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible, y las cifras de velocidad de la tarjeta anterior fueron retiradas por no haberse medido con este código.
+No se han publicado resultados de benchmarks estándar de ASR/TTS (como MMLU, HumanEval o GSM8K, que no aplican a un modelo de voz) ni comparativas formales frente a otros TTS en la información disponible. El propio autor advierte que la muestra es pequeña y que los dígitos arábigos dentro de texto chino se leen erróneamente a menudo; recomienda escribirlos con letras.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: los pesos del transformer y el VAE suman unos 3,35 GB en bf16; el encoder Qwen2.5-Omni-3B-Thinker añade 7,46 GB, por lo que la pipeline completa ronda los 11 GB de pesos, más overhead de activaciones y audio.
-- Hardware objetivo: Apple Silicon con MLX (el repositorio está pensado para Macs); no se documentan requisitos para GPU NVIDIA en esta conversión.
-- Cabe en equipos Apple con memoria unificada de 16 GB o superior; con 8 GB es probable que no quepa la pipeline completa con el encoder semántico.
-- Despliegue: exclusivamente mediante el repositorio mlx-AuK (pip install mlx soundfile numpy torch torchaudio transformers qwen-omni-utils huggingface_hub y descarga con hf download). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor retiró las cifras anteriores por no corresponder a este código.
+- VRAM/unificada: el repo ocupa 10,1 GB; con el encoder Qwen2.5-Omni-3B en bf16 (7,46 GB) el pipeline completo necesita aproximadamente 10,7 GB de pesos más memoria de activaciones y audio, por lo que se recomienda al menos 16 GB de memoria unificada en Mac.
+- GPUs recomendadas: usa Apple Silicon (serie M) con el backend MLX; no se documentan requisitos para GPU NVIDIA o AMD con este repo concreto.
+- Compatibilidad con consumer GPU: sí en Mac con Apple Silicon de 16 GB o más; no aplica a GPU de consumo NVIDIA con este formato MLX. La variante 8-bit reduce la huella del transformer.
+- Opciones de despliegue: MLX con el proyecto vanch007/mlx-AuK (`pip install mlx soundfile numpy torch torchaudio transformers qwen-omni-utils huggingface_hub`); no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de audio y no un LLM de texto.
+- Latencia y throughput: no disponible; el autor retiró las cifras de la tarjeta anterior por no haber sido medidas con el código actual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| AuK-Flash MLX (este repo) | no disponible (3,35 GB transformer+VAE, encoder 7,46 GB) | no disponible | zh, en | MIT en pesos AuK; pipeline con encoder no comercial | safetensors MLX bf16 |
-| tencent/AuK-Flash | no disponible | no disponible | zh, en | MIT (pesos) | PyTorch fp32 |
-| mlx-community/AuK-Flash-bf16 | idénticos a este repo | no disponible | zh, en | MIT | safetensors MLX bf16 |
-| vanch007/AuK-Flash-MLX-8bit | idénticos, cuantizados | no disponible | zh, en | MIT | safetensors MLX 8-bit |
+| vanch007/AuK-Flash-MLX (bf16) | No disponible exacto (10,1 GB repo) | zh, en | MIT pesos + Qwen Research encoder | safetensors MLX | TTS + speech editing, 4 pasos sin CFG, 36 descargas |
+| tencent/AuK-Flash | No disponible | zh, en | No especificada en la info | PyTorch | Modelo base original; pesos fp32 copiados antes de la conversión |
+| mlx-community/AuK-Flash-bf16 | Igual que el anterior | zh, en | MIT | safetensors MLX | Conversión original de la comunidad; este repo es un espejo |
+| vanch007/AuK-Flash-MLX-8bit | Igual, cuantizado 8-bit | zh, en | No especificada | MLX 8-bit | Cer 1,38 % vs 0,46 % en bf16; menor huella |
 
-No se dispone de información sobre otros modelos de clonación de voz comparables (por ejemplo, de la familia XTTS, F5-TTS o CosyVoice) en los datos proporcionados, por lo que la comparación de rendimiento con alternativas queda como no disponible.
+No se identifican en la información disponible otras alternativas MLX de clonación de voz equiparables para comparar con cifras comunes. La comparativa se limita al ecosistema AuK-Flash.
 
 ## Limitaciones y advertencias
 
-- La pipeline completa es solo para investigación: el encoder Qwen2.5-Omni-3B-Thinker está bajo Qwen Research License (no comercial), lo que condiciona el uso comercial aunque los pesos AuK-Flash sean MIT.
-- La versión anterior de este repositorio contenía copias byte a byte de los pesos oficiales en fp32, no una conversión MLX, y el código actual no puede cargarlas; deben usarse los archivos publicados el 27 de noviembre de 2026.
-- Los dígitos arábigos dentro de texto chino se leen mal con frecuencia; se recomienda escribir los números con letras.
-- Solo chino e inglés; no hay soporte documentado de otros idiomas.
-- La evaluación se basa en 20 prompts, una muestra pequeña; el CER chino sube de 0,46 % a 1,38 % en la versión 8-bit.
-- Riesgo de alucinación y de artefactos prosódicos inherente a los sistemas TTS; no se documentan sesgos específicos de género, acento o etnia.
-- Riesgo de uso indebido para suplantación de identidad: la clonación zero-shot exige consentimiento explícito del hablante y controles de acceso en producción.
-- No se documentan límites de longitud de contexto ni de duración máxima de audio; gen_seconds controla la duración generada.
-- Dependencia de un stack concreto (mlx, torch, torchaudio, transformers, qwen-omni-utils); no hay soporte para servidores de inferencia estándar.
+- Licencia del encoder: Qwen2.5-Omni-3B-Thinker está bajo Qwen Research License (no comercial); por tanto, el pipeline completo queda restringido a investigación aunque los pesos AuK sean MIT. No es apto para uso comercial tal como está.
+- Advertencia del autor sobre el repositorio: los archivos anteriores al 27 de noviembre de 2026 eran pesos PyTorch fp32 y no cargan con el código actual; hay que descargar la versión bf16 vigente.
+- Alucinación y errores de lectura: los dígitos arábigos dentro de texto chino se leen erróneamente con frecuencia; conviene escribirlos con letras.
+- Muestra de evaluación muy pequeña (20 prompts) y el propio autor lo advierte; los resultados de WER/CER no son necesariamente representativos.
+- Idiomas limitados a chino e inglés; no se documenta calidad en español.
+- Sesgos: no se documentan estudios de sesgo demográfico ni de género en la información disponible.
+- Uso ético de la clonación de voz: el modelo permite imitar voces a partir de un audio de referencia; su uso en producción plantea riesgos de deepfake y suplantación que deben contemplarse con consentimiento explícito y controles.
+- Proyecto experimental: 36 descargas y 0 likes en el momento de la consulta; sin garantía de mantenimiento ni soporte.
+- Requisitos de memoria altos para portátiles de 8 GB; la variante 8-bit introduce un CER chino de 1,38 % frente al 0,46 % de bf16.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vanch007/AuK-Flash-MLX
-- Versión 8-bit: https://huggingface.co/vanch007/AuK-Flash-MLX-8bit
-- Conversión original de mlx-community: https://huggingface.co/mlx-community/AuK-Flash-bf16
-- Modelo base: https://huggingface.co/tencent/AuK-Flash
-- Encoder semántico: https://huggingface.co/mlx-community/Qwen2.5-Omni-3B-Thinker-bf16
-- Código de inferencia mlx-AuK: https://github.com/vanch007/mlx-AuK
+- Modelo en Hugging Face: https://huggingface.co/vanch007/AuK-Flash-MLX
+- Modelo base original: https://huggingface.co/tencent/AuK-Flash
+- Conversión comunitaria de referencia: https://huggingface.co/mlx-community/AuK-Flash-bf16
+- Variante 8-bit: https://huggingface.co/vanch007/AuK-Flash-MLX-8bit
+- Encoder semántico requerido: https://huggingface.co/mlx-community/Qwen2.5-Omni-3B-Thinker-bf16
+- Repositorio de inferencia: https://github.com/vanch007/mlx-AuK
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- Perfil del autor en X: https://x.com/vanchYe

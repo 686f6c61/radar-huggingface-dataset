@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Advent (`v2-mv`) es un conjunto de pesos para un modelo de IA offline especializado en renombrar variables locales de codigo Luau/Lua descompilado, ofuscado, minificado o embellecido. Lo desarrolla matpatz y se publica en Hugging Face bajo licencia MIT. No es un modelo de lenguaje generativo: es un clasificador neuronal que predice nombres de variables a partir de caracteristicas de contexto extraidas del codigo.
+Advent es un ensemble de pesos orientado al renombrado automático de variables locales en código Luau/Lua decompilado, ofuscado, minificado o embellecido. Lo desarrolla matpatz y se publica en Hugging Face con licencia MIT. No es un modelo generativo de lenguaje: es un clasificador de nombres de variable basado en bolsas de contexto con hashing, diseñado para funcionar de forma offline y local, sin depender de APIs ni de un LLM externo.
 
-El paquete combina dos modelos de arquitectura `ContextBagRenamer`: uno grande (`context-bag-v2-mv-xl`, 41,40 M de parametros, peso 0,60) y uno mediano (`context-bag-v2-mv-md`, 24,74 M de parametros, peso 0,40), para un total de 66,14 M de parametros en el ensemble. La arquitectura es un `EmbeddingBag` con hashing de caracteristicas, seguido de `LayerNorm`, un MLP residual y una capa de salida a 20.000 etiquetas (vocabulario de nombres de variable).
+El conjunto combina tres modelos: dos orientados a código estilo Roblox (`context-bag-v2-mv-xl` y `context-bag-v2-mv-md`) y uno de dominio general para Lua/Luau (`context-bag-general-md`). La suma de parámetros del ensemble base es de 66,14 millones, mientras que cada modelo individual ronda entre 24,7 y 41,4 millones. El repositorio pesa 0,8 GB e incluye los pesos en Safetensors junto con archivos `config.json` y `training_summary.json`.
 
-Su relevancia es practica: automatiza una tarea muy tediosa en ingenieria inversa de scripts de Roblox/Luau, con un 43,38 % de acierto exacto top-1 en el conjunto de test y un 94,06 % de variables renombradas manteniendo el 100 % de los ficheros parseables tras la reescritura validada.
+Su relevancia práctica reside en atacar una tarea concreta de ingeniería inversa y anonimización de código: reconstruir nombres legibles de variables locales a partir de código sin información de símbolos. Los resultados publicados alcanzan un 43,38% de coincidencia exacta top-1 en el conjunto de test retenido del dominio Roblox (378 archivos, 32.691 bindings) y un 21,02% en el proxy general de Luau, con el 100% de los archivos manteniendo validez sintáctica tras la reescritura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `ContextBagRenamer`: `EmbeddingBag` (media) + `LayerNorm` + MLP residual + `Linear` a 20.000 etiquetas |
-| Parametros totales | 66,14 M en el ensemble (41,40 M el `xl` + 24,74 M el `md`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es transformer; usa hashing de caracteristicas con 3 vistas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (dominio: Luau/Lua; identificadores de codigo) |
+| Arquitectura | ContextBagRenamer: EmbeddingBag con modo mean, LayerNorm, MLP residual con GELU y capa lineal de salida (20.000 etiquetas) |
+| Parametros totales | 66.142.560 en el ensemble base (41.403.808 en `context-bag-v2-mv-xl`, 24.738.752 en `context-bag-v2-mv-md`); 24.738.752 en `context-bag-general-md` |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de bolsa de contexto, no transformer con ventana de tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en precisión original; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible (el modelo opera sobre código Lua/Luau, no sobre lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (state dict de PyTorch) y `best.pt` legacy; configuracion en `config.json` |
+| Formato de pesos | Safetensors (9 tensores por archivo) y `best.pt` en formato PyTorch legacy |
 
 ## Arquitectura y entrenamiento
 
-El modelo `ContextBagRenamer` procesa el contexto de una variable mediante un `EmbeddingBag` en modo `mean` sobre cubos de hashing (262.144 cubos y dimension 128 en el `xl`; 196.608 cubos y dimension 96 en el `md`), con 3 vistas por variable. La salida del embedding pasa por `LayerNorm(dim x 3)`, un MLP residual (`Linear` -> `LayerNorm` -> `GELU` -> `Dropout`) y una proyeccion final `Linear(hidden_dim -> 20.000)` que clasifica el nombre de variable entre un vocabulario ordenado de 20.000 etiquetas.
+Advent no emplea una arquitectura transformer. Cada modelo es un `ContextBagRenamer` compuesto por una capa `EmbeddingBag` con 262.144 buckets (`xl`) o 196.608 (`md`) y dimensión de embedding 128 o 96 respectivamente, con tres vistas o representaciones concatenadas (`LayerNorm` sobre `dim × 3`). A continuación aplica un MLP residual (`Linear` → `LayerNorm` → `GELU` → `Dropout`) y una capa lineal final que proyecta a 20.000 etiquetas de nombres de variable. La dimensión oculta es de 384 en el modelo `xl` y 288 en los modelos `md`.
 
-No es un transformer ni un modelo generativo: no hay tokens de texto libre ni atencion. La tokenizacion, el hashing de caracteristicas, la validacion y la inferencia de extremo a extremo se realizan desde el arbol de codigo `advent` (repositorio de GitHub), no desde Transformers. Los pesos se publican como Safetensors (9 tensores cada uno) y producen salidas identicas a sus `best.pt` originales. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
+El modelo base se entrenó sobre código estilo Roblox, con validación exacta del 42,76% para `context-bag-v2-mv-xl` y del 42,17% para `context-bag-v2-mv-md`. El modelo de dominio general se entrenó sobre 16.830 archivos `lua-github` con licencia permisiva, que contienen 837.974 bindings, durante 3 épocas; obtiene un 21,02% de coincidencia exacta top-1 en un proxy general retenido de 475 archivos. El CLI enruta automáticamente entre dominios según la densidad de marcadores de Roblox en el archivo: con 3 o más marcadores usa el peso 0,60/0,40 del ensemble base; en archivos Lua/Luau generales usa peso 0,90 para el modelo general, 0,06 para `xl` y 0,04 para `md`.
 
 ## Capacidades
 
-- Renombrado de variables locales en codigo Luau/Lua descompilado, ofuscado, minificado o embellecido.
-- Clasificacion de nombres sobre un vocabulario de 20.000 etiquetas.
-- Ensemble de dos modelos (`xl` con peso 0,60 y `md` con peso 0,40) para mejorar el acierto.
-- Reescritura validada a nivel de fichero completo: 378/378 ficheros parseables tras el renombrado.
-- Procesamiento offline y local, sin dependencia de API externa.
-- Soporte de multiples vistas de contexto (3 vistas) por variable.
-- No dispone de generacion de texto, razonamiento general, tool calling, agentes ni capacidades multilingues.
+- Renombrado de variables locales en código Luau/Lua decompilado, ofuscado, minificado o embellecido.
+- Clasificación multi-vista con 20.000 nombres candidatos predefinidos en el vocabulario de etiquetas.
+- Enrutado automático por dominio (Roblox versus Lua/Luau general) con opción de sobrescritura manual mediante `--ensemble-domain`.
+- Modo raw con preferencia por nombres completos y control de prefijado por ámbito, configurable con `--min-confidence` y `--no-prefer-full-names`.
+- Validación sintáctica de la reescritura: el 100% de los archivos del conjunto de test se mantienen parse-valid (378/378).
+- No soporta tool calling, agentes, multimodalidad ni razonamiento en lenguaje natural: es un modelo especializado de clasificación.
 
 ## Casos de uso
 
-- Desofuscacion de scripts de Roblox/Luau: renombrar variables locales de codigo minificado para hacerlo legible antes de auditar logica de juego o detectar comportamiento malicioso.
-- Ingenieria inversa de modulos compilados: aplicar el ensemble sobre salida de un decompilador para recuperar nombres con significado y reducir el tiempo de analisis manual.
-- Integracion en pipelines de CI/CD de seguridad: ejecutar el renombrado validado sobre ficheros sospechosos y verificar que el 100 % sigue siendo parseable antes de continuar el analisis.
-- Herramientas de desarrollo para modders: incorporar el renombrado como paso previo a la edicion de scripts de terceros, mejorando la legibilidad del codigo heredado.
-- Analisis forense de codigo: normalizar identificadores para comparar dos versiones de un script ofuscado y detectar cambios entre ellas.
-- Formacion y documentacion: generar versiones legibles de ejemplos ofuscados para explicar tecnicas de ofuscacion en Luau.
-- Procesamiento por lotes offline: ejecutar el renombrado sobre repositorios completos sin conexion, dado que los pesos son ligeros (0,5 GB el repo) y no requieren GPU de gran tamano.
+- Desofuscación de scripts de Roblox: el ensemble base, entrenado sobre código con marcadores de Roblox, renombra variables locales de scripts minificados y produce salida parse-valid para su posterior análisis manual o automático.
+- Análisis de seguridad de código Lua de terceros: al reescribir nombres ofuscados con etiquetas legibles, facilita la revisión de lógica maliciosa o de plugins sin documentación.
+- Reconstrucción de fuentes decompiladas: en pipelines de ingeniería inversa, el modelo asigna nombres a variables locales usando el contexto del archivo, reduciendo el trabajo manual en salidas tipo Luau decompiler.
+- Migración y auditoría de código legacy: sobre repositorios `lua-github`, el modelo general (`context-bag-general-md`) puede aplicarse en lote para mejorar la legibilidad de variables en archivos sin nombres descriptivos.
+- Pipelines de normalización en CI: el CLI puede integrarse en un paso previo a herramientas de análisis estático o formateadores, garantizando salida parse-valid y control configurable de ámbitos.
+- Limpieza de corpus para entrenamiento: el modelo permite anonimizar de forma consistente variables locales antes de publicar datasets de código Lua/Luau.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Mejor validacion exacta (`xl`) | 42,76 % |
-| Mejor validacion exacta (`md`) | 42,17 % |
-| Test top-1 exacto (raw) | 43,38 % |
-| Test top-1 exacto (case-insensitive) | 45,31 % |
-| Test exacto tras reescritura validada | 42,60 % |
-| Test exacto tras reescritura (case-insensitive) | 44,49 % |
-| Variables renombradas | 94,06 % |
-| Ficheros parseables tras reescritura | 378/378 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| Test retenido Roblox (378 archivos / 32.691 bindings) | Top-1 exacto raw | 43,38% |
+| Test retenido Roblox | Top-1 insensible a mayúsculas | 45,31% |
+| Test retenido Roblox | Exacto tras reescritura completa validada | 42,60% |
+| Test retenido Roblox | Reescritura insensible a mayúsculas | 44,49% |
+| Test retenido Roblox | Porcentaje de bindings renombrados | 94,06% |
+| Test retenido Roblox | Archivos parse-valid | 378/378 (100%) |
+| Proxy general Luau (475 archivos / 16.711 bindings) | Top-1 exacto raw, modelo general | 21,02% |
+| Proxy general Luau | Top-1 exacto raw, ensemble base | 6,95% |
+| Proxy general Luau | Exacto end-to-end modo nombre completo | 2.533/16.714 (15,15%) |
+| Proxy general Luau | Archivos parse-valid | 475/475 (100%) |
+| Validación Roblox por modelo | `context-bag-v2-mv-xl` | 42,76% exacto |
+| Validación Roblox por modelo | `context-bag-v2-mv-md` | 42,17% exacto |
 
-Conjunto de test: 378 ficheros y 32.691 bindings. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Los resultados del proxy general son proxy local, no el benchmark oficial Luaudit.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 66,14 M de parametros en el ensemble, la inferencia cabe holgadamente en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el modelo es lo bastante pequeno para ejecutarse en CPU.
-- Cabe en GPU consumer: si, con margen amplio (los pesos `xl` ocupan 165.616.088 bytes y los `md` 98.955.840 bytes).
-- Opciones de despliegue: carga directa con `safetensors.torch.load_file` y la clase `ContextBagRenamer` del repositorio `advent`; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: cada archivo Safetensors ocupa 165,6 MB (`context-bag-v2-mv-xl`) o 99,0 MB (`context-bag-v2-mv-md` y `context-bag-general-md`). En FP16/FP32 no se documenta una estimación oficial; por el tamaño de pesos, cabe holgadamente en cualquier GPU con 1-2 GB libres o incluso en CPU.
+- GPU recomendadas: no se documentan recomendaciones específicas; por tamaño, cualquier GPU consumer (GTX 16xx, RTX 30xx, RTX 40xx) es suficiente, y el modelo está pensado para ejecución local y offline.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: ejecución directa con PyTorch y `safetensors.torch.load_file` (cargador documentado en la model card), y el CLI `advent` del repositorio GitHub para tokenización, hashing de características, validación e inferencia end-to-end. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la documentación del modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables de renombrado de variables en Luau/Lua.
+No se han publicado modelos comparables en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Tarea |
+|---|---|---|---|---|---|
+| Advent `context-bag-v2-mv-xl` | 41,40 M | No aplica (bolsa de contexto) | MIT | Hugging Face | Renombrado Luau/Lua |
+| Advent `context-bag-v2-mv-md` | 24,74 M | No aplica | MIT | Hugging Face | Renombrado Luau/Lua |
+| Advent `context-bag-general-md` | 24,74 M | No aplica | MIT | Hugging Face | Renombrado Luau/Lua general |
+| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni mantiene conversaciones; solo clasifica nombres de variable.
-- Acierto exacto top-1 del 43,38 % en test: casi la mitad de los nombres predichos no coinciden exactamente, aunque el 94,06 % de las variables se renombran.
-- Depende del codigo del repositorio `advent` para tokenizacion, hashing de caracteristicas, validacion e inferencia; los pesos por si solos no son un `AutoModel` de Transformers.
-- Dominio restringido a Luau/Lua; no se declaran idiomas ni capacidades fuera de ese ambito.
-- Requiere validacion de parseo tras la reescritura para evitar romper ficheros, aunque el autor reporta 378/378 ficheros validos.
-- Licencia MIT: permite uso comercial y modificacion con las obligaciones habituales de atribucion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion fuera del dominio ni datos de entrenamiento.
+- No es un LLM ni un transformer: no genera texto libre, no soporta tool calling, agentes ni razonamiento multietapa. Cualquier expectativa de uso como asistente de código general es incorrecta.
+- La precisión exacta top-1 es moderada: 43,38% en dominio Roblox y 21,02% en dominio general. El renombrado es heurístico y puede asignar nombres semánticamente plausibles pero incorrectos.
+- Los resultados del dominio general son proxies locales, no el benchmark oficial Luaudit; no deben presentarse como medidas validadas externamente.
+- El vocabulario de etiquetas está fijado en 20.000 nombres; no puede proponer identificadores fuera de ese conjunto.
+- El enrutado automático depende de la detección de marcadores de Roblox (umbral de 3). En archivos mixtos o con marcadores atípicos la selección de ensemble puede ser subóptima; conviene sobreescribir con `--ensemble-domain`.
+- La reescritura mantiene la validez sintáctica, pero no garantiza preservación semántica: los nombres asignados pueden ocultar errores de análisis estático si se confía en ellos sin revisión.
+- No se documentan sesgos, idiomas naturales soportados ni limitaciones de contexto porque el modelo no opera sobre lenguaje natural; no hay advertencias de licencia comercial más allá del MIT, que permite uso comercial con atribución.
+- El repositorio y el modelo tienen fecha de creación en diciembre de 2026 y no se ha publicado un proceso de revisión externo; el código Python de carga debe auditarte antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/matpatz/advent
-- Repositorio de codigo, parser y CLI: https://github.com/matpatz/advent
+- Modelo en Hugging Face: https://huggingface.co/matpatz/advent
+- Repositorio GitHub (código, parser y CLI): https://github.com/matpatz/advent
+- Otros enlaces: no disponibles en la informacion proporcionada.

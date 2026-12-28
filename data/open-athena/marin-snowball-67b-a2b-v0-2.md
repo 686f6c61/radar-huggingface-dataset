@@ -2,121 +2,137 @@
 
 ## Resumen
 
-Marin Snowball 67B-A2B v0.2 es un punto de control experimental de un modelo de lenguaje de tipo Mixture of Experts (Grug MoE) con 67.000 millones de parámetros totales y 2.000 millones activos, desarrollado por open-athena dentro del ecosistema Marin. Se trata del checkpoint seleccionado (paso global 40) de una campaña de posentrenamiento que combina SFT empaquetado con contexto largo, una fase de FTPO denominada Dr. Doom y 50 pasos de RLVR multidominio, orientada a corregir los bucles repetitivos en dominios matemáticos y de razonamiento.
+Marin Snowball 67B-A2B v0.2 es un artefacto de investigación de tipo Mixture-of-Experts (MoE) publicado por open-athena, derivado de la familia Marin Snowball. El modelo tiene 67.000 millones de parámetros totales con 2.000 millones activos por token, arquitectura denominada Grug MoE con 256 expertos y una ventana de contexto nativa de 262.144 tokens en precisión bf16 (134 GB de pesos).
 
-El modelo destaca por su ventana de contexto nativa de 262.144 tokens, el uso de 256 expertos y un proceso de entrenamiento reforzado con RLVR sobre conjuntos como POLARIS-53K, Nemotron Reasoning Gym v11, Dolci Precise IF y SWE-Smith. Según la model card, el checkpoint obtiene una puntuación media del 34,88 % en el conjunto de 23 benchmarks de la política de diciembre de Marin, frente al 30,53 % de la versión v0.1 y el 26,84 % del checkpoint inicial de Arm A.
+El checkpoint seleccionado es el paso global 40 de una campaña de RLVR multidominio de 50 pasos, precedida por una fase de SFT empaquetado a 262K en 16 nodos (128 H100) y una etapa de FTPO en línea. Responde a un problema concreto de los modelos MoE de este tamaño: la tendencia al bucle degenerativo en dominios matemáticos y de razonamiento prolongado, que la fase FTPO reduce de forma medible (del 20,12 % al 0,59 % en la tasa de bucle de cola en `math16k`).
 
-Su relevancia reside en documentar de forma pública y reproducible la cadena completa de posentrenamiento, los informes de W&B y la selección de checkpoints, algo poco habitual en modelos de esta escala. No obstante, el propio autor lo cataloga como artefacto de investigación sin evaluar ni asegurar para producción.
+Su relevancia radica en que el autor publica la traza completa de entrenamiento y evaluación, con 23 benchmarks evaluados y comparaciones directas frente a v0.1 y frente al checkpoint SFT de partida, lo que permite auditar el efecto real de cada etapa de post-entrenamiento. El propio autor lo declara un artefacto de investigación no probado en producción y sin garantías de seguridad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Grug MoE (Mixture of Experts, transformador de 256 expertos) |
-| Parámetros totales | 67B (dato de la model card; el recuento del Hub no está verificado) |
-| Parámetros activos | 2B |
-| Longitud de contexto | 262.144 tokens nativos (evaluado con max_model_len=131072) |
-| Tipos de cuantización | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Grug MoE (mixture-of-experts), transformer disperso con 256 expertos |
+| Parametros totales | 67.000 millones |
+| Parametros activos | 2.000 millones |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | No disponible (los pesos publicados estan en bf16; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | No disponible |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Grug MoE con 256 expertos, 67.000 millones de parámetros totales y 2.000 millones activos, con una ventana de contexto nativa de 262.144 tokens. Los pesos están en bf16 y el repositorio ocupa 134,2 GB.
+La arquitectura es un MoE disperso de la familia Grug MoE con 256 expertos, 67B parámetros totales y 2B activos por token. El contexto nativo es de 262.144 tokens. Los pesos de referencia ocupan 134 GB en bf16. Sobre esta base, el post-entrenamiento se organiza en tres etapas documentadas:
 
-El entrenamiento se organiza en varias etapas. La base parte de un preentrenamiento seguido de un SFT 10/05 y de un enfriamiento ("cooldown") de 10 billones de tokens. Después se aplica el SFT de Arm A en 16 nodos (128 H100), con empaquetado a 262K y sustitución de la reproducción web ruidosa por libros pre-1929 de Common Pile y libros completos de la Library of Congress (12,17B tokens limpios, 2,23B posiciones de replay, 655 actualizaciones). A continuación se ejecuta la fase Dr. Doom FTPO online (paso 4), orientada a los dominios que presentaban bucles, y finalmente 50 pasos de RLVR multidominio en 256 H100 con el sidecar de cierre estructural `#115`.
+1. **SFT Arm A en contexto largo empaquetado** (`packed-longctx-swap-262k-16node/2026.12.19.1`, paso 654): 16 nodos (128 H100) a 262K, sustituyendo el replay de web ruidoso por Common Pile descontaminado (US Books pre-1929) y libros completos de la Library of Congress. Supone 12.170 millones de tokens limpios, 2.230 millones de posiciones de replay efectivas y 655 actualizaciones.
+2. **Dr. Doom FTPO en línea** (paso 4 del linaje): dos etapas (`doom-math-16k` y `doom-mixed-16k`, paso 15), siguiendo el diseño de `marin#9691`, orientadas a los dominios que provocaban bucles en Arm A (matemáticas, QA de ciencia, seguimiento de instrucciones). Reduce la tasa de bucle de cola exacta en `math16k` del 20,12 % al 0,59 % (-97,1 %) y en `panel32k` del 25,00 % al 5,73 % (-77,1 %).
+3. **RLVR multidominio de 50 pasos** sobre 256 H100 (`arm-a-rlvr@2026.12.22.1`), con los conjuntos POLARIS-53K, Nemotron Reasoning Gym v11, Dolci Precise IF (con el arreglo `#13485`) y SWE-Smith solo en su parte base, más un sidecar de cierre estructural (`#115`, `reasoning_span.penalty=0.0`). El checkpoint publicado es el paso 40, elegido por la regla de mayor puntuación acumulada en las 12 tareas `eval/*` sobre los 24 checkpoints evaluados (pasos 2 a 50, empates a favor del paso posterior).
 
-Los datos de RLVR incluyen POLARIS-53K, Nemotron Reasoning Gym v11, Dolci Precise IF con el arreglo `#13485` y SWE-Smith (solo base). La fase FTPO redujo la tasa de bucles exactos en math16k del 20,12 % al 0,59 % y en panel32k del 25,00 % al 5,73 %. El criterio de selección fue la puntuación acumulada en ejecución sobre las 12 tareas `eval/*` entre 24 checkpoints evaluados.
+El proceso de RLVR emplea recompensas verificables (math, código, IF) y no se documenta una etapa separada de RLHF con modelo de recompensa. La evaluación se sirve con `max_model_len=131072` sobre 4x H100 con `TP1/DP4` y `--enable-expert-parallel`.
 
 ## Capacidades
 
-- Generación de texto conversacional en una ventana de hasta 262.144 tokens.
-- Razonamiento matemático avanzado: MATH-500 (97,1 %) y AIME24 (100,0 %) en las métricas de ejecución del paso 40.
-- Generación de código: HumanEval+ (91,7 %) y SWE-bench Verified (33,3 %).
-- Razonamiento agéntico en 6 benchmarks de agentes, con un barrido limpio 6/6 según la model card.
-- Llamada a funciones: BFCL-Parity (80,0 %).
-- Segoimiento de instrucciones: IFBench (50,0 %) e IFEval (66,7 %).
-- Evaluación en tareas tabulares y de razonamiento estructurado (OpenThoughts-TBLite, 22,1 %).
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional de uso general en dominios de chat, matemáticas, ciencia, código e instrucciones.
+- Razonamiento matemático de competición: `MATH-500` al 97,1 % y `AIME24` al 100,0 % en las métricas dentro del entrenamiento en el paso 40.
+- Generación de código con validación en ejecución: `HumanEval+` al 91,7 % en la misma evaluación interna.
+- Uso de herramientas y function calling: `BFCL-Parity` al 80,0 % en la evaluación interna del paso 40.
+- Razonamiento agente y multiturno: barrido completo (6 de 6) en los benchmarks de agente del protocolo de diciembre, con una mejora de 5,43 puntos porcentuales en la media de agente frente a v0.1.
+- Resolución de tareas de ingeniería de software a nivel de repositorio: `SWE-bench Verified` al 33,3 % en la evaluación interna.
+- Seguimiento preciso de instrucciones: `IFBench` al 50,0 % e `IFEval` al 66,7 % en la evaluación interna.
+- Razonamiento tabular: `OpenThoughts-TBLite` al 22,1 % en la evaluación interna.
+- Contexto largo real de hasta 262K tokens en el modelo base, con SFT empaquetado a 262K y evaluación servida a 131K.
+- Capacidad multilingüe: no disponible.
+- Capacidades de visión, audio o multimodalidad: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento matemático de precisión: el modelo usa su contexto de 262K para resolver problemas largos con derivaciones extensas, alcanzando el 100 % en AIME24 en las métricas internas.
-- Generación de código en pipelines de integración continua: con HumanEval+ al 91,7 % y soporte de llamada a funciones, puede integrarse en tareas de revisión y generación asistida.
-- Agentes de software con SWE-bench: el 33,3 % en SWE-bench Verified permite usarlo en prototipos de resolución de incidencias sobre repositorios.
-- Análisis de documentos largos: su ventana de 262.144 tokens, entrenada con libros completos y contexto empaquetado, lo hace adecuado para resúmenes y recuperación sobre documentos extensos.
-- Seguimiento de instrucciones complejas: útil en tareas de formato estricto y respuestas estructuradas en dominios de investigación.
-- Razonamiento tabular y científico: puede aplicarse a preguntas sobre tablas y datos estructurados mediante su evaluación en OpenThoughts-TBLite.
-- Evaluación de investigación y reproducción de posentrenamiento: sirve como referencia para studiar RLVR y FTPO en MoE a gran escala.
+- Evaluación de investigación sobre post-entrenamiento MoE: el modelo es el estado final de una campaña con tres fases (SFT a 262K, FTPO y RLVR) y trazas públicas de W&B, por lo que sirve para reproducir cómo cada fase mueve las métricas de matemáticas, código y agente.
+- Razonamiento matemático en entornos de verificación simbólica: con `MATH-500` al 97,1 % y `AIME24` al 100,0 % en la evaluación interna del paso 40, es utilizable para generar soluciones candidatas que un verificador simbólico filtre después.
+- Asistente de código con ejecución de tests: la combinación de `HumanEval+` al 91,7 % y soporte de tool calling (`BFCL-Parity` 80,0 %) permite insertarlo en bucles donde genere parches y ejecute una batería de pruebas.
+- Tareas de agente multietapa: el barrido 6 de 6 en benchmarks de agente a lo largo de las 23 pruebas del protocolo de diciembre lo hace apto para flujos con varias llamadas a herramientas, siempre con supervisión humana dado el estado de artefacto de investigación.
+- Procesamiento de documentos largos: el contexto nativo de 262K tokens permite ingerir libros completos o repositorios enteros sin troceado agresivo, útil para resumen estructurado y extracción de datos sobre documentos extensos.
+- Exploración de SWE de baja exigencia: con `SWE-bench Verified` en el 33,3 %, puede emplearse para triaje de incidencias y borradores de parches que un desarrollador revise antes de fusionar, no para envío automático.
+- Generación de datos sintéticos para destilación: dado que su linaje de RLVR está documentado, sirve como generador de soluciones etiquetadas en dominios de matemáticas e instrucciones, filtradas por el verificador correspondiente.
 
 ## Benchmarks y rendimiento
 
-Evaluación de la política de diciembre de Marin bajo `marin-2026-12-10` y a `max_model_len=131072` en 4x H100:
+El autor publica dos baterías distintas. Conviene no mezclarlas: la primera es una evaluación interna en curso (12 tareas `eval/*`, 24 checkpoints evaluados durante el RLVR) y la segunda es la evaluación de diciembre de 23 benchmarks (23 de 23 completados) con jueces definidos. Los datos disponibles son:
 
-| Benchmark | Snowball v0.2 (paso 40) | Snowball v0.1 | Inicio de Arm A | Delta vs. v0.1 | Delta vs. Arm A |
-|---|---:|---:|---:|---:|---:|
-| Media de 23 benchmarks | 34,88 % | 30,53 % | 26,84 % | +4,35 pp | +8,04 pp |
-| `arc-agi-2` | 2,08 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: MATH-500 (ejecución) | 97,1 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: AIME24 (ejecución) | 100,0 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: HumanEval+ (ejecución) | 91,7 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: BFCL-Parity | 80,0 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: SWE-bench Verified | 33,3 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: OpenThoughts-TBLite | 22,1 % | no disponible | no disponible | no disponible | no disponible |
-| Metas de la model card: IFBench / IFEval | 50,0 % / 66,7 % | no disponible | no disponible | no disponible | no disponible |
-| Agentes (media) | superior a v0.1 (+5,43 pp) | no disponible | no disponible | no disponible | no disponible |
-| Cambio de chat (media vs. Arm A) | +10,51 pp | no disponible | no disponible | no disponible | no disponible |
+**Rendimiento en marcha durante el RLVR (paso 40 seleccionado):**
 
-En ejecución, el paso 40 obtuvo una suma acumulada de 7,9655 (+1,8928 frente al paso 2) y `eval/all` de 0,780, con una tasa de parada por longitud del 10,0 %. En la comparativa con 23 benchmarks el modelo registró 16 victorias, 2 empates y 5 derrotas frente a v0.1, y 17 victorias, 1 empate y 5 derrotas frente a Arm A.
+| Metrica | Valor |
+|---|---|
+| Suma acumulada de las 12 tareas `eval/*` | 7,9655 (+1,8928 frente al paso 2: 6,0727) |
+| `eval/all` | 0,780 (+9,0 pp frente al paso 2) |
+| `MATH-500` | 97,1 % |
+| `AIME24` | 100,0 % |
+| `HumanEval+` | 91,7 % |
+| `BFCL-Parity` | 80,0 % |
+| `SWE-bench Verified` | 33,3 % |
+| `OpenThoughts-TBLite` | 22,1 % |
+| `IFBench` | 50,0 % |
+| `IFEval` | 66,7 % |
+| Tasa de parada por longitud | 10,0 % |
+
+**Bateria de diciembre (23 benchmarks, `marin-2026-12-10` y `marin-2026-12-10-together`):**
+
+| Modelo | Media de 23 benchmarks | V / E / D frente a v0.1 | Media de agente | Media de chat |
+|---|---|---|---|---|
+| Marin Snowball 67B-A2B v0.2 | 34,88 % | 16 / 2 / 5 | +5,43 pp frente a v0.1 | no disponible |
+| Marin Snowball 67B-A2B v0.1 | 30,53 % | referencia | referencia | no disponible |
+| Checkpoint SFT de partida (Arm A) | 26,84 % | 17 / 1 / 5 | no disponible | +10,51 pp frente al SFT |
+
+El texto de la model card indica que v0.2 supera a v0.1 en 4,35 pp y al checkpoint SFT de Arm A en 8,04 pp, con barrido limpio en los seis benchmarks de agente. La evaluación se realizó con `max_model_len=131072` sobre 4x H100 en configuración `TP1/DP4` con `--enable-expert-parallel`. No se aportan comparativas con modelos externos a la familia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo de 134,2 GB en bf16 implica al menos 134 GB solo para los pesos, más memoria para KV y buffers. Con cuantización no hay cartas oficiales publicadas.
-- GPU recomendadas: la evaluación se realizó en 4x H100 con `TP1/DP4` y `--enable-expert-parallel`.
-- GPU de consumo: no disponible; con 67B totales y 2B activos el despliegue en una única GPU de consumo no es realista sin cuantización agresiva no documentada.
-- Opciones de despliegue: el autor cita `max_model_len=131072` y paralelismo experto, lo que apunta a motores compatibles con transformers y expert parallel. No se especifican vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- El repo pesa 134,2 GB y los pesos de referencia están en bf16, lo que corresponde al checkpoint de 67B parámetros totales documentado por el autor. Para el despliegue nativo hace falta repartir esos 134 GB entre la memoria de las GPU o usar intercambio a memoria del host.
+- La evaluación del autor se ejecutó sobre 4x H100 (80 GB cada una) con tensor parallel 1 y data parallel 4, además de `--enable-expert-parallel`, a `max_model_len=131072`. Esa es la configuración mínima documentada.
+- Con 2B parámetros activos por token, el coste por token es bajo en cómputo, pero la memoria exige almacenar los 256 expertos y por tanto no cabe en una GPU de consumo en bf16.
+- Opciones de despliegue: el autor no documenta receta de vLLM, llama.cpp, Ollama ni TGI en la información disponible. El etiquetado `endpoints_compatible` sugiere compatibilidad con endpoints gestionados estándar, pero no se detalla el motor.
+- No se publican cifras de latencia ni de throughput (tokens por segundo) para esta configuración.
+- No se dispone de cuantizaciones publicadas (GGUF, AWQ, GPTQ) en el repo, por lo que no es posible estimar en la información disponible un despliegue en consumer GPU tipo RTX 4090 sin cuantizar los pesos por cuenta propia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Media de evaluación | Licencia |
-|---|---|---|---|---|
-| Marin Snowball 67B-A2B v0.2 | 67B / 2B | 262.144 | 34,88 % (23 benchmarks) | openmdw-1.1 |
-| Marin Snowball 67B-A2B v0.1 | 67B / 2B | no disponible | 30,53 % | no disponible |
-| Inicio de SFT de Arm A | 67B / 2B | no disponible | 26,84 % | no disponible |
+| Modelo | Parametros | Contexto | Media de 23 benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Marin Snowball 67B-A2B v0.2 | 67B totales / 2B activos (MoE, 256 expertos) | 262.144 tokens | 34,88 % | openmdw-1.1 | Hugging Face, `open-athena/Marin-Snowball-67B-A2B-v0.2` |
+| Marin Snowball 67B-A2B v0.1 | 67B totales / 2B activos (misma familia) | no disponible en la informacion | 30,53 % | openmdw-1.1 | Hugging Face, `open-athena/Marin-Snowball-67B-A2B-v0.1` |
+| Checkpoint SFT de partida (Arm A) | 67B totales / 2B activos | 262.144 tokens | 26,84 % | no disponible en la informacion | `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05` |
+| Modelos externos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado otras alternativas comparables con datos en la información proporcionada.
+La model card no ofrece comparaciones con modelos de otros proveedores; la única comparación disponible es lineal, dentro de la propia familia Snowball/Marin.
 
 ## Limitaciones y advertencias
 
-- El autor declara que es un artefacto de investigación no evaluado ni asegurado, y que su uso en producción es bajo propio riesgo.
-- Tasa de parada por longitud del 10,0 % en las métricas de ejecución: riesgo de truncamiento en respuestas muy largas.
-- Rendimiento bajo en evaluación de AGI: `arc-agi-2` al 2,08 %.
-- Benchmark de sistema de agentes por debajo del 35 % en SWE-bench Verified.
-- Idiomas soportados no documentados: no hay garantía multilingüe.
-- Sesgos no evaluados ni reportados en la documentación disponible.
-- Riesgo de alucinación no cuantificado en la información. La licencia openmdw-1.1 condiciona el uso comercial; conviene revisar sus términos antes de desplegar.
-- El recuento de parámetros del Hub no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- El autor declara explícitamente que el modelo es un "research artifact": no ha sido debidamente probado ni evaluado y no es necesariamente seguro. El uso en producción es bajo cuenta y riesgo.
+- Riesgo de bucle degenerativo: aunque la fase FTPO reduce la tasa de bucle de cola del 20,12 % al 0,59 % en `math16k` y del 25,00 % al 5,73 % en `panel32k`, el problema no solo desaparece. La tasa de parada por longitud en el paso 40 sigue siendo del 10,0 %, lo que implica generaciones que terminan por longitud y no por fin natural.
+- Riesgo de alucinación habitual en dominios no cubiertos por el RLVR (el entrenamiento se concentra en matemáticas, QA de ciencia, seguimiento de instrucciones y SWE base); fuera de esos dominios no hay evidencia de robustez.
+- Los datos de `AIME24` (100,0 %) y `MATH-500` (97,1 %) proceden de la evaluación en marcha del entrenamiento, no de la batería independiente de diciembre, por lo que deben tratarse con cautela.
+- Idiomas soportados no documentados: no se puede asumir buen rendimiento más allá de la inglesa predominante en los datos de instrucción descritos.
+- La evaluación se sirvió a 131.072 tokens aunque el contexto nativo es de 262.144, así que no hay verificación pública del rendimiento real a la longitud máxima.
+- El abundante uso de datos con juez (`DeepSeek-V4.1-Flash-1017`) para los ocho benchmarks con juez introduce dependencia de un modelo externo en la medición; las puntuaciones no son de verificación automática.
+- Licencia openmdw-1.1: hay que consultar los términos antes de uso comercial; el autor no detalla restricciones adicionales en la información disponible.
+- El recuento de parámetros aparece marcado como no verificado en los metadatos de Hugging Face; las cifras de tamaño provienen de la model card del autor, no de una comprobación independiente.
+- No hay cuantizaciones oficiales publicadas, lo que limita el despliegue fuera de infraestructura con GPUs de centro de datos.
 
 ## Enlaces
 
-- [Hugging Face: open-athena/Marin-Snowball-67B-A2B-v0.2](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.2)
-- [Hugging Face: Marin Snowball 67B-A2B v0.1](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1)
-- [Logbook marin-community/marin-logbooks#134](https://github.com/marin-community/marin-logbooks/issues/134)
-- [Marin#9691](https://github.com/marin-community/marin/issues/9691)
-- [Preset SFT: snowball_sft.py](https://github.com/marin-community/marin/blob/4700d71f9d9297d1847fd096f8235e7ca9757c15/experiments/post_training/snowball_sft.py)
-- [Manifiesto de replay Arm A](https://github.com/marin-community/marin/tree/17dfba6f486)
-- [Preset FTPO: snowball_doom_ftpo.py](https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_doom_ftpo.py)
-- [Preset RLVR: snowball_rlvr.py](https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_rlvr.py)
-- [Tareas RLVR: snowball_rlvr_tasks.py](https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_rlvr_tasks.py)
-- [PR marin#13849](https://github.com/marin-community/marin/pull/13849)
-- [PR marin#13848](https://github.com/marin-community/marin/pull/13848)
-- [Informe W&B Arm A SFT](https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/reports/Marin-Snowball-67B-A2B-v0.2-%E2%80%94-Arm-A-SFT-(Packed-Long-Context-Replay-Swap,-262K)--VmlldzoxODQ3NDEwNA==)
-- [Run W&B SFT](https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/runs/packed-longctx-swap-262k-16node-2026.12.19.1-50aec3b7f0ee)
-- [Informe W&B RLVR](https://wandb.ai/marin-community/snowball-arm-a-rlvr/reports/Marin-Snowball-67B-A2B-v0.2-%E2%80%94-Multi-Domain-RLVR-(Steps-1%E2%80%9350,-Step-40-Selected)--VmlldzoxODQ3NDEwMw==)
-- [Lineage RLVR: aba66e6ae6bf](https://wandb.ai/marin-community/snowball-arm-a-rlvr/runs/aba66e6ae6bf)
-- [Lineage RLVR: a3d88bed7963](https://wandb.ai/marin-community/snowball-arm-a-rlvr/runs/a3d88bed7963)
-- [Lineage RLVR: af0807a8c045](https://wandb.ai/marin-community/snowball-arm-a-rlvr/runs/af0807a8c045)
-- [Run FTPO stage 1](https://wandb.ai/marin-community/snowball-doom-ftpo/runs/a55d38ddaf52)
-- [Run FTPO stage 2](https://wandb.ai/marin-community/snowball-doom-ftpo/runs/aaccc0b2fc38)
+- Modelo en Hugging Face: https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.2
+- Modelo v0.1: https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1
+- Checkpoint SFT de partida: https://huggingface.co/open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05
+- Informe de campaña (logbook): https://github.com/marin-community/marin-logbooks/issues/134
+- Issue de diseño de FTPO: https://github.com/marin-community/marin/issues/9691
+- Informe W&B de SFT Arm A: https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/reports/Marin-Snowball-67B-A2B-v0.2-%E2%80%94-Arm-A-SFT-(Packed-Long-Context-Replay-Swap,-262K)--VmlldzoxODQ3NDEwNA==
+- Ejecución W&B de SFT Arm A: https://wandb.ai/nyu-dice-lab/snowball-sft-scaling/runs/packed-longctx-swap-262k-16node-2026.12.19.1-50aec3b7f0ee
+- Informe W&B de RLVR multidominio: https://wandb.ai/marin-community/snowball-arm-a-rlvr/reports/Marin-Snowball-67B-A2B-v0.2-%E2%80%94-Multi-Domain-RLVR-(Steps-1%E2%80%9350,-Step-40-Selected)--VmlldzoxODQ3NDEwMw==
+- Linaje RLVR en W&B: https://wandb.ai/marin-community/snowball-arm-a-rlvr/runs/aba66e6ae6bf
+- Ejecuciones FTPO: https://wandb.ai/marin-community/snowball-doom-ftpo/runs/a55d38ddaf52
+- Preset SFT: https://github.com/marin-community/marin/blob/4700d71f9d9297d1847fd096f8235e7ca9757c15/experiments/post_training/snowball_sft.py
+- Preset FTPO: https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_doom_ftpo.py
+- Preset RLVR: https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_rlvr.py
+- Tareas RLVR: https://github.com/marin-community/marin/blob/ba65601151a/experiments/post_training/snowball_rlvr_tasks.py
+- Pull request de evaluacion y documentacion: https://github.com/marin-community/marin/pull/13848
+- Pull request de presets: https://github.com/marin-community/marin/pull/13849

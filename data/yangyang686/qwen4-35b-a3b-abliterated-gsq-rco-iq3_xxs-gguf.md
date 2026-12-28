@@ -2,113 +2,109 @@
 
 ## Resumen
 
-`yangyang686/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-GGUF` es un empaquetado GGUF cuantizado a 3,25 bits del modelo Qwen4-35B-A3B en su variante MoE (35B de parámetros totales, 3B activos), con "abliteración" para reducir rechazos y pensado para ejecutarse en Apple Silicon. Lo publica el usuario `yangyang686` el 25 de diciembre de 2026 como un paquete todo-en-uno: modelo, proyector multimodal y un motor de inferencia (Splash 1.8.2 con parches) con decodificación especulativa mediante la capa MTP del propio modelo.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, desarrollado por el equipo Qwen. Esta ficha documenta la variante publicada por el usuario yangyang686 en Hugging Face: una cuantizacion GGUF de 3,25 bits (etiquetada IQ3_XXS) del modelo base SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF, distribuida junto con un motor de inferencia precompilado (Splash 1.8.2 con parches) y un borrador para decodificacion especulativa, todo empaquetado para ejecutarse en Macs con Apple Silicon.
 
-El objetivo es práctico: permitir que un Mac con 24 GB o más de memoria unificada ejecute un MoE de 35B a velocidades de entre 97 y 226 tokens por segundo según el tipo de tarea, sin compilar nada. El autor deja claro que no es un modelo nuevo ni ha habido entrenamiento o ajuste: es un reempaquetado de pesos de terceros (ISTA-DASLab y SC117) con una sustitución selectiva de 78 tensores por versiones abliteradas.
+El paquete resuelve un problema practico: ejecutar un MoE de 35B con contexto de hasta 256K en un Mac de 24 GB de RAM unificada sin compilar nada. Incluye entrada de imagenes (pipeline image-text-to-text), decodificacion especulativa con un borrador afinado para vietnamita e ingles, y cache de prompts de hasta 16 GB. La variante "abliterated" elimina parcialmente los mecanismos de rechazo del modelo base, lo que la hace atractiva para investigacion sobre alineacion, pero inadecuada para despliegues que requieran filtros de seguridad estandar.
 
-Su relevancia ahora es doble: por un lado, muestra el estado del arte en cuantización mixta (GSQ/RCO, IQ3_XXS con cabeza Q5_K) y decodificación especulativa sobre hardware de consumo; por otro, sirve de caso de estudio sobre los riesgos de los derivados "uncensored" cuando nadie ha medido tasas de rechazo ni benchmarks sobre el archivo exacto.
+Es relevante ahora porque la cuantizacion de 3,25 bits reduce el peso del modelo a unos 27 GB (dos ficheros GGUF), lo que permite inferencia local en hardware de consumo con velocidades de 130-226 tokens por segundo en un M4 Pro, un rendimiento inusual para un modelo de esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capa MTP para decodificacion especulativa; pipeline image-text-to-text |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial: 35B-A3B |
-| Parametros activos | 3B (segun la nomenclatura del modelo) |
-| Longitud de contexto | Hasta 128K configurable con `--max-context 128K` en el script de arranque |
-| Tipos de cuantizacion | IQ3_XXS (3,25 bits) con cabeza de salida en Q5_K; tabla n-gram de 4 bits; proyector multimodal BF16 |
-| Idiomas soportados | en, vi, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (dividido en dos ficheros numerados de 15,47 GB y 11,52 GB) |
-
-Datos adicionales del repositorio: tamano total de 29,2 GB, biblioteca `gguf`, etiquetas `moe`, `gsq`, `rco`, `mixed-precision`, `abliterated`, `uncensored`, `apple-silicon`, `splash`, `speculative-decoding`, `imatrix`, `conversational`.
+| Arquitectura | Transformer Mixture of Experts (MoE), 35B-A3B |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales en la denominacion |
+| Parametros activos | Aproximadamente 3B (segun la denominacion A3B) |
+| Longitud de contexto | Hasta 256K tokens (el motor arranca a 17 GiB de VRAM con 256K; opcion --max-context 128K o 60K) |
+| Tipos de cuantizacion | GGUF IQ3_XXS (3,25 bits), precision mixta GSQ-RCO con cabecera Q5K; KV cache en 8 bits por defecto o nvfp4 opcional |
+| Idiomas soportados | Ingles, vietnamita, chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos ficheros shard: 15,47 GB + 11,52 GB), mmproj BF16 (0,90 GB) para vision |
+| Tamano del repositorio | 30,6 GB |
+| Descargas / likes | 5.305 descargas, 2 likes |
+| Fecha de creacion | 25 de diciembre de 2026 |
+| Ultima actualizacion | 27 de diciembre de 2026 |
+| Modelo base | SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con capa MTP (multi-token prediction) utilizada como borrador para decodificacion especulativa. Los ficheros GGUF incorporan, ademas, una tabla n-gram (fichero `00002`, de 11,52 GB, que permanece en SSD) de 4 bits, y un proyector multimodal BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`, 0,90 GB) para entrada de imagen. El autor no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO: esos datos corresponden al modelo original de Qwen y no se reproducen en la model card.
+El modelo sigue una arquitectura Mixture of Experts con 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que permite un coste computacional por token comparable al de un modelo denso de 3B pese a la capacidad de representacion de un 35B. La cuantizacion GGUF aplicada es de precision mixta GSQ-RCO (3,25 bits) con cabecera en Q5K, resultado de un proceso de cuantizacion con imatrix (matriz de importancia) que preserva las capas mas sensibles a mayor precision.
 
-No se realizó entrenamiento ni ajuste alguno. El proceso de construcción es una cuantización y reempaquetado en cinco pasos: (1) base IQ3_XXS de ISTA-DASLab; (2) sustitución de 78 tensores (`attn_output`, `ffn_down_exps`, `ffn_down_shexp`, `ssm_out` en capas 8 a 33) por versiones abliteradas de SC117; (3) `output.weight` tomado del build IQ2_S de SC117 en Q5_K en lugar de Q6_K; (4) capa MTP (`blk.40`) en la versión actualizada por Qwen el 7 de diciembre de 2026; (5) tabla n-gram de 4 bits, cuando los autores originales recomiendan BF16 (41 GB) o Q8_0 (21,8 GB) para máxima precisión. Cada tensor se verificó por SHA-256 contra su fichero de origen.
-
-La innovación técnica del paquete está en el motor: Splash 1.8.2 parcheado, que decodifica con la capa MTP del propio Qwen4 y verifica cada palabra con el modelo completo, puntúa primero una lista corta de palabras probables en lugar de todo el vocabulario, penaliza el cambio de alfabeto tras texto latino (para evitar caracteres sueltos en vietnamita, desactivable con `SPLASH_LETTERS=0`) y corta el razonamiento cuando detecta bucles (`SPLASH_THINKING_LOOPS=0`). El binario no está firmado con certificado de desarrollador de Apple; el parche está en `source/splash-1.8.2-turbo.patch` sobre el commit `dc47951c` de Splash.
+El paquete integra decodificacion especulativa mediante un borrador (draft) de tabla de n-gramas: el segundo fichero GGUF de 11,52 GB contiene una tabla de n-gramas byte-identica a la publicada por AtomicChat, que permanece en SSD y propone tokens candidatos que el modelo principal verifica en paralelo. El motor Splash 1.8.2 (con parches no oficiales) implementa atencion acelerada para pasos de hasta 16 palabras y soporta KV cache en 8 bits (11,0 KB/token) o en nvfp4 (6,4 KB/token), con una perdida de calidad documentada en contextos muy largos: a 125.000 tokens, con pensamiento desactivado y tarea de rastreo de funciones en codigo, 139 aciertos de 273 con nvfp4 frente a 164 con 8 bits; a 33.000 tokens no hay diferencia. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si el modelo base empleo RLHF o DPO; la informacion disponible solo indica que la variante "abliterated" reduce parcialmente los rechazos del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) cuyo corte temprano gestiona el motor.
-- Codigo y HTML: es el tipo de tarea donde el motor alcanza mayor velocidad (226 tokens/s en frio, 196-247 en el rango medido).
-- Matematicas y razonamiento cuantitativo: 176 tokens/s en frio (142-210).
-- Entrada de imagen: pipeline image-text-to-text mediante el proyector BF16; se puede desactivar con `IMAGES=0` para ahorrar memoria.
-- Conversacion multi-turno con contexto configurable hasta 128K.
-- Multilingue limitado a ingles, vietnamita y chino; el parche del motor tiene salvaguardas específicas para vietnamita.
-- Compatibilidad con API OpenAI: el servidor expone `http://127.0.0.1:8000/v1` para cualquier aplicacion cliente compatible.
-- Cache de prompts en disco (hasta 16 GB) para acelerar arranques y conversaciones largas.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de audio.
+- Generacion de texto conversacional con soporte de etiquetas think para modo de razonamiento (desactivable).
+- Razonamiento matemático y de sentido comun: la model card reporta 142-210 tokens/s en tareas de matematicas y razonamiento en M4 Pro.
+- Generacion de codigo: modulos Python y paginas HTML, con velocidades de 196-247 tokens/s.
+- Entrada de imagenes (pipeline image-text-to-text) mediante el proyector mmproj BF16 de 0,90 GB; se puede desactivar con IMAGES=0.
+- Decodificacion especulativa con borrador de n-gramas, afinado para vietnamita (131.072 palabras de vocabulario frente a 101.088) e ingles.
+- Soporte de servidor compatible con la API de OpenAI en http://127.0.0.1:8000/v1, lo que habilita tool calling y function calling si la aplicacion cliente lo implementa.
+- Capacidad multilingue en ingles, vietnamita y chino.
+- Reutilizacion de cache de prompts entre turnos de conversacion, con hasta 16 GB en disco y reutilizacion directa de la respuesta anterior.
+- Inferencia en Apple Silicon mediante el motor Splash, o en llama.cpp a la velocidad nativa de este.
 
 ## Casos de uso
 
-- Asistente local de programacion en Mac: con 226 tokens/s generando codigo y HTML sobre un M4 Pro, el modelo permite autocompletado y generacion de componentes en un bucle editor-modelo sin salir del portatil ni enviar codigo a la nube.
-- Analisis de capturas e imagenes tecnicas: la entrada multimodal (proyector BF16) admite razonar sobre diagramas, capturas de error o interfaces, util para depuracion visual en escritorio.
-- Prototipado rapido de agentes conversacionales en vietnamita e ingles: el motor incluye salvaguardas de alfabeto que reducen la aparicion de caracteres chinos o tailandeses sueltos en texto vietnamita, un problema habitual en cuantizaciones agresivas.
-- Razonamiento matematico asistido con contexto largo: la ventana de hasta 128K permite cargar enunciados, enunciados de examen o documentacion extensa junto a la pregunta, con un rendimiento medido de 176 tokens/s en problemas cortos y 132 tokens/s de media en 50 problemas largos encadenados.
-- Resumen y extraccion sobre documentacion en chino: el modelo cubre zh como idioma nativo, adecuado para procesar corpus tecnicos o contractuales que no se quieren subir a servicios externos.
-- Inferencia aislada en entornos sin conectividad: el servidor escucha solo en `127.0.0.1`, lo que sirve para despliegues en portatiles con datos sensibles donde no se permite salida a internet.
-- Evaluacion comparativa de cuantizaciones: el mismo fichero funciona en llama.cpp a la velocidad de llama.cpp, lo que permite comparar Splash frente a llama-server con los mismos pesos y medir el beneficio real de la decodificacion especulativa.
+- Programacion asistida en local: generar y revisar modulos Python o HTML completos en un Mac de 24 GB, con 196-247 tokens/s en codigo, sin enviar codigo propietario a servicios en la nube. Adecuado por la velocidad con decodificacion especulativa y la posibilidad de desactivar la entrada de imagenes para ahorrar memoria.
+- Analisis de imagenes por API compatible con OpenAI: el proyector mmproj permite pasar capturas o diagramas junto a una pregunta. Recomendado para prototipado local de aplicaciones de vision-lenguaje donde la latencia no es critica y no se requiere precision de frontera.
+- Investigacion sobre alineacion y rechazos: la variante "abliterated" elimina parcialmente los mecanismos de rechazo del modelo base, lo que la convierte en un instrumento para estudiar seguridad en LLM y comportamientos de rechazo bajo distintas cuantizaciones.
+- Chat de contexto largo en investigacion documental: con 256K tokens de ventana (o 128K con --max-context) y cache de prompts de hasta 16 GB, el modelo mantiene conversaciones largas; la documentacion advierte que el KV cache de 8 bits rinde mejor que nvfp4 por encima de 33.000 tokens (164 frente a 139 aciertos en una tarea de rastreo de codigo a 125.000 tokens).
+- Servidor local multilingue para aplicaciones en vietnamita e ingles: el borrador de 131.072 palabras cubre vocabulario vietnamita comun ausente en versiones previas, con velocidades de 82-118 tokens/s en prosa.
+- Despliegue embebido en macOS con llama.cpp: los mismos ficheros GGUF funcionan en llama.cpp a su velocidad nativa, lo que permite integrar el modelo en pipelines existentes sin el motor Splash.
+- Generacion de documentacion tecnica y texto en ingles: velocidad de prosa de 82-118 tokens/s en M4 Pro frio, 63-104 tokens/s en caliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) sobre este archivo exacto en la informacion disponible. El autor lo indica de forma explicita: ISTA-DASLab reporta que el IQ3_XXS original no abliterado conserva el 100,2% de la media del modelo base en cinco benchmarks, pero esa cifra no cubre la abliteracion ni las modificaciones de este reempaquetado, y no se midio tasa de rechazo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta mediciones de velocidad en un M4 Pro con 16 nucleos GPU y 24 GB de RAM, una peticion a la vez:
 
-Unicos datos de rendimiento disponibles (M4 Pro, 16 nucleos GPU, 24 GB, una peticion a la vez, tokens por segundo, respuestas de hasta 1500 tokens a prompts cortos, limite de memoria GPU subido a 20 GB):
-
-| Tarea | Mac frio | Mac caliente tras ejecuciones largas |
+| Tarea | Mac frio (tokens/s) | Mac caliente (tokens/s) |
 |---|---|---|
-| Codigo, HTML | 226 | 139-192 |
-| Matematicas y razonamiento | 176 | 139-200 |
-| Prosa en vietnamita o ingles | 97 | 63-104 |
+| Codigo HTML | 226 (rango 196-247) | 139-192 |
+| Matematicas y razonamiento | 176 (rango 142-210) | 139-200 |
+| Prosa en vietnamita o ingles | 97 (rango 82-118) | 63-104 |
 
-Con el limite de memoria por defecto de un Mac de 24 GB (simulado con `--max-memory 17.5G`): 169 tokens/s en codigo y 150 en razonamiento sobre una prueba corta. Cincuenta problemas de razonamiento largo seguidos promediaron 132 tokens/s en Mac caliente. Con parte del modelo en SSD (`--expert-memory auto`, 15,5 GiB): 121 en codigo y 91 en razonamiento.
+Mediciones adicionales: 132 tokens/s de media en 50 problemas de razonamiento largos consecutivos en Mac caliente; 189 tokens/s en codigo con limite de memoria GPU al valor por defecto de un Mac de 24 GB (simulado con --max-memory 17.5G); 185 tokens/s en 24 preguntas a 125.000 tokens tras la mejora de atencion (frente a 174 en la version anterior); 121 y 91 tokens/s en codigo y razonamiento respectivamente con 15,5 GiB y parte del modelo en SSD. Tambien se reporta una tarea de rastreo de funciones en codigo a 125.000 tokens: 164 aciertos de 273 con KV 8 bits frente a 139 con nvfp4. No hay datos de MMLU, HumanEval, GSM8K ni equivalentes.
 
 ## Requisitos de hardware
 
-- Memoria unificada: minimo 24 GB en Apple Silicon; macOS 26.4 o superior; unos 35 GB de disco libre mas hasta 16 GB de cache (`~/Library/Caches/Splash-qwen4-turbo`).
-- Memoria de GPU estimada: 16,4 GiB. Un M4 Pro de 24 GB concede unos 17,8 GiB por defecto, de modo que entra, pero el autor recomienda cerrar aplicaciones pesadas como Blender o simuladores.
-- GPU recomendadas: M4 Pro con 16 nucleos GPU (unico hardware medido). M3, M5 y otros tamanos de memoria no se han probado.
-- Cabe en GPU de consumo: si, en Mac Apple Silicon de 24 GB o mas; no hay datos de GPU NVIDIA o AMD de consumo para este paquete.
-- Opciones de despliegue: Splash 1.8.2 parcheado (incluido en `splash-turbo-macos-arm64.tar.gz`, 1,35 GB) mediante `start.sh`; alternativa con `llama-server` de llama.cpp a la velocidad propia de llama.cpp. No se mencionan Ollama, vLLM ni TGI.
-- Con el modelo completo en RAM son 19,97 GiB de pesos (15,47 + 11,52 GB menos la tabla n-gram, que permanece en SSD); el pico declarado es 16,4 GiB en GPU.
-- Throughput estimado: 97-226 tokens/s en M4 Pro 24 GB segun tarea y estado termico; penalizacion de aproximadamente un 20-35% al paginar parte del modelo a SSD.
-- Latencia no reportada; el tiempo de primer token no se mide en la model card.
+- Mac con Apple Silicon y 24 GB de memoria unificada o mas, macOS 26.4 o superior, y unos 35 GB de disco libre mas hasta 16 GB de cache.
+- VRAM estimada (memoria unificada asignada a la GPU): 17 GiB al arrancar con contexto completo de 256K; 16,5 GiB con --max-context 60K; con 15,5 GiB y --expert-memory auto el modelo deja parte de pesos en SSD (121 tokens/s en codigo, 91 en razonamiento).
+- GPU objetivo: M4 Pro con 16 nucleos GPU (unico hardware probado por el autor). Los Mac con M3, M5 y otras capacidades de memoria no han sido probados.
+- No hay datos de ejecucion en GPU NVIDIA (A100, H100, RTX 4090) ni sobre consumer GPU x86; la cuantizacion GGUF deberia ser compatible con llama.cpp en CUDA pero el autor no lo documenta.
+- Opciones de despliegue: motor Splash 1.8.2 (incluido en el tarball splash-turbo-macos-arm64.tar.gz, 1,35 GB) con servidor OpenAI-compatible en http://127.0.0.1:8000/v1, o llama.cpp a su velocidad nativa. No hay datos de vLLM, Ollama ni TGI.
+- Throughput: ver tabla de benchmarks; con IMAGES=0 se libera memoria y con --kv-format nvfp4 se reduce a 6,4 KB/token frente a 11,0 KB/token del KV 8 bits.
+- Latencia: no disponible de forma explicita; se infiere la tasa de generacion por token de las mediciones anteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (`yangyang686`, IQ3_XXS abliterado) | 56.376.690.560 (35B-A3B nominal) | Hasta 128K configurables | 97-226 tok/s en M4 Pro; sin benchmarks publicados | apache-2.0 | Hugging Face, uso con Splash o llama.cpp |
-| `SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF` | Mismo modelo base, cuantizaciones GSQ/RCO con `output.weight` Q5_K y MTP actualizada | No disponible | No disponible | No disponible | Hugging Face (modelo base declarado) |
-| `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` | Mismo modelo base, sin abliterar | No disponible | IQ3_XXS conserva el 100,2% de la media del base en cinco benchmarks segun el autor | No disponible | Hugging Face (proyector `mmproj` reutilizado aqui) |
-| `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` | Mismo modelo base, variante uncensored | No disponible | No disponible | No disponible | Hugging Face (tabla n-gram byte-identica a la de este paquete) |
+| yangyang686/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-GGUF | 35B-A3B MoE (56,4B en metadatos) | 256K | 139-226 tokens/s en M4 Pro | Apache 2.0 | GGUF, 5.305 descargas |
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B-A3B MoE | no disponible | no disponible | Apache 2.0 | GGUF, modelo base |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B-A3B MoE | no disponible | no disponible | no disponible | GGUF; tabla de n-gramas byte-identica a la de este repo |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B-A3B MoE | no disponible | no disponible | no disponible | GGUF; proyector mmproj BF16 byte-identico |
 
-La comparativa relevante es la del mismo modelo en distintas cuantizaciones: frente a las tablas n-gram BF16 (41 GB) o Q8_0 (21,8 GB) que recomiendan SC117 e ISTA-DASLab, este paquete usa la de 4 bits, lo que reduce el tamano a 11,52 GB a costa de precision en la tabla de borrador. No se dispone de modelos comparables de otro fabricante con datos en la informacion proporcionada.
+No se dispone de benchmarks estandarizados que permitan comparar calidad frente a estos u otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina mecanismos de rechazo y puede degradar la calidad en tareas sensibles; el autor advierte que no se ha medido tasa de rechazo ni benchmark alguno sobre este archivo exacto. La cifra de 100,2% de ISTA-DASLab corresponde al modelo sin abliterar y no es extrapolable.
-- Uso de tabla n-gram de 4 bits en lugar de BF16 o Q8_0, cuando los propios autores originales recomiendan las de mayor precision.
-- El motor Splash incluido no esta firmado con certificado de desarrollador de Apple; ejecutarlo requiere confiar en el tarball o compilarlo uno mismo a partir del parche.
-- No se han probado M3, M5 ni otros tamanos de memoria; el soporte fuera del M4 Pro de 24 GB es una incognita.
-- No activar `repetition_penalty` en 1.3: el autor reporta que reaparecen caracteres chinos o tailandeses sueltos en vietnamita.
-- Cobertura linguistica limitada a en, vi y zh; el castellano no figura entre los idiomas declarados.
-- No se documenta soporte de tool calling ni function calling, lo que limita su uso en pipelines de agentes con herramientas.
-- Contexto de hasta 128K solo si se configura explicitamente; con 16,4 GiB de pico y 24 GB de memoria, el contexto largo compite con el presupuesto de memoria GPU.
-- Riesgo de alucinacion propio de una cuantizacion de 3,25 bits con cabeza de salida reducida a Q5_K; sin benchmarks no es posible acotar el impacto.
-- Sin datos de latencia, throughput en hardware no Apple, ni comportamiento bajo concurrencia (las mediciones son de una peticion a la vez).
-- El repositorio registra 0 descargas en el momento de la consulta y cuenta con 2 likes: no hay evidencia de uso en produccion ni de validacion independiente.
+- La variante "abliterated" elimina parcialmente los mecanismos de rechazo; no es apta para despliegues sujetos a politicas de contenido estandar y puede producir respuestas no filtradas en contextos sensibles.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados para medirlo, y la cuantizacion de 3,25 bits puede degradar la precision frente a BF16 o 8 bits, aunque el autor no reporta comparativas de calidad.
+- Perdida de calidad documentada con KV cache nvfp4 en contextos muy largos: 139 de 273 aciertos frente a 164 con 8 bits a 125.000 tokens. Si importa el recuerdo en contextos largos, usar el formato de 8 bits por defecto.
+- Cobertura idiomatica limitada a ingles, vietnamita y chino; no se documenta rendimiento en castellano.
+- El motor Splash 1.8.2 incluye "cambios no oficiales" y el tarball no esta auditado en la informacion disponible; la confianza en la integridad del binario recae en el archivo SHA256SUMS.txt.
+- Solo probado en M4 Pro con 24 GB; M3, M5 y otras capacidades de memoria no han sido verificadas. El arranque a 17 GiB con 256K de contexto queda cerca del limite por defecto de 17,8 GiB de un Mac de 24 GB, por lo que conviene cerrar aplicaciones pesadas.
+- La cache de prompts se almacena en disco (hasta 16 GB en ~/Library/Caches/Splash-qwen4-turbo) y puede contener contenido de conversaciones; borrarla elimina esos datos.
+- El servidor escucha solo en localhost; no hay documentacion de seguridad para exposicion en red.
+- Aunque la licencia es Apache 2.0, el modelo deriva de pesos modificados; no se documentan terminos adicionales del autor original.
+- No hay datos de latencia ni throughput en hardware x86 o GPU NVIDIA.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yangyang686/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-GGUF
-- Modelo base declarado: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- ISTA-DASLab (origen del IQ3_XXS y del proyector multimodal): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- AtomicChat (origen de la tabla n-gram): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Motor Splash: https://github.com/incoai/splash (commit de referencia `dc47951c`)
-- Script de arranque: https://huggingface.co/yangyang686/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-GGUF/resolve/main/start.sh
+- Repositorio Hugging Face: https://huggingface.co/yangyang686/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-GGUF
+- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- Tabla de n-gramas original: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Proyector mmproj original: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Motor Splash: https://github.com/incoai/splash
+- Guia en vietnamita: seccion "Hướng dẫn tiếng Việt" dentro de la model card del repositorio.

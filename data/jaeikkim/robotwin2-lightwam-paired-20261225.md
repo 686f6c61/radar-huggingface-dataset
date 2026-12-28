@@ -1,89 +1,73 @@
 # jaeikkim/robotwin2-lightwam-paired-20261225
 
 ## Resumen
+`jaeikkim/robotwin2-lightwam-paired-20261225` es un modelo de robótica publicado en Hugging Face por el usuario jaeikkim el 25 de diciembre de 2026, etiquetado como "world-action-model" (modelo mundo-acción) y asociado al entorno de simulación RoboTwin 2. El propósito declarado por sus etiquetas es el modelado conjunto de dinámica del entorno y acciones de un agente robótico, una familia de modelos que combina la predicción de estados futuros con la generación de comandos motores. El pipeline declarado es `robotics` y el repositorio pesa 44,6 GB, lo que indica un checkpoint de gran tamaño orientado a pesos en precisión alta o a múltiples componentes (por ejemplo, pesos emparejados).
 
-`jaeikkim/robotwin2-lightwam-paired-20261225` es un modelo de tipo world-action model (WAM) orientado a robótica, publicado por el usuario `jaeikkim` en Hugging Face el 25 de diciembre de 2026. El identificador y las etiquetas (`robotics`, `robotwin2`, `world-action-model`) indican que se trata de un modelo entrenado o ajustado sobre el simulador RoboTwin 2.0, con el sufijo `paired` y la fecha de creación en el nombre, lo que sugiere un experimento de entrenamiento emparejado (paired) generado en esa fecha concreta.
+La relevancia del modelo radica en su vinculación con RoboTwin 2, un banco de trabajo de simulación para manipulación robótica ampliamente utilizado en investigación, y en la nomenclatura "paired", que sugiere un entrenamiento emparejado con datos de demostración y contrapartes simuladas. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que limita su evaluación y reproducción directa.
 
-El modelo resuelve la tarea típica de los world-action models en manipulación robótica: a partir de observaciones (por ejemplo, RGB y estado de las articulaciones) predecir tanto la dinámica futura del entorno como las acciones de control necesarias para ejecutar una tarea. Su relevancia ahora es limitada fuera del contexto de investigación: el repositorio tiene 0 descargas y 0 likes, está restringido (gated) y se publicó ese mismo día, por lo que no hay evidencia externa todavía.
+La información pública disponible es muy escasa: no hay model card descriptiva, ni idiomas, ni licencia declarada, ni métricas. Esta ficha se limita a documentar los metadatos verificables y marca explícitamente como "no disponible" todo lo demás, sin inferir datos no publicados.
 
-La información pública disponible es mínima. El tamaño del repositorio es de 22,3 GB y el pipeline declarado es `robotics`, pero no se han publicado detalles sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni licencia. Cualquier uso en producción debería ir precedido de una inspección del repositorio tras aceptar las condiciones de acceso.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre y las etiquetas apuntan a un world-action model para robótica, sin detalle publicado) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (se declara "idiomas: no disponibles" en la ficha de Hugging Face) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible; el repositorio ocupa 22,3 GB |
-| Pipeline | Robotics |
-| Tamano del repositorio | 22,3 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Fecha de creacion | 2026-12-25 |
-| Ultima actualizacion | 2026-12-25 |
+| Arquitectura | no disponible (etiquetado como "world-action-model"; no se detalla si es transformer, difusión o híbrido) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 44,6 GB; no se especifican safetensors, GGUF ni otros) |
+| Pipeline declarado | robotics |
+| Dataset / entorno | RoboTwin 2 (según etiquetas `robotwin2`) |
+| Tamaño del repositorio | 44,6 GB |
+| Acceso | Restringido (gated) |
+| Fecha de publicación | 2026-12-25 (actualizado 2026-12-26) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura interna del modelo. La única señal disponible es la etiqueta `world-action-model`, que en la literatura reciente de robótica designa a modelos que aprenden simultáneamente la dinámica del entorno (predicción de observaciones futuras, tipo "world model") y la política de acción del agente. No se especifica si emplea transformadores de atención completa, arquitecturas de difusión para acciones, modelos de estado espacial o una combinación híbrida.
 
-No se ha publicado información sobre la arquitectura en los datos disponibles. Las etiquetas de Hugging Face (`robotics`, `robotwin2`, `world-action-model`) indican que pertenece a la familia de world-action models, una categoría que combina un modelo generativo de dinámica del entorno con un cabezal o módulo de predicción de acciones, habitualmente entrenado con trazas de demostración de una política y pares estado-siguiente estado. Sin embargo, no hay confirmación de si emplea un transformer, un modelo de difusión, un modelo de flujo o una arquitectura híbrida.
-
-Tampoco hay detalles sobre el entrenamiento: número de tokens o frames, composición del dataset, uso de RLHF o DPO, o si se partió de un modelo preentrenado. El término `paired` en el nombre sugiere datos o pares emparejados, y `robotwin2` apunta al benchmark o simulador RoboTwin 2.0, pero se trata de inferencias a partir del nombre, no de información confirmada por el autor.
+Tampoco se documentan el número de tokens o trayectorias de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. La referencia a RoboTwin 2 en las etiquetas indica que el modelo se entrenó o evaluó en ese simulador de manipulación, pero no se detalla el protocolo experimental ni el particionado de tareas. El sufijo `paired` en el nombre del repositorio sugiere datos o pesos emparejados, aunque su significado exacto no está confirmado en la información disponible.
 
 ## Capacidades
-
-- Predicción de acciones robóticas o world-action modeling: presuntamente orientado a manipulación en el entorno RoboTwin 2.0; sin documentación de capacidades concretas.
-- Generación de texto y razonamiento: no disponible.
-- Generación de código y matemáticas: no disponible.
-- Visión por computador o entrada multimodal: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, audio, visión): no disponibles.
+- Modelado mundo-acción para robótica: según las etiquetas, el modelo está orientado a predecir la dinámica del entorno y generar acciones de agente, típico de políticas para manipulación.
+- Integración con RoboTwin 2: el etiquetado lo vincula al simulador RoboTwin 2, lo que sugiere evaluación en tareas de manipulación simulada.
+- Generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, agentes multilingües: no disponible (no hay evidencia de que el modelo tenga estas capacidades; su pipeline declarado es exclusivamente `robotics`).
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
-
-- Investigación en world-action models: el modelo puede utilizarse como referencia para reproducir o comparar experimentos de predicción de dinámica y acción en el simulador RoboTwin 2.0, siempre que el acceso se conceda y se disponga del código de evaluación del benchmark.
-- Evaluación de políticas en simulación: integrado en un pipeline de simulación robótica, permitiría medir la tasa de éxito de tareas de manipulación emparejadas respecto a políticas base del entorno.
-- Generación de datos sintéticos de trayectorias: si el modelo predice estados futuros, podría emplearse para aumentar el conjunto de demostraciones de entrenamiento de otras políticas.
-- Estudio de emparejamiento de datos (paired training): el sufijo `paired` sugiere un experimento comparativo sobre pares de datos; el modelo serviría como checkpoint de un brazo de esa comparación frente a una variante sin emparejamiento.
-- Prototipado interno en laboratorio: sin licencia publicada, solo sería seguro para experimentación interna en un entorno controlado tras revisar las condiciones de acceso.
-- Replicación académica: como artefacto fechado (20261225), facilitaría la verificación de resultados de un experimento concreto si el autor publica el artículo correspondiente.
+- Investigación en manipulación robótica simulada: el modelo se puede cargar en entornos RoboTwin 2 para evaluar políticas de manipulación en tareas de pick-and-place, apilado o ensamblaje, aprovechando la asociación directa del checkpoint con ese simulador.
+- Generación de trayectorias sintéticas: un modelo mundo-acción permite rodar "rollouts" en simulación para aumentar datos de entrenamiento de políticas, siempre que el acceso gated se haya concedido y la licencia lo permita.
+- Aprendizaje por imitación en laboratorio: servir como política de referencia o inicialización para fine-tuning con demostraciones reales en brazos manipuladores, reduciendo el coste de recolección de datos.
+- Evaluación comparativa de métodos de world models: usar el checkpoint como baseline en estudios que comparen predicción de dinámica frente a políticas puramente reactivas.
+- Planificación basada en modelo: emplear las predicciones de estado futuro del modelo para búsqueda o planificación de acciones en tareas de manipulación de corto horizonte.
+- Reproducción de experimentos: dado que el repo incluye la fecha `20261225` y el sufijo `paired`, puede emplearse para reproducir un experimento concreto de un artículo o informe técnico asociado a RoboTwin 2, si el autor lo publica.
+- Nota: al no haber model card ni licencia declarada, ninguno de estos casos debe llevarse a producción sin verificar primero las condiciones de uso.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El repositorio ocupa 22,3 GB, pero se desconoce si se trata de pesos en precisión de entrenamiento (por ejemplo, fp32) o de checkpoints intermedios; no puede derivarse un requisito fiable de VRAM para inferencia.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se indica soporte para vLLM, llama.cpp, Ollama, TGI ni ningún runtime específico de robótica.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 44,6 GB, lo que sugiere que la carga completa en FP16/BF16 requiere del orden de 40-50 GB de VRAM, aunque no se confirma el formato de pesos ni si hay componentes redundantes (por ejemplo, pesos emparejados o checkpoints múltiples).
+- GPU recomendadas: no disponible; por tamaño, sería necesario al menos una GPU con 48 GB o más (A6000, A100 80 GB, H100) para carga completa sin cuantizar, o GPUs de 24 GB (RTX 4090, RTX 3090) solo si se dispone de cuantización o descarga por capas, no documentada.
+- ¿Cabe en GPU de consumo?: no confirmado; con 44,6 GB de repo no cabe en una RTX 4090 sin cuantización o sharding.
+- Opciones de despliegue: no disponible; el pipeline `robotics` no garantiza compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El código de inferencia específico (por ejemplo, basado en el entorno RoboTwin 2) no está documentado.
 - Latencia y throughput: no disponible.
-- Nota práctica: 22,3 GB de artefacto no caben en GPUs de consumo con 8–12 GB si se cargan completos; convendría inspeccionar el repositorio tras aceptar el acceso para conocer cuantizaciones o pesos parciales.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| jaeikkim/robotwin2-lightwam-paired-20261225 | World-action model (robótica) | No disponible | No disponible | No disponible | Gated, 0 descargas, 0 likes | Repositorio de 22,3 GB, publicado el 2026-12-25 |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible | No se ha proporcionado información sobre modelos comparables en la búsqueda |
+No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría (world-action models para RoboTwin 2) con datos verificables de parámetros, contexto, rendimiento o licencia. Como referencia cualitativa, la literatura reciente incluye líneas como RoboDreamer, UniSim o los world models de NVIDIA (Cosmos), pero no se dispone de datos para una comparación cuantitativa con este checkpoint concreto.
 
 ## Limitaciones y advertencias
-
-- Información pública muy escasa: no hay model card, licencia, idiomas ni especificaciones, lo que impide evaluar seriamente su idoneidad.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar; las condiciones concretas no están documentadas en la información disponible.
-- Licencia no disponible: sin licencia explícita, el uso comercial no puede asumirse y queda sujeto a las condiciones de acceso del repositorio.
-- Riesgo de sobreajuste al simulador: los world-action models entrenados en RoboTwin 2.0 tienen como dominio el entorno simulado; no hay evidencia de transferencia a robot físico.
-- Sin resultados de benchmarks publicados: no hay forma de comparar objetivamente su rendimiento con políticas de referencia.
-- Sin datos de sesgo ni alucinación: al no haber documentación sobre el entrenamiento ni sobre el dominio de aplicación, no es posible caracterizar estos riesgos; en modelos de predicción de dinámica, los errores se manifiestan como deriva acumulada de estados predichos.
-- Repositorio de 22,3 GB: requiere almacenamiento y ancho de banda considerables; conviene inspeccionar la estructura de archivos antes de descargar.
-- Madurez: 0 descargas y 0 likes en la fecha de consulta; se trata de un artefacto recién publicado sin validación por la comunidad.
+- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, métricas ni uso previsto; cualquier evaluación requiere inspeccionar el repositorio tras aceptar el acceso.
+- Licencia no declarada: no se puede asumir uso comercial, redistribución ni modificación; es imprescindible consultar las condiciones del acceso gated en Hugging Face antes de cualquier uso.
+- Acceso restringido (gated): la descarga requiere aceptar condiciones, lo que puede bloquear pipelines automáticos y reproducibilidad.
+- Riesgo de alucinación y errores de dinámica: al ser un modelo mundo-acción sin benchmarks publicados, no hay evidencia de precisión en predicción de estados ni de seguridad en acciones; en robótica real el riesgo de daño físico es significativo.
+- Tamaño de 44,6 GB: el repositorio no cabe en hardware de consumo típico; el despliegue requiere infraestructura de datacenter o cuantización no documentada.
+- Sin información de idiomas ni sesgos: no se puede evaluar el comportamiento multilingüe ni los sesgos de datos; el modelo parece orientado exclusivamente a robótica.
+- Fecha reciente y autor sin historial visible: descargas y likes son 0 en el momento de la consulta, lo que reduce la evidencia de uso comunitario y validación externa.
+- Caducidad temporal: la fecha en el nombre (20261225) sugiere un snapshot experimental o de una competición interna; no hay garantía de mantenimiento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/jaeikkim/robotwin2-lightwam-paired-20261225
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/jaeikkim/robotwin2-lightwam-paired-20261225
+- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

@@ -60,13 +60,13 @@
   "benchmarks": [
     {
       "task": "Tool Calling",
-      "dataset": "BFCL v3 (Python",
+      "dataset": "BFCL v3 (Python, 1240 rows)",
       "metric": "BFCL v3 Non-Live AST",
       "value": 83.62
     },
     {
       "task": "Tool Calling",
-      "dataset": "BFCL v3 (Python",
+      "dataset": "BFCL v3 (Python, 1240 rows)",
       "metric": "BFCL v3 Irrelevance",
       "value": 80.42
     }

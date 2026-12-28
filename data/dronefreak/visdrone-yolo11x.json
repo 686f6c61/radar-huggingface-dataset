@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "dronefreak/visdrone-yolo11x",
+  "slug": "dronefreak-visdrone-yolo11x",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/visdrone-yolo11x",
+  "created_at": "2026-06-18T19:47:29.000Z",
+  "updated_at": "2026-12-28T13:47:53.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "safetensors",
+    "object-detection",
+    "pytorch",
+    "computer-vision",
+    "aerial-imagery",
+    "drone",
+    "visdrone",
+    "dataset:Voxel51/VisDrone2019-DET",
+    "base_model:Ultralytics/YOLO11",
+    "base_model:finetune:Ultralytics/YOLO11",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 912,
+  "trending_score": 0,
+  "parameters": 56979985,
+  "parameters_human": "57.0M",
+  "storage_bytes": 315168755,
+  "storage_human": "315 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLO11",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "VisDrone-DET",
+      "metric": "mAP@50 (test split)",
+      "value": 38.44
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "VisDrone-DET",
+      "metric": "mAP@50-95 (test split)",
+      "value": 22.6
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "VisDrone-DET",
+      "metric": "Precision (test split)",
+      "value": 52.41
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "VisDrone-DET",
+      "metric": "Recall (test split)",
+      "value": 41.43
+    }
+  ],
+  "sources": []
+}

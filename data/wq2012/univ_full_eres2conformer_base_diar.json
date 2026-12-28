@@ -5,7 +5,7 @@
   "author": "wq2012",
   "url": "https://huggingface.co/wq2012/univ_full_eres2conformer_base_diar",
   "created_at": "2026-12-25T17:49:41.000Z",
-  "updated_at": "2026-12-25T17:49:44.000Z",
+  "updated_at": "2026-12-28T14:51:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 7278042,
   "parameters_human": "7.3M",

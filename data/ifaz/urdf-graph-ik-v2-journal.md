@@ -1,95 +1,110 @@
 # iFaz/urdf-graph-ik-v2-journal
 
 ## Resumen
-URDF-conditioned Graph IK es un modelo de cinemática inversa (IK) aprendida que toma el URDF de un brazo robótico como grafo cinemático y resuelve el problema de cinemática inversa sin necesitar el estado articular previo. Lo desarrolla el usuario iFaz y se publica en Hugging Face bajo el identificador `iFaz/urdf-graph-ik-v2-journal`, con la librería PyTorch y etiquetas de robótica, grafos neuronales y URDF.
 
-El modelo aborda dos limitaciones clásicas de la IK en robótica: la dependencia de una semilla o estado articular anterior (que provoca fallos en configuraciones singulares) y la necesidad de reentrenar o calibrar por robot. Al condicionar la red sobre la estructura del grafo cinemático extraída del URDF, el sistema generaliza a brazos no vistos durante el entrenamiento, con una tasa de éxito estricta del 97,11 % en robots no vistos según los resultados publicados por el autor.
+URDF-conditioned Graph IK (repositorio `iFaz/urdf-graph-ik-v2-journal`) es un modelo de cinemática inversa (IK) aprendida para brazos robóticos, desarrollado por el usuario iFaz. A diferencia de los solvers clásicos, el modelo lee el fichero URDF de un robot como un grafo cinemático y resuelve la IK sin requerir el estado articular previo, lo que permite generalizar a brazos sobre los que no fue entrenado.
 
-El repositorio ocupa 0,5 GB e incluye múltiples experimentos (`main_s0` a `main_s2`, `main_sf_s0` a `main_sf_s2`, ablaciones y experimentos leave-one-robot-out sobre IRB2400, IRB5400, IRB6640 y KR16-2), cada uno con `model.pt`, `config.json`, `metrics.json`, tablas CSV/Markdown/LaTeX y vídeos.
+El repositorio incluye 15 experimentos (variantes principales `main_*`, ablaciones `abl_*` y experimentos `loro_*` sobre robots KUKA, ABB y Yaskawa), cada uno con `model.pt`, `config.json`, `metrics.json`, tablas en CSV/Markdown/LaTeX y vídeos. El modelo combina una red neuronal que propone configuraciones articulares con un refinador, alcanzando errores de posición del orden de 1e-5 mm y tasas de éxito estrictas superiores al 97 % tanto en robots vistos como no vistos.
+
+Es relevante porque demuestra que una política condicionada por grafo puede sustituir o complementar solvers iterativos como TRAC-IK o PyBullet IK, con latencias de ~0,9 ms por consulta (frente a 25-43 ms de los solvers clásicos) y sin necesidad de conocer la configuración inicial. El tamaño del repositorio es de 0,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph Neural Network condicionada por URDF (grafo cinemático) con refiner |
+| Arquitectura | Red neuronal sobre grafo cinemático derivado del URDF, con módulo de propuestas y refinador (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: modelo de robótica, no de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: grafo cinemático URDF y pose objetivo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo numérico/robótico) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pt`), acompañado de `config.json` |
+| Formato de pesos | PyTorch (`model.pt`) |
 
 ## Arquitectura y entrenamiento
-El modelo es una red neuronal sobre grafos que consume el URDF del robot como grafo cinemático: los enlaces y articulaciones se codifican como nodos y aristas, y la red produce una propuesta de configuración articular que después pasa por un módulo refiner. El pipeline completo (`full`) combina propuestas y refinamiento, y se evalúa por separado frente a `net_only`, `proposals_only` y `refiner_only` en la tabla de baselines del autor.
 
-El entrenamiento emplea datos sintéticos, según se deduce de las ablaciones `abl_no_synthetic_sf_s0` y `abl_no_text_sf_s0`, que desactivan respectivamente el uso de datos sintéticos y de información textual. También se realizan experimentos leave-one-robot-out (`loro_irb2400_sf_s0`, `loro_irb5400_sf_s0`, `loro_irb6640_sf_s0`, `loro_kr16_2_sf_s0`) para medir la generalización a robots no vistos. El número de tokens, la composición exacta del dataset y la existencia de RLHF/DPO no están disponibles (no aplica en un modelo de robótica).
+El modelo trata el URDF de un robot como un grafo cinemático y aplica una red neuronal condicionada por esa estructura para predecir configuraciones articulares que satisfacen una pose objetivo (posición y orientación del efector final). La inferencia se compone de dos etapas: una red de propuestas (`ours_net_only`) y un refinador (`ours_refiner_only`), cuya combinación (`ours_full`) alcanza los mejores resultados. El repositorio incluye ablaciones que eliminan atención (`abl_no_attn`), conexiones locales (`abl_no_local`), datos sintéticos (`abl_no_synthetic`) y características de texto/URDF (`abl_no_text`), lo que indica que la arquitectura usa atención sobre el grafo, agregación local de vecinos y representaciones textuales del URDF.
+
+El entrenamiento no se detalla en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO no aplica). Los experimentos `loro_*` (leave-one-robot-out) sobre IRB2400, IRB5400, IRB6640 y KR16-2 sugieren un protocolo de generalización a robots no vistos. El modelo no requiere estado articular previo, a diferencia de solvers iterativos que parten de una semilla.
 
 ## Capacidades
-- Cinemática inversa aprendida a partir del URDF como grafo cinemático.
-- Generalización a brazos robóticos no vistos durante el entrenamiento (tasa de éxito estricta publicada del 97,11 % en `unseen robots`).
-- Resolución de IK sin requerir estado articular previo (sin semilla).
-- Combinación de propuestas y refinamiento en un pipeline de dos etapas.
-- Evaluación por lotes con métricas de posición (mm) y rotación (grados).
-- Soporte multilingüe, tool calling, agentes y visión: no aplica / no disponible (modelo no lingüístico).
+
+- Resolución de cinemática inversa condicionada por URDF para brazos robóticos de 6+ grados de libertad.
+- Generalización a robots no vistos durante el entrenamiento (succ_strict 0,971 en robots no vistos con `ours_full`).
+- Predicción sin estado articular previo (no requiere semilla).
+- Refinamiento iterativo de propuestas articulares.
+- Salida numérica de configuración articular (posiciones de articulaciones).
+- Integración con pipelines PyTorch.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
-- Planificación de movimiento en brazos colaborativos: el modelo resuelve IK para configuraciones objetivo sin depender de una semilla previa, lo que simplifica la integración en planificadores que no mantienen estado articular.
-- Despliegue en celdas con brazos industriales heterogéneos: al generalizar a robots no vistos (IRB2400, IRB5400, IRB6640, KR16-2 en los experimentos LORO), permite reutilizar el mismo modelo en flotas con distintos fabricantes.
-- Control en lazo cerrado de bajo coste: la latencia publicada de 0,91 ms por consulta en el pipeline completo lo hace apto para control a frecuencias de kHz en comparación con pybullet_ik (25-31 ms) o ikpy (43-57 ms).
-- Sustitución de solvers numéricos en entornos embebidos: el pipeline `ours_full` reduce el tiempo de consulta frente a trac_ik manteniendo una tasa de éxito estricta comparable (97,83 % frente a 99,08 % en robots no vistos).
-- Investigación en generalización de IK: las ablaciones y experimentos LORO permiten reproducir estudios sobre el efecto de datos sintéticos y representación textual del URDF.
-- Prototipado de robots nuevos: dado un URDF nuevo, el modelo puede resolver IK sin reentrenamiento, acelerando la puesta en marcha de prototipos en laboratorio.
+
+- Planificación de movimiento en brazos industriales: el modelo resuelve IK en ~0,9 ms por consulta, lo que permite evaluar miles de poses candidatas por segundo en un planificador (RRT, PRM) sin cuello de botella.
+- Control en tiempo real de robots colaborativos: la ausencia de estado previo requerido simplifica el bucle de control y evita fallos por semillas mal inicializadas.
+- Adaptación rápida a robots nuevos: al condicionarse por el URDF, se puede desplegar sobre un brazo no visto sin reentrenar, útil en integradores que cambian de hardware con frecuencia.
+- Simulación y validación en gemelo digital: sustituir solvers iterativos lentos (PyBullet IK, 25-30 ms) por una inferencia de ~0,9 ms para acelerar barridos de espacio de trabajo.
+- Generación de datasets de IK: producir configuraciones articulares a gran escala para entrenar otras políticas o validar controladores.
+- Benchmarking de solvers: el repositorio incluye tablas comparativas frente a TRAC-IK, ikpy, PyBullet y DLS multistart, útil como referencia en evaluación de métodos de IK.
+- Manipulación con restricciones de orientación: el modelo reporta errores de rotación de ~1e-6 grados en `ours_full`, adecuado para tareas que exigen alineación precisa del efector.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor, en conjuntos vistos y no vistos (pipeline completo `ours_full` frente a baselines).
 
-| Conjunto | Metodo | succ_std | pos_mm_med | ms/query |
+Resultados principales (`ours_full`, media ± desviación):
+
+| Conjunto | pos_mm_med | pos_mm_p95 | rot_deg_med | succ_strict | succ_std | succ_loose |
+|---|---|---|---|---|---|---|
+| Robots vistos | 1,607e-05 | 0,0001263 | 8,932e-07 | 0,9902 | 0,9937 | 0,9946 |
+| Variantes de robots vistos | 1,738e-05 | 0,0001333 | 9,25e-07 | 0,9884 | 0,9906 | 0,9924 |
+| Robots no vistos | 2,98e-05 | 0,0001438 | 1,05e-06 | 0,9711 | 0,9779 | 0,9818 |
+| Variantes de robots no vistos | 2,98e-05 | 0,0001568 | 1,063e-06 | 0,9728 | 0,9792 | 0,9823 |
+
+Comparativa con baselines (succ_std y ms/query):
+
+| Conjunto | Método | succ_std | pos_mm_med | ms/query |
 |---|---|---|---|---|
-| seen robots | ours_full | 0,9917 | 1,49e-05 | 0,9079 |
-| seen robots | dls_multistart_9 | 0,9625 | 2,985e-05 | 0,2572 |
-| seen robots | pybullet_ik | 0,975 | 0,0001686 | 25,34 |
-| seen robots | ikpy | 0,86 | 8,429e-05 | 42,95 |
-| seen robots | trac_ik | 0,9983 | 0,0003282 | 0,8173 |
-| seen-robot variants | ours_full | 0,9842 | 1,923e-05 | 0,9094 |
-| seen-robot variants | trac_ik | 0,9958 | 0,0003032 | 0,8176 |
-| unseen robots | ours_full | 0,9783 | 2,98e-05 | 0,9098 |
-| unseen robots | dls_multistart_9 | 0,9575 | 4,47e-05 | 0,2575 |
-| unseen robots | pybullet_ik | 0,98 | 0,0001788 | 28,01 |
-| unseen robots | ikpy | 0,8925 | 8,677e-05 | 47,3 |
-| unseen robots | trac_ik | 0,9908 | 0,0004934 | 1,032 |
-| unseen-robot variants | ours_full | 0,9733 | 2,807e-05 | 0,9102 |
-| unseen-robot variants | trac_ik | 0,9875 | 0,0003734 | 1,031 |
+| Robots vistos | ours_full | 0,9917 | 1,49e-05 | 0,9079 |
+| Robots vistos | trac_ik | 0,9983 | 0,0003282 | 0,8173 |
+| Robots vistos | pybullet_ik | 0,975 | 0,0001686 | 25,34 |
+| Robots vistos | ikpy | 0,86 | 8,429e-05 | 42,95 |
+| Robots vistos | dls_multistart_9 | 0,9625 | 2,985e-05 | 0,2572 |
+| Robots no vistos | ours_full | 0,9783 | 2,98e-05 | 0,9098 |
+| Robots no vistos | trac_ik | 0,9908 | 0,0004934 | 1,032 |
+| Robots no vistos | pybullet_ik | 0,98 | 0,0001788 | 28,01 |
+| Robots no vistos | ikpy | 0,8925 | 8,677e-05 | 47,3 |
+| Robots no vistos | dls_multistart_9 | 0,9575 | 4,47e-05 | 0,2575 |
 
-En la tabla de resultados principales, el pipeline `full` alcanza `pos_mm_med = 2,98e-05 ± 0 mm` y `succ_std = 0,9711 ± 0,0027` en robots no vistos, mientras que `net` aislado baja a 0,257. La combinación de red y refiner es, por tanto, la que sostiene el rendimiento en generalización.
+Ablaciones (fragmento disponible): en robots no vistos, `ours_net_only` obtiene succ_std ~0,47 y pos_mm_med ~4,8-5,0 mm, mientras que `ours_full` alcanza ~0,97 y ~3e-5 mm; `ours_proposals_only` cae a ~0,0008 de éxito en robots no vistos. Los datos completos de ablaciones están truncados en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible (el tamaño del repo es 0,5 GB, pero no se publica el desglose entre pesos y vídeos/tablas).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; no se especifica el tamaño del modelo ni el uso de CUDA.
-- Opciones de despliegue: inferencia PyTorch nativa (`.pt` + `config.json`); no se documenta exportación a ONNX, TensorRT, GGUF ni motor de serving dedicado.
-- Latencia publicada: 0,9079 ms por consulta en `ours_full` (seen robots), frente a 25,34 ms de pybullet_ik y 42,95 ms de ikpy.
+
+- VRAM estimada: no disponible (el tamaño del repositorio es de 0,5 GB, pero no se indica el número de parámetros ni la memoria de inferencia).
+- GPU recomendadas: no disponibles; el modelo es PyTorch y de pequeño tamaño aparente, por lo que probablemente cabe en GPUs consumer, pero no se confirma en la información.
+- Despliegue: el repositorio usa PyTorch (`model.pt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo numérico de robótica).
+- Latencia: ~0,91 ms por consulta para `ours_full`; ~0,13 ms para propuestas; ~0,26 ms para refinador (datos de la tabla de baselines).
+- Throughput: no disponible explícitamente, aunque la latencia de 0,9 ms sugiere ~1.000 consultas/segundo por proceso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | succ_std (seen) | succ_std (unseen) | ms/query (seen) | Licencia |
-|---|---|---|---|---|---|
-| URDF-conditioned Graph IK (ours_full) | GNN sobre URDF + refiner | 0,9917 | 0,9783 | 0,908 | no disponible |
-| trac_ik | Solver numérico C++ | 0,9983 | 0,9908 | 0,817 | no disponible en la información |
-| dls_multistart_9 | Solver numérico multistart | 0,9625 | 0,9575 | 0,257 | no disponible en la información |
-| pybullet_ik | Solver numérico | 0,975 | 0,98 | 25,34 | no disponible en la información |
-| ikpy | Librería Python IK | 0,86 | 0,8925 | 42,95 | no disponible en la información |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento (robots no vistos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| urdf-graph-ik-v2 (este) | GNN + refinador | no disponible | no aplica | succ_std 0,978, pos 2,98e-05 mm, 0,91 ms | no disponible | Hugging Face |
+| TRAC-IK | Solver numérico | no aplica | no aplica | succ_std 0,991, pos 4,93e-04 mm, 1,03 ms | BSD (según proyecto original) | open source |
+| PyBullet IK | Solver numérico | no aplica | no aplica | succ_std 0,98, pos 1,79e-04 mm, 28,0 ms | zlib (según proyecto original) | open source |
+| ikpy | Solver numérico | no aplica | no aplica | succ_std 0,89, pos 8,68e-05 mm, 47,3 ms | Apache 2.0 (según proyecto original) | open source |
 
-La ventaja diferencial frente a los solvers numéricos es la generalización sin semilla previa y a robots no vistos; trac_ik mantiene un `succ_std` ligeramente superior en ambos conjuntos, pero requiere inicialización y calibración por robot.
+Nota: las licencias de TRAC-IK, PyBullet e ikpy se indican según sus proyectos originales y no aparecen en la información proporcionada; verifíquense antes de uso comercial.
 
 ## Limitaciones y advertencias
-- El modelo no incluye estado articular previo; en tareas que requieren continuidad de movimiento (evitar saltos entre configuraciones), esto puede ser una limitación, ya que no se documenta control de continuidad temporal.
-- La tasa de éxito estricta en robots no vistos (97,11 %) es inferior a la de robots vistos (99,02 %), y el error de posición mediano en no vistos es 2,98e-05 mm frente a 1,607e-05 mm en vistos.
-- No se publica licencia, por lo que el uso comercial queda sin cobertura legal clara hasta que el autor la especifique.
-- No se han documentado sesgos ni riesgos de alucinación en el sentido de modelos generativos, pero los datos sintéticos de entrenamiento pueden introducir sesgos hacia ciertas morfologías (los robots evaluados son IRB y KUKA, fundamentalmente brazos industriales).
-- No se dispone de información sobre el tamaño de parámetros, requisitos de VRAM ni compatibilidad con aceleradores específicos (TensorRT, ONNX), lo que limita la planificación de despliegue en producción.
-- El repo ocupa 0,5 GB principalmente por vídeos y tablas de los experimentos, no necesariamente por el tamaño de los pesos; conviene inspeccionar cada `experiments/<name>/model.pt` antes de desplegar.
-- Las métricas se publican con múltiples semillas (±), pero no se describe el número exacto de episodios de evaluación ni los criterios de éxito (`succ_strict`, `succ_std`, `succ_loose`).
+
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución de los pesos.
+- En robots no vistos, `ours_net_only` cae a ~47 % de éxito estricto; es imprescindible usar `ours_full` (red + refinador) para mantener el rendimiento.
+- TRAC-IK supera ligeramente a `ours_full` en tasa de éxito (0,991 vs 0,978 en robots no vistos) con latencia similar (1,03 vs 0,91 ms); el modelo no domina de forma absoluta a los solvers clásicos.
+- La precisión reportada (1e-5 mm) parece proceder de métricas sobre datos sintéticos o de refinamiento; conviene validar en hardware real antes de producción.
+- No se especifican sesgos, idiomas ni riesgos de alucinación por tratarse de un modelo numérico.
+- La información de ablaciones está truncada, por lo que no se pueden extraer conclusiones completas sobre la contribución de cada componente.
+- No se indica el número de parámetros ni la VRAM necesaria, lo que dificulta dimensionar el despliegue.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/iFaz/urdf-graph-ik-v2-journal
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

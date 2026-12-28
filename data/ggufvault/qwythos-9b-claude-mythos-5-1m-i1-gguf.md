@@ -1,92 +1,85 @@
 # ggufvault/Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF
 
 ## Resumen
+Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF es la distribucion cuantizada en formato GGUF del modelo Qwythos-9B-Claude-Mythos-5-1M, publicado por el usuario ggufvault y derivado del modelo base de empero-ai, cuya ascendencia declarada es Qwen/Qwen3.5-9B. El modelo resuelve el problema de ejecutar localmente un LLM de ~9.400 millones de parametros con ventana de contexto declarada de 1M de tokens, soporte de razonamiento, tool calling y una variante etiquetada como "uncensored", sin necesitar GPUs de datacenter mediante cuantizaciones de bajo bit.
 
-Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF es un repositorio de cuantizaciones GGUF publicados por ggufvault a partir del modelo base empero-ai/Qwythos-9B-Claude-Mythos-5-1M, que a su vez deriva de la familia Qwen3.5-9B. El modelo es un transformer de aproximadamente 9.000 millones de parametros (8.953.803.264 en los metadatos del Hub, 9,41B segun la model card) con una ventana de contexto declarada de 1 millon de tokens, orientado a generacion de texto, razonamiento, llamadas a funciones y uso como agente.
+La arquitectura es `Qwen3_5ForConditionalGeneration` (transformador causal con plantilla de chat ChatML lista para modo thinking y para vision, segun la plantilla Jinja incrustada). El paquete destaca por usar cuantizaciones no lineales IQ4_NL e IQ4_XS generadas con iMatrix y calibradas con un corpus hibrido multi-dominio (chat, herramientas, codigo y cadena de pensamiento).
 
-La propuesta de este repositorio no es un modelo nuevo, sino una distribucion empaquetada en formato GGUF compatible con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. ggufvault aplica cuantizaciones no lineales del perfil IQ4_NL e IQ4_XS calibradas con una matriz de importancia (imatrix) generada sobre un corpus hibrido de chat, tool calling, codigo y razonamiento matematico.
-
-Es relevante porque permite ejecutar localmente un modelo de 9B con contexto muy largo y soporte declarado de tool calling y modo de razonamiento, en hardware de consumo, bajo licencia Apache 2.0. La ficha documenta asimismo las limitaciones: la model card solo declara ingles como idioma soportado, la etiqueta "uncensored" implica ausencia de filtros de seguridad, y no se publican resultados de benchmarks en la informacion disponible.
+Es relevante ahora porque combina tres tendencias activas en IA abierta: modelos de ~9B ejecutables en consumer GPU, contexto largo declarado de hasta 1M de tokens y cuantizaciones de 4 bits con proteccion de tensores de embedding y salida, publicadas bajo licencia Apache 2.0 con compatibilidad con llama.cpp, Ollama y LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3.5 (`Qwen3_5ForConditionalGeneration`), autorescalado/autorregresivo |
-| Parametros totales | 8.953.803.264 (~8,95B) segun metadatos del Hub; 9,41B segun la model card |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 1.000.000 de tokens (declarada en el nombre y en la model card; no se detalla mecanismo de escalado) |
-| Tipos de cuantizacion | GGUF en `IQ4_NL` e `IQ4_XS` (cuantizacion no lineal con proteccion de tensores `Q8_0` en embeddings/salida); los k-quants estaticos (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se distribuyen en un repo aparte |
-| Idiomas soportados | Ingles (`en`) segun la model card; el resto de idiomas no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformador causal, plantilla ChatML) |
+| Parametros totales | 9,41B segun model card (8.953.803.264 en metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1M de tokens declarados en el nombre del modelo (no especificado en la model card de la cuantizacion) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix, con proteccion de tensores en Q8_0); quants K estandares Q8_0, Q6_K, Q5_K_M, Q4_K_M en repositorio hermano |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 12,3 GB); el modelo base esta en pesos de transformers |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformador causal de la familia Qwen3.5, empaquetado como `Qwen3_5ForConditionalGeneration`, con plantilla de chat ChatML que admite system prompts, bloques `tools` y tokens de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) en la plantilla Jinja incrustada. La model card etiqueta el modelo como "sft" y "full-fine-tune" sobre el modelo base, aunque no detalla el numero de tokens de entrenamiento, la composicion del dataset original, ni si se aplico RLHF, DPO o un proceso de razonamiento supervisado. Los tokens de parada declarados son `<|im_end|>` y `<|im_start|>`.
 
-El modelo base pertenece a la arquitectura Qwen3.5, responsable de la clase `Qwen3_5ForConditionalGeneration` que aparece en los metadatos del GGUF. Se trata de un transformer autoregresivo de unos 9B de parametros con una ventana de contexto declarada de 1M de tokens. La plantilla de chat embebida en el GGUF (`tokenizer.chat_template`) es ChatML y admite `--jinja`; incluye marcadores `<|vision_start|>`, `<|image_pad|>` y `<|video_pad|>` en la definicion de la plantilla, aunque la model card del repo cuantizado no detalla un modulo de vision operativo. El modelo declara un modo de razonamiento mediante etiquetas think en la plantilla y soporte de tool calling con un bloque `<tool_call>` en JSON.
-
-El checkpoin base de empero-ai se etiqueta como resultado de un fine-tune completo (SFT) sobre Qwen/Qwen3.5-9B, orientado a razonamiento, uso de herramientas y contexto largo. No hay informacion disponible en esta ficha sobre numero de tokens de entrenamiento, composicion del dataset original, ni sobre el uso de RLHF o DPO. El proceso de cuantizacion de ggufvault si esta documentado: usa el corpus de calibracion `bartowski_v6` (mezcla hibrida de chat, tool calling, codigo y chain-of-thought), construido a partir de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibracion) y un perfil de proteccion de tensores `sota_protect`.
+La contribucion principal de este repositorio es la cuantizacion: se emplea el metodo iMatrix de llama.cpp con un perfil de proteccion de tensores `sota_protect` y corpus de referencia `bartowski_v6`. El corpus de calibracion es un hibrido de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con 40 chunks de 512 tokens (20.480 tokens de calibracion). Las cuantizaciones IQ4_NL e IQ4_XS son no lineales y preservan en Q8_0 los tensores sensibles (embedding y output), lo que reduce la perdida de calidad frente a una cuantizacion uniforme.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno mediante plantilla ChatML.
-- Razonamiento explicito en modo thinking (etiquetas think) segun la plantilla incluida.
-- Tool calling / function calling con esquema JSON en bloque `<tool_call>`, previa declaracion de herramientas en la seccion `# Tools` del mensaje de sistema.
-- Uso como agente con razonamiento multi-paso, en la medida en que el soporte de tool calling y el modo de razonamiento lo permiten.
-- Contexto declarado de hasta 1M de tokens para procesar documentos largos.
-- Generacion de codigo y resolucion de problemas matematicos (la calibracion incluye GSM8K y codigo Python, aunque esto no implica garantias de rendimiento).
-- Capacidad multilingue: solo ingles esta declarado; comportamiento en castellano no especificada.
-- El tag del repositorio incluye `uncensored`, lo que indica que no se ha aplicado un filtrado de seguridad agresivo.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento explicito y modo thinking: la plantilla se describe como "Thinking-Ready" y el modelo se etiqueta como "reasoning".
+- Soporte de tool calling / function calling mediante los campos `text` extraidos de la model card, con bloques `<tool_call>` y JSON de argumentos.
+- Capacidad de operar en flujos de agentes y razonamiento multi-paso (declarado via tags `function-calling`, `tool-use`, `reasoning`).
+- Contexto largo declarado de 1M de tokens (segun nombre y tags `long-context`, `1M-context`).
+- Capacidades de vision aparentes en la plantilla Jinja, que gestiona imagenes y videos (no confirmadas explicitamente en la descripcion del modelo).
+- Modelo etiquetado como "uncensored", lo que implica un filtrado previo de rechazos reducido en el comportamiento del modelo.
+- Generacion de codigo (calibracion sobre python_code_instructions).
+- Multilingue limitado: los tags solo declaran ingles.
 
 ## Casos de uso
-
-- Asistente de atencion al cliente local: el modelo puede gestionar conversaciones multi-turno en ingles con contexto muy largo (hasta 1M de tokens) y llamar a funciones de consulta de pedidos o base de conocimiento mediante el formato de tool calling documentado. Adecuado para despliegues on-premise donde no se puede enviar datos a la nube.
-- Analisis de repositorios y documentos extensos: con la ventana declarada de 1M de tokens se puede cargar documentacion tecnica o ficheros de codigo completos en una sola pasada y pedir resumenes, preguntas concretas o refactorizaciones. Requiere confirmar en las pruebas que el contexto efectivo coincide con el declarado.
-- Agente de automatizacion de tareas en local: combinando el modo thinking con tool calling se pueden construir bucles de razonamiento multi-paso sobre herramientas definidas por el usuario (lectura de archivos, llamadas HTTP, scripts) ejecutados con llama.cpp u Ollama.
-- Generacion de codigo asistida en editores locales: integracion con LM Studio, Jan u Open WebUI para autocompletado y explicacion de codigo en estaciones sin conexion a servicios en la nube.
-- Investigacion en modelos sin filtros: la etiqueta `uncensored` lo hace util en estudios sobre comportamiento de modelos, evaluacion de seguridad y comparativas de alineamiento, siempre con las cautelas de uso responsable.
-- Prototipado de evaluacion de cuantizaciones: para investigadores interesados en el efecto de IQ4_NL frente a IQ4_XS, el repo permite comparar dos tecnicas no lineales sobre el mismo modelo base con una calibracion documentada.
-- Chatbot offline en hardware de consumo: con ~6-7 GB de pesos en Q4, el modelo cabe en GPU de consumo de 8 GB o en RAM de portatiles modernos via llama.cpp, viable para asistentes personales.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M de tokens (segun especificacion del modelo) en ingles. Es adecuado porque la plantilla ChatML permite system prompts persistentes y su cuantizacion IQ4_XS lo hace desplegable en servidores modestos.
+- Agentes locales con tool calling: se usa el bloque `tools` en el system prompt junto con la API de function calling (formato ChatML + `<tool_call>`) para construir agentes que invocan funciones en local sin depender de un LLM en la nube. Recomendado cuando la privacidad de datos y la latencia local son prioritarias.
+- Analisis y resumen de documentos de gran extensiona: con 1M de tokens declarados de contexto, el modelo puede resumir bucles de documentacion, logs extensos o contratos largos en ingles. La cuantizacion IQ4_NL preserva tensores sensibles y reduce la degradacion sobre textos largos.
+- Generacion y autocompletado de codigo en local: la calibracion incluye python_code_instructions, por lo que el modelo responde bien a instrucciones de Python; se integra con LM Studio o Ollama para edicion de codigo en IDE.
+- Cadena de razonamiento para problemas matematicos: la calibracion incluye openai/gsm8k y la plantilla soporta modo thinking, util para tutores virtuales o pipelines de resolucion paso a paso.
+- Chat de investigacion / uso creativo sin filtros previos: la etiqueta "uncensored" lo hace apto para fines de investigacion donde se requiera comportamiento menos restrictivo que los modelos alineados; sin embargo, conviene implementar filtros en producción.
+- Despliegue en entornos con GPU consumer (p. ej. RTX 4090 o 3080 Ti) para prototipos: el repo esta orientado a llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con pesos IQ4 que ocupan considerablemente menos que la version fp16.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repo cuantizado solo detalla el corpus de calibracion y los parametros de cuantizacion, sin cifras de MMLU, HumanEval, GSM8K ni comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en IQ4_NL o IQ4_XS, alrededor de 5,5-6,5 GB para los pesos (aprox. 4,7 bits por parametro sobre 8,95B) mas overhead de KV cache. La KV cache es el factor dominante si se aprovecha el contexto largo: a 1M de tokens, el requisito crece a decenas o cientos de GB, no siendo viable en hardware de consumo sin reduccion de contexto.
-- GPU recomendadas para contexto corto-medio (hasta 32K): RTX 4090 (24 GB), RTX 4080, RTX 5070 Ti o superiores; A6000 o L40S para despliegues de servidor; H100/A100 solo en escenarios de contexto masivo.
-- Cabe en GPU de consumo con 8 GB (por ejemplo RTX 4060, RTX 3060 Ti) en cuantizacion Q4 con contexto moderado. Para contexto de 128K o superior se necesita hardware con 24 GB o mas, y para 1M de tokens, memoria mucho mayor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (compatibles por el formato GGUF y la plantilla Jinja); en servidor, `llama-server` de llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. A partir de 9,41B parametros y cuantizacion de 4 bits (IQ4_NL/IQ4_XS), la huella aproximada de pesos ronda los 5-6 GB, mas overhead de contexto y KV cache; el repositorio ocupa 12,3 GB en total entre todos los archivos.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) seria suficiente para cuantizaciones IQ4 con contexto moderado; GPUs de 16 GB (RTX 4080) podrian quedar justas segun el contexto activo; A100/H100 solo serian necesarias si se quiere explotar el contexto de 1M tokens, cuyo KV cache escala enormemente.
+- Cabe en consumer GPU: si, en GPUs con >=8 GB para contextos cortos y >=16 GB para contextos medios (estimacion basada en el tamano del modelo, no publicada por el autor).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos listados en la model card); el repo menciona compatibilidad con transformers y con endpoints de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF (este) | ~8,95B | 1M declarado | Apache 2.0 | GGUF en este repo; base en HF | Cuantizado IQ4_NL/IQ4_XS, fine-tune completo del base |
-| empero-ai/Qwythos-9B-Claude-Mythos-5-1M | ~8,95B | 1M declarado | Apache 2.0 | Pesos transformers en HF | Modelo base sin cuantizar; mayor precision pero mayor requisito de memoria |
-| Qwen/Qwen3.5-9B | ~9B | No confirmado en esta informacion; 1M heredado segun linaje | Apache 2.0 (heredada) | Pesos en HF | Modelo original sobre el que se fine-tunea |
-| Llama 3.1 8B Instruct | ~8B | 128K | Llama 3.1 Community License | HF | Alternativa con licencia no Apache; contexto mucho menor |
+| Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF (este) | 9,41B | 1M declarados | Apache 2.0 | HF (ggufvault) | GGUF IQ4_NL/IQ4_XS iMatrix, uncensored, tool calling |
+| empero-ai/Qwythos-9B-Claude-Mythos-5-1M | no disponible | 1M declarados | Apache 2.0 | HF | Modelo base sin cuantizar |
+| Qwen/Qwen3.5-9B | no disponible | no disponible | Apache 2.0 (familia Qwen) | HF | Modelo de ascendencia del proyecto |
+| ggufvault/Qwythos-9B-Claude-Mythos-5-1M-GGUF | 9,41B | igual que base | Apache 2.0 | HF | Variante con quants K estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
 
-La comparativa se limita a los datos disponibles en esta informacion; no se dispone de resultados de benchmarks para ninguno de los modelos listados en este contexto.
+No se dispone de datos de benchmarks para comparar rendimiento concreto frente a otras alternativas de la misma categoria. Las comparaciones se limitan a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se documenta mitigacion de sesgos; al derivar de Qwen3.5 con un fine-tune y etiquetarse como `uncensored`, el modelo puede reproducir contenido sensible sin filtros.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, el riesgo no esta cuantificado; el modo thinking no garantiza veracidad.
-- Idioma: solo ingles declarado; el rendimiento en castellano no esta evaluado y puede degradarse.
-- Contexto: la ventana de 1M de tokens esta declarada pero no hay evaluacion publicada de "needle in a haystack" ni de degradacion con longitudes extremas; ademas, el consumo de KV cache a esa escala lo hace inviable en hardware de consumo.
-- Licencia Apache 2.0 permisiva para uso comercial, pero las obligaciones (aviso de cambios, atribucion) siguen aplicando.
-- Los GGUF de cuantizacion corta (IQ4_NL, IQ4_XS) pueden degradar calidad frente al modelo base en tareas largas o de razonamiento; consultar el repo de k-quants si se necesita mayor fidelidad.
-- No se detalla si el modulo de vision (marcadores `<|vision_start|>` y `<|image_pad|>` en la plantilla) es funcional en esta edicion; asumir que no sin verificacion adicional.
-- No se publica informacion sobre procedencia exacta del fine-tune (datos SFT, filtros, evaluaciones); la model card es generica.
+- Sesgos conocidos: no documentados por el autor; por ser un fine-tune etiquetado como "uncensored", es probable una reduccion del filtrado de contenido sensible, lo que exige moderacion adicional en producción.
+- Riesgo de alucinacion: no cuantificado; el modelo puede inventar hechos o citas, especialmente en contextos largos.
+- Limitaciones de contexto: aunque se declara un contexto de 1M tokens, el coste de KV cache crece linealmente y el rendimiento practico puede degradarse en ventanas muy grandes; no se documenta hasta que longitud se mantiene la calidad.
+- Idioma: solo ingles declarado; no se garantiza un rendimiento adecuado en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y redistribucion con atribucion; sin embargo, el modelo base y el modelo de ascendencia tienen sus propias condiciones (Qwen/Qwen3.5-9B debe verificarse por separado).
+- Caveats de produccion: las cuantizaciones IQ4 no lineales con proteccion parcial de tensores pueden degradar el rendimiento en tareas de razonamiento o matemáticas de forma distinta que una Q4_K_M; conviene validar la calidad sobre el caso de uso concreto antes del despliegue. La etiqueta "sft" y "full-fine-tune" sugiere un proceso de ajuste supervisado cuyos datos no se detallan, por lo que el conocimiento del dominio del modelo es incierto.
+- Advertencia de uso: el modelo base lleva "Claude" en el nombre pero no es de Anthropic; la nomenclatura puede resultar confusa y debe aclararse a los usuarios finales.
 
 ## Enlaces
-
-- Repo GGUF cuantizado (este): https://huggingface.co/ggufvault/Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF
-- Modelo base fine-tuneado: https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M
-- Modelo original Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repo de k-quants estaticos de ggufvault: https://huggingface.co/ggufvault/Qwythos-9B-Claude-Mythos-5-1M-GGUF
-- Perfil de ggufvault: https://huggingface.co/ggufvault
+- Modelo en Hugging Face (este repositorio GGUF): https://huggingface.co/ggufvault/Qwythos-9B-Claude-Mythos-5-1M-i1-GGUF
+- Repositorio de quants K estandar: https://huggingface.co/ggufvault/Qwythos-9B-Claude-Mythos-5-1M-GGUF
+- Modelo base: https://huggingface.co/empero-ai/Qwythos-9B-Claude-Mythos-5-1M
+- Ascendencia del modelo: https://huggingface.co/Qwen/Qwen3.5-9B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Sitio web de ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets

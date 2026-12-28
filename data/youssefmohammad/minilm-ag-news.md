@@ -2,113 +2,107 @@
 
 ## Resumen
 
-`minilm-ag-news` es un clasificador de temas de noticias en ingles obtenido por ajuste fino de `sentence-transformers/all-MiniLM-L6-v2` (22,7 millones de parametros) sobre 20.000 articulos del corpus AG News. Asigna cada texto breve a una de cuatro categorias: World, Sports, Business o Sci/Tech. Lo publica el usuario de Hugging Face youssefmohammad bajo licencia MIT.
+minilm-ag-news es un clasificador de temas de noticias en ingles obtenido al ajustar (fine-tuning) el modelo sentence-transformers/all-MiniLM-L6-v2 sobre 20.000 articulos del corpus AG News. Lo desarrolla el usuario de Hugging Face youssefmohammad y su tarea es asignar un texto corto de noticia a una de cuatro categorias: World, Sports, Business o Sci/Tech.
 
-El modelo resuelve una tarea acotada de clasificacion multietiqueta de un solo nivel, con una ventana de 128 tokens, y su interes practico es la eficiencia: el autor lo entreno en 55 minutos sobre la CPU de un portatil y distribuye una version cuantizada en int8 de 23 MB que clasifica un texto en 5,3 ms de mediana en un Ryzen 7 4750U. Declara un 92,25% de exactitud en el conjunto de test de AG News.
+El modelo deriva de una arquitectura transformer tipo BERT con 22,7 millones de parametros, un tamano muy reducido que permite entrenamiento e inferencia en CPU. El ajuste se completo en 55 minutos sobre la CPU de un portatil, y el autor publica tambien una version ONNX cuantizada en int8 de 23 MB que mantiene practicamente la misma precision (92,18 % frente a 92,25 % en PyTorch) con una latencia mediana de 5,3 ms por texto.
 
-Es relevante para quienes necesitan un clasificador de topicos de noticias ligero, desplegable en CPU o en el navegador, con alternativas de ejecucion en PyTorch y en ONNX Runtime sin dependencia de PyTorch. Conviene tener presente que el corpus de entrenamiento tiene unos 20 anos y que el rendimiento cae sobre noticias recientes.
+Su relevancia ahora es practica: demuestra un flujo completo de clasificacion de texto ligero y reproducible, con pesos en safetensors y ONNX, licencia MIT, y metricas declaradas sobre el conjunto de test de AG News. Es util como linea base barata para enrutado de noticias o etiquetado previo, no como modelo de razonamiento general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (MiniLM, derivado de all-MiniLM-L6-v2) con cabeza de clasificacion de secuencia |
-| Parametros totales | 22.714.756 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo BERT (MiniLM, encoder) |
+| Parametros totales | 22.714.756 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens (truncado en entrenamiento e inferencia) |
-| Tipos de cuantizacion | int8 (`onnx/model_quantized.onnx`); pesos completos en safetensors |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | MIT (modelo); el modelo base es Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (incluida variante cuantizada int8), compatible con transformers y text-embeddings-inference |
-
-Datos adicionales: pipeline `text-classification`, tamano del repositorio 0,1 GB, 4 etiquetas (World, Sports, Business, Sci/Tech), descargas y likes registrados en el Hub: 0 en ambos casos en el momento de la consulta.
+| Tipos de cuantizacion | ONNX int8 (onnx/model_quantized.onnx); pesos PyTorch en safetensors |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (modelo base Apache 2.0) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de `all-MiniLM-L6-v2`: un encoder Transformer tipo BERT destilado y compactado a 6 capas y dimension oculta 384, con 22,7 millones de parametros, al que se anade una cabeza lineal de clasificacion sobre el token de agregacion de secuencia. El modelo procesa hasta 128 tokens por entrada.
+El modelo es un encoder transformer derivado de all-MiniLM-L6-v2, que a su vez procede de la familia MiniLM de Microsoft y se distribuye como modelo de sentence-transformers. Sobre esa base se anadio una cabeza de clasificacion de secuencias con cuatro etiquetas (World, Sports, Business, Sci/Tech) y se ajusto de forma supervisada.
 
-El ajuste fino se realizo sobre 20.000 articulos del split de entrenamiento de AG News (5.000 por cada una de las cuatro categorias), con reparacion de escapes HTML danados. Se uso AdamW con tasa de aprendizaje 1e-4, calentamiento lineal con decaimiento posterior, tamano de lote 32, 2 epocas y semilla 0. Tanto el numero de epocas como la eleccion del modelo int8 se decidieron sobre 2.000 articulos adicionales del entrenamiento reservados para validacion. No se documenta uso de RLHF, DPO ni datos sinteticos. El autor indica que probo tres conjuntos de entrenamiento mayores o mas recientes y ninguno supero la regla de aceptacion fijada de antemano.
+El entrenamiento uso 20.000 articulos del split de entrenamiento de AG News (5.000 por tema) con las entidades HTML corruptas reparadas, optimizador AdamW con tasa de aprendizaje 1e-4, calentamiento y decaimiento lineales, lotes de 32, 2 epocas y semilla 0. Las epocas y la cuantizacion int8 se seleccionaron sobre 2.000 articulos adicionales del conjunto de entrenamiento. El autor indica que probo tres conjuntos de entrenamiento mayores o mas recientes y ninguno supero la regla de seleccion fijada de antemano. No se menciona uso de RLHF ni DPO, algo esperable en un clasificador supervisado de este tamano.
 
 ## Capacidades
 
-- Clasificacion de texto breve en cuatro topicos de noticias: World, Sports, Business y Sci/Tech.
-- Inferencia en CPU con PyTorch (15,4 ms por texto en el hardware de referencia) y con ONNX Runtime en int8 (5,3 ms).
-- Ejecucion sin PyTorch mediante `onnxruntime`, `tokenizers` y `huggingface_hub`.
-- Compatibilidad con la API `pipeline("text-classification")` de transformers y con text-embeddings-inference y endpoints compatibles.
-- Capacidad de calibrar la confianza dividiendo los logits por 1,22 antes de la softmax, documentada por el autor (no aplicada por el pipeline por defecto).
-- No soporta tool calling, ni razonamiento multi-paso, ni agentes, ni vision, ni audio, ni modo de pensamiento.
+- Clasificacion de texto corto en ingles en cuatro categorias de noticias: World, Sports, Business y Sci/Tech.
+- Salida de logits y probabilidades por clase via pipeline de transformers o via ONNX Runtime.
+- Ejecucion en CPU sin PyTorch usando el modelo ONNX cuantizado en int8.
+- Inferencia de baja latencia (mediana de 5,3 ms por texto en la version int8 sobre un AMD Ryzen 7 4750U con 8 hilos).
+- No dispone de generacion de texto, razonamiento multi-paso, tool calling, agentes, vision ni audio.
+- No es multilingue: solo ingles.
 
 ## Casos de uso
 
-- Enrutado de noticias en un agregador: clasificar titulares y entradillas en las cuatro categorias para decidir seccion o cola de moderacion, con 128 tokens suficientes para titulo y primer parrafo.
-- Etiquetado masivo de archivos historicos: procesar lotes de titulares en CPU a 5,3 ms por elemento con la version int8 permite anotar cientos de miles de registros sin GPU.
-- Filtrado previo en pipelines de extraccion: separar noticias de negocio frente a ciencia y tecnologia antes de aplicar modelos mas grandes y costosos, reduciendo el volumen a procesar.
-- Clasificacion en el borde o en el navegador: el modelo int8 de 23 MB cabe en paginas web y dispositivos sin acelerador (el autor publica una demo que se ejecuta en el dispositivo y muestra que palabras motivaron la respuesta).
-- Analisis de tendencias por sector: contar articulos por topico y dia en fuentes en ingles para construir series temporales de cobertura de negocios, deportes o tecnologia.
-- Prototipado academico y comparacion de baselines: el autor incluye un baseline de TF-IDF con regresion logistica (89,50% de exactitud, 5,7 MB, 0,6 ms) que sirve como referencia de coste frente a rendimiento.
-- Control de calidad de feeds: detectar articulos mal etiquetados por proveedores externos comparando la etiqueta declarada con la predicha.
+- Enrutado de titulares en un agregador de noticias: clasificar cada titular en una de las cuatro secciones antes de mostrarlo, con 128 tokens de contexto y latencia de milisegundos, suficiente para procesar miles de articulos por minuto en CPU.
+- Etiquetado previo en un pipeline de datos: asignar una categoria gruesa a un corpus de noticias en ingles antes de un analisis mas fino o de un modelo mayor, usando la version int8 de 23 MB en contenedores sin GPU.
+- Filtrado rapido de contenido en un boletin o feed RSS: descartar o agrupar noticias por tema con un coste de computo minimo en un servidor compartido.
+- Linea base en experimentos de clasificacion: comparar cualquier clasificador nuevo contra este modelo, que sirve como referencia barata y reproducible con 92,25 % de precision en AG News.
+- Clasificacion en el navegador o en el borde: la demo publica ejecuta el modelo en el navegador, lo que permite escenarios de privacidad donde el texto no sale del dispositivo.
+- Monitorizacion de menciones de empresa o sector: agrupar noticias por tema (Business frente a Sci/Tech, por ejemplo) para alimentar paneles de seguimiento con un modelo que cabe en cualquier maquina.
+- Docencia y prototipado: ejemplo completo de fine-tuning de un transformer pequeno en CPU con evaluacion, cuantizacion y despliegue ONNX en un mismo repositorio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (exactitud y Macro-F1 sobre el test de AG News, 7.600 articulos, no verificados por tercera parte):
+Resultados declarados por el autor sobre el conjunto de test de AG News (7.600 articulos):
 
-| Metrica | Valor | Verificado |
-|---|---|---|
-| Accuracy (AG News test) | 0,9225 | No |
-| Macro-F1 (AG News test) | 0,922 | No |
-
-Comparativa de coste y rendimiento publicada por el autor en la model card:
-
-| Modelo | Accuracy | Tamano | Tiempo mediano |
+| Modelo | Precision | Tamano | Tiempo mediano por texto |
 |---|---|---|---|
-| TF-IDF + regresion logistica (mismos datos de entrenamiento) | 89,50% | 5,7 MB | 0,6 ms |
-| Este modelo, PyTorch | 92,25% | 90,9 MB | 15,4 ms |
-| Este modelo, `onnx/model_quantized.onnx` | 92,18% | 23,0 MB | 5,3 ms |
+| TF-IDF + regresion logistica（mismos datos) | 89,50 % | 5,7 MB | 0,6 ms |
+| minilm-ag-news, PyTorch | 92,25 % | 90,9 MB | 15,4 ms |
+| minilm-ag-news, ONNX int8 | 92,18 % | 23,0 MB | 5,3 ms |
 
-Tiempos medidos para un texto en un AMD Ryzen 7 4750U con 8 hilos. Evaluacion adicional sobre Wikinews con el modelo int8:
+Metricas del model-index: accuracy 0,9225 y Macro-F1 0,922 en el split test de fancyzhx/ag_news, ambas marcadas como no verificadas.
 
-| Textos | Accuracy |
+Evaluacion en textos no vistos durante el entrenamiento (articulos de Wikinews, modelo int8, promedio de los cuatro temas):
+
+| Textos | Precision |
 |---|---|
-| 260 articulos de 2018 a 2026, titular + primera frase | 84,2% (intervalo del 95%: 79 a 89%) |
-| Los mismos articulos, solo titular | 81,8% (77 a 87%) |
-| 240 titulares adicionales de 2011 a 2025 | 89,2% (85 a 93%) |
+| 260 articulos de 2018 a 2026, titular y primera frase | 84,2 % (intervalo del 95 %: 79 a 89 %) |
+| Los mismos articulos, solo titular | 81,8 % (77 a 87 %) |
+| 240 titulares adicionales de 2011 a 2025 | 89,2 % (85 a 93 %) |
+
+Los tiempos se midieron en un AMD Ryzen 7 4750U con 8 hilos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el entrenamiento y la inferencia documentados se ejecutaron en CPU. El peso en PyTorch es de 90,9 MB y en int8 de 23,0 MB, por lo que cualquier GPU de consumo puede alojarlo.
-- GPU recomendadas: ninguna en particular; el modelo entra holgadamente en cualquier consumer GPU (incluso integrada) y en servidores como A100 o H100 sin aprovechamiento significativo de su capacidad.
-- Cabe en consumer GPU: si, en todas; tambien funciona sin GPU.
-- Opciones de despliegue: transformers `pipeline`, ONNX Runtime (sin PyTorch), text-embeddings-inference y endpoints compatibles del Hub. No se documenta compatibilidad con vLLM, llama.cpp ni Ollama (son formatos y motores orientados a modelos generativos).
-- Latencia y throughput: 15,4 ms por texto con PyTorch y 5,3 ms con la version int8 en un Ryzen 7 4750U de 8 hilos, segun el autor. No se publica throughput por lote.
-- Entrenamiento: 20.000 articulos en 55 minutos sobre la CPU de un portatil, segun la model card.
+- Inferencia en CPU: es el escenario principal. El modelo PyTorch ocupa unos 91 MB y el ONNX int8 23 MB; funciona en cualquier portatil moderno.
+- VRAM en GPU: no disponible de forma explicita; por tamano de pesos, menos de 1 GB en fp32 y del orden de decenas de MB en int8, por lo que cabe en cualquier GPU consumer, incluida una RTX 3060 o inferior.
+- GPU recomendadas: no es necesario GPU; si se usa, cualquier A100, H100, RTX 4090 o similar funciona sin aprovechar su capacidad.
+- Opciones de despliegue: pipeline de transformers, ONNX Runtime (recomendado por el autor para CPU), text-embeddings-inference segun los tags del repositorio y despliegue en navegador para la demo.
+- Latencia y throughput: 5,3 ms por texto (mediana) con ONNX int8 y 15,4 ms con PyTorch en el hardware indicado; el throughput estimado con 8 hilos seria de varios cientos de textos por segundo en int8, aunque el autor no publica una cifra agregada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy AG News | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| minilm-ag-news (este modelo) | 22,7 M | 128 tokens | 92,25% | MIT | Hugging Face, ONNX int8 |
-| TF-IDF + regresion logistica (baseline del autor) | no aplica | sin limite practico | 89,50% | no disponible en la informacion | Incluido en el proyecto del autor |
-| all-MiniLM-L6-v2 (modelo base) | 22,7 M | 128 tokens | no disponible (no es un clasificador de topicos) | Apache 2.0 | Hugging Face |
-| Otras alternativas de clasificacion de topicos en AG News | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Precision en AG News | Licencia |
+|---|---|---|---|---|
+| minilm-ag-news | 22,7 M | 128 tokens | 92,25 % (declarado) | MIT |
+| all-MiniLM-L6-v2 (base, sin ajustar a la tarea) | 22,7 M | 256 tokens | no disponible | Apache 2.0 |
+| TF-IDF + regresion logistica (mismos datos) | no aplica | no disponible | 89,50 % | no disponible |
+| DistilBERT-base-uncased ajustado a AG News | no disponible | 512 tokens | no disponible | Apache 2.0 (base) |
 
-No se dispone en la informacion proporcionada de datos de terceros sobre otros clasificadores de AG News, por lo que la comparativa se limita al baseline del propio autor y al modelo base.
+La comparativa directa con otros clasificadores de AG News publicados no esta disponible en la informacion consultada; el unico punto de referencia con numeros es el traslado clasico TF-IDF del propio autor y el modelo base sin ajustar.
 
 ## Limitaciones y advertencias
 
-- AG News tiene unos 20 anos: nombres propios, empresas y tecnologias posteriores pueden confundir al modelo y degradar la precision sobre noticias actuales (84,2% en el subconjunto de Wikinews de 2018 a 2026).
-- Siempre elige una de las cuatro categorias, incluso si el texto no es una noticia o no esta en ingles, y puede mostrar una confianza muy alta en esos casos. La comprobacion adicional que el autor describe (avisos sobre 42 de 48 textos ajenos) vive en su proyecto de GitHub, no en los ficheros del repositorio.
-- Exceso de confianza calibrada: los logits deben dividirse por 1,22 antes de la softmax para reducir la brecha media entre confianza y exactitud de 3,3 a 1,9 puntos en AG News. El `pipeline` de transformers no aplica esta correccion.
-- Confusion entre Business y Sci/Tech: segun el autor, casi la mitad de los errores corresponden a esta pareja.
-- Limite estricto de 128 tokens: hay que truncar los textos mas largos, como hacen los ejemplos de la model card.
-- Licencia del modelo MIT, pero el modelo base es Apache 2.0 y AG News se recopilo con fines de investigacion y otros usos no comerciales: hay que revisar la pagina del corpus antes de un uso comercial.
-- No debe usarse para decisiones sobre personas ni para juzgar si una noticia es verdadera.
-- El modelo solo cubre ingles.
-- Los resultados del model-index figuran como no verificados y proceden de una unica evaluacion del autor.
+- El corpus AG News tiene unos 20 anos: nombres, empresas y tecnologias posteriores pueden confundir al modelo.
+- Siempre elige una de las cuatro categorias, incluso para textos que no son noticias o no estan en ingles, y puede hacerlo con confianza alta. El repositorio de GitHub anade una comprobacion que aviso sobre 42 de 48 textos de ese tipo, pero no forma parte de los archivos publicados en Hugging Face.
+- El modelo esta sobreconfiado: dividir los logits por 1,22 antes del softmax reduce la brecha media entre confianza y precision de 3,3 a 1,9 puntos en AG News. El pipeline de transformers no aplica esa correccion.
+- Business y Sci/Tech se solapan: casi la mitad de los errores son confusiones entre esas dos clases.
+- Limite de 128 tokens: los textos mas largos deben recortarse, como hacen los ejemplos de la model card.
+- El rendimiento cae en noticias recientes: 84,2 % en articulos de Wikinews de 2018 a 2026.
+- No debe usarse para decisiones sobre personas ni para juzgar la veracidad de noticias.
+- Licencia: MIT para este modelo, pero el modelo base es Apache 2.0 y AG News se recopilo para investigacion y uso no comercial; el autor recomienda consultar la pagina del corpus antes de un uso comercial.
 
 ## Enlaces
 
-- https://huggingface.co/youssefmohammad/minilm-ag-news
-- https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- https://youssefmohammedex-code.github.io/cpu-text-classifier/ (demo en el navegador)
-- https://github.com/youssefmohammedex-code/cpu-text-classifier (codigo, experimentos y resultados completos)
-- http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html (pagina del corpus AG News)
+- Modelo en Hugging Face: https://huggingface.co/youssefmohammad/minilm-ag-news
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/youssefmohammad/news-topic-classifier
+- Codigo, experimentos y resultados completos en GitHub: https://github.com/youssefmohammedex-code/cpu-text-classifier
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Corpus AG News (pagina original archivada): https://web.archive.org/web/20261112071833/http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html
+- Dataset en Hugging Face: https://huggingface.co/datasets/fancyzhx/ag_news

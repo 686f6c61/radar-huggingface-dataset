@@ -5,7 +5,7 @@
   "author": "spavl",
   "url": "https://huggingface.co/spavl/Ling-3.3-flash-TFQ6-2.65bpw",
   "created_at": "2026-12-26T15:10:57.000Z",
-  "updated_at": "2026-12-26T23:15:34.000Z",
+  "updated_at": "2026-12-28T11:27:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 1599244864,
   "parameters_human": "1.60B",

@@ -2,97 +2,89 @@
 
 ## Resumen
 
-Gemma 4 12B Hindi LoRA es un adaptador de bajo rango (LoRA) entrenado sobre el modelo base `unsloth/gemma-4-12b-it`, desarrollado por pankajpandey-dev como artefacto de investigación para evaluar la adaptación al hindi. El autor lo publica explícitamente como material de reproducción, no como modelo listo para producción: su propia evaluación indica que el modelo base con un system prompt corto en hindi supera al fine-tune en precisión y calidad de respuesta. La relevancia de esta ficha es, por tanto, doble: documenta un adaptador LoRA concreto y, sobre todo, sirve como caso de estudio sobre cuándo el ajuste fino supera o no a la ingeniería de prompts en idiomas de bajos recursos.
+Gemma 4 12B Hindi Instruct Checkpoints es un adaptador LoRA en formato PEFT desarrollado por el usuario pankajpandey-dev sobre el modelo base unsloth/gemma-4-12b-it. Se trata de un artefacto de investigación que busca ajustar el modelo base de Google para responder en hindi (código de idioma `hi`) mediante fine-tuning supervisado (SFT) con la librería TRL y el framework Unsloth.
 
-El adaptador se distribuye como pesos PEFT en safetensors sobre el modelo base Gemma 4 12B, con licencia Apache 2.0 y soporte declarado únicamente para hindi. No se dispone de especificaciones oficiales de arquitectura, contexto o cuantización del modelo base en la información proporcionada, por lo que esos datos se marcan como no disponibles. El repositorio ocupa 6,8 GB y acumula 43 descargas y 1 like en el momento de la consulta.
+El autor advierte explícitamente en la model card que este fine-tune **no se recomienda para uso en producción**, ya que en su propia evaluación el modelo base con un system prompt corto en hindi obtuvo mejores resultados (24 respuestas correctas sobre 25, frente a 20 correctas del LoRA). El adaptador se mantiene público únicamente para permitir la reproducción de la comparativa.
 
-La conclusión práctica del autor es clara: para hindi, un system prompt bien diseñado sobre el modelo base rinde mejor que este LoRA. La ficha recoge esa conclusión, los fallos observados y las condiciones de reproducción para que otros equipos puedan verificar el resultado antes de invertir en un fine-tune similar.
+A pesar de su rendimiento inferior al prompt de referencia, el repositorio resulta relevante como ejemplo de metodología de evaluación comparativa entre fine-tuning y prompting lingüístico en un idioma de bajos recursos como el hindi, y como registro reproducible de los fallos típicos que aparecen al ajustar modelos multilingües con datos traducidos de forma automática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4 12B; arquitectura interna del base no disponible |
-| Parametros totales | 12B en el modelo base; parametros del adaptador no disponibles (LoRA r=16, alpha=16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | carga en 4 bits documentada (`load_in_4bit=True` con Unsloth); otras no disponibles |
-| Idiomas soportados | hindi (hi) |
+| Arquitectura | Transformer (adaptador LoRA sobre Gemma 4 12B); arquitectura interna del modelo base no disponible |
+| Parametros totales | 12B en el modelo base; parametros del adaptador LoRA no disponibles (configuracion r=16, alpha=16) |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No especificado en el repositorio; la model card muestra carga con `load_in_4bit=True` |
+| Idiomas soportados | Hindi (`hi`), segun la metadata del repositorio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT), librería `peft` |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre el modelo instruct `unsloth/gemma-4-12b-it`. El entrenamiento se realizó con Unsloth y TRL mediante SFT (supervised fine-tuning), con learning rate 0,0001, batch size 1 con acumulación de gradiente 8 y una sola época. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos no están disponibles.
+El modelo es un adaptador LoRA de bajo rango aplicado sobre el modelo base `unsloth/gemma-4-12b-it`, un transformer de 12 mil millones de parámetros desarrollado por Google. La configuración del adaptador es LoRA con rango 16 y alpha 16. El entrenamiento se realizó mediante fine-tuning supervisado (SFT) usando TRL junto con optimizaciones de Unsloth, con una tasa de aprendizaje de 0,0001, tamaño de batch 1 con acumulación de gradientes de 8 y una única época de entrenamiento.
 
-El autor señala que los artefactos de traducción observados en las respuestas (conversión de dos puntos en el carácter «ः») probablemente provienen de datos de entrenamiento traducidos automáticamente, lo que apunta a un dataset de instrucciones en hindi generado por traducción y no nativo. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se especifican en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset. Sin embargo, los fallos observados por el autor (la conversión de dos puntos en el carácter devanagari «ः» en 45 ocasiones) apuntan a que los datos de entrenamiento incluían texto traducido de forma automática, lo que introdujo artefactos sistemáticos en el adaptador.
 
 ## Capacidades
 
-- Generación de texto conversacional en hindi, con formato instruct.
-- Razonamiento y matemáticas básicas, aunque con tendencia a respuestas largas y relleno de chatbot.
-- Respuesta a instrucciones en hindi, incluyendo peticiones de formato y longitud.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al hindi según la model card; el comportamiento en otros idiomas no está evaluado.
-- No se documentan modos especiales (thinking, visión, audio).
+- Generación de texto conversacional en hindi orientada a instrucciones.
+- Razonamiento básico y resolución de preguntas factuales en hindi, aunque con 2 errores factuales documentados sobre 25 prompts evaluados.
+- Soporte de conversación multi-turno heredado del modelo base, sujeto a las limitaciones propias del base Gemma 4 12B.
+- Capacidades de tool calling, uso de agentes, visión o audio no documentadas en la información disponible.
+- El adaptador se distribuye como artefacto de investigación; su uso fiable no está garantizado ni por el autor.
 
 ## Casos de uso
 
-- Reproducción de experimentos de ajuste fino en hindi: cargar el adaptador con Unsloth en 4 bits y comparar contra el modelo base con el system prompt documentado, para validar la conclusión del autor en un entorno propio.
-- Investigación sobre calidad de datos de traducción: analizar los artefactos «ः» como indicador de datasets traducidos y diseñar filtros de limpieza para futuros fine-tunes.
-- Estudio de metodología LoRA: usar la configuración r=16, alpha=16, lr=1e-4 y 1 época como línea base reproducible en experimentos controlados con idiomas de bajos recursos.
-- Evaluación comparativa de estrategias: medir prompt engineering frente a SFT en hindi con el conjunto de evaluación público de 25 prompts del autor.
-- Docencia y formación: ejemplo práctico de por qué un fine-tune pequeño puede degradar el rendimiento respecto al modelo base y cómo detectarlo con una evaluación manual.
-- Base para un fine-tune corregido: partir de este adaptador o de su configuración para entrenar con datos nativos en hindi y un dataset más limpio, midiendo la mejora frente a esta versión.
+- Reproducción de experimentos de prompting frente a fine-tuning: el repositorio permite descargar el adaptador y comparar resultados con el system prompt documentado por el autor sobre el mismo conjunto de 25 prompts.
+- Investigación en ajuste de modelos multilingües con datos traducidos: sirve como caso de estudio documentado de fallos concretos (artefactos «ः», respuestas excesivamente largas y errores factuales) que pueden guiar la selección y limpieza de datasets en proyectos futuros.
+- Benchmarking de técnicas LoRA: la configuración r=16, alpha=16 permite reproducir el entrenamiento y evaluar el impacto de hiperparámetros en un modelo de 12B sobre un idioma de bajos recursos.
+- Docencia y formación en fine-tuning: el ejemplo proporcionado de carga con `FastModel.from_pretrained` y `load_in_4bit=True` facilita la práctica en entornos con una sola GPU de consumo.
+- Punto de partida para iteraciones futuras: cualquier equipo que quiera entrenar un adaptador en hindi más robusto puede partir de este registro para evitar repetir los fallos de dataset detectados.
+- Evaluación de sesgo y calidad lingüística en hindi: el conjunto de evaluación `gemma-4-12b-hindi-eval25`, publicado por el autor, permite medir de forma comparativa respuestas de distintos modelos y adaptadores.
 
 ## Benchmarks y rendimiento
 
-Evaluación manual del autor sobre 25 prompts en hindi:
+El autor publica una evaluación manual sobre 25 prompts en hindi:
 
-| Metrica | Base + system prompt | Este LoRA |
+| Métrica | Base + system prompt | Este LoRA |
 |---|---|---|
-| Correctas / parcialmente incorrectas / incorrectas | 24 / 1 / 0 | 20 / 3 / 2 |
-| Artefactos de traducción «ः» | 2 | 45 |
+| Correctas / parcialmente erróneas / erróneas | 24 / 1 / 0 | 20 / 3 / 2 |
+| Artefactos «ः» por traducción | 2 | 45 |
 | Longitud media de respuesta | 219 caracteres | 628 caracteres |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados en benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo base tiene 12B parámetros; el adaptador LoRA añade una fracción mínima de pesos.
-- Carga documentada en 4 bits con Unsloth, lo que reduce el requisito de VRAM hasta aproximadamente 7-9 GB para el modelo base cuantizado, aunque esta cifra es una estimación y no está confirmada en la información disponible.
-- En FP16, el modelo base requeriría del orden de 24 GB de VRAM solo para pesos, más memoria para el contexto y el runtime; no confirmado.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar compatibilidad con A100, H100 y GPUs consumer de gama alta (RTX 4090, 3090), pero no está verificado.
-- Opciones de despliegue: Unsloth (documentado); vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; para el modelo base de 12B, la carga en 4 bits sugerida en la model card implica requisitos aproximados de 7-8 GB de VRAM, aunque este dato no lo confirma el autor.
+- GPU recomendadas: no especificadas. El repositorio usa Unsloth, que está optimizado para GPUs NVIDIA Ampere o superiores.
+- Compatibilidad con GPU de consumo: la carga en 4 bits indicada en la model card muestra que el modelo puede ejecutarse en GPUs de consumo, aunque no se detalla un modelo concreto.
+- Opciones de despliegue: PEFT con `FastModel` de Unsloth; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Tamaño | Contexto | Evaluación hindi (25 prompts) | Licencia | Estado |
 |---|---|---|---|---|---|
-| Este LoRA (Gemma 4 12B Hindi) | 12B base + LoRA r=16 | no disponible | SFT LoRA en hindi | Apache 2.0 | Artefacto de investigación, no recomendado |
-| Gemma 4 12B IT + system prompt en hindi | 12B | no disponible | Prompt engineering | Apache 2.0 (base) | Recomendado por el autor; 24/25 correctas |
-| Otros fine-tunes hindi de la serie del autor | no disponible | no disponible | SFT / LoRA | no disponible | En la colección Hindi LLM Series |
-
-No se dispone de datos de benchmarks estandarizados para comparar con alternativas de la misma categoría.
+| Gemma 4 12B base + system prompt en hindi | 12B | No disponible | 24 / 1 / 0 | Apache 2.0 | Recomendado por el autor |
+| Este LoRA (pankajpandey-dev) | 12B + adaptador | No disponible | 20 / 3 / 2 | Apache 2.0 | Artefacto de investigación, no recomendado |
+| Otros modelos de 12B para hindi | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor desaconseja su uso: el modelo base con un system prompt corto en hindi obtuvo 24/25 respuestas correctas frente a 20/25 de este LoRA.
-- Artefactos de traducción frecuentes: 45 apariciones del carácter «ः» en 25 respuestas, frente a 2 en el modelo base, probablemente por datos de entrenamiento traducidos.
-- Respuestas excesivamente largas (628 caracteres de media frente a 219 del base) con relleno de chatbot.
-- Dos errores factuales detectados en la evaluación de 25 prompts.
-- Riesgo de alucinación no cuantificado más allá de esos dos errores; sin evaluación a mayor escala.
-- Soporte limitado al hindi; comportamiento en otros idiomas no evaluado.
-- Licencia Apache 2.0 permite uso comercial, pero la calidad observada desaconseja producción.
-- La evaluación se basa en 25 prompts revisados manualmente, muestra pequeña y sin protocolo estadístico.
-- No se documentan sesgos específicos; aplican los del modelo base Gemma 4 12B, no detallados en la información disponible.
+- El propio autor desaconseja su uso en producción: en su evaluación el modelo base con un system prompt corto obtiene resultados claramente superiores.
+- Artefactos sistemáticos de tokenización: 45 apariciones del carácter «ः» sustituyendo a los dos puntos, probablemente por datos de entrenamiento traducidos automáticamente.
+- Respuestas excesivamente largas (628 caracteres de media frente a 219 del base con prompt), con relleno propio de chatbot.
+- Dos errores factuales documentados en 25 prompts.
+- Idiomas soportados limitados al hindi según la metadata; no se documenta buen rendimiento en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor retira cualquier garantía sobre la calidad del adaptador.
+- Se trata de un artefacto de investigación, no de un modelo destinado a despliegues.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pankajpandey-dev/gemma-4-12b-hindi-instruct-checkpoints
-- Modelo base: https://huggingface.co/unsloth/gemma-4-12b-it
-- Demo comparativa (Space): https://huggingface.co/spaces/pankajpandey-dev/gemma-4-12b-hindi-chat
+- Repositorio Hugging Face: https://huggingface.co/pankajpandey-dev/gemma-4-12b-hindi-instruct-checkpoints
 - Dataset de evaluación: https://huggingface.co/datasets/pankajpandey-dev/gemma-4-12b-hindi-eval25
 - Colección Hindi LLM Series: https://huggingface.co/collections/pankajpandey-dev/hindi-llm-series-6a11d55437f564db4d387f89
+- Modelo base: https://huggingface.co/unsloth/gemma-4-12b-it

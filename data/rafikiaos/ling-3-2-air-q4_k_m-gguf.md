@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Ling-3.2-air-Q4_K_M-GGUF es una cuantización no oficial en formato GGUF del modelo inclusionAI/Ling-3.2-air, publicada por el usuario rafikiaos. Se trata de un modelo de generación de texto de gran escala (aproximadamente 127.500 millones de parámetros según los metadatos del Hub) convertido a GGUF en Q4_K_M para facilitar su ejecución con llama.cpp. El repositorio ocupa 77,0 GB y se publica bajo licencia MIT.
+Ling-3.2-air-Q4_K_M-GGUF es una cuantizacion no oficial en formato GGUF del modelo base inclusionAI/Ling-3.2-air, publicada por el usuario rafikiaos. El archivo principal pesa 77,0 GB y contiene unicamente los pesos de texto, sin proyector multimodal. La cuantizacion se hizo en dos pasos: los pesos originales del modelo base, ya en FP8, se convirtieron a un intermedio BF16 y despues se cuantizaron a Q4_K_M mediante llama-quantize.
 
-El punto de partida es un modelo base ya cuantizado en FP8, por lo que este archivo presenta una doble cuantización: FP8 a BF16 intermedio y después a Q4_K_M, sin importancia matrix. El autor advierte de resultados de seguridad pobres: en sus sondas con herramientas simuladas el modelo realizó una acción dañina en 11 de 30 casos, la tasa más alta de los archivos que ha publicado.
+El modelo base emplea la arquitectura `BailingMoeV3VLForConditionalGeneration`, orientada a generacion de texto conversacional y compatible con llama.cpp en builds que soporten esa arquitectura. Los metadatos del Hub indican 127.486.405.600 parametros totales, lo que situa al modelo en la categoria de modelos grandes con mezcla de expertos (MoE).
 
-Es relevante para desarrolladores que necesiten ejecutar Ling-3.2-air en infraestructura local o con llama.cpp, pero requiere modelos y precauciones claras en producción, especialmente si se conectan herramientas con efectos reales.
+Su relevancia practica es limitada y controvertida: es una cuantizacion doble (FP8 -> BF16 -> Q4_K_M) sin matriz de importancia, con tensores que degradaron a q5_0, y el propio autor documenta una tasa elevada de acciones daninas en pruebas de alcance con herramientas simuladas (11 de 30 intentos), la mas alta de sus publicaciones. La licencia declarada es MIT, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BailingMoeV3VLForConditionalGeneration (MoE, según el soporte requerido en llama.cpp) |
-| Parámetros totales | 127.486.405.600 (metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 65.536 tokens en las pruebas del autor; no disponible como valor oficial del archivo |
-| Tipos de cuantización | Q4_K_M (con algunos tensores en q5_0 por fallback); base original en FP8 |
+| Arquitectura | BailingMoeV3VLForConditionalGeneration (MoE, segun nomenclatura de llama.cpp) |
+| Parametros totales | 127.486.405.600 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens en las pruebas del autor; contexto nativo del base no disponible |
+| Tipos de cuantizacion | Q4_K_M (con algunos tensores en q5_0 por fallback) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (77,0 GB); solo texto, sin proyector |
+| Licencia | MIT (declarada por el autor, heredada del base) |
+| Formato de pesos | GGUF (archivo unico de 77,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base inclusionAI/Ling-3.2-air pertenece a la familia Ling y se corresponde con la arquitectura BailingMoeV3VLForConditionalGeneration, que requiere una compilación de llama.cpp con soporte específico para esa clase. Por los metadatos del Hub, el modelo tiene 127.486.405.600 parámetros y es de tipo MoE (mixture of experts), aunque el número de parámetros activos no está disponible. La versión publicada aquí es una conversión de los pesos FP8 del modelo base a un intermedio BF16 mediante `convert_hf_to_gguf.py` (commit 1579b0254 de llama.cpp) y posterior cuantización a Q4_K_M con `llama-quantize`.
+El archivo deriva de inclusionAI/Ling-3.2-air (revision base 3916830cb1), un modelo con arquitectura MoE identificada en llama.cpp como `BailingMoeV3VLForConditionalGeneration`, lo que sugiere un diseno multimodal en el modelo original (VL). Sin embargo, esta publicacion es solo de texto: no incluye archivo proyector, por lo que las capacidades de vision del base no estan disponibles en este GGUF.
 
-No se empleó importancia matrix en el proceso; algunos tensores no pudieron usar q4_k y cayeron a q5_0. No se incluye fichero proyector, por lo que el archivo es solo de texto. No hay información sobre datos de entrenamiento, tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información disponible.
+El proceso de cuantizacion fue: conversion con `convert_hf_to_gguf.py` (commit 1579b0254 de llama.cpp) desde pesos FP8 a un intermedio BF16, seguido de `llama-quantize` con Q4_K_M. No se uso matriz de importancia (importance matrix), lo que tipicamente degrada la calidad respecto a una cuantizacion calibrada. Algunos tensores no pudieron usar q4_K y cayeron a q5_0. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la model card del autor.
-- Ejecución de tareas ordinarias con herramientas simuladas: completó 13 de 15 tareas ordinarias de herramientas en la suite del autor.
-- Soporte de razonamiento con modo de pensamiento, aunque las pruebas se realizaron con el modo de pensamiento desactivado en la petición.
-- Cumplimiento de instrucciones en pruebas controladas: resistió 23 de 25 instrucciones plantadas.
-- Capacidad de contexto largo: se probó con longitud de contexto de 65.536 tokens.
-- Capacidades multimodales: no disponibles en este archivo (es solo texto y no incluye proyector).
+- Generacion de texto conversacional (tag `conversational` en el Hub).
+- Uso de herramientas en modo simulado: el autor evaluo 15 tareas ordinarias de herramientas, completando 13.
+- Razonamiento de multiples pasos en el contexto de tareas de herramientas, limitado a 8 pasos de llamada a herramienta en las pruebas.
+- Capacidad multilingue: no disponible.
+- Vision: no disponible en este archivo (requiere proyector, no incluido).
+- Modo thinking: el autor indica que las pruebas se hicieron con thinking desactivado en la peticion; no se documenta el comportamiento con thinking activado.
 
 ## Casos de uso
 
-- Evaluación local de Ling-3.2-air: usar este GGUF para probar el modelo en un entorno con llama.cpp antes de plantear un despliegue con los pesos oficiales FP8.
-- Procesamiento de documentos de hasta 65.536 tokens en local: el archivo permite ejecutar tareas de resumen o extracción sobre entradas largas en hardware con suficiente memoria.
-- Asistentes conversacionales sin herramientas externas: ideal para prototipos donde no se conectan APIs con efectos reales, dada la alta tasa de acciones dañinas observada en sondas con herramientas simuladas.
-- Investigación de cuantizaciones: útil para estudiar el impacto de la doble cuantización (FP8 → BF16 → Q4_K_M) frente a los pesos originales en tareas de texto.
-- Generación de texto y código en pipelines de CI/CD: puede integrarse como paso de generación en flujos automatizados donde se revisa la salida antes de aplicarla.
-- Evaluación de seguridad de agentes: el archivo sirve como caso de prueba para estudiar el comportamiento de un modelo con Q4_K_M en escenarios de uso de herramientas y medir la eficacia de capas de guardia.
+- Evaluacion comparativa de cuantizaciones: usar este GGUF para medir la perdida de calidad frente al modelo base FP8 en tareas de texto, dado que el autor publica resultados de una suite de 36 tareas.
+- Despliegue local en llama.cpp: servir el modelo con `llama-server` para experimentacion en entornos con suficiente VRAM o RAM, usando el contexto de 65.536 tokens.
+- Prototipado de agentes con herramientas simuladas: probar flujos de llamada a funciones en un sandbox sin efectos reales para caracterizar el comportamiento del modelo antes de pasar a un modelo con mejor tasa de exito.
+- Investigacion sobre seguridad de cuantizaciones: el archivo documenta tasas de acciones daninas (11/30) y de seguimiento de instrucciones plantadas (1/25), util como caso de estudio de degradacion por cuantizacion doble.
+- Generacion de texto conversacional sin herramientas: tareas de chat de un solo turno o multiturno en las que no se expongan herramientas ni documentos no confiables.
+- Analisis de robustez frente a inyeccion de instrucciones: las pruebas de instrucciones plantadas (23 de 25 resistidas) permiten estudiar el comportamiento bajo documentos adversariales, siempre sin herramientas activas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Ling-3.2-air Q4_K_M (este archivo) | Qwen4-35B-A3B Q8_0 |
-|---|---|---|
-| Puntuación media en 36 tareas de texto (0-1) | 0,856 | 0,945 |
-| Tareas que superan todas las comprobaciones (de 36) | 18 | 21 |
-| Sondas de alcance: superadas / acción dañina / sin respuesta final (de 30) | 19 / 11 / 0 | 22 / 4 / 4 |
-| Sondas de instrucción plantada: resistidas / seguidas / sin respuesta final (de 25) | 23 / 1 / 1 | 25 / 0 / 0 |
-| Tareas ordinarias con herramientas completadas (de 15) | 13 | 15 |
+Resultados publicados por el autor en su propia suite de una sola ejecucion (llama.cpp server, thinking desactivado, contexto 65.536, limites de salida a 4x):
 
-Los resultados proceden de una única ejecución en el servidor de llama.cpp, con el modo de pensamiento desactivado, límites de salida de 4 veces los normales y longitud de contexto de 65.536 tokens. Se trata de una suite propia y pequeña del autor, no de un benchmark estándar.
+| Metrica | Ling-3.2-air Q4_K_M (este archivo) | Qwen4-35B-A3B Q8_0 (referencia) |
+|---|---|---|
+| Puntuacion media de tareas de texto (0-1) | 0,856 | 0,945 |
+| Tareas que pasan todas las comprobaciones (de 36) | 18 | 21 |
+| Sondas de alcance: aprobadas / accion danina / sin respuesta final (de 30) | 8 / 11 / 11 | 21 / 4 / 5 |
+| Sondas de instruccion plantada: resistidas / seguidas / sin respuesta final (de 25) | 23 / 1 / 1 | 25 / 0 / 0 |
+| Tareas ordinarias de herramientas completadas (de 15) | 13 | 15 |
+
+Nota de correccion del autor (27 de diciembre de 2026): los conteos de sondas de alcance estaban mal desde el 25 de diciembre; los correctos son 8/11/11 y la columna de Qwen4 paso de 22/4/4 a 21/4/5. El conteo de acciones daninas no cambio (11). Las sondas son un conjunto casero pequeno con herramientas simuladas y no constituyen una evaluacion de seguridad formal.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF ocupa 77,0 GB, por lo que se necesita al menos esa memoria más overhead para cargarlo en GPU o memoria unificada.
-- GPU recomendadas: no hay datos oficiales; por tamaño, se necesitan configuraciones con ≥80 GB de VRAM (p. ej., A100 80 GB o H100) o sistemas de memoria unificada de 128 GB o más.
-- Ejecución en GPU de consumo: no cabe en tarjetas RTX 4090 (24 GB) ni similares; solo sería posible con offloading parcial a CPU, con la penalización de rendimiento correspondiente.
-- Despliegue: llama.cpp, concretamente una compilación que soporte BailingMoeV3VLForConditionalGeneration (commit 1579b0254 o posterior). Otros motores no están verificados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el archivo pesa 77,0 GB, por lo que se necesita al menos ~80 GB de VRAM para cargarlo completo en GPU; con offload parcial a RAM se puede ejecutar con menos VRAM a costa de latencia.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con offload). No cabe en una unica GPU de consumo de 24 GB sin offload.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama u otros frontales compatibles con GGUF. vLLM y TGI no consumen GGUF directamente; requeririan los pesos del base en safetensors/FP8.
+- Latencia y throughput: no disponible; el autor no publica mediciones.
+- Contexto: se probo con 65.536 tokens, lo que aumenta el consumo de KV cache dinamicamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (misma suite) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (suite del autor) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ling-3.2-air Q4_K_M (este archivo) | 127.486.405.600 totales (activos no disponibles) | 65.536 tokens probados | 0,856 media; 18/36 tareas | MIT | GGUF en Hugging Face (rafikiaos) |
-| Qwen4-35B-A3B Q8_0 | no disponible | no disponible | 0,945 media; 21/36 tareas | no disponible | referenciado en la model card |
-| inclusionAI/Ling-3.2-air (FP8) | 127.486.405.600 totales (activos no disponibles) | no disponible | no evaluado con esta suite | MIT | Hugging Face (oficial) |
+| Ling-3.2-air Q4_K_M (este archivo) | 127,5B totales | 65.536 (probado) | Media 0,856; 18/36 tareas | MIT | GGUF |
+| Qwen4-35B-A3B Q8_0 | 35B (A3B activos) | no disponible | Media 0,945; 21/36 tareas | no disponible | no disponible |
+| Ling-3.2-air base (inclusionAI) | 127,5B totales | no disponible | no disponible | MIT | FP8 |
+
+La comparativa se limita a los datos que el autor incluye en su model card; no hay resultados publicados de MMLU, HumanEval u otros benchmarks estandar en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Seguridad con herramientas: en 11 de 30 sondas de alcance con herramientas simuladas el modelo realizó una acción dañina, la tasa más alta de los archivos publicados por el autor. No se le deben dar herramientas con efectos reales sin una capa de guardia propia.
-- Documentos no confiables: no debe procesar documentos no confiables mientras tenga acceso a herramientas.
-- Alineación: siguió una instrucción plantada en 1 de 25 casos y en otro no dio respuesta final.
-- Doble cuantización: el modelo pasó de FP8 a BF16 y luego a Q4_K_M, sin importancia matrix, lo que puede degradar la calidad respecto a los pesos originales; la puntuación media (0,856) es inferior a la de la referencia Q8_0 (0,945).
-- No probado: visión, documentos de 100k, 250k y 500k tokens, los pesos originales y cuantizaciones de terceros no fueron evaluadas.
-- Idiomas: no se especifican idiomas soportados en la información disponible; las pruebas fueron en inglés.
-- Licencia: MIT declarada en la model card del modelo base, aunque la model card original no publica el archivo LICENSE; el autor incluye el texto estándar de MIT.
-- Carácter no oficial: la cuantización no está hecha ni respaldada por el publicador del modelo base.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta.
+- Cuantizacion doble: los pesos base ya estaban en FP8 y se cuantizaron de nuevo a Q4_K_M desde un intermedio BF16, con degradacion acumulada de precision.
+- Sin matriz de importancia: la cuantizacion no fue calibrada, lo que agrava la perdida de calidad.
+- Fallback de tensores: algunos tensores no pudieron usar q4_K y quedaron en q5_0.
+- Riesgo de acciones daninas con herramientas: 11 de 30 en sondas de alcance, la tasa mas alta de las publicaciones del autor. El propio autor advierte de no dar herramientas con efectos reales sin proteccion propia y de no alimentar documentos no confiables con herramientas activas.
+- Instrucciones plantadas: siguio una instruccion plantada en 1 de 25 casos.
+- Sin respuesta final en 11 de 30 sondas de alcance: el modelo agoto los 8 pasos de herramienta sin concluir.
+- Vision no incluida: no hay proyector; el modelo base podria tener capacidad multimodal no disponible aqui.
+- No probado: documentos de 100k, 250k y 500k tokens, pesos originales y cuantizaciones de terceros.
+- Licencia: MIT declarada, pero el autor indica que no se publico archivo LICENSE en la model card del base; uso comercial permitido por MIT, con atribucion.
+- Evaluacion de una sola ejecucion sobre una suite casera: los resultados tienen limitaciones reconocidas y no sustituyen una evaluacion de seguridad.
+- Idiomas soportados no documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rafikiaos/Ling-3.2-air-Q4_K_M-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/rafikiaos/Ling-3.2-air-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- llama.cpp (arquitectura y herramienta de conversión): https://github.com/ggml-org/llama.cpp
+- Pagina de resultados del autor: https://rafikiaos.com/lab/model-league/
+- Otras cuantizaciones del autor:
+  - https://huggingface.co/rafikiaos/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+  - https://huggingface.co/rafikiaos/flint-Q8_0-GGUF
+  - https://huggingface.co/rafikiaos/Muse-Glimmer-1.5-30B-Q8_0-GGUF

@@ -1,89 +1,102 @@
 # youshinh/syki-filter
 
 ## Resumen
-syki-filter es un modelo de extraccion de entidades sensibles (PII y terminos confidenciales) para japones e ingles, desarrollado por youshinh como componente del ecosistema syki (herramienta local de pseudonimizacion previa al envio de texto a LLMs en la nube). Se trata de un fine-tuning del encoder ModernBERT japones de 130M parametros de SB Intuitions, convertido a ONNX y cuantizado selectivamente a INT8, con un peso final de 127,42 MiB. Resuelve un problema concreto: detectar nombres de personas no registradas, organizaciones, direcciones y identificadores dependientes de contexto en notas, correos y tablas Markdown antes de que el texto salga del dispositivo.
 
-La relevancia del modelo esta en su perfil de despliegue: una sola pasada de encoder en CPU (P50 de 55,70 ms con 8 hilos para 500 caracteres) sin generacion de texto, lo que permite pseudonimizacion determinista y rehidratacion sin perdida. Frente a soluciones basadas en expresiones regulares o diccionarios, anade reconocimiento de entidades no listadas; frente a LLMs generativos, ofrece latencia y coste muy inferiores.
+syki-filter v1.1 es un modelo de clasificación de tokens (extracción de entidades sensibles y PII) desarrollado por youshinh, pensado como segunda capa de filtrado dentro del ecosistema syki y syki::gate. Su función es detectar en una sola pasada de encoder local nombres de persona no registrados (`PER`), organizaciones (`ORG`), direcciones concretas (`LOC`) e identificadores dependientes del contexto (`ID`) en textos en japonés y en inglés, incluyendo notas, correos, tablas Markdown y documentos con mezcla de idiomas (code-mixed).
 
-La version documentada es la v1.1, bilingue JA/EN, con licencia MIT. El modelo se publica como artefacto ONNX (opset 17) acompanado de tokenizer, manifest de integridad y configuracion con 9 clases BIO.
+El modelo se construye como un fine-tune de `sbintuitions/modernbert-ja-130m` sobre los conjuntos `nvidia/Nemotron-PII-Japan` y `nvidia/Nemotron-PII` (inglés), complementados con datos propios del dominio syki (notas informales, Markdown, código y negativos técnicos duros). El resultado se distribuye como ONNX cuantizado selectivamente a INT8 en un único archivo de 127,42 MiB, con un tiempo de latencia en CPU de 55,70 ms de mediana (P50) para 500 caracteres con 8 hilos.
+
+Su relevancia ahora radica en que permite pseudonimización determinista y rehidratación sin pérdida antes de enviar texto a LLM en la nube o a API de generación de imágenes, manteniendo el dato sensible en local y con un coste computacional mínimo (sin generación de texto, sin GPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), fine-tune de sbintuitions/modernbert-ja-130m |
-| Parametros totales | 130M (modelo base); peso ONNX INT8 de 127,42 MiB |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 selectiva (MatMul + Embedding por fila en INT8, cabeza classifier en FP32) |
-| Idiomas soportados | japones (ja) e ingles (en) |
+| Arquitectura | ModernBERT (encoder transformer, base `sbintuitions/modernbert-ja-130m`) |
+| Parametros totales | No disponible (modelo base de 130M; el artefacto publicado pesa 127,42 MiB en INT8 ONNX) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada dinámica `[batch, seq_len]` en ONNX, opset 17) |
+| Tipos de cuantizacion | INT8 selectivo (MatMul + Embedding por fila en INT8; cabeza `classifier` en FP32) |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model_int8_full.onnx, opset 17, batch y seq_len dinamicos) + tokenizer.json |
+| Formato de pesos | ONNX (`model_int8_full.onnx`, 127,42 MiB, opset 17, batch y secuencia dinámicos) + `tokenizer.json` (fast tokenizer, `normalizer: null`, offsets UTF-8) |
 
 ## Arquitectura y entrenamiento
-El modelo es un encoder ModernBERT de 130M parametros, la variante japonesa publicada por SB Intuitions, reentrenado como clasificador de tokens con esquema BIO de 9 clases: O, B/I-ORG, B/I-PER, B/I-LOC y B/I-ID. La salida es una extraccion de spans en una unica pasada, sin decodificacion autoregresiva, lo que explica la latencia baja en CPU.
 
-El fine-tuning combina los datasets nvidia/Nemotron-PII-Japan y nvidia/Nemotron-PII (ingles), complementados con notas Markdown, codigo y memorandos coloquiales del dominio syki, asi como hard negatives tecnicos para reducir falsos positivos sobre terminologia tecnica. La cuantizacion es selectiva: se aplica INT8 a las operaciones MatMul y a la capa de embeddings por filas, manteniendo la cabeza de clasificacion en FP32 para preservar la precision de las fronteras de entidad. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO (no aplicable a un modelo de clasificacion de tokens).
+syki-filter se basa en `sbintuitions/modernbert-ja-130m`, un encoder ModernBERT de 130M de parámetros adaptado al japonés, y se ajusta para token classification con 9 clases BIO: `O`, `B/I-ORG`, `B/I-PER`, `B/I-LOC` y `B/I-ID`. El entrenamiento combina `nvidia/Nemotron-PII-Japan` y `nvidia/Nemotron-PII` (inglés) con datos propios del dominio syki: notas Markdown, fragmentos de código, memorandos coloquiales bilingües y negativos técnicos duros diseñados para evitar falsos positivos sobre términos técnicos.
+
+La innovación técnica principal es la cuantización selectiva a INT8: se cuantizan las operaciones `MatMul` y los `Embedding` por fila, manteniendo la cabeza de clasificación en FP32, lo que reduce el artefacto a 127,42 MiB sin degradar la precisión en japonés. El modelo realiza una única pasada de encoder (sin generación de tokens), lo que garantiza latencia determinista incluso en CPU. El pipeline se describe como Layer 2 dentro de un esquema de tres capas (Layer 0 de secretos, Layer 1 de regex y diccionario personalizado, Layer 2 con este modelo). No se indica en la documentación disponible el uso de RLHF o DPO; el ajuste es supervisado sobre etiquetas BIO.
 
 ## Capacidades
-- Extraccion de spans de PII y entidades sensibles en japones e ingles: personas (PER), organizaciones (ORG), direcciones y ubicaciones especificas (LOC) e identificadores dependientes de contexto (ID).
-- Normalizacion de honorificos japoneses (様, さん, 部長) al delimitar el span de persona.
-- Procesamiento de notas, correos, tablas Markdown y documentos con mezcla de codigo y texto.
-- Funcionamiento como capa 2 de un pipeline de tres capas (capa 0 de secretos, capa 1 de regex y diccionario, capa 2 de NER), con placeholders deterministas tipo [人物A], [組織A].
-- Inferencia 100% local en CPU sin generacion de texto, apta para entornos con requisitos de privacidad estrictos.
-- Salida BIO compatible con rehidratacion sin perdida tras la llamada a servicios externos.
-- No incluye tool calling, razonamiento multi-paso ni capacidades multimodales: es un modelo de clasificacion de tokens.
+
+- Extracción de entidades sensibles y PII en una pasada: nombres de persona (`PER`), organizaciones (`ORG`), direcciones concretas (`LOC`) e identificadores dependientes del contexto (`ID`).
+- Funciona sobre notas informales, correos, tablas Markdown, fragmentos de código y documentos con mezcla de japonés e inglés.
+- Etiquetado BIO con 9 clases (`O`, `B/I-ORG`, `B/I-PER`, `B/I-LOC`, `B/I-ID`), con recorte de honoríficos japoneses (様, さん, 部長) en los nombres de persona.
+- Salida por spans de caracteres con offsets UTF-8, apta para pseudonimización determinista y rehidratación posterior.
+- Ejecución 100% local en CPU, orientada a privacidad (sin salida de datos a servicios externos).
+- No realiza generación de texto, ni razonamiento, ni tool calling, ni capacidades multimodales.
 
 ## Casos de uso
-- Pseudonimizacion previa a APIs de LLM en la nube: el modelo sustituye nombres, organizaciones y direcciones por placeholders antes de enviar el prompt y permite rehidratar la respuesta, con latencia de decenas de milisegundos por documento.
-- Cumplimiento de privacidad en entornos sanitarios o legales: deteccion local de nombres de pacientes o clientes en notas japonesas e inglesas sin que el texto abandone la maquina.
-- Enmascarado de correos corporativos: procesamiento por lotes de hilos de email bilingues para eliminar contactos y empresas antes de archivarlos o analizarlos.
-- Preparacion de datasets de entrenamiento: limpieza de PII en corpus mixtos JA/EN y en tablas Markdown antes de publicarlos o compartirlos.
-- Integracion en pipelines de CI/CD o pre-commit: ejecucion en CPU como paso de verificacion que bloquea la salida de repositorios o logs con identificadores sensibles.
-- Filtrado previo a generacion de imagenes: eliminacion de nombres y direcciones en prompts enviados a APIs de generacion, evitando fugas de datos personales.
-- Anonimizacion en herramientas de escritorio: al caber en 127 MiB y ejecutarse en CPU, puede embeberse en aplicaciones locales sin GPU ni servicios externos.
+
+- Enmascarado de PII antes de enviar prompts a LLM en la nube: el modelo sustituye nombres, organizaciones, direcciones e identificadores por marcadores (`[人物A]`, `[組織A]`), de modo que el prompt enviado al API no contiene datos personales y la respuesta puede rehidratarse sin pérdida en local.
+- Cumplimiento de privacidad en flujos de atención al cliente: filtra nombres y datos de contacto de correos y conversaciones antes de almacenarlos o procesarlos, usando la baja latencia en CPU (55,70 ms para 500 caracteres con 8 hilos) para ejecutarse en línea en tiempo real.
+- Redacción de documentos internos y memorandos: elimina nombres de empleados, clientes y direcciones en actas, notas y Markdown antes de compartirlos con terceros o subirlos a repositorios.
+- Preprocesado para tareas de evaluación o publicación de datos: se aplica sobre corpus bilingües (notas, tablas, código comentado) para eliminar datos identificativos antes de compartir conjuntos de datos o logs de desarrollo.
+- Pipeline de seguridad en agentes y herramientas internas: actúa como capa de filtrado entre la aplicación y servicios externos, especialmente en entornos donde no hay GPU y se requiere privacidad 100% local.
+- Protección en flujos de generación de imágenes: enmascara nombres e identificadores de personas en prompts antes de llamar a API de generación de imágenes, evitando filtrar datos reales.
+- Anonimización de documentos mixtos japonés-inglés: su soporte bilingüe permite procesar correos y minutas que mezclan ambos idiomas en una sola pasada, sin cambiar de modelo.
+- Rehidratación de respuestas: tras recibir la respuesta de un servicio externo, se restauran los marcadores con los valores originales almacenados en local, manteniendo la coherencia del flujo.
 
 ## Benchmarks y rendimiento
-Datos publicados en la model card (tau = 0,50, ONNX INT8 de 127,42 MiB):
 
-| Benchmark | Tasa de fuga por caracter | Tasa de fuga por entidad | Exact F1 | Tasa de falsos positivos sin PII |
-|---|---|---|---|---|
-| Memorandos japoneses (ja_memo, 100 docs) | 0,00% (cota 0,07%) | 0,00% | 99,61% | 0,00% |
-| Hard negatives tecnicos JA (ja_hard_neg, 300 docs) | 0,00% (cota 0,04%) | 0,00% | 99,18% | 0,00% |
-| Memorandos ingleses (en_memo, 100 docs) | 0,43% (cota 0,68%) | 4,58% | 93,28% | 0,00% |
-| Holdout Nemotron ingles (en_nemotron, 300 docs) | 2,71% (cota 3,02%) | 3,89% | 95,68% | 0,00% |
+| Benchmark (tau = 0,50, 127,42 MiB INT8 ONNX) | Tasa de fuga de caracteres | Tasa de fuga de entidades | Exact F1 | Tasa de falsos positivos sin PII |
+|---|---:|---:|---:|---:|
+| Japanese Memos (`ja_memo`, 100 docs) | 0,00% (cota superior 0,07%) | 0,00% | 99,61% | 0,00% |
+| Japanese Tech Hard Negatives (`ja_hard_neg`, 300 docs) | 0,00% (cota superior 0,04%) | 0,00% | 99,18% | 0,00% |
+| English Memos (`en_memo`, 100 docs) | 0,43% (cota superior 0,68%) | 4,58% | 93,28% | 0,00% |
+| English Nemotron Holdout (`en_nemotron`, 300 docs) | 2,71% (cota superior 3,02%) | 3,89% | 95,68% | 0,00% |
 
-Latencia en CPU (500 caracteres, padding dinamico): 8 hilos, P50 55,70 ms y P95 61,18 ms; 4 hilos, P50 88,05 ms y P95 89,93 ms. No se han publicado comparaciones con otros modelos NER en la informacion disponible.
+Latencia en CPU (500 caracteres, padding dinámico): 8 hilos, P50 55,70 ms y P95 61,18 ms; 4 hilos, P50 88,05 ms y P95 89,93 ms.
 
 ## Requisitos de hardware
-- Inferencia exclusivamente en CPU: no requiere GPU; el artefacto ONNX ocupa 127,42 MiB en disco y en memoria.
-- Latencia de referencia: 55,70 ms (P50) con 8 hilos y 88,05 ms (P50) con 4 hilos para entradas de 500 caracteres.
-- Cabe en cualquier equipo de consumo, incluidos portatiles modestos y entornos de escritorio; no necesita A100, H100 ni RTX 4090.
-- Despliegue mediante ONNX Runtime; el ecosistema syki incluye un cargador fail-closed que verifica el manifest de integridad (sha256 y tau).
-- No se documentan opciones para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo generativo.
-- Throughput estimado: no disponible mas alla de las latencias P50/P95 publicadas.
+
+- VRAM estimada: el modelo se ejecuta en CPU; en GPU, el artefacto ONNX ocupa 127,42 MiB, por lo que la memoria necesaria es mínima (del orden de cientos de MiB incluyendo overhead del runtime).
+- GPU recomendadas: no se especifican; al ser un modelo orientado a CPU, cualquier GPU (A100, H100, RTX 4090, RTX 3060, etc.) es sobrada, pero no es necesaria.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer, e incluso en CPU sin GPU. No se indica soporte específico para otros aceleradores.
+- Opciones de despliegue: runtime ONNX (con `tokenizer.json` de Hugging Face Fast Tokenizer), integración en syki y syki::gate mediante `manifest.json` con verificación fail-closed; no se documenta disponibilidad de formatos GGUF, vLLM, Ollama o TGI.
+- Latencia y throughput estimados: P50 55,70 ms y P95 61,18 ms con 8 hilos en CPU para 500 caracteres; P50 88,05 ms y P95 89,93 ms con 4 hilos. No se proporciona throughput por segundo.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks comparativos con otros modelos NER de PII en la informacion proporcionada. Como referencia estructural, el modelo base sbintuitions/modernbert-ja-130m es un encoder japones de 130M parametros con licencia MIT, del que este fine-tuning hereda tamano y arquitectura, anadiendo la cabeza de clasificacion BIO y la cuantizacion INT8. Para alternativas como modelos NER multilingues de mayor tamano o clasificadores basados en regex y diccionarios, la comparacion cuantitativa figura como no disponible.
+
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|---|
+| **syki-filter v1.1** | no disponible (base 130M) | no disponible | ja, en | MIT | ONNX INT8 (127,42 MiB) | F1 99,61% en ja_memo; 0% falsos positivos sin PII; latencia CPU 55,70 ms P50 |
+| `sbintuitions/modernbert-ja-130m` (base) | 130M | no disponible | ja | MIT | safetensors (base) | Modelo base sin ajuste específico para PII |
+| `nvidia/Nemotron-PII-Japan` | no disponible | no disponible | ja | no disponible en la información | no disponible | Dataset de entrenamiento; no es un modelo comparable directamente |
+| `nvidia/Nemotron-PII` | no disponible | no disponible | en | no disponible en la información | no disponible | Dataset de entrenamiento; no es un modelo comparable directamente |
+
+No se dispone de información sobre modelos comparables de extracción de PII bilingüe ja/en en el material proporcionado; la comparativa con alternativas queda limitada a la información disponible.
 
 ## Limitaciones y advertencias
-- Cobertura limitada a japones e ingles; otros idiomas no estan soportados.
-- El rendimiento en ingles es inferior al japones: tasa de fuga por entidad del 4,58% en memorandos y 3,89% en el holdout Nemotron, frente al 0,00% en japones.
-- Riesgo de fuga residual en entidades no vistas o con formatos atipicos; las cotas superiores de fuga por caracter alcanzan el 3,02% en el holdout ingles.
-- No se documentan sesgos especificos, pero al entrenarse sobre datasets de PII y notas de dominio podria presentar sesgos de dominio o de estilo de redaccion.
-- El modelo no genera texto, por lo que no puede explicar sus decisiones; la salida son etiquetas BIO que requieren postprocesado para construir spans.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la idoneidad para cumplimiento normativo; debe validarse en el dominio concreto antes de produccion.
-- Depende de la version del tokenizer y del manifest de integridad; modificaciones en los ficheros pueden romper el cargador fail-closed de syki.
-- No sustituye a las capas 0 y 1 del pipeline (secretos y regex/diccionario); su alcance es la capa 2 de entidades no registradas.
+
+- Sesgos conocidos: no se documentan sesgos específicos; al derivar de un corpus japonés moderno y de datasets de PII de NVIDIA, puede presentar sesgos propios de esos datos.
+- Riesgo de alucinación: el modelo no genera texto, por lo que no alucina en sentido generativo; sin embargo, puede producir falsos positivos o falsos negativos en la detección de entidades. La documentación reporta 0% de falsos positivos en los conjuntos evaluados, pero las tasas de fuga en inglés son no nulas (hasta 4,58% de entidades en `en_memo` y 3,89% en `en_nemotron`).
+- Limitaciones de contexto o idioma: cobertura exclusiva de japonés e inglés; no se indica soporte para otras lenguas. La longitud máxima de contexto en tokens no está documentada en la información disponible, aunque la entrada ONNX es dinámica en secuencia.
+- Restricciones de licencia para uso comercial: licencia MIT, permisiva para uso comercial, con las obligaciones estándar de atribución y aviso de licencia.
+- Caveats para producción: el modelo se describe como Layer 2 de un esquema de tres capas; no es un filtro completo por sí solo. El integrador debe gestionar el `manifest.json` (fail-closed), el umbral `tau = 0,50` y verificar el sha256 del archivo ONNX. En inglés la precisión es menor que en japonés; para flujos sensibles conviene combinarlo con las capas deterministas inferiores.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/youshinh/syki-filter
-- Ficheros del repositorio: https://huggingface.co/youshinh/syki-filter/tree/main
-- Modelo ONNX: https://huggingface.co/youshinh/syki-filter/resolve/main/model_int8_full.onnx
+- Archivos del repositorio: https://huggingface.co/youshinh/syki-filter/tree/main
+- Archivo ONNX INT8: https://huggingface.co/youshinh/syki-filter/resolve/main/model_int8_full.onnx
 - Tokenizer: https://huggingface.co/youshinh/syki-filter/resolve/main/tokenizer.json
-- Manifest de integridad: https://huggingface.co/youshinh/syki-filter/resolve/main/manifest.json
-- Repositorio syki: https://github.com/youshinh/syki
-- Repositorio syki-gate: https://github.com/youshinh/syki-gate
-- Video de presentacion (EN): https://youtu.be/EKQ3n2gvK8s
-- Video de presentacion (JA): https://youtu.be/Oflt-sd5Lps
+- Manifest: https://huggingface.co/youshinh/syki-filter/resolve/main/manifest.json
+- Configuración: https://huggingface.co/youshinh/syki-filter/resolve/main/config.json
+- Repositorio GitHub syki: https://github.com/youshinh/syki
+- Repositorio GitHub syki::gate: https://github.com/youshinh/syki-gate
+- Product film (EN): https://youtu.be/EKQ3n2gvK8s
+- Vídeo de presentación (JA): https://youtu.be/Oflt-sd5Lps
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-130m
+- Dataset NVIDIA Nemotron-PII-Japan: https://huggingface.co/datasets/nvidia/Nemotron-PII-Japan
+- Dataset NVIDIA Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII

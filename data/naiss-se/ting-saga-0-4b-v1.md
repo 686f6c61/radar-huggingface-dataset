@@ -2,106 +2,96 @@
 
 ## Resumen
 
-`naiss-se/ting-saga-0.4b-v1` es la capa Tier 0 de Ting, una cascada de decisión calibrada para sueco desarrollada por NAISS y Renaissance Labs. No es un modelo generativo, sino un clasificador ligero construido sobre el codificador de embeddings `naiss-se/sv-embed-saga-v2`: tres cabezas de clasificación entrenadas con semillas distintas (42, 43 y 44) que suman unos 38 MB en total y puntúan casos del sector público sueco en milisegundos.
+`ting-saga-0.4b-v1` es el primer nivel (Tier 0) de la cascada de decisión calibrada para sueco denominada Ting, desarrollada por NAISS junto con Renaissance Labs. No es un modelo generativo completo, sino un conjunto de tres cabezas de clasificación calibradas por semilla (`head_seed42.pt`, `head_seed43.pt`, `head_seed44.pt`, aproximadamente 38 MB en total) construidas sobre el codificador de recuperación `naiss-se/sv-embed-saga-v2`. La nomenclatura "0.4b" del repositorio hace referencia a que actúa como filtro rápido de un stack mayor.
 
-Su función dentro de la cascada es resolver directamente los casos de alta confianza y escalar los inciertos (probabilidad inferior a 0,84) a modelos mayores: Tier 1 (`ting-qwen35-4b-v1`, 4B) y Tier 2 (`ting-gemma4-31b-v1`, 31B). La relevancia está en el enfoque de predicción selectiva con calibración conformal: con una cobertura del 50,7 % en Tier 0 mantiene una precisión del 93,53 %, lo que permite enrutar la mitad del tráfico a un modelo de coste mínimo sin degradar la calidad de las decisiones.
-
-El modelo está orientado exclusivamente al sueco, se publica bajo licencia Apache 2.0 y fue entrenado en el superordenador Berzelius de la Universidad de Linköping con financiación de la Knut and Alice Wallenberg Foundation.
+El modelo puntúa expedientes del sector público sueco en milisegundos: resuelve directamente los casos con alta confianza y escala los casos inciertos (probabilidad inferior a 0,84) a los niveles superiores de la cascada, como `ting-nemotron35-8b-v1`, `ting-qwen35-4b-v1` y `ting-gemma4-31b-v1`. Su relevancia radica en el diseño de predicción selectiva con calibración conformal: con una cobertura del 50,7 % de los casos resueltos en Tier 0, logra una precisión selectiva del 93,53 % sobre `N = 5.949` casos retenidos, lo que permite reducir el coste computacional de todo el pipeline sin sacrificar fiabilidad en la salida final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de 3 cabezas sobre codificador de embeddings sueco (bi-encoder `sv-embed-saga-v2`) |
-| Parametros totales | No disponible (las cabezas suman ~38 MB en total; el backbone se referencia por separado) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Codificador bi-encoder congelado (`sv-embed-saga-v2`) con tres cabezas de clasificación calibradas (ensemble por semilla); no se especifica el tipo de capa interna |
+| Parametros totales | No disponible el recuento del backbone; las cabezas suman aproximadamente 38 MB en disco y el identificador sugiere un backbone del orden de 0,4B |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos PyTorch `.pt`) |
-| Idiomas soportados | Sueco (sv) |
+| Tipos de cuantizacion | No disponible (el artefacto distribuido son pesos `.pt` de PyTorch) |
+| Idiomas soportados | Sueco (`sv`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`: `head_seed42.pt`, `head_seed43.pt`, `head_seed44.pt`) |
+| Formato de pesos | `.pt` (PyTorch); se incluyen scripts de referencia (`tier0_embed_head.py`, `cascade_router.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensamblado de clasificación de tres semillas montado sobre el codificador `naiss-se/sv-embed-saga-v2`, un bi-encoder denso para sueco entrenado con corpus abiertos nórdicos y CC0. Cada semilla produce una cabeza calibrada que puntúa el caso entrante; la salida se calibra por temperatura (T = 0,90) y se compara con un umbral conformal τ₉₅ = 0,84 para decidir si el caso se resuelve en Tier 0 o se escala a Tier 1 o Tier 2.
+El modelo se construye sobre `naiss-se/sv-embed-saga-v2`, un bi-encoder denso sueco entrenado con corpus abiertos nórdicos y CC0. Sobre las representaciones de ese codificador se entrenan tres cabezas de clasificación con semillas distintas (42, 43 y 44) cuya salida se agrega para producir una probabilidad calibrada. La calibración se aplica mediante escalado de temperatura (`T = 0.90`) y un umbral conformal (`tau_95 = 0.84`) que define cuándo un caso se resuelve en Tier 0 y cuándo se escala a los niveles superiores. El ECE en datos retenidos es 0,0287, un valor bajo que respalda la fiabilidad de las probabilidades emitidas.
 
-El entrenamiento y la calibración usan el dataset `naiss-se/svenska-rl` (etiquetas deterministas de verificador sueco más calibración ECE con escalado de temperatura) y `KeTuTu/swedish-grammaticality-pairs` para la calibración de gramaticalidad. Todos los datos son de licencia abierta o de dominio público sueco (CC0 / PSI); se excluyeron libros con copyright, sentencias judiciales suecas (`COURTS`), decisiones del Defensor del Pueblo (`jo_tillsyn`) y todos los benchmarks de evaluación. El componente diferencial es la predicción selectiva con umbral conformal: en lugar de forzar una etiqueta, el modelo declara incertidumbre y delega.
+En cuanto a los datos, el autor indica que todo el material es de licencia abierta o de dominio público sueco (CC0 / PSI), y excluye expresamente libros con derechos de autor, resoluciones judiciales suecas (`COURTS`), decisiones de la JO (`jo_tillsyn`) y todos los conjuntos de evaluación. Las etapas de entrenamiento del juez y de calibración usan `naiss-se/svenska-rl` (CC0 / Apache 2.0) y `KeTuTu/swedish-grammaticality-pairs` (CC-BY 4.0) para la calibración de gramaticalidad. El entrenamiento se realizó en el superordenador Berzelius de la Universidad de Linköping, financiado por la Knut and Alice Wallenberg Foundation y operado por NAISS.
 
 ## Capacidades
 
-- Clasificación de texto en sueco para casos del sector público, con puntuación de confianza calibrada.
-- Predicción selectiva: resuelve casos de alta confianza y marca los inciertos para escalado en cascada.
-- Calibración conformal con umbral τ₉₅ = 0,84 y ECE de 0,0287 en el conjunto de validación.
-- Enrutamiento de 3 niveles mediante `cascade_router.py` (Tier 0 → Tier 1 → Tier 2).
-- Inferencia de baja latencia (milisegundos por caso) sobre CPU o GPU modesta.
-- No es un modelo generativo: no produce texto libre, no hace tool calling ni razonamiento multi-paso.
-- Sin capacidades de visión, audio ni modo de pensamiento.
+- Clasificación y puntuación de texto sueco mediante tres cabezas calibradas y agregadas.
+- Predicción selectiva con calibración conformal: resuelve casos de alta confianza y deriva el resto a niveles superiores.
+- Router de cascada de tres niveles (Tier 0 → Tier 1 → Tier 2) mediante `cascade_router.py`.
+- Puntuación rápida en milisegundos sobre expedientes del sector público sueco.
+- No dispone de soporte documentado de tool calling, function calling ni uso como agente autónomo.
+- No es un modelo de generación de texto, por lo que no se documentan capacidades de visión, audio ni modo razonamiento.
 
 ## Casos de uso
 
-- Triaje de solicitudes de ciudadanos en administración pública sueca: el modelo clasifica y puntúa cada caso en milisegundos; los casos con probabilidad ≥ 0,84 se resuelven automáticamente y el resto se enruta a un modelo mayor, reduciendo coste de inferencia a la mitad del volumen.
-- Enrutamiento de tickets en atención al ciudadano: como primera capa de una cascada, decide qué consultas requieren revisión humana o modelo de mayor capacidad según la confianza calibrada.
-- Moderación y clasificación de contenido en plataformas en sueco: aplica umbrales conformales para garantizar una tasa de error acotada antes de escalar casos ambiguos.
-- Filtrado previo en pipelines de RAG: descarta o prioriza documentos y consultas antes de invocar un LLM, aprovechando su latencia de milisegundos.
-- Control de calidad en procesos de verificación documental: las etiquetas deterministas del verificador sueco y la calibración ECE permiten auditar la fiabilidad de las decisiones automáticas.
-- Evaluación de gramaticalidad y calidad lingüística en sueco: el componente `swedish-grammaticality-pairs` calibra juicios de pares mínimos, útil en corrección o validación de textos.
-- Despliegue en entornos con recursos limitados: al pesar ~38 MB en cabezas y usar un backbone de embeddings, cabe en CPU y permite servir en infraestructura municipal sin GPU dedicada.
+- Triaje de expedientes administrativos en organismos públicos suecos: el modelo puntúa cada caso en milisegundos y resuelve el 50,7 % con precisión del 93,53 %, derivando el resto a jueces más grandes.
+- Reducción de costes en pipelines de decisión automatizada: al filtrar la mitad de los casos en Tier 0, se evita invocar modelos de 4B, 8,5B o 31B innecesariamente.
+- Control de calidad gramatical de textos suecos: aprovecha la calibración sobre `swedish-grammaticality-pairs` para detectar construcciones agramaticales en revisiones editoriales.
+- Sistemas de enrutamiento de atención ciudadana: la salida calibrada con ECE de 0,0287 permite establecer umbrales de derivación a revisión humana cuando la probabilidad es baja.
+- Monitorización y auditoría de clasificadores: los scripts de referencia y `metrics.json` facilitan la reproducción de métricas de calibración y cobertura selectiva.
+- Investigación en predicción selectiva y calibración conformal: sirve como punto de partida para evaluar marcos de decisión selectiva en sueco con umbrales ajustables.
 
 ## Benchmarks y rendimiento
-
-Resultados de calibración y predicción selectiva en held-out (N = 5.949):
 
 | Metrica | Valor |
 |---|---:|
 | Backbone | `naiss-se/sv-embed-saga-v2` |
-| Precision held-out (todos los casos) | 79,16 % |
+| Precision en datos retenidos (todos los casos) | 79,16 % |
 | Expected Calibration Error (ECE) | 0,0287 |
 | Temperatura (T) | 0,90 |
-| Umbral conformal (τ₉₅) | 0,84 |
+| Umbral conformal (tau_95) | 0,84 |
 | Cobertura selectiva (resueltos en Tier 0) | 50,7 % |
 | Precision selectiva (resueltos en Tier 0) | 93,53 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo es un clasificador y no un LLM generativo.
+Evaluación sobre `N = 5.949` casos de `NAISS Ting SwedishDecisionBench v1`. No se han publicado otros resultados de benchmarks (tipo MMLU o HumanEval, que tampoco aplican a un clasificador) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; las cabezas suman ~38 MB y el backbone de embeddings es de tamaño reducido, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier RTX o incluso en CPU, dado el tamaño del backbone y de las cabezas.
-- Opciones de despliegue: inferencia PyTorch con `tier0_embed_head.py` y `cascade_router.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica a un clasificador de este tipo).
-- Latencia y throughput: el autor indica "milisegundos" por caso; no se publican cifras concretas de throughput.
+- VRAM estimada para inferencia: no disponible; las cabezas ocupan unos 38 MB y el coste dominante será el del codificador backbone, del orden de 0,4B según nomenclatura.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (RTX 3090, RTX 4090) debería bastar.
+- Cabe en GPU consumer: previsiblemente sí, sin datos oficiales de memoria.
+- Opciones de despliegue: inferencia PyTorch directa mediante `tier0_embed_head.py` y `cascade_router.py`; no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor describe la puntuación en "milisegundos" sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros clasificadores en la información disponible. Como referencia interna de la propia cascada Ting:
+No hay modelos directamente comparables publicados en la información disponible: se trata de un router calibrado de cascada específico para sueco. Como referencias del propio stack, se pueden citar los niveles superiores:
 
-| Modelo | Rol | Tamano | Licencia |
+| Modelo | Rol en la cascada | Tamano | Licencia |
 |---|---|---|---|
-| `naiss-se/ting-saga-0.4b-v1` | Tier 0, router calibrado | Cabezas ~38 MB sobre backbone de embeddings | Apache 2.0 |
-| `naiss-se/ting-qwen35-4b-v1` | Tier 1, juez de decisiones | 4B | Apache 2.0 |
-| `naiss-se/ting-gemma4-31b-v1` | Tier 2, juez de decisiones y motivación | 31B | Gemma |
-
-El Tier 0 se distingue por su coste mínimo y su papel de filtro: resuelve el 50,7 % de los casos con un 93,53 % de precisión antes de invocar los modelos mayores.
+| `naiss-se/ting-saga-0.4b-v1` | Tier 0 rápido calibrado | ~38 MB de cabezas + backbone | Apache 2.0 |
+| `naiss-se/ting-qwen35-4b-v1` | Tier 1 compacto | 4B (LoRA) | Apache 2.0 |
+| `naiss-se/ting-nemotron35-8b-v1` | Tier 1 flagship | 8,49B | OpenMDW-1.1 |
+| `naiss-se/ting-gemma4-31b-v1` | Tier 2 juez | 31B | Gemma |
 
 ## Limitaciones y advertencias
 
 - Solo soporta sueco; no hay capacidades multilingües documentadas.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
-- La precisión global (79,16 %) es inferior a la selectiva (93,53 %); fuera del umbral conformal las decisiones son poco fiables y deben escalarse.
-- La cobertura en Tier 0 es del 50,7 %: aproximadamente la mitad de los casos requieren Tier 1 o Tier 2, con el coste asociado.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en casos límite; el umbral conformal acota este riesgo a la tasa objetivo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; el backbone `sv-embed-saga-v2` también es Apache 2.0. Los datasets de entrenamiento son CC0, Apache 2.0 y CC-BY-4.0 (este último requiere atribución).
-- El repositorio figura con 0,0 GB y 0 descargas en el momento de la consulta; verificar la disponibilidad real de los artefactos antes de integrarlo en producción.
-- El modelo depende de la disponibilidad de los modelos Tier 1 y Tier 2 para completar la cascada; un fallo en esos niveles deja casos sin resolver.
+- No es un generador de texto: solo produce clasificaciones y probabilidades.
+- La precisión global en todos los casos es del 79,16 %; los resultados del 93,53 % corresponden únicamente a la mitad resuelta en Tier 0, no al conjunto completo.
+- El sesgo de los datos de entrenamiento (fontes públicas suecas y CC0) puede trasladarse a las decisiones.
+- Riesgo de alucinación no aplica como tal, pero sí riesgo de clasificación errónea en casos fuera de la distribución entrenada.
+- El repositorio figura con 0 descargas y 0 likes y el tamaño reportado es de 0,0 GB, por lo que la disponibilidad y consistencia del artefacto distribido conviene verificarla antes de producción.
+- Conviene usar el umbral conformal `tau_95 = 0,84` de forma consistente, ya que modifica la cobertura y la precisión selectiva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/ting-saga-0.4b-v1
 - Backbone: https://huggingface.co/naiss-se/sv-embed-saga-v2
-- Tier 1: https://huggingface.co/naiss-se/ting-qwen35-4b-v1
+- Tier 1 flagship: https://huggingface.co/naiss-se/ting-nemotron35-8b-v1
+- Tier 1 compacto: https://huggingface.co/naiss-se/ting-qwen35-4b-v1
 - Tier 2: https://huggingface.co/naiss-se/ting-gemma4-31b-v1
-- Dataset de entrenamiento y calibración: https://huggingface.co/datasets/naiss-se/svenska-rl
+- Dataset de calibración: https://huggingface.co/datasets/naiss-se/svenska-rl
 - Dataset de gramaticalidad: https://huggingface.co/datasets/KeTuTu/swedish-grammaticality-pairs
-- LLM insignia Hemma: https://huggingface.co/naiss-se/hemma-qwen4-35b-a3b-v0.5
-- LLM compacto Hemma: https://huggingface.co/naiss-se/hemma-gemma-4-12b-v0.5
-- LLM soberano Hemma: https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`shiwano/video-depth-anything-gguf` es una conversión a formato GGUF del modelo Video Depth Anything Small, desarrollado originalmente por ByteDance y publicado en el repositorio `depth-anything/Video-Depth-Anything-Small`. Se trata de un modelo de estimación de profundidad relativa para vídeo, no de un modelo de lenguaje: su salida es un mapa de profundidad por fotograma, no texto. La conversión la firma el usuario shiwano y está pensada para ejecutarse con `imaging.cpp`, una implementación en C++ con soporte para la arquitectura `video-depth-anything-small` y dependencia de FFmpeg.
+Video Depth Anything GGUF es un paquete de cuantizaciones en formato GGUF del modelo Video Depth Anything Small, una arquitectura de estimación de profundidad para vídeo desarrollada por ByteDance y publicada por el usuario shiwano para su uso con el motor C++ imaging.cpp. El modelo resuelve el problema de la estimación de profundidad temporalmente consistente en secuencias de vídeo largas, produciendo un mapa de profundidad por fotograma decodificado.
 
-El modelo emplea un backbone ViT-S/14 (Vision Transformer Small, parche 14) junto con una cabeza temporal de profundidad, con un total de 29.079.809 parámetros. Genera para cada fotograma decodificado un array float32 de forma (alto, ancho, 1), donde valores mayores indican superficies más cercanas; la escala y el desplazamiento son específicos de cada vídeo. Se distribuye en dos cuantizaciones GGUF (F32 de 111 MiB y F16 de 57 MiB) bajo licencia Apache 2.0.
+Parte del backbone ViT-S/14 (Small) junto con una cabeza temporal de profundidad, en dos variantes: profundidad métrica (valores Z en metros a lo largo del eje de cámara) y profundidad inversa relativa (con escala y desplazamiento específicos del vídeo). Los ficheros GGUF ocupan entre 57 MiB (F16) y 111 MiB (F32), lo que permite ejecutar inferencia offline en CPU o GPU sin depender de PyTorch.
 
-Es relevante porque permite ejecutar estimación de profundidad consistente en vídeos largos en entornos sin GPU dedicada o con recursos muy limitados, gracias a su tamaño reducido y a la conversión a GGUF/GGML para inferencia en CPU mediante `imaging.cpp`.
+La relevancia actual reside en que es una de las primeras distribuciones GGUF de un modelo de profundidad para vídeo, lo que facilita su integración en pipelines ligeros de procesamiento audiovisual (con FFmpeg/ffprobe como dependencia externa) y su despliegue en entornos con recursos limitados. El repositorio tiene 574 descargas y fue actualizado el 28 de diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer ViT-S/14 con cabeza temporal de profundidad (video-depth-anything-small) |
-| Parámetros totales | 29.079.809 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión por fotograma; no aplica ventana de texto) |
-| Tipos de cuantización | F32 (111 MiB) y F16 (57 MiB); en F16 los pesos lineales y convolucionales se redondean a F16, mientras sesgos, parámetros de normalización y embeddings posicionales permanecen en F32 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Transformer ViT-S/14 con cabeza temporal de profundidad (Video Depth Anything) |
+| Parametros totales | no disponible (el autor indica que el recuento de parametros no esta verificado) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F32 y F16 (no se ofrecen cuantizaciones enteras como Q4/Q8) |
+| Idiomas soportados | no disponible (tarea de vision, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF / GGML |
+| Formato de pesos | GGUF (ggml), generado para imaging.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Video Depth Anything, presentada en el artículo "Video Depth Anything: Consistent Depth Estimation for Super-Long Videos" (arXiv:2501.12375) de Sili Chen et al. (ByteDance). Combina un backbone ViT-S/14 para extraer características espaciales por fotograma con una cabeza temporal que impone consistencia de profundidad a lo largo del tiempo, lo que permite estimar mapas de profundidad coherentes en secuencias de vídeo muy largas. La conversión a GGUF elimina el token de máscara no utilizado y acorta los nombres de los tensores temporales.
+El modelo base es Video Depth Anything Small, un ViT-S/14 que actua como codificador por fotograma y se combina con una cabeza temporal de profundidad que impone consistencia entre fotogramas consecutivos. El paquete GGUF contiene tanto el backbone ViT-S/14 como la cabeza temporal; el conversor elimina el token de máscara no utilizado y abrevia los nombres de los tensores temporales. En la conversión F16 se redondean a F16 los pesos lineales y convolucionales, mientras que sesgos, parámetros de normalización y embeddings posicionales permanecen en F32.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o fotogramas, ni sobre el uso de técnicas de ajuste como RLHF o DPO en la información proporcionada. El proceso de conversión documentado se realiza con `scripts/convert/video_depth_anything.py` a partir del checkpoint original `video_depth_anything_vits.pth` (revisión `256875362cff76724b920335dfb4b29dd611f66e`), requiriendo Python 3.11 o superior, PyTorch y NumPy.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La referencia técnica es el artículo "Video Depth Anything: Consistent Depth Estimation for Super-Long Videos" (arXiv:2501.12375), de Sili Chen et al., publicado por ByteDance. Los pesos originales están en formato `.pth` (PyTorch) y se convierten mediante `scripts/convert/video_depth_anything.py` de imaging.cpp, con Python 3.11 o superior, PyTorch y NumPy.
 
 ## Capacidades
 
-- Estimación de profundidad relativa por fotograma en vídeo, con consistencia temporal.
-- Salida por fotograma: array float32 de forma (alto, ancho, 1), donde valores mayores indican superficies más cercanas.
-- Procesamiento offline de vídeos mediante `imaging.cpp` y FFmpeg (`ffmpeg` y `ffprobe`).
-- Escala y desplazamiento específicos por vídeo (profundidad relativa, no métrica).
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
-- No dispone de modo de razonamiento, visión generalista ni audio.
+- Estimación de profundidad densa por fotograma en vídeo, con consistencia temporal a lo largo de la secuencia.
+- Dos modos de salida: profundidad métrica (Z en metros respecto al eje de cámara) y profundidad inversa relativa (crece hacia la cámara, con escala y desplazamiento propios del vídeo).
+- Generación de un array float32 de forma (altura, anchura, 1) por fotograma decodificado, exportado como ficheros `depth_0.npy` y sucesivos.
+- Ejecución offline mediante imaging.cpp y FFmpeg/ffprobe, sin necesidad de PyTorch en inferencia.
+- No es un modelo de texto: no soporta generación de lenguaje, tool calling, agentes ni capacidades multilingües.
+- No se mencionan capacidades de visión adicionales (segmentación, detección, Optical Flow) más allá de la profundidad.
 
 ## Casos de uso
 
-- Efectos de profundidad de campo en postproducción de vídeo: el modelo genera un mapa de profundidad por fotograma que permite aplicar desenfoque selectivo o bokeh sintético en edición, aprovechando la consistencia temporal para evitar parpadeo entre fotogramas.
-- Reconstrucción 3D aproximada y visión estéreo: los mapas de profundidad por fotograma sirven como entrada para pipelines de reconstrucción de escena, generación de nubes de puntos o síntesis de vistas, al disponer de profundidad relativa coherente en el tiempo.
-- Segmentación basada en profundidad: usar el mapa de profundidad para separar primer plano y fondo en tareas de segmentación automática o recorte de sujetos en vídeo, integrable en pipelines con FFmpeg.
-- Análisis de escenas en vídeo para robótica o conducción asistida de bajo coste: estimación de proximidad relativa de objetos en secuencias capturadas por cámara monocular, ejecutable en CPU con `imaging.cpp` en dispositivos embebidos.
-- Procesamiento por lotes en servidores sin GPU: la versión F16 (57 MiB) permite procesar vídeos largos en máquinas con recursos limitados, con una huella de memoria mínima en comparación con modelos de profundidad de mayor tamaño.
-- Herramientas de accesibilidad y descripción de escenas: generar información de profundidad que alimente sistemas de descripción automática de escenas o alertas de proximidad para personas con discapacidad visual, combinando la salida con otros módulos.
+- Reconstrucción 3D de escenas a partir de vídeo: el modelo entrega una profundidad métrica en metros por fotograma, utilizable directamente para generar nubes de puntos o mallas en pipelines de fotogrametría con mínima infraestructura.
+- Efectos de desenfoque de fondo en postproducción: la profundidad inversa relativa permite aplicar un bokeh sintético consistente entre fotogramas, evitando el parpadeo típico de estimadores por imagen.
+- Control de foco en edición de vídeo: con la salida métrica (Z en metros) es posible fijar el plano de enfoque en una distancia real concreta y mantenerlo estable a lo largo de la toma.
+- Navegación de robots o vehículos en entornos de recursos limitados: los ficheros F16 de 57 MiB permiten ejecutar estimación de profundidad en un single-board computer o CPU, con dependencias mínimas (imaging.cpp + FFmpeg).
+- Preprocesado para modelos de vídeo generativo: la profundidad por fotograma sirve como condición de control (ControlNet de vídeo) en pipelines de difusión, procesando el vídeo de entrada offline.
+- Análisis de vídeo en el borde para detección de obstáculos: la salida en metros simplifica el establecimiento de umbrales de distancia sin calibración adicional del modelo.
+- Archivado y análisis masivo de secuencias largas: al ser una conversión ligera, permite procesar bibliotecas completas de vídeo en lote en máquinas sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +52,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo pesa 111 MiB en F32 y 57 MiB en F16, por lo que la huella de pesos es muy reducida y el consumo dominante será el de los fotogramas decodificados y los mapas de profundidad intermedios.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecutarse con `imaging.cpp` en CPU, por lo que cualquier GPU con soporte de la implementación sería suficiente, aunque no se documenta.
-- Cabe en GPU consumer: sí, dado el tamaño reducido de los pesos (decenas de MiB), en cualquier GPU consumer moderna; no obstante, la ruta principal documentada es CPU vía `imaging.cpp`.
-- Opciones de despliegue: `imaging.cpp` (CLI `imaging-cli`) con FFmpeg y `ffprobe` como dependencias. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los pesos ocupan 111 MiB en F32 y 57 MiB en F16; el consumo total depende de la resolución de los fotogramas y del búfer temporal, pero es bajo en comparación con modelos de lenguaje.
+- Cabe en cualquier GPU de consumo (incluidas GTX/RTX antiguas) e incluso en CPU, dado el tamaño de pesos y la naturaleza CNN/ViT Small.
+- GPU recomendadas: no se especifican en la información; cualquier GPU con soporte de cómputo en F16 es suficiente. Para procesamiento en lote de vídeo de alta resolución se recominan GPUs con más memoria (RTX 3060 12 GB, RTX 4090, A100) por el búfer de fotogramas.
+- Opciones de despliegue: imaging.cpp (motor principal) junto con FFmpeg y ffprobe. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI (son motores orientados a modelos de lenguaje).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Para convertir los pesos originales se requiere Python 3.11+, PyTorch y NumPy, pero no es necesario en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| shiwano/video-depth-anything-gguf (este) | 29.079.809 | vídeo por fotogramas | profundidad relativa en vídeo | Apache 2.0 | GGUF en Hugging Face |
-| depth-anything/Video-Depth-Anything-Small | 29.079.809 (mismo base) | vídeo por fotogramas | profundidad relativa en vídeo | Apache 2.0 | pesos PyTorch originales |
-| Otros modelos de profundidad monocular | no disponible | imagen o vídeo | profundidad | variable | no disponible en la información |
+| shiwano/video-depth-anything-gguf | no disponible (repo 0.4 GB) | no disponible | Profundidad en vídeo | Apache 2.0 | GGUF para imaging.cpp |
+| depth-anything/Video-Depth-Anything-Small | no disponible | no disponible | Profundidad en vídeo relativa | Apache 2.0 | PyTorch (.pth) |
+| depth-anything/Metric-Video-Depth-Anything-Small | no disponible | no disponible | Profundidad métrica en vídeo | Apache 2.0 | PyTorch (.pth) |
+| Depth Anything V2 (imagen) | no disponible | no disponible | Profundidad en imagen | Apache 2.0 / otras según variante | PyTorch, ONNX, GGUF comunitario |
 
-La comparativa con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia directo es el modelo base original en PyTorch del que deriva esta conversión.
+La alternativa directa son los pesos originales en PyTorch del mismo modelo base (misma capacidad, distinto formato); la conversión GGUF no cambia el modelo, solo el formato y la precisión. No se dispone de comparativas numéricas de rendimiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Profundidad relativa, no métrica: la escala y el desplazamiento son específicos de cada vídeo, por lo que no se pueden comparar valores absolutos entre vídeos distintos sin calibración.
-- Modelo de visión, no de lenguaje: no admite prompts de texto, tool calling ni razonamiento; no debe evaluarse con benchmarks de LLM.
-- Dependencia de `imaging.cpp` y FFmpeg: la conversión está diseñada para esa implementación concreta y la arquitectura `video-depth-anything-small`; otros runtimes GGUF pueden no soportarla.
-- Riesgo de artefactos en escenas complejas: como todo estimador monocular de profundidad, puede fallar en superficies reflectantes, transparentes, texturas repetitivas o movimientos rápidos; no se documentan métricas de error en la información disponible.
-- Licencia Apache 2.0: permite uso comercial con atribución; el modelo base es Copyright (2025) ByteDance Ltd. y/o sus filiales, y la conversión debe conservar la atribución correspondiente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria documentada; conviene verificar los hashes SHA-256 publicados antes de usarlo en producción.
-- No se documentan sesgos específicos ni cobertura de dominios de entrenamiento.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni usarse para tareas de NLP.
+- Solo se ofrecen F32 y F16; no hay cuantizaciones enteras (Q4, Q8), por lo que la reducción de tamaño es limitada.
+- La magnitud de los parámetros no está verificada por el autor; no debe inferirse el tamaño real de los pesos a partir del recuento de parámetros.
+- La salida relativa tiene escala y desplazamiento específicos del vídeo, por lo que no es comparable entre secuencias sin postprocesado.
+- La salida métrica depende de la calibración interna del modelo; no se garantiza precisión absoluta sin validación en el dominio de aplicación.
+- Requiere imaging.cpp con soporte para las arquitecturas `video-depth-anything-small` y `metric-video-depth-anything-small`, además de FFmpeg y ffprobe; no es un GGUF estándar de llama.cpp.
+- La licencia Apache 2.0 permite uso comercial, pero los pesos derivan de ByteDance Ltd. y se exige atribución (Sili Chen et al., 2025).
+- El repositorio tiene 0 likes y 574 descargas, y fue creado el 23 de diciembre de 2026; el soporte de la comunidad es reducido.
+- Riesgo de alucinación no aplica como tal al ser una tarea de visión, pero la profundidad puede ser errónea en escenas con superficies reflectantes, transparencias, movimiento rápido o texturas repetitivas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shiwano/video-depth-anything-gguf
-- Modelo base: https://huggingface.co/depth-anything/Video-Depth-Anything-Small
-- Checkpoint original: https://huggingface.co/depth-anything/Video-Depth-Anything-Small/blob/256875362cff76724b920335dfb4b29dd611f66e/video_depth_anything_vits.pth
-- Artículo: https://arxiv.org/abs/2501.12375
-- Implementación de referencia: https://github.com/DepthAnything/Video-Depth-Anything/tree/4f5ae23172ba60fd7bc11ef671cca678842c7072
-- Runtime `imaging.cpp`: https://github.com/shiwano/imaging.cpp
+- Repositorio Hugging Face: https://huggingface.co/shiwano/video-depth-anything-gguf
+- Motor imaging.cpp: https://github.com/shiwano/imaging.cpp
+- Artículo (arXiv): https://arxiv.org/abs/2501.12375
+- Repositorio de referencia: https://github.com/DepthAnything/Video-Depth-Anything/tree/4f5ae23172ba60fd7bc11ef671cca678842c7072
+- Modelo base (relativo): https://huggingface.co/depth-anything/Video-Depth-Anything-Small
+- Modelo base (métrico): https://huggingface.co/depth-anything/Metric-Video-Depth-Anything-Small

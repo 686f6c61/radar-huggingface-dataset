@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "uriel/AfriGuard-AfriqueQwen3.5-4B-soup5",
+  "slug": "uriel-afriguard-afriqueqwen3-5-4b-soup5",
+  "author": "uriel",
+  "url": "https://huggingface.co/uriel/AfriGuard-AfriqueQwen3.5-4B-soup5",
+  "created_at": "2026-12-21T21:42:13.000Z",
+  "updated_at": "2026-12-28T14:29:30.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "am",
+    "ha",
+    "ig",
+    "om",
+    "sn",
+    "sw",
+    "tw",
+    "wo",
+    "yo",
+    "zu"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "text-generation",
+    "conversational",
+    "am",
+    "ha",
+    "ig",
+    "om",
+    "sn",
+    "sw",
+    "tw",
+    "wo",
+    "yo",
+    "zu",
+    "base_model:McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1",
+    "base_model:finetune:McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1",
+    "license:cc-by-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 8431547739,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": "McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Uriel — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Uriel",
+      "snippet": "Uriel ou Ouriel (masculin) / Urielle ou Eurielle (féminin) sont des prénoms assimilés à la culture celtique bretonne, par l'existence de …"
+    },
+    {
+      "title": "Archange Uriel : signification, pouvoirs et invocation - Spiriteo",
+      "url": "https://www.spiriteo.com/blog/spiritualite/archange-uriel-signification-pouvoirs-et-invocation/",
+      "snippet": "Jan 24, 2023 · Les croyants font généralement appel à l’archange Uriel lorsqu’ils ont besoin de sagesse et de conseils célestes dans …"
+    },
+    {
+      "title": "Uriel - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Uriel",
+      "snippet": "Uriel was the name of a psychedelic rock band that formed in London, U.K., in 1967 and released one album in 1969 under the …"
+    },
+    {
+      "title": "Prénom Uriel (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/uriel/prenom-4873",
+      "snippet": "Quelle est l'origine du prénom Uriel ? Uriel vient de l'hébreu. Ce prénom est également un nom de famille. Découvrez les origines et …"
+    },
+    {
+      "title": "Prénom Uriel : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/uriel-56832",
+      "snippet": "Signification et étymologie du prénom Uriel Le prénom Uriel est d'origine hébraïque. Ce prénom veut dire « Dieu est ma lumière ». …"
+    }
+  ]
+}

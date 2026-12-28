@@ -2,105 +2,100 @@
 
 ## Resumen
 
-`turkishai/wav2vec2-xls-r-300m-cv8-turkish` es un espejo comunitario del modelo `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish`, un sistema de reconocimiento automático del habla (ASR) para turco. Se trata de un ajuste fino del modelo multilingue `facebook/wav2vec2-xls-r-300m` sobre el corpus Common Voice 8.0 en turco. El espejo lo publica la organizacion Turkish AI y solo anade documentacion de atribucion y licencia; los pesos son identicos a los del repositorio original.
+`wav2vec2-xls-r-300m-cv8-turkish` es un modelo de reconocimiento automático del habla (ASR) para turco, publicado por el usuario turkishai como réplica de los pesos de `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish`. Se trata de un fine-tuning de `facebook/wav2vec2-xls-r-300m`, el modelo multilingüe auto-supervisado de 300 millones de parámetros de Meta, adaptado exclusivamente a turco mediante Common Voice 8.0.
 
-El modelo resuelve la transcripcion de audio a texto en turco con un rendimiento declarado de 10,61 % de WER y 2,67 % de CER en el split de test de Common Voice 8 TR. Tiene 300 millones de parametros y una arquitectura convolutional-transformadora propia de la familia wav2vec2 de XLS-R, entrenada por Facebook AI sobre grandes volumenes de audio multilingue y adaptada despues al turco.
+El modelo resuelve la transcripción de audio en turco a texto y es relevante porque XLS-R es una de las bases de referencia para ASR de baja latencia y entrenamiento reducido: parte de representaciones aprendidas sobre decenas de miles de horas multilingües y solo necesita ajuste supervisado con datos etiquetados. La arquitectura es un transformer convolucional-frontend con codificador de atención (wav2vec2), el repositorio ocupa 1,8 GB y la licencia Apache 2.0 permite uso comercial.
 
-Su relevancia practica reside en que ofrece una linea base solida y ligera para ASR en turco con licencia Apache 2.0, integrable en pipelines con Hugging Face Transformers y con soporte de un modelo de lenguaje N-gram (KenLM) entrenado sobre Wikipedia en turco para mejorar la decodificacion. No obstante, su rendimiento cae de forma notable en condiciones acusticas complejas (36,46 % de WER en dev data y 40,91 % en test data del evento Robust Speech).
+Esta ficha describe la copia de turkishai, que conserva los pesos del modelo original y añade material divulgativo y pruebas de evaluación. Los resultados de benchmarks declarados corresponden al modelo fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 XLS-R (extractor convolucional de caracteristicas + transformer codificador) |
-| Parametros totales | 300 M (aprox. 300 millones) |
+| Arquitectura | wav2vec2 (transformer con extractor convolucional y encodificador de atencion) |
+| Parametros totales | 300 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; evaluado con `chunk_length_s 5.0` y `stride_length_s 1.0` en el evento Robust Speech) |
-| Tipos de cuantizacion | no disponible (repo en PyTorch/safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | no disponible (ventana temporal definida por el audio de entrada; la evaluacion usa chunk_length_s 5.0) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch / safetensors (repo de 1,8 GB) |
+| Formato de pesos | PyTorch (el repo pesa 1,8 GB); no se indica conversión a GGUF ni ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-xls-r-300m`, un checkpoint preentrenado de forma auto-supervisada sobre audio de mas de 140 idiomas. Sobre esa base se realiza un ajuste fino supervisado para turco con un objetivo CTC, usando todos los splits `validated` de Common Voice 8.0 TR excepto el split `test`. El pipeline de preprocesado y carga de datos se implemento en el repositorio `mpoyraz/wav2vec2-turkish`.
+El modelo parte de `facebook/wav2vec2-xls-r-300m`, un encoder de 300 millones de parámetros con extractor de características convolucional y 24 capas transformer de atención completa sobre representaciones continuas de audio. El fine-tuning se realizó sobre el conjunto Common Voice 8.0 en turco, usando todos los splits `validated` salvo el de test, y con el repositorio `mpoyraz/wav2vec2-turkish` para el preprocesado y la carga de datos. Los hiperparámetros declarados incluyen learning rate 2,5e-4, 20 épocas, 500 pasos de warmup, extractor congelado, `mask_time_prob` y `mask_feature_prob` de 0,1, dropouts entre 0,05 y 0,1, batch de 8 por dispositivo y 8 pasos de acumulación de gradiente.
 
-Los hiperparametros del ajuste fino son: `learning_rate` 2,5e-4, 20 epocas, `warmup_steps` 500, congelacion del extractor de caracteristicas (`freeze_feature_extractor`), `mask_time_prob` 0,1, `mask_feature_prob` 0,1, `feat_proj_dropout` 0,05, `attention_dropout` 0,05, `final_dropout` 0,1, `activation_dropout` 0,05, batch de 8 por dispositivo en entrenamiento y evaluacion y `gradient_accumulation_steps` 8. Se entrenó con Transformers 4.17.0.dev0, PyTorch 1.10.1, Datasets 1.17.0 y Tokenizers 0.10.3. No se documenta RLHF ni DPO.
-
-Ademas, se prepara un modelo de lenguaje N-gram entrenado con KenLM sobre articulos de Wikipedia en turco, generado con el repositorio `ngram-lm-wiki` en formato ARPA y convertido a binario. Para el procesado de texto turco en la evaluacion se requiere el paquete `unicode_tr`.
+No se documenta uso de RLHF ni DPO, propio de un modelo de ASR. Se acompaña de un modelo de lenguaje n-gram entrenado sobre artículos de Wikipedia en turco con KenLM (repositorio `ngram-lm-wiki`) y convertido a formato binario, empleado para el rescoring de transcripciones en la evaluación. No se publican detalles sobre número de horas de audio de entrenamiento, composición de la partición final ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en turco (transcripcion de audio a texto con salida CTC).
-- Decodificacion beam search con soporte para modelo de lenguaje N-gram externo (KenLM) entrenado sobre Wikipedia en turco.
-- Procesado de audio por segmentos con solapamiento (`chunk_length_s` y `stride_length_s`) para ficheros de duracion arbitraria.
-- Integracion con el pipeline `automatic-speech-recognition` de Hugging Face Transformers.
-- Compatibilidad con el flujo de evaluacion del Robosity Speech Event (datasets `speech-recognition-community-v2/dev_data` y `eval_data`).
-- No soporta tool calling, function calling, agentes, vision, audio multimodal ni modo de razonamiento.
+- Reconocimiento automático del habla en turco: transcripción de audio a texto con salida de cadena de caracteres.
+- Evaluación con decodificación greedy o beam con modelo de lenguaje n-gram (KenLM) como apoyo.
+- Procesamiento de grabaciones largas mediante segmentación en fragmentos (`chunk_length_s 5.0`, `stride_length_s 1.0` en el script de evaluación).
+- No se documenta soporte de tool calling, agentes, capacidades multimodales de visión, audio generativo ni modo de razonamiento.
+- No se documenta proceso de normalización de texto ni manejo específico de puntuación; la evaluación requiere el paquete `unicode_tr` para procesamiento de turco.
 
 ## Casos de uso
 
-- Transcripcion de notas de voz y audio de aplicaciones moviles en turco: el modelo puede recibir audios cortos chilados con solapamiento y devolver texto en miembro de una integracion estandar con Transformers, dado su tamano de 300 M parametros que permite servir desde una sola GPU.
-- Subtitulado de video turco: su licencia Apache 2.0 y su huella de recursos moderada lo hacen apto para pipelines de postproduccion en los que se transcribe audio de forma batch y se alinea con el video.
-- Atencion al cliente telefonica automatizada: la transcripcion en tiempo cuasi real permite alimentar un sistema de analitica de llamadas o un asistente conversacional posterior (LLM) con el texto obtenido.
-- Creacion de corpus y datasets de turco hablado: el modelo puede transcribir grandes volumenes de audio para construir datasets etiquetados o entrenar modelos propios de ASR o TTS.
-- Evaluacion y benchmarking de soluciones ASR en turco: con el pipeline de evaluacion oficial y el paquete `unicode_tr`, sirve como linea base reproducible para comparar motores comerciales o modelos propios.
-- Busqueda sobre contenido audiovisual en turco: la transcripcion indexada permite hacer busqueda de texto completo sobre archivos de audio y video.
-- Sistemas de accesibilidad (subtitulos automaticos y transcripcion para personas con discapacidad auditiva) en entornos con licencia permisiva.
+- Transcripción de locuciones y podcasts en turco: el modelo está entrenado sobre habla de Common Voice con buena cobertura de registros coloquiales; el WER de 10,61% en el test oficial es adecuado para transcripción de catálogo interno y subtitulado.
+- Subtitulado automático en plataformas de vídeo turcas: el modelo procesa fragmentos de audio de pocos segundos en streaming mediante la segmentación por chunks, lo que permite emitir subtítulos casi en tiempo real en GPU consumer.
+- Atención al cliente por voz en centros de llamadas: la transcripción de audio de las llamadas permite alimentar un sistema de análisis de sentimiento o búsqueda sobre la transcripción; el tamaño de 300M es viable en servidores modestos.
+- Anotación de corpus para entrenamiento de modelos propios: usar el ASR para preetiquetar audio turco no etiquetado y revisar manualmente, aprovechando el CER de 2,67% que indica alta precisión a nivel de carácter.
+- Verificación de pronunciación y análisis fonético: los logits por carácter del decoder permiten comparar transcripciones esperadas frente a obtenidas para detectar errores sistemáticos.
+- Sistemas de accesibilidad para personas con discapacidad auditiva: la baja latencia de un modelo de 300M permite transcripción en tiempo real en entornos de escritorio con GPU integrada o CPU con optimaciones de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+Resultados declarados por el autor en el model-index (no verificados):
 
 | Dataset | WER | CER |
 |---|---|---|
-| Common Voice 8 TR (test split) | 10,61 | 2,67 |
-| Robust Speech Event - Dev Data (tr) | 36,46 | 12,38 |
-| Robust Speech Event - Test Data (tr) | no disponible | no disponible (WER 40,91) |
+| Common Voice 8 TR, split test | 10,61 | 2,67 |
+| Robust Speech Event, dev data | 36,46 | 12,38 |
+| Robust Speech Event, test data | 40,91 | no disponible |
 
-Observaciones: los resultados empeoran notablemente en el conjunto Robust Speech, que incluye condiciones acusticas mas complejas (ruido, acento, solapamiento). No se publican comparativas con otros modelos en el `model-index`.
+El salto de error entre Common Voice y Robust Speech Event refleja la diferencia de dominio: el segundo incluye condiciones de ruido y grabaciones más heterogéneas. Todos los números son los declarados por el autor sin verificación independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 1,2 GB solo de pesos (300 M parametros × 4 bytes), mas overhead; en FP16/BF16 aproximadamente 0,6 GB de pesos.
-- GPU recomendadas para produccion: NVIDIA A100, H100, L4 o T4 para despliegues de alto throughput; cualquier GPU moderna con al menos 4 GB de VRAM permite inferencia en tiempo real.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer con 6 GB o mas (RTX 2060, RTX 3060, RTX 4090, etc.). Tambien es viable en CPU con latencia mayor.
-- Opciones de despliegue: Hugging Face Transformers (pipeline `automatic-speech-recognition`), vLLM no aplica de forma nativa a CTC (no es un modelo generativo de texto), TGI no aplica, `speechbrain` o `torchaudio` como alternativas; `onnxruntime` y `ctranslate2` para optimizacion en CPU/GPU; la decodificacion con KenLM se puede hacer con `pyctcdecode` o `kenlm`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. En practicas habituales wav2vec2 300 M en GPU moderna suele procesar audio por debajo del tiempo real; se recomienda medir en el entorno objetivo.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,2 GB para los 300M de parámetros más el estado de activación; el repositorio pesa 1,8 GB por incluir pesos y ficheros auxiliares.
+- VRAM estimada en FP16 o bfloat16: aproximadamente 600-800 MB, viable en cualquier GPU consumer con al menos 2 GB libres.
+- GPU recomendadas: RTX 3060, RTX 4090, A100, H100; también funciona en CPU con `transformers` y ONNX o `int8` para streaming.
+- Cabe en GPU consumer: sí, en tarjetas desde una GTX 1650 o iGPU con aceleración; no se publican cifras de throughput.
+- Opciones de despliegue: `transformers` (framework original), posible conversión a ONNX y `torchscript`; no se documenta GGUF, llama.cpp, vLLM ni Ollama por ser un modelo de audio.
+- Latencia y throughput: no disponibles en la información proporcionada; depende del hardware y del tamaño de chunk (la evaluación usa 5 segundos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | WER Common Voice 8 TR | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `turkishai/wav2vec2-xls-r-300m-cv8-turkish` (este) | 300 M | no disponible | 10,61 | Apache 2.0 | Hugging Face (espejo comunitario) |
-| `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish` | 300 M | no disponible | 10,61 | Apache 2.0 | Hugging Face (original) |
-| `facebook/wav2vec2-xls-r-300m` | 300 M | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base, sin ajuste a turco) |
-| Otros ASR en turco (p. ej. Whisper, modelos de la familia XLS-R fine-tuned por terceros) | no disponible | no disponible | no disponible | no disponible | Hugging Face / OpenAI Whisper (MIT) |
+| Modelo | Parámetros | Contexto / audio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| wav2vec2-xls-r-300m-cv8-turkish (este) | 300M | no disponible | Apache 2.0 | Hugging Face |
+| mpoyraz/wav2vec2-xls-r-300m-cv8-turkish | 300M | no disponible | Apache 2.0 | Hugging Face (origen de estos pesos) |
+| facebook/wav2vec2-xls-r-300m | 300M | no disponible | Apache 2.0 | Hugging Face (modelo base multilingüe) |
+| Whisper large-v3 (OpenAI) | 1,55B | no disponible | MIT | Hugging Face |
 
-Nota: no se han encontrado en la informacion disponible datos cuantitativos verificables de alternativas en turco para comparar WER en las mismas condiciones; la tabla se limita a los datos confirmados.
+No hay resultados de benchmarks comparativos directos en la información disponible para el resto de modelos.
 
 ## Limitaciones y advertencias
 
-- Es un espejo comunitario: los pesos no se han modificado, pero conviene acreditar al autor original (mpoyraz) y citar su trabajo.
-- La evaluacion realizada por el autor no esta verificada (`verified: false` en el `model-index`). La metodologia y los scripts de evaluacion dependen de `unicode_tr` y del pipeline de `speech-recognition-community-v2`.
-- Rendimiento degradado en condiciones acusticas complejas (WER 36,46 % en dev y 40,91 % en test del Robust Speech Event).
-- Solo soporta turco; no es multilingue.
-- Es un modelo CTC (no autoregresivo): puede requerir un modelo de lenguaje externo para reducir errores en palabras poco frecuentes y nombres propios.
-- Riesgo de alucinacion textual propio de CTC en pasajes de silencio o ruido (repeticiones o inserciones), que conviene mitigar con VAD y postprocesado.
-- No se han documentado sesgos especificos, pero al entrenarse sobre Common Voice 8 (voces predominantemente adultas y con condiciones de grabacion controladas) puede presentar sesgo respecto a acentos, dialectos o voces infantiles subrepresentados.
-- La longitud de contexto (en segundos de audio) no esta documentada; para audios largos se recomienda el troceado con solapamiento mostrado en la evaluacion oficial (`chunk_length_s 5.0`, `stride_length_s 1.0`).
-- Licencia Apache 2.0: permite uso comercial y modificacion con cumplimiento de la atribucion y avisos de licencia.
-- El repositorio ocupa 1,8 GB, superior al peso de los pesos en FP32 por incluir multiples ficheros (posibles checkpoints y artefactos de entrenamiento); conviene revisar los ficheros a descargar antes de desplegar.
-- Este modelo no dispone de descargas ni likes significativos en el momento de la ficha (0 descargas, 0 likes), lo que reduce la senal de robustez en produccion frente a alternativas consolidadas.
+- El modelo está ajustado exclusivamente a turco; no transcribe otros idiomas.
+- Los resultados en condiciones ruidosas (Robust Speech Event, WER 40,91%) indican degradación notable fuera del dominio de Common Voice.
+- Los números declarados son del autor y no han sido verificados por un tercero.
+- No se documenta la cantidad de horas de audio usadas en entrenamiento ni la composición exacta de las particiones, lo que limita la reproducibilidad.
+- No se especifican sesgos demográficos ni acento; el modelo puede tener peor rendimiento con dialectos turcos regionales o hablantes no nativos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos de Common Voice 8.0 para el uso de los datos originales de entrenamiento, aunque la licencia del modelo no impone restricciones adicionales.
+- La copia de turkishai no autoriza a atribuir a la autora del modelo original responsabilidad por la presentación divulgativa; el autor original es mpoyraz.
 
 ## Enlaces
 
-- Hugging Face (espejo): https://huggingface.co/turkishai/wav2vec2-xls-r-300m-cv8-turkish
-- Hugging Face (original): https://huggingface.co/mpoyraz/wav2vec2-xls-r-300m-cv8-turkish
-- Repositorio de referencia del autor (commit original): https://huggingface.co/mpoyraz/wav2vec2-xls-r-300m-cv8-turkish/tree/bdd0bb878d8bf59509611631e334eb073ba57773
+- Modelo en Hugging Face: https://huggingface.co/turkishai/wav2vec2-xls-r-300m-cv8-turkish
+- Modelo fuente: https://huggingface.co/mpoyraz/wav2vec2-xls-r-300m-cv8-turkish
+- Repositorio del código de entrenamiento y evaluación: https://github.com/mpoyraz/wav2vec2-turkish
+- Repositorio del modelo de lenguaje: https://github.com/mpoyraz/ngram-lm-wiki
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- Dataset Common Voice 8.0 (turco): https://huggingface.co/datasets/mozilla-foundation/common_voice_8_0
-- Repositorio de preprocesado/entrenamiento: https://github.com/mpoyraz/wav2vec2-turkish
-- Repositorio de generacion del modelo de lenguaje KenLM: https://github.com/mpoyraz/ngram-lm-wiki
-- Paquete de utilidades de texto turco: https://pypi.org/project/unicode_tr/
+- Dataset Common Voice 8: https://huggingface.co/datasets/mozilla-foundation/common_voice_8_0
+- Paquete de procesamiento de texto turco: https://pypi.org/project/unicode_tr/
+- Tarjeta divulgativa: https://turkishai-blog.static.hf.space/kartlar/wav2vec2-xls-r-300m-cv8-turkish.html
+- Artículo asociado: https://turkishai-blog.static.hf.space/posts/turkce-ses-verisi.html
+- Listado de modelos: https://turkishai-blog.static.hf.space/modeller.html
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

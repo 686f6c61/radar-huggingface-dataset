@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Qwen3-1.7B-Thinking-Distil es un modelo de generacion de texto derivado de Qwen3-1.7B, publicado por el usuario reaperdoesntknow (Convergent Intelligence LLC, Research Division) bajo licencia Apache 2.0. Se trata de un ajuste fino supervisado (SFT) de dicho modelo base destinado a destilar los patrones de razonamiento extendido del profesor Qwen3-30B-A3B-Thinking, es decir, la variante que genera cadenas de razonamiento largas antes de emitir una respuesta.
+Qwen3-1.7B-Thinking-Distil es un modelo de lenguaje de 1.700 millones de parametros derivado de Qwen3-1.7B, destilado mediante SFT supervisado a partir del profesor Qwen3-30B-A3B-Thinking. Lo desarrolla reaperdoesntknow (Convergent Intelligence LLC, Research Division) y su proposito es capturar los patrones de deliberacion extendida del profesor, es decir, cadenas de razonamiento largas que incluyen backtracking y reevaluacion, y comprimirlos en un estudiante de 1,7B.
 
-El modelo conserva la arquitectura Qwen3ForCausalLM del estudiante, con unos 2.031 millones de parametros (1,7B efectivos), 28 capas, atencion con GQA (16 cabezas de consulta y 8 de clave-valor) y una longitud maxima de contexto de 40.960 tokens. El entrenamiento se realizo mediante SFT con TRL sobre el conjunto longwriter-6k, con una longitud maxima de secuencia de 4.096 tokens y en precision BF16 sobre NVIDIA H100.
+La arquitectura es Qwen3ForCausalLM, con 2.031.739.904 parametros de pesos, 28 capas, 2048 de dimension oculta, atencion GQA con 16 cabezas de consulta y 8 de clave-valor, y una ventana de contexto maxima de 40.960 tokens. El entrenamiento se realizo con TRL SFTTrainer en BF16 sobre NVIDIA H100, con una longitud maxima de secuencia de 4096 tokens.
 
-Su relevancia radica en que ofrece capacidades de razonamiento deliberativo de tipo "thinking" en un modelo pequeno apto para entornos de borde y despliegue con recursos limitados, y es el modelo mas descargado de la coleccion DistilQwen del autor (2.774 descargas en el momento de la consulta). La model card no documenta resultados de benchmarks ni una lista explicita de idiomas soportados.
+Es relevante para despliegues en el borde y en hardware consumer, ya que ofrece comportamiento de razonamiento deliberativo propio de un modelo mucho mayor con una huella de memoria compatible con GPU de gama media. El modelo base usado para el finetuning es reaperdoesntknow/Disctil-Qwen3-1.7B y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal con GQA) |
-| Parametros totales | 2.031.739.904 (~2,03B; 1,7B efectivos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens (max position) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only, atencion GQA) |
+| Parametros totales | 2.031.739.904 (≈2,03B; el autor indica 1,7B efectivos) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 40.960 tokens (posicion maxima); entrenado con max seq de 4096 |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el repo usa BF16 y safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16) |
 
-Detalles arquitectonicos adicionales declarados en la model card: hidden size de 2048, 28 capas, 16 cabezas de consulta y 8 de clave-valor, dimension intermedia de 6144, dimension de cabeza de 128, vocabulario de 151.936 tokens y activacion SiLU.
+Specs adicionales de arquitectura: hidden size 2048, 28 capas, 16 cabezas de consulta / 8 de clave-valor (GQA), intermediate size 6144, head dimension 128, vocabulario 151.936, activacion SiLU, precision BF16.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal autoregresivo de la familia Qwen3. El proceso de destilacion se articula en dos niveles: primero, un estudiante Qwen3-1.7B (via el modelo base reaperdoesntknow/Disctil-Qwen3-1.7B) recibe ajuste fino supervisado para imitar las trazas de razonamiento extendido generadas por el profesor Qwen3-30B-A3B-Thinking. El conjunto de datos principal es longwriter-6k, complementado con los datasets 0xZee/dataset-CoT-Differential-Equations-636 y 0xZee/dataset-CoT-Linear-Algebra-667, que aportan cadenas de pensamiento de ecuaciones diferenciales y algebra lineal.
+El modelo es un transformer decoder-only de la familia Qwen3, con atencion de grupo de consultas (GQA) que reduce el coste de memoria del KV cache. El proceso de destilacion parte del profesor Qwen3-30B-A3B-Thinking, variante de tipo Mixture-of-Experts que genera cadenas de razonamiento extensas antes de responder. El estudiante es Qwen3-1.7B, y el ajuste se realiza mediante SFT directo con TRL (SFTTrainer), no mediante destilacion a nivel de logits.
 
-El metodo es SFT directo con TRL (SFTTrainer), en BF16, con secuencia maxima de 4.096 tokens y sobre NVIDIA H100. Segun la model card, se opto por SFT directo en lugar de destilacion a nivel de logits de forma deliberada: la senal relevante reside en la estructura de la generacion larga (como el profesor plantea, reconsidera y resuelve), no solo en las probabilidades finales por token. El autor remite a TopologicalQwen para la variante con pipeline completo de destilacion (descomposicion BV, deteccion de saltos y ordenacion curricular). La etiqueta "thinking" que aparece en los tags hace referencia al uso de etiquetas think para delimitar el razonamiento interno, heredadas del profesor.
+El dataset principal es longwriter-6k, con muestras de generacion larga que preservan las trazas de razonamiento extendidas del profesor. La model card tambien lista 0xZee/dataset-CoT-Differential-Equations-636 y 0xZee/dataset-CoT-Linear-Algebra-667 como datasets asociados. La longitud maxima de secuencia en entrenamiento es de 4096 tokens y el hardware utilizado son NVIDIA H100. Segun el autor, la senal esta en la estructura de la generacion (como el profesor aborda, reconsidera y resuelve) mas que en las probabilidades del token final. No se reportan datos sobre composicion del dataset, numero total de tokens de entrenamiento ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de formato largo, con soporte de plantilla de chat (apply_chat_template).
-- Razonamiento deliberativo extendido: tiende a razonar antes de responder, emitiendo trazas internas delimitadas por etiquetas think.
-- Razonamiento matematico y cientifico: los datasets de entrenamiento incluyen cadenas de pensamiento de algebra lineal y ecuaciones diferenciales.
-- Generacion de texto largo: el entrenamiento sobre longwriter-6k esta orientado a respuestas extensas y estructuradas.
-- Uso compatible con text-generation-inference y endpoints (tags del Hub).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; la model card solo menciona la herencia del razonamiento extendido del profesor.
-- Capacidades multilingues: no disponibles; la model card no lista idiomas.
-- Vision y audio: no soportados (modelo solo de texto).
+- Generacion de texto conversacional y de formato largo (hasta 2048 tokens recomendados en generacion).
+- Razonamiento extendido con cadenas de pensamiento largas, incluyendo backtracking y reevaluacion de hipotesis heredados del profesor Thinking.
+- Razonamiento matematico, apoyado en los datasets de CoT de ecuaciones diferenciales y algebra lineal incluidos en el entrenamiento.
+- Codigo y generacion estructurada en el contexto de tareas de razonamiento (el autor lo situa frente a la variante Coder, que prioriza descomposicion jerarquica).
+- Razonamiento multi-paso aplicado a preguntas tecnicas y cientificas.
+- Capacidad multilingue: no disponible (los metadatos del Hub no listan idiomas y la model card no lo detalla).
+- Soporte de tool calling, function calling y agentes: no se documenta explicitamente en la informacion disponible.
+- Vision y audio: no soportados (modelo de texto unicamente).
+- Las etiquetas think del profesor Thinking se reproducen mediante SFT; el autor recomienda dejar que el modelo razone antes de responder.
+- Compatible con endpoints de text-generation-inference y con el formato de chat de Qwen3.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido en entornos de borde: el modelo puede resolver problemas de algebra lineal y ecuaciones diferenciales generando cadenas de razonamiento paso a paso, gracias a su entrenamiento con datasets CoT especificos de esas areas y a sus ~1,7B parametros efectivos, que permiten ejecucion en GPU de consumo.
-- Generacion de contenido largo y estructurado: gracias al entrenamiento sobre longwriter-6k y al aviso de la model card sobre darle margen (1024-2048 tokens de generacion), es adecuado para redactar informes, guiones o documentacion extensa.
-- Tutor o explicador tecnico: su tendencia a razonar antes de responder lo hace util para desglosar conceptos complejos en pasos, con temperatura recomendada de 0,6-0,8 y penalizacion de repeticion de 1,1-1,2.
-- Prototipado rapido de asistentes conversacionales: con la plantilla de chat y su compatibilidad con transformers y text-generation-inference, puede desplegarse en endpoints para pruebas de concepto de bajo coste.
-- Analisis de problemas con incertidumbre: la model card destaca que la destilacion del pensamiento captura la re-evaluacion y el retroceso ante incertidumbre, util en tareas de diagnostico o analisis de causa raiz.
-- Evaluacion academica de tecnicas de destilacion: al ser el punto de partida de la coleccion DistilQwen y estar documentado su linaje (profesor 30B-A3B-Thinking, SFT directo, pipeline posterior hacia Disctil y TopologicalQwen), sirve como referencia comparativa en investigacion sobre destilacion de razonamiento.
-- Despliegue en hardware limitado: su tamano de ~2B y formato safetensors permiten ejecutarlo en tarjetas de consumo para tareas de generacion offline o en dispositivos de borde, segun el objetivo declarado en los tags ("edge").
+- Razonamiento tecnico asistido en el borde: el modelo cabe en GPUs consumer y puede ejecutar consultas de fisica, algebra lineal y ecuaciones diferenciales con cadenas de razonamiento largas, util en entornos sin conectividad o con requisitos de privacidad.
+- Tutor o asistente educativo de matematicas: dado su entrenamiento con CoT de algebra lineal y ecuaciones diferenciales, puede generar explicaciones paso a paso para ejercicios universitarios y justificar cada transformacion.
+- Generacion de documentacion tecnica extensa: su contexto de 40.960 tokens permite procesar ficheros de codigo o especificaciones largas y redactar resumenes o guias manteniendo la coherencia entre secciones.
+- Agente local de analisis de incidencias: puede desplegarse en un portatil con GPU para razonar sobre logs y trazas de error, proponer hipotesis de causa raiz y descartarlas de forma explicita.
+- Prototipado rapido de razonadores en investigacion: su tamano permite ejecutar experimentos de evaluacion de cadena de pensamiento en H100 con coste contenido y comparar contra modelos mas grandes.
+- Chat conversacional multirronda con contexto largo: el formato de chat Qwen3 y la ventana amplia lo hacen adecuado para asistentes tecnicos que mantienen conversaciones extensas sobre un repositorio o una especificacion.
+- Pipeline de generacion de preguntas y soluciones con justificacion: para crear datasets sinteticos de razonamiento matematico con trazas completas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones comparativas; tampoco se documentan metricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en BF16 (~4 GB de pesos) se requieren aproximadamente 5-6 GB de VRAM contando cache KV para contextos moderados; con cuantizacion de 4 bits (no documentada por el autor, pero factible con herramientas estandar sobre safetensors) podria bajar a ~2-3 GB. No hay cifras oficiales en la model card.
-- GPU recomendadas: el entrenamiento se realizo en NVIDIA H100; para inferencia, cualquier GPU con al menos 6-8 GB de VRAM es suficiente en BF16.
-- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060/4060 (8-12 GB), RTX 4070/4080 o RTX 4090 (16-24 GB), con holgura creciente. En GPU de 8 GB conviene usar cuantizacion.
-- Opciones de despliegue: transformers (metodo mostrado en la model card), text-generation-inference (tag oficial) y endpoints compatibles del Hub. Para llama.cpp u Ollama seria necesaria una conversion a GGUF no publicada en la informacion disponible; vLLM no se menciona explicitamente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card recomienda max_new_tokens de 1024-2048 y temperatura 0,6-0,8 con repetition_penalty 1,1-1,2 para razonamiento.
+- Inferencia en BF16: los pesos son de ≈2,03B parametros (8,1 GB de repo, 4,06 GB en BF16 puros), por lo que se estima un consumo de VRAM de algo mas de 4 GB solo para pesos, mas el KV cache; con una ventana de 4096 tokens el KV cache es moderado gracias al GQA (8 cabezas KV).
+- En cuantizacion de 8 bits se estiman ≈2-3 GB de pesos; en 4 bits, ≈1-2 GB. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados por el autor.
+- GPU recomendadas: el entrenamiento se realizo en NVIDIA H100; para inferencia es suficiente una RTX 3060 12 GB, RTX 4070, RTX 4090 o GPUs de datacenter como A100.
+- Cabe en GPU consumer de 8 GB o superiores en cuantizacion 8 bits o 4 bits; en BF16 cabe con holgura en 8 GB para contextos moderados.
+- Opciones de despliegue: transformers (libreria declarada en el Hub), text-generation-inference (tag endpoints_compatible). No hay confirmacion de pesos GGUF en el repositorio; para llama.cpp u Ollama seria necesario convertir los safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-Thinking-Distil (este) | ~2,03B (1,7B efectivos) | 40.960 tokens | SFT sobre longwriter-6k para razonamiento extendido | Apache 2.0 | Hub: reaperdoesntknow/Qwen3-1.7B-Thinking-Distil |
-| TopologicalQwen | ~1,7B | no disponible | Pipeline completo TKD (descomposicion BV + formato DualMind) | Apache 2.0 (misma coleccion) | Hub: reaperdoesntknow/TopologicalQwen |
-| Qwen3-1.7B-Coder-Distilled-SFT | ~1,7B | no disponible | Destilacion del profesor Coder; descomposicion jerarquica | Apache 2.0 (misma coleccion) | Hub: reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT |
-| Qwen3-30B-A3B-Thinking (profesor) | ~30B totales (MoE A3B) | no disponible | Modelo profesor de razonamiento extendido | no disponible en la informacion | Referenciado en la model card |
+| Qwen3-1.7B-Thinking-Distil | ≈2,03B (1,7B efectivos) | 40.960 | SFT sobre trazas de Qwen3-30B-A3B-Thinking | Apache 2.0 | Hugging Face, 2723 descargas |
+| Qwen3-1.7B base | ≈1,7B | 40.960 | Modelo base oficial Qwen | Apache 2.0 | Hugging Face |
+| TopologicalQwen | ≈1,7B | No disponible | Pipeline TKD completo con descomposicion BV y formato DualMind | No disponible | Hugging Face |
+| Qwen3-1.7B-Coder-Distilled-SFT | ≈1,7B | No disponible | Destilacion del profesor Coder, descomposicion jerarquica | No disponible | Hugging Face |
+| DiStil-Qwen3-1.7B-uncensored | ≈1,7B | No disponible | Destilacion informada por DISC sin censura | No disponible | Hugging Face |
 
-Los tres primeros pertenecen a la coleccion DistilQwen del mismo autor y comparten base Qwen3-1.7B; las diferencias residen en el profesor destilado y en la metodologia (SFT directo frente a pipeline TKD). No hay datos de benchmarks comparativos publicados en la informacion disponible.
+El modelo se posiciona como la variante de razonamiento extendido de la coleccion DistilQwen del mismo autor; el autor describe estas variantes como complementarias (razonamiento extendido frente a precision estructural o descomposicion jerarquica). Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de bucles de razonamiento: la propia model card recomienda repetition_penalty de 1,1-1,2 para evitar que el modelo quede atrapado en razonamiento repetitivo durante generaciones largas.
-- Sesgos conocidos: no se documenta ningun analisis de sesgos ni de seguridad en la model card; al derivar de Qwen3 y de datasets comunitarios (longwriter-6k y datasets de 0xZee), hereda los sesgos de esas fuentes.
-- Alucinacion: no hay evaluacion publicada de fidelidad ni de tasas de alucinacion; el razonamiento extendido puede aumentar la aparente confianza en respuestas incorrectas.
-- Idioma: no se declara soporte multilingue; el comportamiento en castellano no esta verificado. Los datasets de entrenamiento son en ingles.
-- Contexto efectivo en generacion: aunque el max position es de 40.960 tokens, el entrenamiento se hizo con secuencia maxima de 4.096, por lo que el rendimiento con contextos muy largos no esta garantizado.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero conviene revisar las condiciones del dataset longwriter-6k y de los datasets derivados de 0xZee antes de usos productivos.
-- Madurez del proyecto: el modelo lo publica un autor individual/entidad pequena (Convergent Intelligence LLC), con 1 like y sin un paper asociado que respalde las afirmaciones metodologicas de la model card; se recomienda validacion propia antes de produccion.
-- Cuantizacion: no hay versiones GGUF/AWQ/GPTQ oficiales publicadas en la informacion disponible; cualquier cuantizacion seria auto-convertida por el usuario.
+- Riesgo de alucinacion: es un modelo de 1,7B efectivos; la destilacion no elimina errores de hechos y el autor recomienda repetir penalizacion de 1,1-1,2 para evitar bucles de razonamiento en generaciones largas.
+- El entrenamiento se realizo con longitud maxima de 4096 tokens, por debajo de la ventana de 40.960 tokens de la arquitectura; el comportamiento fuera de ese rango de entrenamiento no esta validado.
+- La composicion del dataset longwriter-6k no se detalla, por lo que no se puede evaluar sesgo de dominio ni cobertura tematica.
+- Idiomas soportados no documentados: no hay garantia de rendimiento en castellano ni en otros idiomas distintos del ingles.
+- No esta documentado el soporte de tool calling ni de agentes, aunque la arquitectura Qwen3 subyacente lo permita en otros modelos de la familia.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de licencia; conviene verificar que los datasets derivados (longwriter-6k, datasets de 0xZee) no impongan condiciones adicionales.
+- Las cifras de cuantizacion y VRAM incluidas en esta ficha son estimaciones derivadas del numero de parametros, no datos publicados.
+- El modelo base del finetuning indicado en los metadatos es reaperdoesntknow/Disctil-Qwen3-1.7B, distinto de Qwen3-1.7B directo; el linaje completo de refinamientos no esta documentado en detalle.
+- Al ser un modelo pequeno destilado, puede presentar respuestas mas fragiles que su profesor en tareas de alta dificultad y fuera del dominio cubierto por los datasets de razonamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
-- Modelo base: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
+- Modelo base del finetuning: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
 - Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
 - TopologicalQwen: https://huggingface.co/reaperdoesntknow/TopologicalQwen
 - DiStil-Qwen3-1.7B-uncensored: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored

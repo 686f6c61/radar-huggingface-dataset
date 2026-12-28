@@ -2,113 +2,97 @@
 
 ## Resumen
 
-versorMT-EU10 es un modelo de traducción automática multilingüe desarrollado por Software Mansion que traduce directamente entre cualquier par de 10 lenguas europeas (alemán, griego, inglés, español, francés, italiano, neerlandés, polaco, portugués y rumano), cubriendo 90 direcciones sin pasar por el inglés como pivote. Con solo 45 millones de parámetros, alcanza 52,9 chrF en FLORES-200, prácticamente al nivel de NLLB-200 distilled 600M (53,1 chrF) pese a ser 14 veces más pequeño.
+versorMT-EU10-ONNX es la conversión a ONNX del modelo de traducción automática versorMT-EU10, desarrollado originalmente por Software Mansion S.A. y convertido por la comunidad onnx-community para su uso con Transformers.js. Es un modelo encoder-decoder de 45 millones de parámetros que traduce directamente entre cualquiera de los 10 idiomas europeos soportados (alemán, griego, inglés, español, francés, italiano, neerlandés, polaco, portugués y rumano) en las 90 direcciones posibles, sin pasar por el inglés como idioma pivote.
 
-La innovación central es el uso de rotaciones ortogonales (versores): cada lengua dispone de dos matrices ortogonales que rotan los embeddings de entrada y la salida del codificador, de modo que dos matrices por lengua cubren las 90 direcciones sin necesidad de etiquetas de idioma. La arquitectura es un transformer encoder-decoder de anchura 512, con 5 capas de encoder ejecutadas dos veces y 3 capas de decoder con mezcla de expertos.
+Su relevancia radica en la combinación de tamaño reducido y calidad competitiva: con 45M de parámetros obtiene 52,9 chrF en FLORES-200, prácticamente a la altura de NLLB-200 distilled 600M (53,1 chrF) con 14 veces más parámetros. Además, procesa una frase en 128 ms en CPU de portátil, lo que lo hace adecuado para traducción en dispositivo (navegador con WebGPU o WASM, Node.js, Bun y Deno) mediante Transformers.js.
 
-Esta ficha describe la conversión ONNX publicada por onnx-community, lista para ejecutarse en el navegador y en Node.js mediante Transformers.js. Es relevante para despliegues de traducción en el cliente (on-device, navegador) donde el tamaño, la latencia y la privacidad importan más que la calidad punta de un modelo grande.
+La conversión ONNX conserva la arquitectura y los pesos del modelo base, con un tamaño de repositorio de 1,2 GB que incluye los ficheros ONNX en varias precisiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con rotaciones ortogonales por lengua; encoder de anchura 512 con 5 capas ejecutadas dos veces, decoder de 3 capas con mezcla de expertos |
+| Arquitectura | Encoder-decoder transformer con rotaciones ortogonales por idioma (versores) y mezcla de expertos en el decoder |
 | Parametros totales | 45M |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | fp32, q4, q4f16 (variantes ONNX); fp32 en PyTorch original |
-| Idiomas soportados | 10 lenguas europeas: aleman, griego, ingles, espanol, frances, italiano, neerlandes, polaco, portugues y rumano (90 direcciones) |
-| Licencia | software-mansion-ai-license (licencia propia, no estandar) |
-| Formato de pesos | ONNX (Transformers.js); el modelo base en PyTorch, ExecuTorch (XNNPACK, MLX) y ruNNtime para navegador |
+| Parametros activos | No disponible (el decoder usa mezcla de expertos, pero no se detalla el número de expertos ni los parámetros activos) |
+| Longitud de contexto | Hasta 512 tokens |
+| Tipos de cuantizacion | Pesos ONNX en varias precisiones (conversión a ONNX para Transformers.js; precisiones concretas no detalladas en la información disponible) |
+| Idiomas soportados | 10: alemán (de), griego (el), inglés (en), español (es), francés (fr), italiano (it), neerlandés (nl), polaco (pl), portugués (pt), rumano (ro) |
+| Licencia | software-mansion-ai-license (licencia "other" de Software Mansion) |
+| Formato de pesos | ONNX (para Transformers.js) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la idea de que traducir es más sencillo si la entrada ya se parece a una traducción palabra por palabra al idioma destino: la red solo tiene que corregir orden, gramática e idiomatismos. Para ello, todas las lenguas comparten una única tabla de embeddings y cada frase se rota dos veces. Primero, antes del encoder, una matriz ortogonal por lengua rota los embeddings de origen y destino conjuntamente; estas matrices se ajustan antes del entrenamiento para que inicialmente una palabra quede cerca de su traducción. Después, tras el encoder, una segunda matriz ortogonal de la lengua destino rota la salida del encoder y fija el idioma en que escribe el decoder. Así, dos matrices por lengua cubren las 90 direcciones y no hacen falta etiquetas de idioma.
+versorMT se basa en la idea de que la traducción es más sencilla si la entrada ya se parece a una traducción palabra por palabra al idioma destino: la red solo tiene que corregir el orden de las palabras, la gramática y las expresiones idiomáticas. Para lograrlo emplea rotaciones ortogonales ("versores"). Todos los idiomas comparten una única tabla de embeddings de tokens, y cada frase se rota dos veces: primero, antes del encoder, aplicando las matrices ortogonales del idioma origen y destino para rotar los embeddings; después, tras el encoder, aplicando una segunda matriz ortogonal del idioma destino que fija el idioma de salida del decoder. Con dos matrices por idioma se cubren las 90 direcciones sin necesidad de etiquetas de idioma. El resto es un transformer encoder-decoder de anchura 512, con 5 capas de encoder ejecutadas dos veces y 3 capas de decoder con mezcla de expertos.
 
-El entrenamiento emplea unos 20 millones de ejemplos, la misma cantidad para cada una de las 90 direcciones. Cada ejemplo es un pasaje real de 1 a 64 frases consecutivas de un mismo documento (unas 1,6 frases de media, hasta 1.600 caracteres), extraído de Wikipedia (wikimedia/wikipedia, 20231101), texto web de HPLT 3.0 y Europarl v8, más frases sueltas de Tatoeba. Los objetivos son traducciones de pasajes completos generadas por Index-Translate 9B. Tras el entrenamiento se aplican tres rondas de ajuste fino sobre nuevos ejemplos centrados en los errores persistentes del modelo, y finalmente se promedian esos pesos con los anteriores. La decodificación por defecto usa beam 4 con prohibición de repetición de trigramas; la conversión ONNX de Transformers.js usa decodificación greedy.
+El entrenamiento utilizó unos 20 millones de ejemplos, el mismo número para cada una de las 90 direcciones. Cada ejemplo es un pasaje real de 1 a 64 frases consecutivas de un mismo documento (media de 1,6 frases, hasta 1.600 caracteres) procedente de Wikipedia (wikimedia/wikipedia, versión 20231101), texto web de HPLT 3.0 y Europarl v8, más frases sueltas de Tatoeba. Los objetivos son traducciones de pasajes completos generadas por Index-Translate 9B. Tras el entrenamiento se aplicaron tres rondas de ajuste fino sobre ejemplos nuevos orientados a los errores persistentes del modelo, y finalmente se promediaron los pesos de esas rondas con los anteriores.
 
 ## Capacidades
 
-- Traducción directa entre 90 pares de 10 lenguas europeas sin pivote por inglés.
-- Traducción de frases sueltas y de pasajes completos de hasta 512 tokens en una sola pasada.
-- Robustez ante texto mal escrito: la calidad apenas cae con minúsculas iniciales, sin puntuación final, sin puntuación interna, todo en minúsculas o sin diacríticos.
-- Ejecución en navegador y en Node.js mediante Transformers.js, con variantes fp32, q4 y q4f16.
-- Formatos on-device adicionales en el modelo base: ExecuTorch para CPU (XNNPACK) y GPU de Apple (MLX), y pesos para navegador (ruNNtime).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un modelo exclusivamente de traducción.
-- Capacidades multilingües limitadas a las 10 lenguas listadas; no cubre otras lenguas europeas ni extraeuropeas.
+- Traducción automática directa entre las 90 combinaciones de los 10 idiomas europeos soportados, sin pivote por inglés.
+- Traducción de frases sueltas o de pasajes completos de hasta 512 tokens en una sola pasada.
+- Sin etiquetas de idioma explícitas: el par origen-destino se controla mediante las matrices de rotación.
+- Ejecución en dispositivo (on-device) mediante Transformers.js en navegador (WebGPU o WASM) y en Node.js, Bun y Deno.
+- Baja latencia: 128 ms por frase en CPU de portátil.
+- No se describen capacidades de tool calling, agentes, visión, audio ni modo de razonamiento: el modelo es exclusivamente de traducción.
 
 ## Casos de uso
 
-- Traducción en el navegador sin servidor: con la variante q4f16 y Transformers.js, la traducción se ejecuta íntegramente en el cliente, de modo que el texto del usuario nunca sale del dispositivo; adecuado para extensiones, widgets y aplicaciones web de privacidad estricta.
-- Traducción de documentación técnica y artículos: los pasajes de hasta 512 tokens permiten traducir párrafos completos manteniendo coherencia entre frases, algo que un modelo frase a frase pierde.
-- Atención al cliente multilingüe en el borde: integrado en una app o backend ligero, traduce mensajes entrantes y salientes entre las 10 lenguas con latencia de unos 128 ms por frase en CPU de portátil, sin necesidad de GPU.
-- Traducción offline en dispositivos de recursos limitados: los 45M de parámetros y las variantes cuantizadas permiten empaquetar el modelo en aplicaciones móviles o de escritorio con ExecuTorch, sin conexión.
-- Preprocesado en pipelines de datos: traducir corpus multilingües a una lengua común para análisis, búsqueda o entrenamiento de otros modelos, aprovechando el bajo coste computacional frente a NLLB-200.
-- Herramientas de accesibilidad y lectura: traducción al vuelo de contenido web o de subtítulos entre lenguas europeas dentro de una interfaz, con el modelo ejecutándose localmente y sin cuotas de API.
-- Prototipado rápido de funciones de traducción: al estar disponible en Transformers.js con una API de pipeline, se puede integrar en una demo o MVP en pocas líneas y migrar después a otros formatos del mismo modelo.
+- Traducción en el navegador sin backend: integrado con Transformers.js, el modelo puede traducir texto de usuario dentro de una aplicación web usando WebGPU o WASM, sin enviar datos a servidores externos, lo que resulta adecuado para contenido sensible o entornos con requisitos de privacidad.
+- Localización de interfaces y documentación: con 45M de parámetros y 128 ms por frase en CPU, se puede ejecutar en pipelines de compilación o scripts de CI para traducir cadenas de recursos y documentación entre los 10 idiomas soportados de forma económica.
+- Traducción de atención al cliente en tiempo real: la latencia de 128 ms por frase permite incrustar el modelo en chats o correos para traducir mensajes entre clientes y agentes de distintos países europeos sin depender de una API externa.
+- Aplicaciones de escritorio y extensiones: al ejecutarse en Node.js, Deno o Bun, el modelo puede integrarse en herramientas locales (editores, gestores de correo, extensiones) para traducir selecciones o documentos completos sin conexión.
+- Procesamiento por lotes de corpus multilingües: el soporte de pasajes de hasta 512 tokens permite traducir bloques de texto de Wikipedia o Europarl en entornos con recursos limitados, por ejemplo en servidores sin GPU.
+- Prototipado e investigación en traducción multilingüe: su tamaño reducido y su arquitectura con rotaciones ortogonales lo hacen útil para experimentos académicos sobre traducción sin pivote y para comparar enfoques con modelos mucho mayores.
 
 ## Benchmarks y rendimiento
 
-FLORES-200 devtest, las 1.012 frases de las 90 direcciones, frente a otros modelos únicos que cubren todas ellas; medias sobre las direcciones. Todos con beam 4; versorMT además prohíbe trigramas repetidos. El tiempo de CPU es la media por frase en un portátil Apple M-series, una frase por dirección, con versorMT en fp32 PyTorch sin cuantizar.
+Resultados en FLORES-200 devtest (las 1.012 frases de las 90 direcciones, medias sobre direcciones):
 
-| Modelo | Parametros | chrF | chrF++ | BLEU | spBLEU | COMET-22 | MetricX-24 | Tiempo CPU |
-|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Modelo | Parametros | chrF ↑ | chrF++ ↑ | BLEU ↑ | spBLEU ↑ | COMET-22 ↑ | MetricX-24 ↓ | Tiempo CPU ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | versorMT-EU10 | 45M | 52,9 | 50,1 | 23,0 | 29,3 | 83,8 | 3,30 | 128 ms |
 | NLLB-200 distilled 600M | 615M | 53,1 | 50,4 | 24,7 | 30,5 | 84,9 | 3,06 | 1.954 ms |
 | SMaLL-100 | 333M | 51,8 | 49,1 | 22,6 | 28,2 | 82,2 | 3,99 | 778 ms |
 | M2M-100 418M | 484M | 51,0 | 48,3 | 21,8 | 27,2 | 81,5 | 4,18 | 1.526 ms |
-| OPUS-MT mul-mul | 250M | 49,8 | 47,1 | 20,3 | 25,4 | 79,0 | 5,16 | 793 ms |
-
-Robustez ante texto descuidado (chrF frente a las mismas referencias):
-
-| Fuente | chrF |
-|:---|---:|
-| tal cual | 52,88 |
-| primera letra en minúscula | 52,87 |
-| sin puntuación final | 52,65 |
-| sin puntuación interna | 52,31 |
-| todo en minúsculas | 52,27 |
-| sin diacríticos | 52,27 |
+| OPUS-MT mul-mul | 250M | 49,8 | 47,1 | 20,3 | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en fp32 ocupa aproximadamente 180 MB de pesos (45M parámetros); en q4 se reduce a decenas de MB, y el repositorio ONNX completo pesa 0,7 GB al incluir varias variantes.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Para lotes grandes o servidores, cualquier GPU moderna (A100, H100, RTX 4090, RTX 3060) acelera la inferencia, pero el modelo está pensado para CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU de portátil y en el navegador; no necesita GPU dedicada.
-- Opciones de despliegue: Transformers.js (navegador y Node.js) con las variantes fp32, q4 y q4f16; el modelo base ofrece además ExecuTorch (XNNPACK para CPU, MLX para GPU de Apple) y ruNNtime para navegador.
-- Latencia y throughput: unos 128 ms por frase en CPU de portátil Apple M-series en fp32 PyTorch, frente a 1.954 ms de NLLB-200 distilled 600M; la conversión ONNX cuantizada reduce aún más el coste en el cliente.
+- VRAM estimada para inferencia: el modelo tiene 45M de parámetros; en FP32 ocupa aproximadamente 180 MB de pesos y en cuantizaciones de 8 o 4 bits bastante menos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU de portátil con 128 ms por frase. En GPU, cualquier tarjeta consumer (por ejemplo, RTX 4090 o inferiores) es más que suficiente; para servidores, A100 o H100 son innecesarias pero compatibles.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en iGPU mediante WebGPU.
+- Opciones de despliegue: Transformers.js en navegador (WebGPU o WASM) y en Node.js, Bun y Deno; al estar en formato ONNX, también puede ejecutarse con runtimes ONNX (ONNX Runtime) según la información disponible.
+- Latencia y throughput estimados: 128 ms por frase en CPU de portátil, frente a 1.954 ms de NLLB-200 distilled 600M (unas 15 veces más rápido).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | chrF (FLORES-200) | Licencia | Disponibilidad |
-|:---|---:|---:|---:|---:|---|---|
-| versorMT-EU10 | 45M | 512 tokens | 10 europeas (90 direcciones) | 52,9 | software-mansion-ai-license | Hugging Face, ONNX, ExecuTorch, ruNNtime |
-| NLLB-200 distilled 600M | 615M | 512 tokens | 200 lenguas | 53,1 | CC-BY-NC 4.0 | Hugging Face |
-| SMaLL-100 | 333M | 512 tokens | 100 lenguas | 51,8 | MIT | Hugging Face |
-| M2M-100 418M | 484M | 512 tokens | 100 lenguas | 51,0 | MIT | Hugging Face |
-
-versorMT-EU10 ofrece una calidad cercana a NLLB-200 600M con una fracción del tamaño y una latencia 15 veces menor, a cambio de cubrir solo 10 lenguas europeas y de una licencia propia que exige atribución en aplicaciones y APIs.
+| Modelo | Parametros | Contexto | chrF FLORES-200 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| versorMT-EU10 (ONNX) | 45M | 512 tokens | 52,9 | software-mansion-ai-license | Hugging Face (onnx-community) |
+| NLLB-200 distilled 600M | 615M | no disponible en la información | 53,1 | no disponible en la información | Hugging Face (facebook) |
+| SMaLL-100 | 333M | no disponible en la información | 51,8 | no disponible en la información | Hugging Face (alirezamsh) |
+| M2M-100 418M | 484M | no disponible en la información | 51,0 | no disponible en la información | Hugging Face (facebook) |
+| OPUS-MT mul-mul | 250M | no disponible en la información | 49,8 | no disponible en la información | Hugging Face (Helsinki-NLP) |
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a 10 lenguas europeas; no traduce otras lenguas ni variantes dialectales no contempladas.
-- Ventana de contexto de 512 tokens; los documentos más largos deben segmentarse, lo que puede romper la coherencia entre segmentos.
-- Riesgo de alucinación y de omisión o adición de contenido en pasajes largos o ambiguos, propio de los modelos de traducción neuronales.
-- Sesgos heredados de los datos de entrenamiento (Wikipedia, HPLT 3.0, Europarl, Tatoeba) y de las traducciones sintéticas de Index-Translate 9B usadas como objetivo, que pueden introducir artefactos.
-- Licencia software-mansion-ai-license, no estándar: exige mostrar la atribución de NOTICE.md en aplicaciones y APIs donde se ofrezca traducción a terceros, y adjuntar la licencia si se distribuyen los pesos; revisar las condiciones antes de uso comercial.
-- La conversión ONNX usa decodificación greedy, mientras que los benchmarks del modelo base emplean beam 4 con prohibición de trigramas; la calidad en la variante ONNX puede diferir de la reportada.
-- Requiere una versión de @huggingface/transformers con soporte de VersorMT (PR 2004); versiones anteriores no cargarán el modelo.
-- No dispone de tool calling, agentes ni razonamiento multi-paso; no debe usarse como modelo generalista.
+- Cobertura lingüística limitada a 10 idiomas europeos; no cubre otros idiomas ni variantes dialectales.
+- Longitud máxima de 512 tokens por pasada; documentos más largos deben segmentarse.
+- Riesgo de alucinación y de errores en terminología especializada, nombres propios o textos muy técnicos, habitual en modelos de traducción pequeños.
+- La model card no detalla sesgos conocidos; al entrenarse con Wikipedia, HPLT 3.0, Europarl y Tatoeba, puede heredar los sesgos de esas fuentes.
+- La licencia software-mansion-ai-license puede imponer restricciones para uso comercial; debe revisarse en el enlace de licencia antes de desplegar en producción.
+- Esta versión ONNX es una conversión no oficial de onnx-community, no está avalada por Software Mansion S.A. y puede diferir ligeramente del modelo base en precisión numérica según la cuantización utilizada.
+- El idioma origen y destino se controlan mediante las matrices de rotación; un uso incorrecto de esos parámetros puede producir salidas en el idioma equivocado.
 
 ## Enlaces
 
-- Modelo ONNX en Hugging Face: https://huggingface.co/onnx-community/versorMT-EU10-ONNX
+- Hugging Face (esta versión ONNX): https://huggingface.co/onnx-community/versorMT-EU10-ONNX
 - Modelo base: https://huggingface.co/software-mansion/versorMT-EU10
 - Repositorio GitHub: https://github.com/software-mansion-labs/versorMT-EU10
-- Demo (Space): https://huggingface.co/spaces/software-mansion/versorMT-EU10-runntime
-- PR de soporte VersorMT en Transformers.js: https://github.com/huggingface/transformers.js/pull/2004
-- Licencia: https://huggingface.co/onnx-community/versorMT-EU10-ONNX/blob/main/LICENSE
-- Atribución (NOTICE.md): https://huggingface.co/onnx-community/versorMT-EU10-ONNX/blob/main/NOTICE.md
+- Demo en Spaces: https://huggingface.co/spaces/software-mansion/versorMT-EU10-runntime
+- Licencia: https://ai.swmansion.com/license/v1.0
+- Transformers.js: https://github.com/huggingface/transformers.js
 - NLLB-200 distilled 600M: https://huggingface.co/facebook/nllb-200-distilled-600M
 - SMaLL-100: https://huggingface.co/alirezamsh/small100
 - M2M-100 418M: https://huggingface.co/facebook/m2m100_418M

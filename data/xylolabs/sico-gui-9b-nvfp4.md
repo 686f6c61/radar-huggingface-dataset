@@ -2,115 +2,114 @@
 
 ## Resumen
 
-Sico-GUI-9B-NVFP4 es la version cuantizada en NVFP4 (4 bits con escalas de punto flotante) de microsoft/Sico-GUI-9B, un modelo multimodal de tipo decoder-only (imagen + texto → texto) de 9.000 millones de parametros disenado como agente GUI para Android. Observa la pantalla del telefono mediante capturas y emite acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo. La cuantizacion la publica Xylolabs sobre el checkpoint original de Microsoft (`8c59be4780`) y mantiene la licencia MIT.
+Sico-GUI-9B-NVFP4 es la versión cuantizada en NVFP4 (4 bits) de Sico-GUI-9B, un agente multimodal de interfaz gráfica para Android desarrollado por Microsoft Sico. El modelo base parte de Qwen3.5-9B y se ha afinado a lo largo de siete rondas de un ciclo de «co-evolución datos-modelo», en el que las interacciones del agente alimentan la siguiente iteración de datos de entrenamiento. La tarea principal es observar la pantalla del teléfono mediante capturas y ejecutar acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo.
 
-El modelo base pertenece a la familia Sico-GUI (0.8B, 2B, 4B y 9B), entrenada por Microsoft Sico con un enfoque de "co-evolucion datos-modelo": siete rondas en las que las interacciones del modelo alimentan los datos de entrenamiento de la siguiente iteracion. Sico-GUI-9B parte de Qwen3.5-9B y soporta una ventana de contexto de 262.144 tokens, lo que permite mantener historiales largos de pasos y resumenes en tareas de automatizacion movil.
+Esta ficha corresponde a la conversión cuantizada publicada por Xylolabs, que reduce el peso de los pesos a 8,88 GB (frente a los ~18 GB de BF16) con una divergencia KL media de 0,03392 y una coincidencia top-1 del 92,26 % respecto al modelo en BF16 sobre ventanas de 512 tokens. La relevancia práctica es que permite servir un agente GUI de 9B con 262.144 tokens de contexto en una GPU de 16 GB, por ejemplo una NVIDIA DGX Spark, usando vLLM con el backend `modelopt_fp4`.
 
-La relevancia de esta variante concreta es de despliegue: reduce el peso del modelo a unos 8,88 GB en el repositorio, de modo que puede servirse en una sola NVIDIA DGX Spark con vLLM (`--quantization modelopt_fp4`), con una divergencia KL media de 0,03392 frente a BF16 y un 92,26 % de acuerdo top-1. Para desarrolladores que quieran evaluar agentes GUI en hardware modesto sin reentrenar, es una alternativa directa al checkpoint en BF16.
+Arquitectura decoder-only multimodal (imagen + texto → texto), 9.000 millones de parámetros, contexto de 262.144 tokens y licencia MIT, la misma que el modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal decoder-only LM (imagen + texto → texto), familia Qwen3.5 |
-| Parametros totales | 9B (segun model card del modelo base; recuento del repo no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (modelo base); el quickstart de vLLM usa `--max-model-len 32768` |
-| Tipos de cuantizacion | NVFP4 (W4A16, pesos de 4 bits con escalas en punto flotante), generada con ModelOpt; el archivo publicado redondea solo los pesos |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only multimodal (imagen + texto → texto), basada en Qwen3.5 |
+| Parametros totales | 9B (aproximado, según el nombre del modelo y la model card) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 262.144 tokens (el ejemplo de despliegue en vLLM usa `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 (W4A16, pesos en 4 bits con escalas de bloque, activaciones en 16 bits) mediante NVIDIA ModelOpt; el repositorio se etiqueta como 8-bit y cuantizado |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers; ejecutable con vLLM con `modelopt_fp4`) |
+| Formato de pesos | safetensors (dos shards, 8,88 GB; repositorio de 8,9 GB) |
+| Modelo base | microsoft/Sico-GUI-9B (commit 8c59be4780) |
+| Biblioteca | transformers (safetensors, tags: qwen3_5, image-text-to-text, nvfp4, quantized, conversational, endpoints_compatible) |
+| Entradas | Tarea del usuario en texto, captura de pantalla actual, resúmenes de pasos previos |
+| Salidas | Bloque de razonamiento + resumen del paso, seguido de un bloque de tool call con una acción JSON etiquetada en XML |
+| Fecha de publicación | 2026-12-21 (actualizado 2026-12-28) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Sico-GUI-9B es un LM decoder-only multimodal que recibe como entrada la tarea del usuario en texto, la captura de pantalla actual y resumenes de pasos previos, y produce un bloque de razonamiento, un resumen de paso y un bloque de tool-call con una accion JSON etiquetada en XML. Se fine-tunea desde Qwen/Qwen3.5-9B y se entrena entre octubre y noviembre de 2026 en 8 GPU NVIDIA H20 durante 4,5 dias repartidos en siete rondas de co-evolucion datos-modelo, en las que un modelo mas fuerte explora trayectorias adicionales y enriquece el conjunto de datos de la ronda siguiente. La fecha de publicacion del modelo base es el 4 de diciembre de 2026.
+El modelo es un transformer decoder-only multimodal que procesa texto e imágenes (capturas de pantalla de Android) y emite texto estructurado. Se ha obtenido por ajuste fino de Qwen3.5-9B durante siete rondas de co-evolución datos-modelo, un bucle cerrado en el que las trazas de interacción del agente se convierten en datos de entrenamiento para la siguiente ronda. La ventana de entrenamiento es de octubre a noviembre de 2026, con un cómputo total de 8 × NVIDIA H20 durante 4,5 días (la model card está truncada en ese punto, por lo que no se detallan más cifras de tokens de entrenamiento ni si hubo RLHF o DPO).
 
-La variante Xylolabs/Sico-GUI-9B-NVFP4 aplica cuantizacion NVFP4 con ModelOpt (pipeline tensix-bfp-gptq de Xylolabs) con la restriccion de que las capas que vLLM fusiona comparten una unica escala; la actualizacion del 23 de diciembre de 2026 sustituyo los pesos y corrigio la configuracion por este motivo. El checkpoint ocupa 8,88 GB (8,9 GB de repo). El autor reporta que, con solo los pesos cuantizados, la perplejidad en DGX Spark es de 12,9 en WikiText-2 y 15,7 en held-out, frente a 12,6 y 15,5 en BF16; si se activan tambien activaciones de 4 bits, la perplejidad sube a 13,3 y 16,2 respectivamente.
+La cuantización NVFP4 de Xylolabs se aplica como W4A16 (pesos en 4 bits, activaciones en 16 bits) usando NVIDIA ModelOpt y se sirve en vLLM con la opción `--quantization modelopt_fp4`. Las láminas de pesos que vLLM fusiona comparten una escala común. Existe una variante que también cuantiza las activaciones a 4 bits, pero empeora la perplejidad en la DGX Spark (13,3 y 16,2 frente a 12,9 y 15,7 de la versión de solo pesos).
 
 ## Capacidades
 
-- Razonamiento multimodal sobre capturas de pantalla de Android: interpreta la imagen de la pantalla y decide la siguiente accion.
-- Generacion de acciones estructuradas de GUI: tap, type, scroll, navigate y answer, emitidas como tool-call con JSON etiquetado en XML.
-- Flujo de razonamiento explicito por paso: produce un bloque de pensamiento y un resumen de paso antes del tool-call.
-- Soporte de tool calling / function calling integrado en el formato de salida.
-- Ejecucion de tareas de multiples pasos con memoria de pasos previos en el contexto (hasta 262.144 tokens en el modelo base).
-- Conversacion multi-turno orientada a agentes.
-- Capacidades en otros idiomas distintas del ingles: no disponibles en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Comprensión de imágenes: interpretación de capturas de pantalla de Android como entrada visual junto con la instrucción del usuario.
+- Generación de acciones accionables en formato JSON etiquetado en XML: tap, type, scroll, navigate y answer.
+- Emisión de un bloque de razonamiento y resumen del paso antes de cada tool call, lo que facilita la trazabilidad de la decisión.
+- Ejecución de tareas de extremo a extremo en un flujo multi-paso, manteniendo un resumen del historial de pasos.
+- Tool calling / function calling estructurado, orientado a agentes de automatización de interfaz.
+- Contexto largo de hasta 262.144 tokens, suficiente para trazas largas de interacción con resúmenes de pasos previos.
+- Conversación multi-turno (el pipeline es image-text-to-text y el repositorio se etiqueta como conversational).
+- Multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de tareas repetitivas en Android: navegar por menus de aplicaciones y rellenar formularios emitiendo acciones tap/type/scroll segun la captura de pantalla. El contexto de 262.144 tokens permite mantener el historial completo de una tarea larga sin truncar pasos.
-- Testing end-to-end de aplicaciones moviles en CI: el modelo puede actuar como jugador automatizado que valida flujos de la app a partir de capturas y reporta acciones, integrándose en pipelines de pruebas de regresion de interfaz.
-- Agente de soporte dentro de la app: responder preguntas del usuario (`answer`) y, si hace falta, navegar hasta la pantalla relevante para obtener la informacion antes de contestar.
-- Investigacion en agentes GUI: es un punto de partida ligero (8,88 GB) para experimentos de RL o de evaluacion de politicas de accion en un unico dispositivo DGX Spark, sin necesidad de un cluster.
-- Prototipado de asistentes de accesibilidad: automatizar rutas de navegacion y transcripcion de pantallas para usuarios con dificultades motoras, con el modelo decidiendo la accion siguiente.
-- Etiquetado y generacion de trayectorias sinteticas: usar el modelo en bucle de co-evolucion como el descrito en el paper de Sico para producir datos de interaccion a partir de capturas reales.
-- Despliegue en entornos con GPU de memoria compartida con CPU (DGX Spark): el comando de vLLM con `--gpu-memory-utilization 0.8` deja margen para el sistema, lo que permite servir el agente junto a otros procesos.
+- Automatización de pruebas E2E en Android: el modelo recibe una captura y una instrucción y emite la acción siguiente, de modo que puede integrarse en un harness de pruebas que ejecute las acciones y reenvíe la nueva captura hasta completar el flujo.
+- Asistente personal en dispositivo: un agente local que lee notificaciones, ajustes o formularios en pantalla y ejecuta la acción solicitada por el usuario, con inferencia en una GPU de 16 GB.
+- Accesibilidad: convertir una instrucción en lenguaje natural en una secuencia de acciones sobre la interfaz, útil para usuarios con dificultades motoras.
+- Recolección y etiquetado de datos de interacción: el agente genera trazas (pantalla → razonamiento → acción) que alimentan nuevas rondas de fine-tuning dentro del propio bucle de co-evolución.
+- Automatización de tareas repetitivas en apps: rellenado de formularios, navegación entre pantallas y extracción de respuestas mediante la acción `answer`.
+- Despliegue con API compatible con endpoints de Hugging Face: el tag `endpoints_compatible` permite servirlo en infraestructura gestionada o en vLLM propio (`vllm serve Xylolabs/Sico-GUI-9B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`).
+- Investigación sobre cuantización de agentes multimodales: los datos de KL por ventana y tamaño permiten comparar la degradación de la cuantización NVFP4 frente a BF16 en tareas de agente.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por Xylolabs para la cuantizacion NVFP4 (W4A16) frente a BF16, con KL divergence y acuerdo top-1 sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens, usando las escalas que aplica vLLM:
+Métricas de fidelidad de la cuantización NVFP4 frente a BF16 (ventanas de 512 tokens: 80 de WikiText-2, 39 de chat, 40 held-out), con las escalas que aplica vLLM:
 
-| Metrica | Xylolabs NVFP4 (W4A16) |
-|---|---|
-| Tamano | 8,88 GB |
-| WikiText-2 KL | 0,03164 |
-| Chat KL | 0,03456 |
-| Held-out KL | 0,03555 |
-| Mean KL | 0,03392 |
-| Top-1 agreement | 92,26 % |
-| Answers | 6/7 (BF16: 6/7) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 8,88 GB | 0,03164 | 0,03456 | 0,03555 | 0,03392 | 92,26 % |
 
-Perplejidad en NVIDIA DGX Spark:
-
-| Servido en vLLM | Redondeo | WikiText-2 | Held-out |
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
-| Xylolabs NVFP4 | solo pesos | 12,9 | 15,7 |
-| BF16 | - | 12,6 | 15,5 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 12,9 | 15,7 |
+| BF16, NVIDIA DGX Spark | - | 12,6 | 15,5 |
 
-Con activaciones de 4 bits adicionales, la perplejidad reportada para NVFP4 es 13,3 y 16,2. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, evaluaciones GUI) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas de agente (tipo GUI grounding o tasa de éxito por tarea) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint de pesos cuantizados ocupa 8,88 GB; con KV cache para 32.768 tokens y margen del runtime, el propio autor sugiere `--gpu-memory-utilization 0.8` en DGX Spark, lo que implica reservar aproximadamente un 80 % de la memoria del dispositivo para el servidor.
-- GPU recomendadas: el autor valida el despliegue en una NVIDIA DGX Spark. No se proporcionan mediciones en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible. El reparto de memoria entre CPU y GPU del caso DGX Spark no se traslada directamente a una GPU con memoria dedicada, aunque 8,88 GB de pesos podrian caber en tarjetas de 16 GB o 24 GB; no hay validacion publicada.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (probado en vLLM 0.35.0rc1.dev499), `--max-model-len 32768` y `--gpu-memory-utilization 0.8`. No se documentan opciones con llama.cpp, Ollama ni TGI para este formato NVFP4.
-- Latencia y throughput: no disponibles (no se publican tokens por segundo ni latencia por accion en la informacion disponible).
+- VRAM: los pesos ocupan 8,9 GB y la caché para un contexto de 32K, 1,1 GB; sumando los buffers de vLLM, el autor recomienda planificar para una GPU de 16 GB.
+- GPU recomendadas: NVIDIA DGX Spark (donde se ha validado el comando de arranque); cualquier GPU Blackwell que soporte NVFP4 de forma nativa es el perfil previsto.
+- Grado consumidor: cabe en una GPU de 16 GB como RTX 4090 o RTX 5080, siempre que el runtime admita NVFP4; no se dispone de datos de validación en esas tarjetas.
+- Despliegue: vLLM 0.35.0rc1.dev499 o posterior con `--quantization modelopt_fp4` y `--gpu-memory-utilization 0.8` cuando la memoria compartida con la CPU (DGX Spark).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Sico-GUI-9B-NVFP4 | 9B | 262.144 (base) | NVFP4 (W4A16), 8,88 GB | MIT | Hugging Face, vLLM con `modelopt_fp4` |
-| microsoft/Sico-GUI-9B | 9B | 262.144 | BF16 | MIT | Hugging Face (modelo base) |
-| microsoft/Sico-GUI-4B | 4B | no disponible | no disponible | MIT | Hugging Face (familia Sico-GUI) |
-| microsoft/Sico-GUI-0.8B | 0,8B | no disponible | no disponible | MIT | Hugging Face (familia Sico-GUI) |
+| Sico-GUI-9B-NVFP4 (este) | 9B | 262.144 | NVFP4 (W4A16), 8,88 GB | MIT | Hugging Face, 181 descargas |
+| microsoft/Sico-GUI-9B | 9B | 262.144 | BF16 (sin cuantizar) | MIT | Hugging Face (modelo base) |
+| microsoft/Sico-GUI-4B | 4B | no disponible | no disponible | MIT (según familia Sico-GUI) | Hugging Face |
+| microsoft/Sico-GUI-2B | 2B | no disponible | no disponible | MIT (según familia Sico-GUI) | Hugging Face |
+| microsoft/Sico-GUI-0.8B | 0,8B | no disponible | no disponible | MIT (según familia Sico-GUI) | Hugging Face |
 
-Comparativa de rendimiento entre estas variantes: no disponible, salvo la comparacion NVFP4 frente a BF16 del mismo modelo incluida en la seccion de benchmarks.
+No se dispone de resultados de benchmarks de tareas para establecer la comparativa de rendimiento entre los cuatro tamaños.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
-- Riesgo de alucinacion: la salida del agente es una accion JSON sobre la pantalla; errores de interpretacion pueden llevar a pulsaciones incorrectas en tareas reales. El autor no publica tasas de exito en tareas GUI.
-- Solo Android: es un agente GUI especifico de Android; no esta disenado para escritorio ni para navegacion web generica.
-- Idiomas: no se declaran idiomas soportados en los metadatos, aunque el modelo base es Qwen3.5-9B.
-- Cuantizacion: el archivo publicado redondea solo los pesos; el uso de activaciones de 4 bits empeora la perplejidad (13,3 / 16,2 frente a 12,9 / 15,7). Cualquier cambio en las capas que vLLM fusiona o en las escalas compartidas debe revisarse con cuidado.
-- Recuento de parametros no verificado por la plataforma; no debe inferirse el tamano de los pesos ni la VRAM a partir de ese dato.
-- Licencia MIT sin restricciones para uso comercial conocidas, pero conviene revisar las condiciones del modelo base y de Qwen3.5-9B.
-- Compatibilidad: solo se documenta vLLM; no hay soporte confirmado en llama.cpp, Ollama o TGI.
+- El alcance está acotado a Android: el modelo está entrenado para interpretar capturas de pantalla de Android y emitir acciones de ese dominio.
+- Riesgo de alucinación en la identificación de elementos de la interfaz; conviene validar cada acción antes de ejecutarla en producción.
+- El servicio requiere un runtime con soporte NVFP4 (vLLM reciente y GPU Blackwell para rendimiento nativo); no se documenta compatibilidad con llama.cpp, Ollama ni TGI.
+- Cualquier cuantización a 4 bits introduce pérdida: 92,26 % de coincidencia top-1 y KL media de 0,03392 frente a BF16; la variante con activaciones también en 4 bits degrada más (perplejidad 13,3 y 16,2 en DGX Spark).
+- Los archivos del 23 de diciembre de 2026 reemplazaron los shards previos y comparten escala en las capas que vLLM fusiona; descargas anteriores deben renovarse.
+- No se detalla la composición del dataset de entrenamiento ni los sesgos conocidos; el idioma soportado no está declarado.
+- Licencia MIT, que permite uso comercial sin restricciones particulares de atribución más allá del aviso de copyright, igual que el modelo base.
+- El recuento de parámetros del repositorio está sin verificar por la plataforma; las cifras de VRAM proceden de la model card del autor, no de mediciones independientes.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-9B
-- Coleccion Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Colección Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Guía de despliegue en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/sico-gui-9b-nvfp4/
+- Repositorio de cuantización (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- vLLM: https://github.com/vllm-project/vllm
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
-- Paper de posicion Sico: https://github.com/microsoft/Sico/blob/main/docs/papers/position-paper.pdf
+- Paper de posición del proyecto Sico: https://github.com/microsoft/Sico/blob/main/docs/papers/position-paper.pdf
+- Harness de Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
 - Repositorio Sico: https://github.com/microsoft/Sico
-- Harness Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
-- Detalles de benchmarks: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4/blob/main/accuracy-by-size.csv
+- BENCHMARKS.md del repositorio: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4/blob/main/BENCHMARKS.md
+- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/Sico-GUI-9B-NVFP4/blob/main/accuracy-by-size.csv

@@ -2,105 +2,122 @@
 
 ## Resumen
 
-Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K es una cuantizacion en formato GGUF (Q5_K) del modelo de reconocimiento automatico del habla Fluid Speech Pro, desarrollado originalmente por FluidVoice-Labs y empaquetado por strangelab para su uso con la libreria audio.cpp. El modelo resuelve el problema de la transcripcion verbatim offline multilingue en equipos Apple Silicon, ofreciendo un archivo de 557 MB que reduce un 39,3 % el tamano de descarga respecto al Q8_0 estandar (918 MB) con una precision practicamente identica.
+Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K es una cuantización en formato GGUF (Q5_K, 5 bits) del modelo de reconocimiento automático de voz Fluid Speech Pro de FluidVoice Labs, adaptada para su ejecución con la librería audio.cpp en Apple Silicon. El modelo base emplea una arquitectura de tipo Parakeet (encoder-decoder para transcripción verbatim) y este repositorio distribuye un único archivo de 557 MB, un 39,3 % más pequeño que la cuantización estándar Q8_0 (918 MB).
 
-La relevancia actual de esta ficha radica en que demuestra que la cuantizacion Q5_K de un modelo ASR multilingue de 25 idiomas mantiene la tasa de error de palabra (WER) dentro del margen de ruido estadistico del Q8_0, lo que permite desplegar dictado y transcripcion local en Mac sin depender de la nube. El modelo base pertenece a la familia Parakeet/Fluid Speech, orientada a reconocimiento verbatim con marcas de tiempo.
+Resuelve la transcripción offline y local de audio en 26 idiomas europeos (inglés, alemán, francés, español, neerlandés, maltés, checo, rumano, ucraniano y otros), sin necesidad de conexión a servicios en la nube. Es relevante para desarrolladores que quieren dictado o ASR de larga duración en portátiles Apple silicon con consumo de memoria reducido y sin sacrificar precisión frente a Q8_0: en la evaluación del autor, Q5_K obtiene un WER de 8,15 % frente al 8,23 % de Q8_0 sobre 80 clips, y el mismo WER de 27,87 % sobre otros 30 clips.
 
-El repo ocupa 0,6 GB e incluye configuracion y tokenizador. Se distribuye bajo licencia CC-BY-4.0 y esta pensado para inferencia local en Apple Silicon mediante Metal.
+Publicado el 14 de diciembre de 2026 y actualizado el 27 de diciembre de 2026, acumula 591 descargas y 0 likes. Está pensado explícitamente para transcripción offline verbatim multicanal de voz en Mac con GPU Metal (M4), con modelo base FluidVoice-Labs/fluid-speech-pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo ASR de la familia Parakeet/Fluid Speech, segun tags) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q5_K (este repo); Q8_0 y Q4_K experimentales disponibles en otros repos |
-| Idiomas soportados | 25: en, bg, hr, cs, da, nl, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (audio.cpp) |
+| Arquitectura | Parakeet (encoder-decoder de reconocimiento de voz), según etiquetas del autor; detalles internos no disponibles |
+| Parametros totales | no disponible (solo se indica el tamaño del archivo: 556.868.128 bytes ≈ 557 MB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo ASR basado en audio, no en texto) |
+| Tipos de cuantizacion | Q5_K (este repo); el autor compara con Q8_0 y Q4_K experimentales |
+| Idiomas soportados | 26 idiomas: en, bg, hr, cs, da, nl, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | GGUF, para audio.cpp; incluye configuración y tokenizer en el mismo archivo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base FluidVoice-Labs/fluid-speech-pro. Los tags indican que pertenece a la familia Parakeet (arquitectura de reconocimiento del habla de NVIDIA) y que se ejecuta mediante la libreria audio.cpp. El modelo es de tipo automatic-speech-recognition con enfoque verbatim, es decir, transcribe literalmente lo dicho sin normalizacion ni correccion de estilo.
+El modelo base FluidVoice-Labs/fluid-speech-pro se etiqueta como «parakeet», lo que indica una arquitectura de reconocimiento automático de voz de tipo encoder-decoder (familia Parakeet de NVIDIA), aunque la model card no detalla capas, dimensión de embeddings, número de parámetros ni número de tokens de entrenamiento. La variante aquí publicada es exclusivamente una cuantización Q5_K de esos pesos: no se ha reentrenado ni afinado el modelo base, solo se han reducido los pesos a 5 bits con cuantización K-quants para ejecutarse en audio.cpp.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Esta ficha es una cuantizacion Q5_K del modelo base: el proceso de cuantizacion reduce los pesos a 5 bits con bloques K, logrando un archivo de 556.868.128 bytes frente a los 918.042.928 bytes del Q8_0, una reduccion del 39,342 %. El repo incluye configuracion y tokenizador; los tamanos indicados excluyen un archivo audio.cpp de 46 MB comun a ambas variantes.
+No se dispone de información sobre la composición del dataset de entrenamiento, si hubo RLHF/DPO (poco habitual en ASR), ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card sí describe que el modelo trabaja en modo verbatim (transcripción literal, sin normalización de estilo), que soporta detección automática de idioma (usada en la evaluación de maltés) y que incluye tokenizer y configuración empaquetados en el archivo GGUF. La precisión medida se acerca a la de Q8_0: en 80 clips de VoxPopuli, Q5_K iguala el transcript normalizado de Q8_0 en 78 y no empeora en ninguno, con un único output vacío.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) offline en 25 idiomas europeos.
-- Transcripcion verbatim: reproduce literalmente el contenido hablado.
-- Deteccion automatica de idioma (segun la evaluacion en FLEURS Maltese).
-- Soporte de marcas de tiempo mediante alineacion opcional con WhisperX (version 3.8.6 citada en la model card) o con un alineador compacto para neerlandes.
-- Ejecucion local en Apple Silicon con Metal (evaluado en Apple M4).
-- No se mencionan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes; es un modelo exclusivamente ASR.
+- Reconocimiento automático de voz (ASR) offline y verbatim en 26 idiomas europeos, con detección automática de idioma.
+- Transcripción de clips cortos y grabaciones de dictado en Apple silicon (probado en M4 con Metal).
+- Compatible con la librería audio.cpp y con alineación opcional mediante WhisperX (usado en la evaluación del autor).
+- Salida de texto con marcas de tiempo por palabra cuando se combina con un alineador (en la prueba neerlandesa, el par Q5_K + alineador compacto alcanzó 766/1.311 palabras dentro de ±80 ms, frente a 770/1.311 del par Q8_0 + alineador original).
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento, ni tool calling, ni agentes, ni visión/audio-generativo.
+- No se documentan modos de pensamiento ni capacidades multimodales más allá del audio de entrada.
 
 ## Casos de uso
 
-- Dictado local en macOS: el modelo transcribe voz a texto en tiempo real o por lotes sin conexion, usando un unico archivo de 557 MB y Metal en Apple Silicon, lo que lo hace adecuado para herramientas de dictado integradas en el sistema.
-- Transcripcion de reuniones y actas parlamentarias: la evaluacion sobre VoxPopuli (subconjuntos de prueba en DE/EN/ES/FR) demuestra su uso en audio formal con WER del 8,15 % en 80 clips, apropiado para actas y subtitulado de sesiones.
-- Subtitulado y transcripcion de contenido audiovisual multilingue: con 25 idiomas soportados y deteccion automatica de idioma, puede procesar material en varios idiomas europeos sin cambiar de modelo.
-- Alineacion forzada para subtitulos con marcas de tiempo: combinado con WhisperX o con el alineador compacto neerlandes, alcanza 766 de 1.311 palabras dentro de 80 ms en ambos extremos en el test IFA neerlandes, util para sincronizacion de subtitulos.
-- Aplicaciones de accesibilidad: transcripcion offline para personas con discapacidad auditiva en entornos sin conectividad, donde la reduccion de tamano (557 MB) facilita la distribucion en aplicaciones de escritorio.
-- Procesamiento de audio en servidores sin GPU: al ser un GGUF ejecutable con audio.cpp, puede desplegarse en equipos modestos para transcripcion por lotes de archivos de audio.
-- Evaluacion y benchmarking de ASR en idiomas de bajos recursos: el modelo sirve como referencia para maltes, estonio, lituano o esloveno, con WER de 18,41 % en maltes (FLEURS validation) frente al 20,86 % de Parakeet TDT 0.6B v3 Q8_0.
+- Dictado local en macOS: sustituir servicios de dictado en la nube por inferencia en un único archivo de 557 MB sobre Apple silicon; Q5_K ofrece prácticamente el mismo WER que Q8_0 (8,15 % frente a 8,23 %) con un 39,3 % menos de descarga y de memoria.
+- Transcripción de reuniones y grabaciones largas en 26 idiomas europeos: el modelo está entrenado para verbatim y detección automática de idioma, por lo que puede procesar material multilingüe sin configurar el idioma a mano.
+- Subtitulado con marcas de tiempo a nivel de palabra: combinado con un alineador (WhisperX o el alineador compacto mencionado en la model card), el Q5_K permite generar subtítulos con precisión de ±80 ms en neerlandés con solo 1,19 GB de archivos totales frente a 2,18 GB del stack Q8_0.
+- Procesado de audio parlamentario o de archivo público: el autor lo evalúa sobre VoxPopuli (subconjuntos alemán, inglés, español, francés), un corpus de discurso parlamentario; es adecuado para transcribir registros de dominio público con licencia CC-BY-4.0.
+- Aplicaciones de accesibilidad y transcripción de voz en escritorio: al ser offline y no requerir GPU dedicada potente, puede integrarse en herramientas de escritorio para personas con dificultades de escritura o audición.
+- Pipelines de ASR para idiomas de menor recursos dentro de la UE (maltés, estonio, letón, lituano, esloveno): el autor reporta WER de 18,41 % en maltés (FLEURS validation, 404 clips), mejor que Parakeet TDT 0,6B v3 Q8_0 (20,86 %) y que su propio Q8_0 (18,56 %).
+- Procesado por lotes en servidores modestos: el archivo de 0,6 GB del repo cabe en cualquier equipo con Metal o CPU, sin necesidad de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados):
+Datos declarados por el autor (no verificados de forma independiente). Todos los valores provienen del `model-index` de la model card.
 
-| Dataset / prueba | Metrica | Q5_K | Q8_0 | Otro |
-|---|---|---|---|---|
-| VoxPopuli, 80 clips DE/EN/ES/FR (M4 Metal) | WER (%) | 8,1494 | 8,2343 | no disponible |
-| VoxPopuli, 80 clips | Errores de palabra | 96 / 1.178 | 97 / 1.178 | Q4_K: 97 / 1.178 |
-| VoxPopuli, 80 clips | Transcripciones normalizadas identicas vs Q8_0 | 78 / 80 | — | — |
-| VoxPopuli, 80 clips | Salidas vacias | 1 | no disponible | — |
-| VoxPopuli, 30 clips adicionales ET/LT/SL | WER (%) | 27,8689 | 27,8689 | Q4_K: 29,23 |
-| VoxPopuli, 30 clips adicionales | Errores de palabra | 204 / 732 | 204 / 732 | Q4_K: 214 / 732 |
-| VoxPopuli, 30 clips adicionales | Transcripciones identicas vs Q8_0 | 15 / 30 | — | — |
-| Test IFA neerlandes, 96 clips cortos, 8 hablantes | Palabras dentro de 80 ms en ambos extremos (de 1.311) | 372 (solo Q5_K) / 766 (con alineador compacto) | 770 (con alineador original) | — |
-| Test IFA neerlandes | Palabras desplazadas fuera de 80 ms por alineacion | 40 | no disponible | — |
-| Test IFA neerlandes | Tamano combinado modelo + alineador (MB) | 1.187,88 | 2.180,14 | — |
-| FLEURS maltes validation, 404 clips, 9.185 palabras | WER (%) | 18,41045 | 18,56287 | Parakeet TDT 0.6B v3 Q8_0: 20,8601 |
-| FLEURS maltes validation | CER sin espacios (%) | 5,52413 | 5,60776 | Parakeet TDT 0.6B v3 Q8_0: 7,19238 |
-| FLEURS maltes validation | Errores de palabra (conteo) | 1.691 | 1.705 | Parakeet TDT 0.6B v3 Q8_0: 1.916 |
-| Tamano del archivo | Bytes | 556.868.128 | 918.042.928 | Reduccion: 39,342 % |
+### VoxPopuli (test subsets), M4 Metal, audio.cpp
+
+| Conjunto | Métrica | Q5_K | Q8_0 | Q4_K (experimental) |
+|---|---|---:|---:|---:|
+| 80 clips DE/EN/ES/FR | WER | 8,15 % (96/1.178) | 8,23 % (97/1.178) | 8,23 % (97/1.178) |
+| 30 clips adicionales ET/LT/SL | WER | 27,87 % (204/732) | 27,87 % (204/732) | 29,23 % (214/732) |
+| — | Transcripciones normalizadas iguales a Q8_0 (80 clips) | 78 | — | — |
+| — | Transcripciones normalizadas iguales a Q8_0 (30 clips) | 15 | — | — |
+| — | Clips con más errores que Q8_0 (80 / 30) | 0 / 5 | — | — |
+| — | Salidas vacías (80 / 30) | 1 / 0 | — | — |
+| — | Tamaño del archivo | 556.868.128 B | 918.042.928 B | 490 MB aprox. |
+| — | Reducción frente a Q8_0 | 39,342 % | — | — |
+
+### Prueba neerlandesa IFA (96 clips, 8 hablantes, audio.cpp 0.9.8)
+
+| Métrica | Valor |
+|---|---:|
+| Palabras de referencia (incluyendo omisiones) | 1.311 |
+| Q5_K solo dentro de ±80 ms en ambos extremos | 372 |
+| Q5_K + alineador neerlandés compacto dentro de ±80 ms | 766 |
+| Q8_0 + alineador original dentro de ±80 ms | 770 |
+| Palabras movidas fuera de ±80 ms por la alineación | 40 |
+| Tamaño combinado Q5_K + alineador compacto | 1.187,88 MB |
+| Tamaño combinado Q8_0 + alineador original | 2.180,14 MB |
+
+### FLEURS maltés (validación, 404 clips, 150 frases, 9.185 palabras), M4 Metal, audio.cpp 0.9.8
+
+| Modelo | WER (%) | CER sin espacios (%) | Errores de palabra |
+|---|---:|---:|---:|
+| Fluid Speech Pro Q5_K | 18,41 | 5,52 | 1.691 |
+| Fluid Speech Pro Q8_0 | 18,56 | 5,61 | 1.705 |
+| Parakeet TDT 0.6B v3 Q8_0 | 20,86 | 7,19 | 1.916 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q5_K ocupa 557 MB; en Apple Silicon se ejecuta con memoria unificada, por lo que el consumo es de aproximadamente 0,6 GB mas el overhead de audio.cpp (46 MB de archivo comun).
-- GPU recomendadas: Apple Silicon (evaluado en Apple M4 con Metal); no se han publicado pruebas en GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon; no hay datos de ejecucion en consumer GPU NVIDIA.
-- Opciones de despliegue: audio.cpp (libreria principal), con alineacion opcional mediante WhisperX 3.8.6 o alineador compacto neerlandes. No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no se han publicado cifras de latencia o throughput en la informacion disponible.
+- VRAM/memoria: el archivo pesa 556.868.128 bytes (≈ 557 MB), más el archivo audio.cpp de 46 MB que el autor excluye de la comparación. La inferencia cabe holgadamente en la memoria unificada de cualquier Mac con Apple silicon.
+- GPU recomendadas: Apple M4 (Metal) es el entorno en el que el autor ha medido todos los benchmarks; no se han publicado mediciones para GPU NVIDIA, AMD u otras plataformas.
+- ¿Cabe en GPU de consumo? No hay datos fuera de Apple silicon; en Mac con chip M1 en adelante el tamaño de 0,6 GB es trivial.
+- Opciones de despliegue: librería audio.cpp (versión 0.9.8 usada en las pruebas); también se menciona WhisperX 3.8.6 para alineación opcional. No se documenta soporte en vLLM, Ollama, llama.cpp o TGI (son herramientas de modelos de lenguaje, no de ASR).
+- Latencia y throughput: no disponibles en la información proporcionada; solo se indica que las pruebas se ejecutaron en M4 con backend Metal, sin cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / tamano | Idiomas | WER maltes (FLEURS) | Licencia |
-|---|---|---|---|---|
-| Fluid Speech Pro Q5_K (este) | GGUF, 557 MB | 25 | 18,41 % | CC-BY-4.0 |
-| Fluid Speech Pro Q8_0 | GGUF, 918 MB | 25 | 18,56 % | CC-BY-4.0 |
-| Fluid Speech Pro Q4_K | GGUF, 490 MB | 25 | no disponible | CC-BY-4.0 |
-| Parakeet TDT 0.6B v3 Q8_0 | GGUF | no disponible | 20,86 % | no disponible |
+| Modelo | Tipo | Tamaño | Idiomas | WER maltés (FLEURS) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Fluid Speech Pro Q5_K (este repo) | GGUF Q5_K para audio.cpp | 557 MB | 26 | 18,41 % | CC-BY-4.0 | Hugging Face (strangelab) |
+| Fluid Speech Pro Q8_0 | GGUF Q8_0 para audio.cpp | 918 MB | 26 | 18,56 % | según autor: repositorio Etherll/Fluid-Speech-Pro-GGUF | Hugging Face (Etherll) |
+| Fluid Speech Pro Q4_K experimental | GGUF Q4_K para audio.cpp | ~490 MB | 26 | no disponible | CC-BY-4.0 | Hugging Face (referido en la model card) |
+| Parakeet TDT 0.6B v3 Q8_0 | ASR Parakeet | ~0,6 B parámetros | no disponible | 20,86 % | no disponible en la información | Hugging Face (referido en la model card) |
 
-El Q5_K iguala o mejora ligeramente al Q8_0 en WER en las pruebas publicadas (8,15 % frente a 8,23 % en VoxPopuli; 18,41 % frente a 18,56 % en maltes) con un 39,3 % menos de descarga. Frente a Parakeet TDT 0.6B v3 Q8_0, el Q5_K obtiene un WER 2,45 puntos menor en maltes. No hay datos de comparacion con Whisper u otros modelos ASR en la informacion disponible.
+Nota: la model card no menciona Whisper ni otros modelos comparables; la única comparativa directa disponible es con la cuantización Q8_0 del mismo modelo y con Parakeet TDT 0,6B v3 Q8_0 en maltés.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados proceden del autor y estan marcados como no verificados; las muestras son pequenas (80 y 30 clips en VoxPopuli, 96 en IFA, 404 en FLEURS maltes).
-- El WER en el conjunto de confirmacion (30 clips ET/LT/SL) es del 27,87 %, notablemente alto; el modelo rinde peor en eston, lituano y esloveno que en DE/EN/ES/FR.
-- En el conjunto de confirmacion, el Q5_K produjo 5 clips con mas errores que el Q8_0 y solo 15 transcripciones identicas de 30; la model card recomienda mantener Q8_0 si se necesita reproducir su redaccion exacta.
-- Se produjo 1 salida vacia en los 80 clips del panel con Q5_K.
-- El modelo es exclusivamente ASR: no genera texto, no razona y no soporta tool calling ni agentes.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni comportamiento fuera de los 25 idiomas listados.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; no se indican restricciones adicionales.
-- La evaluacion se realizo unicamente en Apple M4 con Metal; el rendimiento en otras plataformas no esta documentado.
+- Benchmarks muy pequeños y no verificados: el autor marca `verified: false` en las métricas; los paneles son de 80+30 clips de VoxPopuli y 404 clips de FLEURS maltés, insuficientes para conclusiones generales.
+- WER alto en estonio, letón y lituano: 27,87 % en el conjunto adicional. En la prueba de confirmación, Q5_K tiene 5 clips de 30 peor que Q8_0, por lo que la paridad con Q8_0 no es uniforme.
+- Salida vacía ocasional: 1 clip sin transcripción en 80 en el panel alemán/inglés/español/francés; los pipelines deben gestionar salidas vacías.
+- Riesgo de alucinación en ASR: no se documenta; los modelos de transcripción verbatim pueden reproducir erróneamente palabras o insertar texto recurrente en segmentos de ruido, pero no hay datos específicos en la model card.
+- Sesgos: no se informa de estudios de sesgo; los datos de evaluación proceden de discurso parlamentario (VoxPopuli) y de lecturas (FLEURS), dominios formales, por lo que el rendimiento en voz coloquial, ruido de fondo o acentos no está documentado.
+- Idiomas: 26 idiomas europeos, sin cobertura de español latinoamericano, lenguas asiáticas ni árabes; no se informa de calidad por idioma individual salvo el maltés.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero debe respetarse la cita del autor y del modelo base; verificar siempre la licencia del modelo base FluidVoice-Labs/fluid-speech-pro, que no se detalla en el contenido disponible.
+- Plataforma: solo se ha probado en Apple silicon con Metal; el comportamiento en CPU x86 o GPU no Apple no está documentado.
+- No es un modelo de lenguaje: no puede usarse para resúmenes, traducción, Q&A ni razonamiento; solo produce transcripciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K
+- Hugging Face (este repo): https://huggingface.co/strangelab/Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K
 - Modelo base: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro
-- Q8_0 estandar: https://huggingface.co/Etherll/Fluid-Speech-Pro-GGUF
-- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Cuantización estándar Q8_0 del autor: https://huggingface.co/Etherll/Fluid-Speech-Pro-GGUF
+- Dataset de evaluación VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
+- Dataset de evaluación FLEURS: https://huggingface.co/datasets/google/fleurs

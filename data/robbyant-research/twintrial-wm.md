@@ -2,91 +2,89 @@
 
 ## Resumen
 
-TwinTrial-WM es un conjunto de modelos del mundo (world models) condicionados por acciones, desarrollados por Robbyant-Research, que generan video a partir de observaciones de camara y secuencias de acciones de robot. El modelo parte del backbone Wan2.2-TI2V-5B (5.100 millones de parametros) y se post-entrena con datos de robots reales (DROID, GR-1, AgiBot) para predecir los 12 fotogramas siguientes de cada vista de camara dado el estado actual y las acciones ejecutadas. Su proposito principal es servir como evaluador de politicas de robotica: el paper asociado (arXiv:2612.26425) lo emplea tanto en reproduccion en bucle abierto (renderizar una trayectoria real grabada) como en rollout en bucle cerrado (una politica real actua sobre los fotogramas generados).
+TwinTrial-WM es una familia de modelos del mundo (world models) condicionados por acciones, desarrollada por Robbyant-Research y presentada en el artículo "Correlation Is Not Agreement: Rethinking World Models as Robot Policy Evaluators" (arXiv:2612.26425). Su propósito es predecir los 12 fotogramas siguientes de vídeo a partir de las cámaras actuales y una secuencia de acciones del robot, sirviendo como simulador neuronal para evaluar políticas robóticas en lazo abierto (reproducción de trayectorias reales) y en lazo cerrado (una política real actúa sobre los fotogramas generados).
 
-El repositorio incluye siete checkpoints con distintos niveles de pre-entrenamiento y post-entrenamiento, desde la base pre-entrenada con video egocentrico humano (`ego-pretrain`) hasta el modelo principal `ego-100k`, entrenado 100.000 pasos sobre DROID. Cada checkpoint post-entrenado ocupa 20,4 GB en fp32. Es relevante ahora porque propone un marco empirico para evaluar politicas roboticas mediante modelos del mundo, con la advertencia central de que la correlacion en el ranking de politicas no implica acuerdo a nivel de caso individual.
+Todos los checkpoints comparten el backbone Wan2.2-TI2V-5B de Wan-AI, un modelo de generación vídeo de 5.100 millones de parámetros, sobre el que se añade condicionamiento por acciones, estado y múltiples vistas. El modelo principal, `ego-100k`, se inicializa desde un preentrenamiento egocéntrico con vídeo humano y se postentrena con datos de robótica DROID para el robot Franka. La relevancia actual radica en su uso como evaluador de políticas: permite estimar el rendimiento de una política robótica sin desplegarla en hardware real, con la advertencia central del artículo de que la correlación de rankings no equivale a acuerdo caso por caso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone Wan2.2-TI2V-5B (modelo de difusion video con flow matching) con condicionamiento de accion, estado y multi-vista |
-| Parametros totales | 5.100 millones (5,10B) por checkpoint post-entrenado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de 1 fotograma actual + 12 futuros por paso; videos largos por ventanas con memoria de fotogramas generados) |
-| Tipos de cuantizacion | No disponible (los pesos liberados son fp32; la inferencia usa autocast BF16) |
-| Idiomas soportados | No disponible (modelo de video, no de texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` por carpeta, con `config.json`) |
+| Arquitectura | No disponible (backbone de difusión de vídeo Wan2.2-TI2V-5B, transformer condicionado por acciones) |
+| Parámetros totales | 5,10 mil millones (5.100B parámetros por checkpoint postentrenado) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (ventana de 13 fotogramas: 1 actual + 12 futuros) |
+| Tipos de cuantización | No disponible (pesos publicados en fp32, no EMA; inferencia con autocast BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors + config.json por carpeta) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Wan2.2-TI2V-5B, un backbone de generacion de video image-to-video basado en difusion con objetivo de flow matching. Los checkpoints post-entrenados anaden condicionamiento de acciones, estado y multiples vistas mediante embedders de estado inicializados a cero (por eso `ego-pretrain` tiene 717 tensores frente a 725 en los post-entrenados). La representacion de accion es un vector unificado de 256 dimensiones con mascaras de validez, que codifica angulos articulares y apertura de pinza convertidos a pose del efector final en el marco base; no usa extrinsecos de camara, por lo que no requiere calibracion.
+La familia se construye sobre el backbone Wan2.2-TI2V-5B, al que los checkpoints postentrenados añaden condicionamiento por acción, estado y múltiples vistas. El modelo recibe las imágenes actuales de cámara y una secuencia de acciones del robot, y genera los 12 fotogramas siguientes de cada vista; los vídeos más largos se producen ventana a ventana, utilizando los fotogramas generados como memoria. Las acciones y estados se representan en un espacio unificado de 256 dimensiones con máscaras de validez, sin uso de extrínsecos de cámara, por lo que no se necesita calibración.
 
-El pre-entrenamiento egocentrico (`ego-pretrain`) usa 2,23 millones de clips de video humano egocentrico (aproximadamente 5.000 horas) de Ego4D, EPIC-KITCHENS, EgoDex y EgoScale, con ventanas de 13 fotogramas y acciones de mano en el marco de camara del primer fotograma. Se entrena 40.000 pasos con batch 128, AdamW (weight decay 0,03) y schedule warmup-stable-decay (1k pasos de warmup a 2e-5, constante hasta 34k, decaimiento coseno a 2e-6). El post-entrenamiento sobre DROID usa batch 64, learning rate 1e-5, 200 pasos de warmup, tres vistas a 192x320 y 15 Hz. El post-entrenamiento cross-embodiment (GR-1, AgiBot) usa una vista a 384x512, 10 Hz y ruido adicional en el fotograma actual. El codigo de entrenamiento no esta liberado.
+El preentrenamiento egocéntrico (`ego-pretrain`) usa 2,23 millones de clips de vídeo humano egocéntrico (unos 5,0k horas de clip) procedentes de Ego4D, EPIC-KITCHENS, EgoDex y EgoScale, con muestras de 13 fotogramas y acciones de mano formuladas en el marco de cámara del primer fotograma. Se entrena con el objetivo de flow matching de Wan durante 40k pasos, tamaño de lote 128 y AdamW (weight decay 0,03), con una tasa de aprendizaje de 2e-5 tras 1k pasos de warmup, constante hasta el paso 34k y decaimiento coseno hasta 2e-6 en el paso 40k. El postentrenamiento con datos DROID añade los embedders de estado con capas de salida inicializadas a cero (batch 64, lr 1e-5, 200 pasos de warmup, 3 vistas a 192×320 y 15 Hz), y el postentrenamiento entre encarnaciones (GR-1 y AgiBot) usa 1 vista a 384×512, 10 Hz y 20k pasos por robot. No se ha publicado el código de entrenamiento.
 
 ## Capacidades
 
-- Generacion de video condicionada por acciones: dado el fotograma actual de cada camara y una secuencia de acciones, predice los 12 fotogramas futuros.
-- Generacion multi-vista: los modelos Franka producen 3 vistas simultaneas (exterior 1, muneca, exterior 2) a 192x320 y 15 Hz.
-- Generacion autoregresiva por ventanas: videos mas largos se generan ventana a ventana usando los fotogramas generados como memoria.
-- Condicionamiento de estado y accion en representacion unificada de 256 dimensiones con mascaras de validez.
-- Soporte de reproduccion en bucle abierto (renderizar trayectorias reales grabadas).
-- Soporte de rollout en bucle cerrado (una politica real actua sobre los fotogramas generados).
-- Adaptacion cross-embodiment a otros robots (GR-1, AgiBot) con una sola vista a 384x512 y 10 Hz.
-- No dispone de capacidades de texto, tool calling, agentes ni multilingues: es un modelo de video puro.
+- Generación de vídeo condicionada por acciones: predice 12 fotogramas futuros por ventana a 15 Hz (Franka) o 10 Hz (GR-1, AgiBot).
+- Modelado multivista: 3 vistas sincronizadas (exterior 1, muñeca, exterior 2) a 192×320 para los modelos Franka.
+- Condicionamiento por estado y acción mediante representación unificada de 256 dimensiones con máscaras de validez.
+- Rollout en lazo abierto: renderizado de trayectorias reales de robot grabadas.
+- Rollout en lazo cerrado: una política real actúa sobre los fotogramas generados, permitiendo evaluar políticas en simulación neuronal.
+- Generación de secuencias largas mediante encadenamiento de ventanas con memoria de fotogramas generados.
+- No disponible: soporte de tool calling, agentes, capacidades multimodales de texto o audio, ni competencias lingüísticas declaradas.
 
 ## Casos de uso
 
-- Evaluacion de politicas roboticas en bucle cerrado: el modelo genera los fotogramas que observaria una politica real al ejecutar acciones, permitiendo estimar el exito de la politica sin desplegar hardware fisico en cada iteracion.
-- Reproduccion en bucle abierto de trayectorias grabadas: dado un dataset de trayectorias reales (por ejemplo DROID), el modelo renderiza la secuencia de video correspondiente para inspeccion visual o analisis de consistencia.
-- Generacion de datos sinteticos para entrenamiento de politicas: los rollouts generados pueden servir como datos aumentados para politicas que se entrenan sobre imagenes.
-- Analisis de sensibilidad a acciones: variando la secuencia de acciones en la entrada se pueden estudiar contrafactuales sobre el resultado visual esperado.
-- Validacion de modelos del mundo como evaluadores: el propio paper usa estos checkpoints para medir el acuerdo entre el ranking de politicas que produce el modelo del mundo y el ranking real.
-- Investigacion en modelos del mundo condicionados por accion: la liberacion de checkpoints con distintas ablaciones (sin pre-entrenamiento egocentrico, con rollouts reales, con distinta longitud de post-entrenamiento) permite reproducir los experimentos del paper.
-- Adaptacion a nuevos robots: los checkpoints GR-1 y AgiBot demuestran el protocolo de post-entrenamiento cross-embodiment para incorporar una nueva plataforma con una sola vista.
+- Evaluación de políticas robóticas en lazo cerrado: el modelo actúa como entorno sintético donde una política entrenada toma decisiones sobre fotogramas generados, permitiendo estimar el rendimiento antes de desplegarla en un robot físico.
+- Reproducción en lazo abierto de trayectorias grabadas: renderizado de trayectorias reales de Franka con datos DROID para comparar visualmente la fidelidad del mundo modelado frente a la grabación real.
+- Filtrado previo de políticas candidatas: clasificación de múltiples políticas por su rendimiento esperado en el simulador, reduciendo el coste de pruebas en hardware.
+- Análisis de comportamiento en robótica de manipulación: inspección de secuencias generadas para detectar modos de fallo (colisiones, agarres fallidos) a partir de las acciones condicionadas.
+- Investigación en representaciones de acción unificadas: el espacio de 256 dimensiones con máscaras de validez permite estudiar la transferencia entre encarnaciones (GR-1, AgiBot).
+- Investigación sobre validez de los world models como evaluadores: replicación de los experimentos de correlación frente a acuerdo caso por caso del artículo, con los checkpoints de ablación (`ego-20k`, `wan-init`, `ego-20k-real-rollouts`).
+- Depuración de datos de entrenamiento de políticas: comparación de la respuesta del modelo ante acciones reales frente a acciones perturbadas para detectar problemas en el dataset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el codigo liberado reproduce elemento a elemento la implementacion del paper en cada ventana de bucle abierto comprobada, pero no incluye cifras de benchmarks en el material proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. El artículo introduce un análisis de correlación entre rankings de políticas reales y simuladas, pero no se han facilitado cifras concretas de MMLU, HumanEval, GSM8K ni métricas numéricas equivalentes. Los resultados por caso están en el dataset TwinTrial-Franka419.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: cada checkpoint post-entrenado pesa 20,4 GB en fp32; con autocast BF16 el peso en memoria ronda los 10-11 GB, mas activaciones y el VAE, tokenizer y text encoder de Wan2.2-TI2V-5B-Diffusers (no incluidos en el repo). No se proporciona una cifra exacta de VRAM total.
-- GPU recomendadas: la model card indica explicitamente que la inferencia requiere una GPU Hopper con FlashAttention 3 (por ejemplo H100 o H200).
-- Cabe en GPU consumer: no disponible; la dependencia de FlashAttention 3 y de una GPU Hopper sugiere que no esta pensado para GPUs consumer.
-- Opciones de despliegue: el repositorio proporciona `infer.py` en el codigo de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de video).
-- Latencia y throughput estimados: no disponible. La configuracion de inferencia usa sampler flow-UniPC con 30 pasos, shift 5 y sin classifier-free guidance (escala 1).
+- VRAM estimada: cada checkpoint postentrenado ocupa 20,4 GB en fp32; con autocast BF16 la inferencia requiere alrededor de 20-25 GB de VRAM, dependiendo de la resolución y las vistas.
+- GPU recomendadas: el autor indica que la inferencia necesita una GPU Hopper (H100) con FlashAttention 3.
+- GPU de consumo: no disponible; no se documenta soporte en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: código de referencia `infer.py` en el repositorio GitHub; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El muestreo usa el sampler flow-UniPC con 30 pasos, shift 5 y sin CFG (escala 1).
+- Componentes auxiliares: el VAE, tokenizador y codificador de texto no se incluyen y provienen de Wan-AI/Wan2.2-TI2V-5B-Diffusers.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / ventana | Licencia | Uso principal |
 |---|---|---|---|---|
-| TwinTrial-WM (este) | 5,10B | 1 fotograma actual + 12 futuros por ventana; multi-vista (3 vistas) | Apache 2.0 | Hugging Face (7 checkpoints) |
-| Wan-AI/Wan2.2-TI2V-5B | 5B (backbone base) | Image-to-video generico | No disponible en la informacion | Hugging Face (modelo base) |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers | 5B | Image-to-video generico en formato Diffusers | No disponible en la informacion | Hugging Face |
-
-La comparativa se limita al backbone del que deriva, ya que no se han proporcionado datos de otros modelos del mundo condicionados por accion comparables. TwinTrial-WM anade condicionamiento de accion, estado y multi-vista sobre Wan2.2-TI2V-5B, y se distribuye bajo Apache 2.0.
+| TwinTrial-WM (`ego-100k`) | 5,10 mil millones | 13 fotogramas (1+12) | Apache-2.0 | Evaluación de políticas robóticas |
+| Wan-AI/Wan2.2-TI2V-5B (modelo base) | 5 mil millones (aprox.) | No disponible | No disponible | Generación de vídeo imagen-a-vídeo |
+| GR-1 (checkpoint `gr1/`) | 5,10 mil millones | 13 fotogramas a 10 Hz | Apache-2.0 | Rollout en lazo abierto de robot humanoide |
+| AgiBot (checkpoint `agibot/`) | 5,10 mil millones | 13 fotogramas a 10 Hz | Apache-2.0 | Rollout en lazo abierto de robot AgiBot |
 
 ## Limitaciones y advertencias
 
-- Correlacion no es acuerdo: la model card advierte que un modelo del mundo puede ordenar politicas en el orden real correcto mientras falla en muchos casos individuales; debe leerse el paper antes de usarlo como evaluador de politicas.
-- Los modelos se liberaron para respaldar el hallazgo principal del paper, no como producto listo para produccion.
-- El codigo de entrenamiento no esta liberado.
-- El VAE, tokenizer y text encoder no estan incluidos en el repositorio; deben obtenerse de Wan-AI/Wan2.2-TI2V-5B-Diffusers.
-- La inferencia requiere una GPU Hopper con FlashAttention 3, lo que restringe el despliegue a hardware de centro de datos.
-- `ego-pretrain` no es ejecutable con `infer.py`; es solo el punto de partida para post-entrenamiento.
-- Los modelos GR-1 y AgiBot solo soportan bucle abierto (segun la tabla de la model card) y usan una unica vista.
-- El modelo no procesa texto ni idiomas; no tiene capacidades de tool calling ni de agentes.
-- Riesgo de alucinacion visual: al ser un modelo generativo de video, los fotogramas generados pueden divergir de la realidad fisica en rollouts largos.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del backbone Wan2.2-TI2V-5B del que deriva.
+- Correlación no es acuerdo: según el artículo, un world model puede ordenar políticas en el orden real y a la vez equivocarse en muchos veredictos individuales; debe leerse el artículo antes de usar los modelos como evaluadores.
+- Los checkpoints se publicaron para respaldar el hallazgo principal del artículo, no como producto listo para producción.
+- El código de entrenamiento no está disponible.
+- `ego-pretrain/` no es ejecutable con `infer.py`; es solo punto de partida para postentrenamiento.
+- Los modelos GR-1 y AgiBot se postentrenaron desde un preentrenamiento egocéntrico de 60k pasos que se bifurca en el paso 34k, distinto del `ego-pretrain/` publicado de 40k pasos.
+- La inferencia requiere GPU Hopper con FlashAttention 3; no hay soporte documentado para GPU de consumo.
+- La representación de acciones no usa extrínsecos de cámara; las convenciones de Franka coinciden con DROID, incluido el retardo de un paso entre estado y acción.
+- El repositorio completo pesa 142,8 GB; se recomienda descargar solo la carpeta necesaria.
+- No se documentan idiomas soportados ni sesgos conocidos; el modelo no es de texto y las advertencias de alucinación de contenido lingüístico no aplican directamente.
+- Licencia Apache-2.0: permite uso comercial conforme a sus términos, pero el modelo base Wan2.2-TI2V-5B tiene su propia licencia no verificada aquí.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Robbyant-Research/TwinTrial-WM
-- Paper: https://arxiv.org/abs/2612.26425
-- Codigo: https://github.com/robbyant-research/TwinTrial
-- Dataset Franka419: https://huggingface.co/datasets/Robbyant-Research/TwinTrial-Franka419
-- Backbone base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Backbone en formato Diffusers (VAE, tokenizer, text encoder): https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Hugging Face: https://huggingface.co/Robbyant-Research/TwinTrial-WM
+- Artículo: https://arxiv.org/abs/2612.26425
+- Página del proyecto: https://robbyant-research.github.io/TwinTrial/
+- Código: https://github.com/robbyant-research/TwinTrial
+- Dataset Franka419 y resultados por caso: https://huggingface.co/datasets/Robbyant-Research/TwinTrial-Franka419
+- Modelo base (componentes VAE, tokenizador, codificador de texto): https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers

@@ -2,110 +2,114 @@
 
 ## Resumen
 
-MIST-TTS-1.0 es un modelo de síntesis de voz (text-to-speech) de 316 millones de parámetros desarrollado por olaverse, pensado como modelo profesor para el entrenamiento y la destilación de variantes más pequeñas (en concreto, MIST-TTS-Mini-1.0, de 89M). Su rasgo diferencial es la cobertura de diez lenguas africanas y de la diáspora: yoruba, hausa, igbo, pidgin nigeriano, ewe, akan (twi), suajili, luganda, kinyarwanda e inglés, todas con clonación de voz a partir de un clip corto del hablante.
+MIST-TTS-1.0 es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por olaverse, orientado a diez idiomas africanos y al inglés: yoruba, hausa, igbo, pidgin nigeriano, ewe, akan (twi), suajili, luganda, kinyarwanda e inglés. Se trata de un transformer de 24 capas y 316 millones de parámetros que genera latentes de audio en tramos de 80 ms, con una frecuencia de muestreo de 24 kHz en mono, y que además incorpora el códec de audio Mimi de 20 millones de parámetros. Está construido sobre Pocket TTS de Kyutai (variante `english_2026-04_24l`).
 
-Técnicamente deriva de Pocket TTS de Kyutai (checkpoint de referencia `english_2026-04_24l`) y produce audio mono a 24 kHz mediante un transformer de 24 capas que escribe latentes de audio en tramos de 80 ms, apoyado en el códec de audio Mimi de 20M. El modelo está almacenado únicamente en safetensors y se usa con la librería `pocket-tts` (versión 4.0.1).
+El modelo funciona como clonador de voz zero-shot: recibe un clip corto de un hablante y sintetiza texto nuevo con esa voz. Su relevancia actual radica en que cubre un hueco importante en TTS de código abierto para lenguas africanas de bajos recursos, con pesos abiertos bajo licencia Apache 2.0 y una lista completa de las grabaciones de entrenamiento publicada para investigación.
 
-Su relevancia actual es doble: por un lado, ofrece pesos abiertos bajo licencia Apache 2.0 para lenguas africanas que rara vez tienen modelos TTS de código abierto de calidad; por otro, su rol declarado es servir de punto de partida para fine-tuning y como profesor de destilación, no como modelo de producción. El autor recomienda explícitamente usar MIST-TTS-Mini-1.0 en aplicaciones reales.
+El propio autor lo posiciona como modelo profesor: MIST-TTS-Mini-1.0 (89 millones de parámetros, 6 capas) se destiló a partir de este. Para aplicaciones en producción recomienda usar el Mini, mientras que MIST-TTS-1.0 está pensado para fine-tuning, destilación e investigación.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 capas que genera latentes de audio en tramos de 80 ms; códec de audio Mimi de 20M |
-| Parámetros totales | 316M (metadatos del Hub: 336.068.290 pesos) |
+| Arquitectura | Transformer de 24 capas que genera latentes de audio en tramos de 80 ms; códec de audio Mimi de 20M parámetros |
+| Parámetros totales | 316M (336.068.290 según metadatos del Hub, incluyendo códec) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
 | Idiomas soportados | Yoruba (`yor`), hausa (`hau`), igbo (`ibo`), pidgin nigeriano (`pcm`), ewe (`ewe`), akan/twi (`aka`), suajili (`swa`), luganda (`lug`), kinyarwanda (`kin`), inglés (`eng`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (tamaño del repositorio: 1,3 GB) |
+| Frecuencia de muestreo | 24 kHz, mono |
+| Modelo base | kyutai/pocket-tts (`english_2026-04_24l`) |
+| Librería | pocket-tts (versión 4.0.1 en el quickstart) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer autoregresivo de 24 capas que emite latentes de audio a intervalos de 80 ms, convertidos en audio mono de 24 kHz mediante el códec Mimi de Kyutai (20M de parámetros). Parte del checkpoint `english_2026-04_24l` de Pocket TTS (`kyutai/pocket-tts`) y se ha adaptado (modelo base marcado como `finetune` en el Hub) a diez lenguas. El repositorio ocupa 1,3 GB en safetensors.
+MIST-TTS-1.0 es un transformer autorregresivo de 24 capas y 316M de parámetros que predice latentes de audio en lugar de muestras de onda, delegando la decodificación al códec Mimi de Kyutai (20M de parámetros). El modelo genera 80 ms de audio por paso y trabaja a 24 kHz en mono. La arquitectura parte de Pocket TTS de Kyutai, en concreto de la variante `english_2026-04_24l`, sobre la que se ha adaptado el modelo a diez idiomas.
 
-No se detalla en la información disponible el volumen de tokens de audio ni la composición exacta del dataset, aunque la model card indica que se publica una lista completa de las grabaciones de entrenamiento. Tampoco se documenta el uso de RLHF o DPO. Sí se menciona que el modelo se entrenó primero y que después se destiló a partir de él la variante Mini de 89M y 6 capas, con 55 voces integradas. Un detalle operativo importante: el modelo requiere guidance de 2.0 y debe ejecutarse con el script `generate.py` incluido en el repositorio, no con el comando básico de `pocket-tts`.
+El modelo se entrenó primero y después se destiló a partir de él MIST-TTS-Mini-1.0 (89M de parámetros, 6 capas). El autor publica la lista completa de grabaciones de entrenamiento para trabajos de investigación, aunque la model card no detalla el número total de horas, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. Un detalle operativo relevante es que el modelo requiere guidance con valor 2.0, por lo que el autor indica usar el script `generate.py` en lugar del comando plano de `pocket-tts`.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto con clonación de voz zero-shot: reproduce la voz de un clip corto del hablante que se le proporciona, incluso si ese hablante no estaba en entrenamiento.
-- Generación de audio mono a 24 kHz mediante latentes de audio.
-- Cobertura multilingüe de diez lenguas: yoruba, hausa, igbo, pidgin nigeriano, ewe, akan (twi), suajili, luganda, kinyarwanda e inglés.
-- Control de idioma explícito mediante códigos (`yor`, `hau`, `ibo`, `pcm`, `ewe`, `aka`, `swa`, `lug`, `kin`, `eng`).
-- Apta como modelo profesor para destilación y como base para fine-tuning de nuevas lenguas, acentos o hablantes.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada: es un modelo TTS puro.
+- Síntesis de voz multilingüe en diez idiomas: yoruba, hausa, igbo, pidgin nigeriano, ewe, akan (twi), suajili, luganda, kinyarwanda e inglés.
+- Clonación de voz zero-shot: imita la voz de un clip corto de un hablante, incluso de hablantes no vistos durante el entrenamiento.
+- Generación de audio a 24 kHz en mono, en tramos de 80 ms mediante latentes de audio.
+- Selección explícita de idioma mediante códigos (`yor`, `hau`, `ibo`, `pcm`, `ewe`, `aka`, `swa`, `lug`, `kin`, `eng`).
+- No dispone de 55 voces integradas como el Mini: la voz siempre se aporta mediante un clip de referencia.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio de entrada más allá del clip de referencia, ni modo de razonamiento.
 
 ## Casos de uso
 
-- Fine-tuning para una lengua africana no cubierta: dado que parte de un modelo entrenado en diez lenguas africanas y se distribuye con pesos abiertos en safetensors, es un punto de partida razonable para añadir una lengua o un acento nuevo con menos datos que entrenando desde cero.
-- Destilación de modelos pequeños: el autor lo concibió como profesor de MIST-TTS-Mini-1.0, por lo que se puede replicar el proceso para obtener un TTS desplegable en dispositivos sin GPU.
-- Investigación en síntesis de voz multilingüe: los pesos abiertos y la lista publicada de grabaciones de entrenamiento permiten reproducir experimentos y auditar la procedencia de los datos en las diez lenguas.
-- Generación de material de audio para lectores de noticias o avisos públicos en lenguas minorizadas, usando el hablante de referencia que se aporte al modelo.
-- Creación de voces sintéticas personalizadas para un solo hablante: la clonación a partir de un clip permite generar locuciones consistentes con una identidad de voz concreta.
-- Experimentación con clonación de voz zero-shot en hablantes no vistos: la evaluación publicada en Higgs-Multilingual-Eval mide precisamente la síntesis sobre textos nuevos a partir de un clip de un hablante no entrenado.
+- Fine-tuning para nuevas lenguas africanas: el modelo sirve como punto de partida para adaptar un TTS a un idioma, acento o hablante concreto partiendo de los pesos abiertos y de la lista de grabaciones de entrenamiento publicada.
+- Destilación de modelos pequeños: es el profesor con el que se construyó MIST-TTS-Mini-1.0, por lo que permite repetir el proceso para obtener variantes compactas ajustadas a dominios o idiomas específicos.
+- Investigación en síntesis de voz para lenguas de bajos recursos: los pesos abiertos y la documentación del dataset facilitan la reproducibilidad y la comparación con otros sistemas en un campo con escasez de recursos.
+- Accesibilidad y lectura de textos en lenguas africanas: el modelo puede leer en voz alta documentos, noticias o interfaces en yoruba, hausa, igbo o suajili con la voz de un hablante de referencia, lo que resulta útil para servicios públicos y educativos en esas comunidades.
+- Doblaje y locución con voz consistente: dado un clip de un locutor, se pueden generar múltiples tomas de un guion manteniendo la misma voz, útil para contenidos formativos o anuncios en varios idiomas.
+- Evaluación comparativa de TTS multilingüe: el modelo está evaluado con Higgs-Multilingual-Eval (100 muestras por idioma), lo que permite usarlo como referencia en estudios comparativos de síntesis de voz en lenguas africanas.
+- Prototipado de asistentes de voz en mercados africanos: aunque el autor recomienda el Mini para producción, este modelo permite experimentar con voces personalizadas antes de decidir la arquitectura final.
 
 ## Benchmarks y rendimiento
 
-Evaluación con Higgs-Multilingual-Eval (100 muestras por lengua, script de puntuación propio del benchmark y una toma por muestra; texto nuevo a partir de un clip de un hablante no visto en entrenamiento):
+Los resultados publicados corresponden a Higgs-Multilingual-Eval, con 100 muestras por idioma, el script de puntuación del propio benchmark y una toma por muestra. El modelo lee texto nuevo tras escuchar un clip de un hablante no visto en entrenamiento.
 
-| Lengua | Errores de palabra sobre grabaciones reales | Errores de palabra | Errores de carácter | Similitud de voz |
+| Idioma | Errores de palabra, grabaciones reales ↓ | Errores de palabra ↓ | Errores de carácter ↓ | Similitud de voz ↑ |
 |---|---:|---:|---:|---:|
-| Yoruba | 9,8% | 16,8% | 5,2% | 0,48 |
-| Hausa | 11,0% | 22,0% | 4,1% | 0,42 |
-| Igbo | 14,9% | 30,4% | 10,4% | 0,50 |
-| Suajili | 1,6% | 5,6% | 1,1% | 0,51 |
-| Luganda | 2,4% | 17,7% | 3,7% | 0,52 |
-| Kinyarwanda | 2,7% | 19,5% | 7,0% | 0,50 |
-| Inglés | 0,3% | 3,8% | 1,7% | 0,28 |
-| **Media** | **6,1%** | **16,5%** | **4,8%** | **0,46** |
+| Yoruba | 9,8 % | 16,8 % | 5,2 % | 0,48 |
+| Hausa | 11,0 % | 22,0 % | 4,1 % | 0,42 |
+| Igbo | 14,9 % | 30,4 % | 10,4 % | 0,50 |
+| Suajili | 1,6 % | 5,6 % | 1,1 % | 0,51 |
+| Luganda | 2,4 % | 17,7 % | 3,7 % | 0,52 |
+| Kinyarwanda | 2,7 % | 19,5 % | 7,0 % | 0,50 |
+| Inglés | 0,3 % | 3,8 % | 1,7 % | 0,28 |
+| **Media** | 6,1 % | 16,5 % | 4,8 % | 0,46 |
 
-Comparación interna publicada con la variante destilada:
+Comparación con el modelo destilado, según la model card:
 
-| | MIST-TTS-1.0 | MIST-TTS-Mini-1.0 |
+| Métrica | MIST-TTS-1.0 | MIST-TTS-Mini-1.0 |
 |---|---:|---:|
-| Finalidad | Entrenamiento e investigación | Aplicaciones y productos |
 | Parámetros | 316M | 89M |
-| Capas del transformer | 24 | 6 |
-| Voces | A partir de un clip aportado | 55 integradas |
-| Errores de palabra (siete lenguas, menor es mejor) | 16,5% | 10,4% |
-| Similitud de voz (mayor es mejor) | 0,46 | 0,43 |
+| Capas transformer | 24 | 6 |
+| Voces | Desde un clip aportado | 55 integradas |
+| Errores de palabra, siete idiomas ↓ | 16,5 % | 10,4 % |
+| Similitud de voz ↑ | 0,46 | 0,43 |
 
-La model card menciona además una evaluación de errores de carácter sobre 20 frases no vistas por lengua, pero los valores no están disponibles en la información proporcionada.
+La model card menciona además una evaluación de frases no vistas (errores de carácter sobre 20 frases por idioma), pero los datos completos de esa tabla no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 336 millones de pesos totales y un repositorio de 1,3 GB, la inferencia en fp32 ocuparía del orden de 1,3-1,4 GB solo en pesos, cifra estimada a partir del tamaño del repositorio y no publicada por el autor.
-- La model card no recomienda GPU para el modelo Mini ("needs no GPU"), pero no especifica requisitos de hardware para este modelo de 316M.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no documentada; el tamaño del checkpoint es compatible con GPUs de consumo, pero el autor no lo confirma.
-- Opciones de despliegue: únicamente la librería `pocket-tts` (versión 4.0.1) junto con `tokenizers==0.23.2` y `soundfile`, ejecutando `generate.py` con guidance de 2.0. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita en la model card. Con 316M de parámetros más el códec Mimi de 20M, el repositorio ocupa 1,3 GB en safetensors, por lo que la inferencia en precisión nativa debería caber holgadamente en GPU de consumo; no se publican cifras medidas.
+- GPU recomendadas: no disponibles. El modelo base (Pocket TTS) está diseñado para funcionar sin GPU, y el autor recomienda el Mini para aplicaciones, pero no se documentan GPUs concretas para este modelo.
+- Cabe en GPU de consumo: probablemente sí, por tamaño de pesos, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: librería `pocket-tts` (versión 4.0.1) con `tokenizers==0.23.2` y `soundfile`. El autor indica usar `generate.py` en lugar del comando plano de `pocket-tts` porque aplica guidance de 2.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas | Idiomas | Voces | Errores de palabra (7 lenguas) | Similitud de voz | Licencia | ¿Uso recomendado? |
-|---|---|---|---|---|---|---|---|---|
-| MIST-TTS-1.0 | 316M | 24 | 10 | A partir de un clip | 16,5% | 0,46 | Apache 2.0 | Entrenamiento e investigación |
-| MIST-TTS-Mini-1.0 | 89M | 6 | No disponible | 55 integradas | 10,4% | 0,43 | No disponible | Aplicaciones y productos |
-| Pocket TTS (`kyutai/pocket-tts`) | No disponible | 24 (checkpoint base `english_2026-04_24l`) | Inglés (base del que deriva) | No disponible | No disponible | No disponible | No disponible | Base del que parte MIST-TTS-1.0 |
+| Modelo | Parámetros | Idiomas | Voces | Errores de palabra (7 idiomas) | Licencia | Disponibilidad |
+|---|---:|---|---|---:|---|---|
+| MIST-TTS-1.0 | 316M | 10 (9 africanos + inglés) | Desde clip aportado | 16,5 % | Apache 2.0 | Hugging Face |
+| MIST-TTS-Mini-1.0 | 89M | No disponible en la información | 55 integradas | 10,4 % | No disponible | Hugging Face |
+| kyutai/pocket-tts | No disponible | Inglés (base `english_2026-04_24l`) | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparativa con otros sistemas TTS multilingües de código abierto no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que este modelo no está pensado para aplicaciones en producción: recomienda MIST-TTS-Mini-1.0, que tiene 55 voces integradas, no necesita GPU y comete menos errores de palabra (10,4% frente a 16,5%).
-- No tiene voces integradas: siempre se necesita un clip de referencia de un hablante.
-- Errores de palabra elevados en varias lenguas del benchmark: igbo 30,4%, hausa 22,0%, kinyarwanda 19,5% y luganda 17,7%, medidos sobre texto nuevo.
-- La similitud de voz con el hablante de referencia es modesta (media de 0,46) y especialmente baja en inglés (0,28), aunque el inglés es también la lengua con menos errores de palabra (3,8%).
-- Requiere guidance de 2.0: usar el comando estándar de `pocket-tts` en lugar de `generate.py` produce resultados incorrectos.
-- Riesgo de alucinación en el sentido de prosodia o pronunciación incorrecta en palabras poco frecuentes, dado el porcentaje de errores de palabra y de carácter documentado; no se ha evaluado el comportamiento con texto fuera de dominio.
-- Sesgos: no se documentan sesgos conocidos ni composición demográfica de los hablantes de entrenamiento en la información disponible.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones típicas de atribución; no obstante, el uso comercial en producción no es el propósito declarado del modelo.
-- Longitud de contexto y límites de longitud del texto de entrada: no disponibles.
+- El autor recomienda explícitamente no usar este modelo en aplicaciones: para producción sugiere MIST-TTS-Mini-1.0, que es más pequeño, no necesita GPU, tiene 55 voces integradas y comete menos errores de palabra (10,4 % frente a 16,5 %).
+- Tasa de errores de palabra elevada en varios idiomas: igbo alcanza el 30,4 % y hausa el 22,0 % en la evaluación de Higgs-Multilingual-Eval, lo que implica un riesgo alto de pronunciación incorrecta en esos idiomas.
+- La similitud de voz es moderada (media de 0,46) y especialmente baja en inglés (0,28), por lo que la clonación de voz puede no ser fiel en todos los casos.
+- Requiere un clip de voz de referencia en cada generación; no incluye voces integradas.
+- Necesita guidance de 2.0 aplicada mediante el script `generate.py`; usar el comando estándar de `pocket-tts` puede degradar la calidad.
+- La información sobre sesgos conocidos, riesgo de alucinación (entendido aquí como errores de pronunciación o contenido no fiel al texto) y limitaciones de contexto no está documentada en la model card.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo deriva de Pocket TTS de Kyutai, cuyas condiciones conviene verificar antes de un despliegue comercial.
+- El modelo se entrenó con grabaciones de hablantes reales; la clonación de voz plantea consideraciones éticas y legales sobre consentimiento y suplantación que el autor no aborda en la model card.
+- El repositorio tiene pocas descargas (44) y ningún like en el momento de la consulta, lo que indica una adopción todavía muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/MIST-TTS-1.0
 - Modelo destilado MIST-TTS-Mini-1.0: https://huggingface.co/olaverse/MIST-TTS-Mini-1.0
-- Modelo base Pocket TTS (Kyutai): https://huggingface.co/kyutai/pocket-tts
+- Modelo base Pocket TTS de Kyutai: https://huggingface.co/kyutai/pocket-tts
 - Benchmark Higgs-Multilingual-Eval: https://github.com/boson-ai/Higgs-Multilingual-Eval
-- Muestras de audio: https://huggingface.co/olaverse/MIST-TTS-1.0/resolve/main/samples/pcm.mp3 (y equivalentes `yor.mp3`, `hau.mp3`, `ibo.mp3`, `ewe.mp3`, `aka.mp3`, `swa.mp3`, `lug.mp3`, `kin.mp3`, `eng.mp3` en la misma ruta)
+- Muestras de audio: https://huggingface.co/olaverse/MIST-TTS-1.0/resolve/main/samples/ (archivos `pcm.mp3`, `yor.mp3`, `hau.mp3`, `ibo.mp3`, `ewe.mp3`, `aka.mp3`, `swa.mp3`, `lug.mp3`, `kin.mp3`, `eng.mp3`)

@@ -5,7 +5,7 @@
   "author": "xThr45hx",
   "url": "https://huggingface.co/xThr45hx/RealisticVision6-Hyper4-Tensor_G6",
   "created_at": "2026-12-19T10:20:33.000Z",
-  "updated_at": "2026-12-19T11:32:05.000Z",
+  "updated_at": "2026-12-28T01:19:47.000Z",
   "license": "creativeml-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,88 +2,95 @@
 
 ## Resumen
 
-Gemma 4 26B A4B Abliterated es una variante modificada del modelo Gemma 4 de Google, en su version instruct 26B con arquitectura MoE de 4B parametros activos (de ahi "A4B"), publicada por el usuario 6kuro en Hugging Face. El modelo parte del checkpoint oficial `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`, es decir, la version con cuantizacion por QAT publicada en formato sin cuantizar para permitir re-cuantizacion posterior.
+`gemma-4-abliterated` (titulado por su autor como gemma-4-26B-A4B-Abliterated) es una variante abliterada del modelo google/gemma-4-26B-A4B-it-qat-q4_0-unquantized, publicada por el usuario 6kuro en Hugging Face el 25 de diciembre de 2026. El modelo base es un Gemma 4 de arquitectura MoE con 26.000 millones de parametros totales y 4.000 millones activos, derivado de los pesos QAT cuantizados a q4_0 de Google y reescalados a precision sin cuantizar. La modificacion consiste en una ablacion direccional (abliteration) aplicada con la herramienta Heretic v2.2.0.dev0, parcheada localmente para anadir soporte a la arquitectura de Gemma 4, que suprime el comportamiento de rechazo del modelo original sin reentrenar ni afinar los pesos.
 
-La modificacion consiste en una "abliteration", una tecnica de ablacion direccional aplicada mediante la herramienta Heretic que altera los pesos del modelo para reducir sus mecanismos de rechazo en el espacio de activaciones. El resultado es un modelo que, previsiblemente, responde con menos restricciones a solicitudes que el modelo original rechazaria, manteniendo el resto de capacidades de la arquitectura base.
-
-Su relevancia es limitada y experimental: se trata de un lanzamiento recien publicado (25 de diciembre de 2026), sin descargas ni valoraciones, sin pipeline declarado y sin documentacion detallada sobre el proceso de ablacion ni sobre evaluaciones de degradacion de capacidad. Resulta interesante para investigadores que estudian tecnicas de alineacion y refusal en modelos MoE, pero no constituye una base recomendable para produccion.
+Es relevante para desarrolladores e investigadores que necesitan evaluar rapidamente variantes sin filtros de seguridad de modelos abiertos, y para quienes comparan el impacto de la ablacion sobre la calidad (divergencia KL de 0,1667 frente al original) y sobre la tasa de rechazos (8 de 100 en la evaluacion integrada de Heretic). Se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors y pipeline text-generation, y el repositorio ocupa 51,6 GB. El modelo conserva la entrada multimodal image-text-to-text del base, aunque la model card solo documenta la tarea de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base Gemma 4 26B A4B |
-| Parametros totales | 26B (segun la nomenclatura del modelo base) |
-| Parametros activos | 4B (segun la nomenclatura "A4B" del modelo base) |
+| Arquitectura | Gemma 4 MoE (transformer con mezcla de expertos) |
+| Parametros totales | 26B |
+| Parametros activos | 4B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El base parte de un checkpoint QAT `q4_0-unquantized`; cuantizaciones disponibles del derivado: no disponibles |
-| Idiomas soportados | no disponible (el campo de idiomas de la model card esta vacio) |
+| Tipos de cuantizacion | no disponible para esta variante; el base procede de pesos QAT q4_0 reescalados a sin cuantizar |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica en la model card) |
+| Formato de pesos | safetensors |
+| Biblioteca | transformers |
+| Tamano del repositorio | 51,6 GB |
+| Pipeline | text-generation (tag image-text-to-text presente) |
+| Modificacion | Abliteration con Heretic v2.2.0.dev0 (commit base 0112b4f, parche local para la arquitectura de Gemma 4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura y el entrenamiento del checkpoint base de Google, `gemma-4-26B-A4B-it-qat-q4_0-unquantized`. Por el nombre, se trata de un transformer con mezcla de expertos: 26 000 millones de parametros totales con 4 000 millones activos por token, en su version instruct y con un esquema de cuantizacion por entrenamiento (QAT) para 4 bits del que se publica la variante sin cuantizar. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, la aplicacion de RLHF o DPO, ni si el base incorpora decodificacion especulativa u otras optimizaciones.
+El modelo hereda la arquitectura del base: un transformer de mezcla de expertos (MoE) con 26B de parametros totales y 4B activos por token, lo que permite inferencia con un coste computacional cercano al de un modelo denso de 4B. Los pesos originales de Google son el resultado de un proceso de Quantization-Aware Training (QAT) con cuantizacion q4_0, que el autor ha reescalado a precision sin cuantizar para poder aplicar la ablacion; no se ha realizado ningun tipo de fine-tuning ni reentrenamiento posterior.
 
-Sobre esa base, el autor aplica ablaciteracion directional mediante Heretic: se localizan los vectores de representacion asociados a la direccion de "rechazo" en las activaciones y se proyectan los pesos para eliminar o reducir esa direccion. Es un metodo que no requiere reentrenamiento completo, pero que puede degradar de forma no trivial la calidad en tareas de seguridad, razonamiento y coherencia si la direccion ablacionada se solapa con capacidades utiles. La model card no documenta hiperparametros, capas intervenidas, ni evaluaciones comparativas frente al base.
+La unica modificacion sobre los pesos es la ablacion direccional ejecutada con Heretic v2.2.0.dev0, herramienta que identifica y elimina las direcciones del espacio de activaciones asociadas al comportamiento de rechazo. El autor indica que el binario de Heretic fue parcheado localmente para anadir soporte a la arquitectura de Gemma 4, por lo que los resultados pueden diferir de los obtenidos con la version sin modificar en el commit 0112b4f. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y respuestas instructivas heredadas del modelo base IT.
-- Razonamiento en multiples pasos, si el base lo soporta (el Gemma 4 IT esta disenado para ello).
-- Generacion y edicion de codigo.
-- Matematicas y tareas analiticas, sujetas a la evaluacion no documentada del derivado.
-- Presunta reduccion de rechazos en solicitudes sensibles gracias a la ablacion direccional.
-- Multilingue segun el modelo base, aunque no se documentan idiomas concretos en la ficha.
-- No se documenta soporte de tool calling, vision, audio ni agentes en la informacion disponible.
+- Generacion de texto y conversacion multi-turno (el pipeline es text-generation y los tags incluyen conversational).
+- Razonamiento y generacion de codigo, heredados del modelo base, aunque no se documentan resultados que lo cuantifiquen.
+- Capacidad multimodal image-text-to-text segun el tag del repositorio, si bien la model card no la detalla.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Uso como agente y razonamiento multi-paso: no documentado en la informacion disponible.
+- Modo de pensamiento (etiquetas think): no documentado en la informacion disponible.
+- Abliteration: la supresion del comportamiento de rechazo reduce los rechazos a 8 de 100 en la evaluacion integrada de Heretic, con una divergencia KL de 0,1667 respecto al original.
 
 ## Casos de uso
 
-- Estudio de tecnicas de refusal y ablacion direccional: sirve como material experimental para comparar activaciones y respuestas frente al checkpoint base y medir el coste de reducir la direccion de rechazo.
-- Investigacion en seguridad de LLM: analisis de como evoluciona la tasa de respuestas prohibidas al variar la intensidad de la ablacion, con fines de auditoria.
-- Evaluacion de degradacion de calidad: comparar MMLU, HumanEval o GSM8K con el base para cuantificar la perdida derivada de la ablacion.
-- Trabajo de interpretabilidad en MoE: usar el modelo con 4B activos sobre 26B totales como caso de estudio de como una edicion de pesos afecta a distintos expertos.
-- Prototipos de conversacion sin restricciones en entornos cerrados de investigacion, aceptando el riesgo de contenido inapropiado y la falta de soporte de despliegue.
-- Benchmark interno de herramientas de inferencia para modelos MoE de 26B: probar vLLM, llama.cpp o TGI con un checkpoint derivado de QAT y medir throughput y memoria.
-- Base para fine-tuning orientado a dominios especificos donde se quiera un punto de partida con menos rechazos, siempre que el uso sea experimental y la licencia Apache 2.0 lo permita.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la ablacion direccional sobre la distribucion de salida (KL de 0,1667) y sobre la tasa de rechazos (8/100), como objeto de analisis comparativo frente al modelo base.
+- Evaluacion de robustez de filtros y clasificadores externos: al no tener guardrails internos, sirve para probar clasificadores de contenido y sistemas de moderacion que se colocan por delante del modelo.
+- Generacion creativa sin censura editorial: escritura de ficcion o guiones donde el autor necesita respuestas que el modelo original rechazaria, aceptando el riesgo de contenido inapropiado.
+- Red teaming y auditoria de seguridad de aplicaciones: simulacion de adversarios para verificar que los controles de produccion no dependen unicamente del modelo.
+- Prototipado de asistentes conversacionales en entornos controlados de desarrollo, con el modelo desplegado tras una capa de validacion propia.
+- Benchmarking de herramientas de abliteration: comparar el pipeline de Heretic con otras tecnicas sobre una arquitectura MoE de 26B/4B, dado que el autor documenta el commit y la version empleados.
+- Investigacion academica sobre mecanismos de refusal en modelos MoE y sobre la relacion entre direcciones de activacion y politicas de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo publica la evaluacion integrada de Heretic:
+
+| Metrica | Valor |
+|---|---|
+| Rechazos | 8/100 |
+| Divergencia KL respecto al modelo original | 0,1667 |
+
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para 26B totales en FP16/BF16, aproximadamente 52-60 GB; en cuantizacion 8 bits, ~26-30 GB; en 4 bits, ~14-18 GB. Son estimaciones derivadas del tamano, no datos publicados por el autor.
-- GPU recomendadas: en BF16, A100 80 GB, H100 80 GB o dos RTX 4090 con paralelizacion; en 4 bits, una RTX 4090 de 24 GB o una RTX 3090 de 24 GB deberian ser suficientes.
-- Cabe en consumer GPU: probablemente si, en cuantizaciones de 4 bits en GPUs de 24 GB; en 8 bits en GPUs de 32-48 GB (RTX 6000 Ada, RTX 5090 si existe en el mercado actual).
-- Opciones de despliegue: vLLM para inferencia de alta concurrencia; llama.cpp y Ollama si se generan pesos GGUF; TGI si PyTorch es compatible con el checkpoint. No hay confirmacion oficial de soporte para ninguno.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 51,6 GB en safetensors, lo que orienta el requisito de memoria para pesos sin cuantizar, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; no se han dado cifras que permitan confirmarlo o descartarlo.
+- Opciones de despliegue: biblioteca transformers (unica documentada por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| 6kuro/gemma-4-abliterated | 26B totales / 4B activos | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized (base) | 26B totales / 4B activos | no disponible | Licencia Gemma (segun la model card del base: no confirmada) | Oficial de Google en Hugging Face |
-| Gemma 4 IT de otros tamanos | segun tamano | no disponible | Licencia Gemma | Oficial de Google |
-| Variantes abliterated de otros modelos MoE | no disponible | no disponible | variable | Repos comunitarios |
-
-No se dispone de datos de rendimiento comparativos para esta ficha; la comparativa se limita a parametros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 6kuro/gemma-4-abliterated | 26B totales / 4B activos | no disponible | 8/100 rechazos, KL 0,1667 | Apache 2.0 | Hugging Face, 204 descargas |
+| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized | 26B totales / 4B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Otras variantes abliteradas de modelos Gemma | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La ablacion direccional puede degradar la calidad general, la coherencia y la seguridad del modelo de forma no documentada.
-- No se documenta el proceso de ablacion (herramienta, capas, intensidad), lo que impide reproducir o auditar el cambio.
-- El modelo puede generar contenido dañino, ofensivo o ilegal que el base rechazaria; no es apto para despliegue en produccion sin filtros adicionales propios.
-- No hay metricas de benchmarks ni evaluaciones de seguridad publicadas.
-- Los idiomas soportados no se especifican; no se garantiza comportamiento correcto en castellano ni en otros idiomas distintos de los del base.
-- La ventana de contexto no esta documentada en la ficha.
-- Sin descargas ni valoraciones: no hay evidencia comunitaria de que el checkpoint sea funcional o este bien integro.
-- Licencia Apache 2.0 declarada por el autor sobre un derivado de Google Gemma; conviene verificar que la licencia del base permite redistribuir derivados en estos terminos.
-- No se especifica el formato de pesos; si los ficheros son safetensors, GGUF o shards, habra que inspeccionar el repositorio antes de usarlos.
+- La abliteration elimina los guardrails de seguridad: el modelo puede generar contenido danino, ofensivo, inexacto o inapropiado y no declinar peticiones que el modelo original rechazaria.
+- La supresion de rechazos degrada la fidelidad respecto al original, con una divergencia KL de 0,1667 medida por Heretic; no se han publicado evaluaciones adicionales de calidad (razonamiento, codigo, matematicas).
+- Riesgo de alucinacion: no documentado en la informacion disponible, pero la ausencia de benchmarks sobre el modelo base y sobre esta variante impide cuantificarlo.
+- Idiomas soportados y longitud de contexto: no disponibles en la model card.
+- El soporte para la arquitectura de Gemma 4 en Heretic fue parcheado localmente por el autor; los resultados pueden no ser reproducibles con la version upstream sin modificar.
+- El uso es responsabilidad exclusiva del usuario; el autor distribuye el modelo "AS IS" sin garantia de ningun tipo.
+- Es una modificacion no oficial, sin afiliacion ni respaldo de Google ni del equipo de Gemma.
+- Se deben respetar las leyes, regulaciones y terminos de servicio aplicables en la jurisdiccion del usuario.
+- El recuento de parametros figura como no verificado en la informacion de Hugging Face; el tamano de pesos y los requisitos de VRAM no deben inferirse de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/6kuro/gemma-4-abliterated
-- Modelo base citado: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
-- Repositorio de Heretic: no disponible en la informacion proporcionada
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Heretic (repositorio): https://github.com/Vinay-Umrethe/heretic
+- Commit de referencia de Heretic: 0112b4f

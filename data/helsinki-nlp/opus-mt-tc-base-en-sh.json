@@ -1,0 +1,194 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-base-en-sh",
+  "slug": "helsinki-nlp-opus-mt-tc-base-en-sh",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-base-en-sh",
+  "created_at": "2022-10-11T08:14:41.000Z",
+  "updated_at": "2026-12-28T18:08:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "bs",
+    "en",
+    "hr",
+    "sh",
+    "sr"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "bs",
+    "en",
+    "hr",
+    "sh",
+    "sr",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 1757,
+  "trending_score": 0,
+  "parameters": 74220303,
+  "parameters_human": "74.2M",
+  "storage_bytes": 927878886,
+  "storage_human": "928 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores200-dev",
+      "metric": "BLEU",
+      "value": 28.1
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores200-dev",
+      "metric": "chr-F",
+      "value": 0.57963
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores200-dev",
+      "metric": "BLEU",
+      "value": 32.2
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores200-dev",
+      "metric": "chr-F",
+      "value": 0.60096
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores200-devtest",
+      "metric": "BLEU",
+      "value": 28.9
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores200-devtest",
+      "metric": "chr-F",
+      "value": 0.58652
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores200-devtest",
+      "metric": "BLEU",
+      "value": 31.7
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores200-devtest",
+      "metric": "chr-F",
+      "value": 0.59874
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 28.7
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.586
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 31.7
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.59874
+    },
+    {
+      "task": "Translation eng-bos_Latn",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 46.3
+    },
+    {
+      "task": "Translation eng-bos_Latn",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.666
+    },
+    {
+      "task": "Translation eng-hbs",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 42.1
+    },
+    {
+      "task": "Translation eng-hbs",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.631
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 49.7
+    },
+    {
+      "task": "Translation eng-hrv",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.691
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 45.1
+    },
+    {
+      "task": "Translation eng-srp_Cyrl",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.645
+    },
+    {
+      "task": "Translation eng-srp_Latn",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 39.8
+    },
+    {
+      "task": "Translation eng-srp_Latn",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.613
+    }
+  ],
+  "sources": []
+}

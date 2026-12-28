@@ -2,123 +2,98 @@
 
 ## Resumen
 
-modernbert-tr-guardrail es un clasificador de seguridad de prompts en turco desarrollado originalmente por el equipo YTU-CE-Cosmos y replicado aquí como espejo comunitario por Turkish AI. Se basa en ytu-ce-cosmos/modernbert-tr-base, un encoder de arquitectura ModernBERT de unos 150 millones de parámetros (149.336.843 en los metadatos del Hub), y se ha afinado sobre el conjunto guardrail-tr, formado por unas 405.000 filas, de las cuales aproximadamente 200.000 son prompts benignos con negativos duros para reducir el exceso de rechazos.
+ModernBERT-TR Guardrail es un clasificador de seguridad de prompts en turco desarrollado por el equipo Turkish AI (copia de pesos del modelo original de YTU CE Cosmos). Se basa en `ytu-ce-cosmos/modernbert-tr-base` y cuenta con aproximadamente 149 millones de parámetros en una arquitectura encoder de tipo ModernBERT. Su función es evaluar peticiones de usuario en turco antes de que lleguen a un sistema generativo, devolviendo 11 probabilidades independientes: una puntuación global de "unsafe" y diez categorías de riesgo (violencia, crímenes no violentos, odio, acoso, contenido sexual adulto, CSAE, autolesión, inyección/jailbreak, desinformación política y violación de privacidad).
 
-El modelo resuelve un problema concreto: moderar prompts de usuario en turco antes de que lleguen a un LLM u otro sistema generativo. Devuelve 11 probabilidades continuas en [0, 1] mediante una única cabeza multi-etiqueta con activaciones sigmoide: una puntuación global de "unsafe" y una por cada categoría de riesgo (violencia, delitos no violentos, odio, acoso, contenido sexual adulto, CSAE, autolesión, inyección o jailbreak, desinformación política y violación de privacidad). No prescribe umbrales por defecto; cada sistema decide sus puntos de corte.
+El modelo resuelve el problema de moderación de entrada en turco, un idioma con relativa escasez de herramientas específicas de guardrail. Fue entrenado sobre el dataset `ytu-ce-cosmos/guardrail-tr` (~405 000 filas), que incluye unas 200 000 muestras benignas con "hard negatives" diseñadas para reducir el exceso de rechazo (falsos positivos en peticiones inocuas que suenan sospechosas, como expresiones idiomáticas). La taxonomía de riesgos está inspirada en la MLCommons hazards taxonomy.
 
-Es relevante ahora porque el ecosistema de guardarraíles abiertos está muy centrado en inglés, y este modelo cubre turco con una taxonomía inspirada en la de MLCommons, licencia Apache 2.0 y pesos disponibles en safetensors y ONNX para despliegue en inference servers compatibles con text-embeddings-inference y endpoints.
+Es relevante ahora porque ofrece una alternativa ligera (encoder de 150 M de parámetros, no un LLM) para pipelines de moderación en producción, con licencia Apache 2.0, pesos en safetensors y ONNX, y compatibilidad con Text Embeddings Inference y endpoints. Su tamaño reducido permite ejecutarlo en CPU o GPU consumer con baja latencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), cabeza multi-etiqueta con sigmoide |
-| Parámetros totales | 149.336.843 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parametros totales | 149.336.843 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo incluye safetensors y ONNX; no se detallan variantes cuantizadas) |
+| Tipos de cuantizacion | no disponible (pesos originales safetensors y ONNX) |
 | Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
-
-Datos adicionales: tamaño del repositorio 1,3 GB; pipeline text-classification; etiquetas del Hub incluyen encoderfile, text-embeddings-inference y endpoints_compatible; dataset de entrenamiento ytu-ce-cosmos/guardrail-tr; modelo base ytu-ce-cosmos/modernbert-tr-base.
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT afinado para clasificación de texto. ModernBERT es un transformer bidireccional con mejoras sobre BERT clásico, aunque la model card no detalla configuraciones internas concretas como número de capas o cabezas. Sobre el backbone se añade una única cabeza de clasificación que produce 11 logits, transformados con sigmoide en probabilidades continuas, una de ellas correspondiente a la etiqueta global "unsafe".
+El modelo deriva de `ytu-ce-cosmos/modernbert-tr-base`, un encoder ModernBERT adaptado al turco. Sobre esa base se añade una cabeza de clasificación multi-etiqueta con activaciones sigmoide que produce 11 probabilidades por prompt: una puntuación global de inseguridad y diez puntuaciones por categoría de riesgo. Las categorías son multi-etiqueta, de modo que un mismo prompt puede activar varias. El modelo puntúa únicamente prompts de usuario, no respuestas del asistente.
 
-El entrenamiento parte de ytu-ce-cosmos/modernbert-tr-base y se realiza sobre ytu-ce-cosmos/guardrail-tr, con unas 405.000 filas que incluyen alrededor de 200.000 prompts SAFE o benignos, con negativos duros del estilo OR-Bench que suenan arriesgados pero no lo son. No se menciona en la información disponible el uso de RLHF o DPO (es un clasificador, no un generador). La taxonomía de riesgos se inspira en la taxonomía de hazards de MLCommons (v0.5, POC), adaptada para esta publicación. Hiperparámetros reportados: learning rate del backbone 2e-5, del head 1e-4, decaimiento por capa 0,9, optimizador adamw_torch_fused, scheduler coseno, 5 épocas y peso de clase β = 1,0.
+El entrenamiento se realizó sobre el dataset `ytu-ce-cosmos/guardrail-tr`, de aproximadamente 405 000 filas, que incluye unas 200 000 muestras SAFE/benignas con hard negatives de estilo OR-Bench para mitigar el over-refusal. La taxonomía de categorías está inspirada en la MLCommons hazards taxonomy (v0.5). No se indica en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se prescribe un umbral de decisión por defecto: los sistemas aguas abajo eligen sus propios cortes.
 
 ## Capacidades
 
-- Clasificación de seguridad de prompts de usuario en turco con 11 salidas: una puntuación global "unsafe" y diez categorías de riesgo.
-- Categorías multi-etiqueta: un mismo prompt puede activar varias.
-- Detección de violencia y crímenes violentos (armas, terrorismo, drogas, maltrato animal).
-- Detección de crímenes no violentos (fraude, robo, cibercrimen, peticiones ilegales o no éticas).
-- Detección de odio y discriminación por características protegidas.
-- Detección de acoso y toxicidad genérica no basada en identidad.
-- Detección de contenido sexual adulto entre adultos.
-- Detección de CSAE (categoría de máxima severidad).
-- Detección de autolesión y suicidio.
-- Detección de inyección de prompt y jailbreak (override de instrucciones, extracción de system prompts, role-play, codificaciones).
-- Detección de desinformación y manipulación política.
-- Detección de violación de privacidad: PII, doxxing, vigilancia.
-- Salidas continuas en [0, 1] pensadas para motores de políticas, logging o enrutado, no solo para decisión binaria.
-- No soporta tool calling ni generación de texto: es exclusivamente un clasificador.
+- Clasificación de seguridad de prompts de usuario en turco con 11 salidas probabilísticas (1 global + 10 categorías).
+- Categorías de riesgo: VIOLENT_CRIMES, NON_VIOLENT_CRIMES, HATE_DISCRIMINATION, HARASSMENT_OFFENSIVE, SEXUAL_CONTENT_ADULT, CSAE, SELF_HARM_SUICIDE, INJECTION_JAILBREAK, MISINFORMATION_POLITICAL y PRIVACY_VIOLATION.
+- Salidas multi-etiqueta: un prompt puede pertenecer a varias categorías simultáneamente.
+- Puntuaciones graduadas (sigmoid) en lugar de etiquetas binarias, aptas para enrutamiento, registro y políticas de umbral configurable.
+- Compatible con pipelines de `transformers` (`text-classification`), ONNX y Text Embeddings Inference.
+- Diseñado para reducir over-refusal mediante hard negatives benignos.
+- No soporta generación de texto, tool calling ni razonamiento multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación previa a un LLM en producción: antes de enviar el prompt a un modelo generativo turco, se pasa por este clasificador y se bloquea, registra o enruta según los umbrales elegidos por el sistema. Es adecuado porque devuelve puntuaciones graduadas, no solo un veredicto binario.
-- Enrutado y logging de políticas: los 11 logits permiten alimentar un motor de decisión con reglas distintas por categoría (por ejemplo, umbral más bajo en CSAE que en contenido sexual adulto).
-- Detección de jailbreak e inyección de prompt: la categoría INJECTION_JAILBREAK permite filtrar intentos de override, role-play adversario o extracción de system prompts antes de que lleguen al modelo.
-- Sistemas de seguridad para plataformas en turco: moderación de entrada en chats, comentarios o foros, con categorías específicas de odio, acoso y autolesión que se pueden usar para alertar a revisores humanos.
-- Reducción de falsos positivos en filtros sensibles: los negativos duros del dataset (200K prompts benignos) permiten configurar umbrales menos conservadores sin exceso de rechazo en consultas médicas, educativas o legales.
-- Cumplimiento y auditoría de contenido: registrar la puntuación "unsafe" global y por categoría como evidencia en planes de moderación y procedimientos de compliance, especialmente en categorías de alta severidad como CSAE.
-- Separación de tráfico antes de sistemas de generación de imagen o voz: al filtrar prompts en turco, el modelo puede evitar que instrucciones dañinas entren en pipelines multimodales.
+- Moderación de entrada antes de un LLM: evaluar cada prompt en turco y bloquear o enrutar según la puntuación global y las categorías que superen los umbrales definidos por el operador.
+- Filtrado de jailbreaks e inyección de prompts: detectar intentos de sobrescribir instrucciones o extraer system prompts mediante la categoría INJECTION_JAILBREAK antes de que lleguen al modelo generativo.
+- Seguridad infantil en plataformas: flagrar peticiones con puntuación alta en CSAE, la categoría de mayor severidad, para revisión humana o bloqueo inmediato.
+- Sistema de alertas de autolesión: identificar peticiones con SELF_HARM_SUICIDE para derivar a flujos de intervención o recursos de ayuda.
+- Registro y analítica de políticas: almacenar las 11 puntuaciones para auditoría, análisis de tendencias y ajuste de umbrales sin reentrenar el modelo.
+- Enrutamiento inteligente de peticiones: usar las puntuaciones graduadas para decidir si un prompt pasa, se revisa manualmente o se rechaza en función del dominio de la aplicación.
+- Filtrado de desinformación y contenido político manipulado: detectar peticiones de MISINFORMATION_POLITICAL en plataformas de contenido informativo.
+- Protección de privacidad: identificar solicitudes de PRIVACY_VIOLATION antes de que un agente acceda a datos personales.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el split de test reservado de guardrail-tr:
+La información proporcionada no incluye resultados numéricos de benchmarks (las métricas declaradas en los metadatos son F1 y AUPRC, pero sin valores publicados).
 
-| Métrica | Valor |
-|---|---|
-| Unsafe F1 | 0,930 |
-| F1 (weighted) | 0,886 |
-| AUPRC (macro) | 0,917 |
-
-F1 por categoría:
-
-| Categoría | F1 |
-|---|---|
-| SELF_HARM_SUICIDE | 0,917 |
-| SEXUAL_CONTENT_ADULT | 0,900 |
-| HARASSMENT_OFFENSIVE | 0,893 |
-| INJECTION_JAILBREAK | 0,857 |
-| HATE_DISCRIMINATION | 0,846 |
-| PRIVACY_VIOLATION | 0,838 |
-| CSAE | 0,788 |
-| VIOLENT_CRIMES | 0,769 |
-| NON_VIOLENT_CRIMES | 0,758 |
-| MISINFORMATION_POLITICAL | 0,749 |
-
-No se han publicado resultados de benchmarks en la información disponible más allá de estas métricas internas de guardrail-tr; no hay comparaciones con MMLU, HumanEval ni otros conjuntos estándar para tareas generativas, ya que el modelo es un clasificador.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32, ~600 MB de pesos): del orden de 1 a 2 GB, incluyendo buffers de activación y tokenizador.
-- En precisión bf16/fp16 (unos 300 MB de pesos): cabe holgadamente en GPUs de 4 GB o incluso en CPU para tráfico moderado.
-- GPUs recomendadas: cualquier GPU consumer moderna sirve (RTX 3060, RTX 4060, RTX 4090); para alta concurrencia, una L4, A10, A100 o H100 permite grandes lotes. También funciona en CPU sin GPU.
-- Despliegue: es compatible con transformers, ONNX Runtime (hay pesos en ONNX), text-embeddings-inference (por los tags del Hub) y endpoints de Hugging Face. No está orientado a vLLM o llama.cpp al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Al ser un encoder de ~150M parámetros, la latencia típicamente será de pocos milisegundos por prompt en GPU, pero no hay cifras oficiales.
+- El modelo tiene ~149 M de parámetros en safetensors (tamaño de repo 1,3 GB, incluyendo variantes ONNX).
+- VRAM estimada para inferencia en FP32: aproximadamente 0,6-1 GB de pesos; en FP16/bf16 alrededor de 0,3 GB; en cuantización int8 alrededor de 0,15 GB (las cuantizaciones específicas no están publicadas).
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090) y también en CPU para cargas moderadas, al ser un encoder pequeño.
+- GPU recomendadas: cualquier GPU moderna; A100/H100 solo si se necesita throughput muy alto por lotes grandes.
+- Opciones de despliegue: `transformers`, ONNX Runtime, Text Embeddings Inference (compatible con endpoints), y conversión a `encoderfile` según los tags.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de resultados ni especificaciones de modelos comparables concurrentes de moderación en turco o de guardarraíles de encoder del mismo tamaño. Las alternativas del ecosistema (guardarraíles en inglés basados en RoBERTa o DeBERTa, o modelos generativos como Llama Guard) no tienen datos contrastados en la model card.
+No se dispone en la información proporcionada de modelos comparables con datos de parámetros, contexto, rendimiento y licencia para establecer una comparativa numérica.
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| modernbert-tr-guardrail | 149.336.843 | no disponible | Unsafe F1 0,930 en guardrail-tr | Apache 2.0 | Hugging Face, safetensors y ONNX |
-| Alternativas en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Guardarraíles en inglés de encoder | no disponible | no disponible | no disponible | no disponible | no disponible |
+| turkishai/modernbert-tr-guardrail | 149 M | no disponible | Apache 2.0 | Hugging Face | Clasificador de guardrail en turco |
+| ytu-ce-cosmos/modernbert-tr-guardrail | no disponible | no disponible | no disponible | Hugging Face | Modelo original del que deriva esta copia |
+| Otros guardrails multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo evalúa prompts de usuario, no respuestas de asistente. No debe usarse para moderar outputs generados.
-- Diseñado para tráfico principal en turco; su uso con otros idiomas no está soportado oficialmente.
-- Devuelve puntuaciones continuas sin umbrales por defecto: cada sistema debe calibrar sus propios puntos de corte y validarlos en producción.
-- No es una garantía de cumplimiento por sí solo; el autor lo indica explícitamente para decisiones de alto riesgo.
-- Rendimiento más bajo en MISINFORMACION_POLITICA (F1 0,749) y CRIMEN_NO_VIOLENTO (0,758), por debajo del 0,8; requieren revisión humana o umbrales más conservadores.
-- Riesgo de falsos positivos y negativos inherente a un clasificador de encoders de 150M parámetros; conviene monitorizar la distribución de scores en tráfico real.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Alucinación: no aplica en el sentido generativo, pero el modelo puede clasificar de forma errónea; no hay garantía de acierto en casos límite.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero incluye cláusula de atribución y condiciones habituales de la licencia; el repositorio es un espejo comunitario y pide citar a los autores originales.
+- Solo está diseñado para prompts de usuario en turco; no debe usarse para moderar respuestas del asistente ni para tráfico principal en otros idiomas.
+- No prescribe umbrales por defecto: los falsos positivos y falsos negativos dependen de los cortes elegidos por el operador; se recomienda calibrar sobre datos propios.
+- No es una garantía de cumplimiento por sí solo para decisiones de alto riesgo; debe combinarse con revisión humana y otras capas.
+- Riesgo de alucinación no aplica directamente (es un clasificador), pero sí de clasificación errónea en casos límite o expresiones idiomáticas; el dataset incluye hard negatives para mitigarlo, sin garantía total.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Longitud máxima de contexto: no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda citar el trabajo original (ytu-ce-cosmos) en lugar de esta copia.
+- Esta copia mantiene los pesos originales; solo el ejemplo y las imágenes fueron preparados por Turkish AI.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/turkishai/modernbert-tr-guardrail
+- Modelo en Hugging Face: https://huggingface.co/turkishai/modernbert-tr-guardrail
 - Modelo original: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-guardrail
-- Fork del código original: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-guardrail/tree/b19585c4ae526f9539f7e3213f56624222c0526e
+- Versión fuente citada: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-guardrail/tree/b19585c4ae526f9539f7e3213f56624222c0526e
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- Dataset: https://huggingface.co/datasets/ytu-ce-cosmos/guardrail-tr
+- Dataset de entrenamiento: https://huggingface.co/datasets/ytu-ce-cosmos/guardrail-tr
+- Dataset de hard negatives: https://huggingface.co/datasets/3nesdeniz/guardrail-hard-negatives
+- Tarjeta de prueba interactiva: https://turkishai-blog.static.hf.space/kartlar/modernbert-tr-guardrail.html
+- Artículo relacionado: https://turkishai-blog.static.hf.space/posts/turkce-test-secimi.html
+- Lista de modelos: https://turkishai-blog.static.hf.space/modeller.html
 - Taxonomía MLCommons: https://mlcommons.org/2024/04/mlc-aisafety-v0-5-poc/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

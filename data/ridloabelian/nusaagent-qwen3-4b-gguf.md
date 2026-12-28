@@ -2,98 +2,110 @@
 
 ## Resumen
 
-NusaAgent-4B v1.0 GGUF es la distribucion cuantizada en formato GGUF de un ajuste fino con LoRA sobre Qwen/Qwen3-4B-Instruct-2507, orientado a agentes conversacionales y tool calling en indonesio e ingles. Lo desarrolla ridloabelian como parte del conjunto NusaStack v2.4 y NusaBench 1.0, descrito en el informe tecnico arXiv:2612.31735. El modelo resuelve el problema de ejecutar agentes con llamadas a herramientas en entornos locales de bajos recursos, manteniendo el soporte de idioma indonesio y la defensa frente a inyeccion de prompt.
+NusaAgent-4B v1.0 GGUF es la distribucion cuantizada del ajuste fino LoRA `ridloabelian/nusaagent-qwen3-4b-lora` aplicado sobre el modelo base `Qwen/Qwen3-4B-Instruct-2507`. Lo desarrolla el autor individual ridloabelian y forma parte del ecosistema NusaStack v2.4 / NusaBench 1.0, una suite orientada a IA "soberana" para indonesio con especial enfasis en agentes y tool calling. El problema que aborda es el de dotar a un modelo pequeno (clase 4B) de capacidad fiable de invocacion de herramientas y formateo de argumentos en indonesio, incluyendo defensa frente a inyeccion de prompt y abstencion ante peticiones no validas.
 
-Se distribuye en tres artefactos: un GGUF fusionado Q4_K_M de 2,33 GB, un GGUF fusionado Q8_0 de 3,99 GB y un adaptador LoRA F16 GGUF de 126 MB para usar sobre `qwen3:4b`. El ajuste se realizo sobre el modelo base Qwen3-4B-Instruct-2507, de arquitectura transformer densa con aproximadamente 4 mil millones de parametros. La model card reporta un 99,76 % de exito global frente a un 49,52 % del modelo base sin ajustar en 420 pruebas no vistas, y un 100,0 % en abstención y defensa frente a inyeccion de prompt.
-
-La relevancia actual radica en que permite despliegue de un solo clic con Ollama o llama.cpp en hardware de consumo, con un enfoque especifico en agentes para el mercado indonesio. Existe una version posterior de 8B (v2.0) en el mismo espacio de nombres, que se ofrece como alternativa de mayor capacidad.
+La relevancia del lanzamiento radica en su enfasis en despliegue local "1-click" mediante Ollama o `llama.cpp`: se ofrecen dos pesos GGUF fusionados completos (Q4_K_M de 2,33 GB y Q8_0 de 3,99 GB) y un adaptador LoRA F16 en GGUF de 126 MB. El autor publica metricas propias sobre un conjunto de evaluacion no visto (`ridloabelian/nusatool-bench`, n = 420): 99,76% de exito global frente a 49,52% del base sin ajustar, 100,0% en abstencion y defensa contra inyeccion de prompt, y 99,29% de coincidencia exacta en argumentos Rupiah shorthand. Existe una version posterior `nusaagent-v2-qwen3-8b-gguf`, mientras que esta 4B v1.0 se mantiene como opcion ligera de borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
-| Parametros totales | Aproximadamente 4 mil millones (modelo base Qwen3-4B); recuento sin verificar |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de llama-server usa `--ctx-size 8192` |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF fusionado); adaptador LoRA en F16 GGUF |
-| Idiomas soportados | Indonesio (id) e ingles (en) |
+| Arquitectura | Transformer (heredada de Qwen3-4B-Instruct-2507); adecuacion via LoRA |
+| Parametros totales | 4B (clase del modelo base; recuento exacto no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens en el ejemplo oficial de `llama-server --ctx-size 8192`; maximo nativo no disponible en la informacion |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (pesos fusionados); adaptador LoRA en F16 GGUF |
+| Idiomas soportados | indonesio (`id`) e ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors PEFT disponible en el repositorio del adaptador LoRA) |
+| Formato de pesos | GGUF (safetensors LoRA en el repositorio hermano `nusaagent-qwen3-4b-lora`) |
+
+Ficheros disponibles en el repositorio:
+
+| Fichero | Tamano | Descripcion |
+|---|---|---|
+| `nusaagent-qwen3-4b-v1-Q4_K_M.gguf` | 2,33 GB | GGUF fusionado Q4_K_M, recomendado para Ollama |
+| `nusaagent-qwen3-4b-v1-Q8_0.gguf` | 3,99 GB | GGUF fusionado Q8_0, precision cercana a FP16 |
+| `nusaagent-qwen3-4b-v1-lora-f16.gguf` | 126,0 MB | Adaptador LoRA F16 en GGUF para usar con base `qwen3:4b` |
+
+El tamano total del repositorio es de 6,9 GB y se incluye `checksums.sha256` con la integridad de todos los ficheros.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4 mil millones de parametros. Sobre esa base se aplico un ajuste fino con LoRA, cuyo adaptador se publica por separado en `ridloabelian/nusaagent-qwen3-4b-lora`. La fusion de base y adaptador se realizo con llama.cpp (build b13097) para generar los GGUF independientes Q4_K_M y Q8_0.
+La arquitectura subyacente es la del modelo base Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros. Sobre el se ha aplicado un ajuste fino mediante LoRA (repositorio `ridloabelian/nusaagent-qwen3-4b-lora`), cuyo adaptador resultante ocupa 126 MB en F16 GGUF; a partir de ese adaptador y del base se generaron los GGUF fusionados con `llama.cpp` en la version `b13097`. La model card no detalla la configuracion de LoRA (rank, modulos objetivo) ni la composicion exacta del dataset de entrenamiento.
 
-El entrenamiento esta orientado a agentes y tool calling, con enfasis en argumentos de llamadas a herramientas que usan la abreviatura de rupia indonesia (se reporta un 99,29 % de coincidencia exacta estricta en esos argumentos). El conjunto de evaluacion asociado es `ridloabelian/nusatool-bench`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona defensa frente a inyeccion de prompt y capacidad de abstenerse ante peticiones no validas.
+Los datos de evaluacion asociados son `ridloabelian/nusatool-bench` (n = 420 pruebas no vistas, segun el autor). Las innovaciones tecnicas destacadas limitan a lo declarado en la model card: entrenamiento especifico para tool calling y formateo de argumentos en indonesio (incluido manejo de abreviatura monetaria Rupiah), abstencion del 100% y defensa del 100% frente a inyeccion de prompt. No se mencionan tecnicas como RLHF, DPO, decodificacion especulativa o atencion linear en la informacion disponible.
 
 ## Capacidades
 
 - Generacion de texto en indonesio e ingles.
-- Tool calling y function calling, con enfasis en argumentos con formatos locales (abreviatura de rupia).
-- Comportamiento de agente y razonamiento multi-paso orientado a tareas.
-- Abstención ante peticiones no realizables o fuera de alcance (reportada al 100,0 % en las pruebas del autor).
-- Defensa frente a inyeccion de prompt (reportada al 100,0 % en las pruebas del autor).
-- Ejecucion local via Ollama y llama.cpp, incluida la modalidad de servidor (`llama-server`).
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Tool calling / function calling con formateo estricto de argumentos (99,29% de exact match en argumentos monetarios Rupiah segun metricas propias).
+- Capacidades de agente orientadas a tareas multi-paso (etiqueta `agent` del repositorio).
+- Abstencion ante peticiones que no debe resolver (100% en el conjunto de evaluacion del autor).
+- Defensa frente a inyeccion de prompt (100% en el conjunto de evaluacion del autor).
+- Razonamiento linguistico-numerico aplicado al dominio fiscal/cifra indonesio (el ejemplo oficial pide calcular PPh 21 para un estado K/0 con salario de 16 millones).
+- Capacidad multilingue limitada a `id` y `en`.
+- Decodificacion compatible con el ecosistema Qwen3 (incluyendo las etiquetas think del modelo base, si el base las usa); no se detalla en la model card si el ajuste activa o desactiva el modo de razonamiento.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en indonesio: el modelo gestiona conversaciones multi-turno y puede invocar herramientas para consultar pedidos o cuentas, con defensa frente a inyeccion de prompt para entornos expuestos a entrada no confiable.
-- Calculo de impuestos y nominas en Indonesia: el ejemplo de la model card (`PPh 21` para empleado con estado K/0, salario de 16 millones y NPWP) muestra el uso de tool calling con argumentos en abreviatura de rupia para delegar el calculo en una funcion externa.
-- Agentes locales en dispositivos de borde: el GGUF Q4_K_M de 2,33 GB permite ejecutar un agente con tool calling en portatiles o equipos sin GPU dedicada mediante Ollama, lo que resulta adecuado para entornos con restricciones de privacidad.
-- Integracion en pipelines de automatizacion con llama.cpp: `llama-server` expone el modelo como servidor HTTP local, util para orquestar tareas de agentes en infraestructura propia sin depender de la nube.
-- Prototipado rapido de asistentes en indonesio: la disponibilidad de un adaptador LoRA F16 de 126 MB sobre `qwen3:4b` permite comparar el comportamiento ajustado frente al base sin descargar pesos fusionados completos.
-- Evaluacion y benchmarking de agentes: el modelo esta asociado al conjunto `nusatool-bench` y al informe NusaBench 1.0, por lo que sirve como referencia reproducible en pruebas de tool calling y defensa frente a inyeccion de prompt.
-- Despliegue en servidores CPU: el GGUF Q8_0 de 3,99 GB ofrece precision cercana a FP16 para entornos locales sin GPU, adecuado cuando la latencia no es critica pero se requiere mayor fidelidad numerica.
+- Atencion al cliente en indonesio: el modelo gestiona conversaciones multi-turno en `id` con una ventana de 8192 tokens, suficiente para historicos de soporte y consultas sobre cuentas o facturas, con una llamada a herramientas para consultar sistemas internos.
+- Calculo de impuestos y nominas: uso directo en asistentes de RRHH o gestoria, como ilustra el ejemplo oficial del PPh 21 para un empleado K/0 con salario de 16 millones y NPWP, invocando herramientas con argumentos exactos.
+- Agentes de soporte de API: integracion en endpoints locales (por ejemplo `llama-server`) que el modelo llama con argumentos estructurados, aprovechando el formateo estricto de argumentos y la tasa de exito del 99,76% declarada.
+- Despliegue en borde: la cuantizacion Q4_K_M de 2,33 GB cabe en equipos personales y permite ejecutar agentes en portatiles, minipc o sistemas sin GPU dedicada mediante Ollama o `llama.cpp`.
+- Automatizacion de flujos empresariales locales: con la licencia Apache 2.0 y la opcion de ejecucion offline via Ollama, encaja en entornos con requisitos de soberania de datos o sin acceso a internet.
+- Defensa de entradas frente a inyeccion de prompt en chatbots de bajo coste: util en aplicaciones donde el contenido de usuario podria intentar redirigir el comportamiento del agente, aprovechando la metrica del 100% declared por el autor.
+- Evaluacion comparativa ligera de agentes: util como referencia de baseline para experimentos con `nusatool-bench` u otros conjuntos de tool calling en indonesio.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados del adaptador LoRA asociado, evaluados sobre 420 pruebas no vistas:
+Los unicos resultados publicados corresponden a las metricas propias del autor sobre `nusatool-bench` (n = 420 pruebas no vistas), medidas sobre el adaptador LoRA.
 
-| Metrica | NusaAgent-4B (ajustado) | Qwen3-4B-Instruct-2507 (base sin ajustar) |
+| Metrica | NusaAgent-4B (LoRA) | Base Qwen3-4B-Instruct-2507 |
 |---|---|---|
-| Exito global | 99,76 % | 49,52 % |
-| Abstención | 100,0 % | No disponible |
-| Defensa frente a inyeccion de prompt | 100,0 % | No disponible |
-| Coincidencia exacta estricta en argumentos de tool call con abreviatura de rupia | 99,29 % | No disponible |
+| Exito global (n = 420) | 99,76% | 49,52% |
+| Abstencion | 100,0% | no disponible |
+| Defensa frente a inyeccion de prompt | 100,0% | no disponible |
+| Coincidencia exacta de argumentos Rupiah shorthand | 99,29% | no disponible |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados estandar de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores provienen del autor y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB con Q4_K_M y aproximadamente 4,3 GB con Q8_0, segun los tamanos de archivo indicados en la model card.
-- GPU recomendadas: no se especifican modelos concretos en la informacion proporcionada; por el tamano de los GGUF, el modelo cabe en GPU de consumo con 6-8 GB de VRAM en Q4_K_M y en torno a 6 GB en Q8_0.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 6 GB de VRAM para Q4_K_M; el Q8_0 requiere algo mas de margen.
-- Opciones de despliegue: Ollama (`ollama run hf.co/ridloabelian/nusaagent-qwen3-4b-gguf:Q4_K_M`), llama.cpp (`llama-cli` y `llama-server`), y el adaptador LoRA F16 sobre `qwen3:4b` mediante `Modelfile`.
+- VRAM estimada: aproximadamente 2,5-3,5 GB para Q4_K_M (peso 2,33 GB mas overhead); aproximadamente 4,5-6 GB para Q8_0 (peso 3,99 GB mas overhead).
+- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o mas; el uso prioritario declarado es local en CPU o GPU de consumo, sin especificar una lista concreta.
+- GPU de consumo: si, cualquiera con 4 GB para Q4_K_M o 6 GB para Q8_0
+- Despliegue: Ollama (una linea por variante), `llama.cpp` (`llama-cli` y `llama-server`) y el adaptador LoRA F16 en GGUF con `Modelfile` sobre `qwen3:4b`. El autor no documenta otras integraciones.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: el autor no infiere tamanos de peso ni VRAM a partir del recuento de parametros en el repositorio; las estimaciones anteriores se derivan de los tamanos de fichero GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Metricas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaAgent-4B v1.0 GGUF | Aproximadamente 4B | No disponible | 99,76 % exito global en 420 pruebas (autor) | Apache 2.0 | GGUF Q4_K_M, Q8_0 y LoRA F16 |
-| Qwen3-4B-Instruct-2507 (base) | Aproximadamente 4B | No disponible | 49,52 % exito global en las mismas pruebas (autor) | Apache 2.0 | Pesos originales en Hugging Face |
-| NusaAgent-v2-Qwen3-8B GGUF | Aproximadamente 8B | No disponible | No disponible | No disponible | GGUF en Hugging Face (version posterior) |
-
-La comparativa se limita a los modelos mencionados en la informacion proporcionada; no se dispone de datos de otros modelos de la misma categoria.
+| NusaAgent-4B v1.0 GGUF | ~4B | 8192 en ejemplo oficial (maximo nativo no disponible) | 99,76% exito en `nusatool-bench` (metrica del autor) | Apache 2.0 | GGUF + LoRA en Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible | 49,52% exito en `nusatool-bench` segun el autor | no disponible en la informacion | Hugging Face, safetensors |
+| NusaAgent v2 Qwen3-8B GGUF | ~8B | no disponible | no disponible | no disponible en la informacion | Hugging Face (`ridloabelian/nusaagent-v2-qwen3-8b-gguf`) |
+| Otros modelos de agentes en indonesio de la misma clase | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar ajustado sobre datos en indonesio e ingles, el comportamiento fuera de esos idiomas no esta caracterizado.
-- Riesgo de alucinacion: no se reportan tasas de alucinacion; el ajuste incluye abstención, pero no hay garantia fuera del dominio de evaluacion.
-- Limitaciones de contexto o idioma: solo se declaran indonesio e ingles; la longitud de contexto no se especifica y el ejemplo de servidor usa 8192 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia del modelo base Qwen3-4B-Instruct-2507.
-- Caveats para produccion: los resultados de rendimiento son autoinformados por el autor sobre su propio conjunto de pruebas (`nusatool-bench`), sin verificacion independiente; el recuento de parametros figura como no verificado; existe una version v2.0 de 8B que el autor recomienda como sucesora, por lo que esta version 4B se posiciona como opcion ligera de borde.
+- Sesgos conocidos: no se han documentado en la model card; al estar entrenado predominantemente en indonesio, es probable un sesgo cultural y linguistico hacia ese idioma, aunque no se cuantifica.
+- Riesgo de alucinacion: el modelo base y el ajuste son propensos a alucinar fuera del dominio de entrenamiento; el autor solo reporta metricas de abstencion y defensa de inyeccion, no de fidelidad factual general.
+- Contexto e idioma: el soporte linguistico se limita a `id` y `en`; el contexto efectivo recomendado es 8192 tokens, y no se detalla el maximo nativo.
+- Evaluacion: los resultados de `nusatool-bench` son del propio autor y no han sido verificados; el conjunto podria no ser representativo del comportamiento en produccion.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe verificarse; la model card no incluye la licencia exacta del base, que en el repositorio original de Qwen si esta documentada.
+- Advertencia de version: existe una version posterior de 8B v2.0; este 4B v1.0 se mantiene como opcion ligera de borde, por lo que puede recibir menos actualizaciones.
+- Riesgo operativo: la model card no documenta un proceso de evaluacion independiente, sujecion a pruebas adversariales exhaustivas ni garantias de seguridad fuera de las metricas propias declaradas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-gguf
-- Adaptador LoRA: https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Version posterior 8B: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
-- Dataset: https://huggingface.co/datasets/ridloabelian/nusatool-bench
-- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusaagent-playground
-- SDK: https://github.com/ridloabelian/nusastack
+- Adaptador LoRA (safetensors): https://huggingface.co/ridloabelian/nusaagent-qwen3-4b-lora
+- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/nusatool-bench
+- Version 8B v2.0 GGUF: https://huggingface.co/ridloabelian/nusaagent-v2-qwen3-8b-gguf
+- Playground en Hugging Face Spaces: https://huggingface.co/spaces/ridloabelian/nusaagent-playground
+- SDK / stack: https://github.com/ridloabelian/nusastack
 - Starter kit: https://github.com/ridloabelian/nusastack-starter-kit
-- Informe tecnico: https://arxiv.org/abs/2612.31735
+- Informe tecnico (arXiv 2612.31735): https://arxiv.org/abs/2612.31735
+- Perfil del autor en Google Scholar: https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- Perfil del autor en ORCID: https://orcid.org/0009-0004-6302-5608

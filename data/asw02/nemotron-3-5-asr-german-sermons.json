@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Asw02/nemotron-3.5-asr-german-sermons",
+  "slug": "asw02-nemotron-3-5-asr-german-sermons",
+  "author": "Asw02",
+  "url": "https://huggingface.co/Asw02/nemotron-3.5-asr-german-sermons",
+  "created_at": "2026-12-28T13:59:16.000Z",
+  "updated_at": "2026-12-28T14:02:16.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "streaming",
+    "german",
+    "sermons",
+    "rnnt",
+    "automatic-speech-recognition",
+    "de",
+    "base_model:nvidia/nemotron-3.5-asr-streaming-0.6b",
+    "base_model:quantized:nvidia/nemotron-3.5-asr-streaming-0.6b",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3235671196,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

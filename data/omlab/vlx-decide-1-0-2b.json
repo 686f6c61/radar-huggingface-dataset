@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 33,
-  "downloads_30d": 29801,
+  "downloads_30d": 29866,
   "trending_score": 13,
   "parameters": 2213241664,
   "parameters_human": "2.21B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "om-ai-lab/VLX-Decide-1.0-2B",
+  "renamed_at": "2026-12-28T13:03:40.055Z",
   "benchmarks": [],
   "sources": []
 }

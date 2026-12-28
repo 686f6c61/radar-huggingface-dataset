@@ -1,78 +1,79 @@
 # VladShash/APE-warm-start-abstractor
 
 ## Resumen
-APE-warm-start-abstractor es un ajuste fino completo (full fine-tuning) del modelo Qwen/Qwen3-4B, publicado por el usuario VladShash en Hugging Face. Segun la model card, el entrenamiento se realizo sobre un dataset denominado sft_abstractor mediante Llama Factory, por lo que el modelo esta orientado a tareas de abstraccion o resumen conversacional. El modelo cuenta con 4.411.424.256 parametros (aproximadamente 4,4 mil millones) y un tamano de repositorio de 8,8 GB en formato safetensors.
 
-La relevancia de esta publicacion es limitada: el repositorio tiene 0 descargas y 0 likes, la model card contiene marcadores "More information needed" en las secciones clave (descripcion, usos previstos, datos de entrenamiento) y no se han publicado resultados de benchmarks. Es un artefacto de investigacion o experimento de ajuste fino, no un modelo listo para produccion sin evaluacion adicional.
+APE-warm-start-abstractor es un ajuste fino completo (full fine-tuning) del modelo Qwen/Qwen3-4B, publicado por el usuario VladShash el 25 de diciembre de 2026. El modelo se ha entrenado sobre un dataset denominado `sft_abstractor`, presumiblemente orientado a tareas de abstraccion o resumen, mediante supervisión de instrucciones (SFT) con el framework LLaMA-Factory. Hereda la arquitectura y el tamano del modelo base Qwen3-4B, aunque la model card no aporta detalles propios sobre arquitectura, numero de parametros ni contexto.
 
-Al estar basado en Qwen3-4B, hereda la arquitectura transformer del modelo original y su ventana de contexto, aunque la model card no documenta explicitamente estos datos. La licencia declarada es "other", sin que se especifiquen los terminos concretos.
+Su relevancia es limitada y experimental: se trata de un checkpoint derivado de un modelo reciente (Qwen3-4B) con muy poca traccion en la comunidad (166 descargas, 0 likes en el momento de la consulta) y una model card practicamente vacia, generada de forma automatica por el Trainer. Resulta utile como referencia para quienes quieran reproducir experimentos de warm start o evaluar el efecto de un SFT sobre Qwen3-4B, pero no constituye un modelo listo para produccion.
+
+La licencia declarada es "other", heredada del modelo base, sin que se especifiquen terminos adicionales. La informacion disponible sobre capacidades, rendimiento y datos de entrenamiento es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3-4B) |
-| Parametros totales | 4.411.424.256 (aproximadamente 4,4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de Qwen3-4B, no confirmada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (terminos no especificados) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3-4B); detalles de arquitectura del modelo base no disponibles en la ficha |
+| Parametros totales | No disponible (el recuento de parametros de la ficha no esta verificado; no debe inferirse del tamano del repo) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la ficha; depende de la configuracion de Qwen3-4B |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors; no se ofrecen versiones GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | other (heredada del modelo base Qwen3-4B) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo es un fine-tuning completo (tag "full") de Qwen/Qwen3-4B realizado con Llama Factory. Los hiperparametros documentados en la model card incluyen: learning rate de 1e-05, batch size de entrenamiento de 1 con 8 dispositivos distribuidos (batch total de 8), batch de evaluacion de 8 por dispositivo (total de 64), optimizador AdamW fused con betas (0,9, 0,999) y epsilon 1e-08, scheduler coseno con 0,05 pasos de warmup, semilla 42 y 3 epocas. El entrenamiento se ejecuto con Transformers 5.24.1, PyTorch 2.9.0+cu130, Datasets 4.0.0 y Tokenizers 0.23.3.
 
-La model card no detalla la composicion del dataset sft_abstractor, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del ajuste supervisado. No hay resultados de evaluacion registrados.
+El modelo es un fine-tuning completo de Qwen/Qwen3-4B, realizado con LLaMA-Factory y registrado con la etiqueta `full`, lo que indica que se actualizaron todos los pesos del modelo base en lugar de aplicar un adaptador (LoRA u similar). No se documentan innovaciones tecnicas propias; la arquitectura corresponde integramente a la del modelo base Qwen3-4B, cuyos detalles (atencion, capas, cabeza de salida) no se reproducen en esta ficha.
+
+El entrenamiento se ejecuto en 8 dispositivos (multi-GPU) con un batch total de 8, durante 3 epocas, con learning rate 1e-05, optimizador AdamW fused (betas 0.9 y 0.999, epsilon 1e-08), scheduler coseno con warmup del 5% y semilla 42. El dataset utilizado es `sft_abstractor`; no se especifica su tamano, composicion ni si hubo fases de RLHF o DPO. Las versiones de framework empleadas fueron Transformers 4.57.6, PyTorch 2.9.0+cu130, Datasets 4.0.0 y Tokenizers 0.22.2.
 
 ## Capacidades
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Ajuste orientado a tareas de abstraccion o resumen, segun el nombre del modelo y el dataset sft_abstractor.
-- Capacidades heredadas de Qwen3-4B (razonamiento, codigo, matematicas, tool calling, multilingue) no confirmadas ni evaluadas en esta variante.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este ajuste.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no documentadas para este ajuste.
+
+- Generacion de texto conversacional (la ficha lo etiqueta como `conversational` y `text-generation`).
+- Especializacion presumible en tareas de abstraccion o resumen, segun el nombre del modelo y del dataset (`sft_abstractor`); no se documenta el alcance exacto.
+- Hereda las capacidades del modelo base Qwen3-4B (razonamiento, codigo, matematicas, multilingue, tool calling, modo de razonamiento con etiquetas think), aunque no se verifican en esta ficha.
+- No se documenta soporte explicito de vision, audio ni agentes para este ajuste concreto.
 
 ## Casos de uso
-- Resumen abstractivo de documentos: el modelo se ajusto sobre un dataset de abstraccion (sft_abstractor), por lo que su uso principal seria generar resumenes de textos; requiere validacion previa porque no hay evaluacion publicada.
-- Prototipado academico de ajuste fino: sirve como ejemplo reproducible de full fine-tuning de Qwen3-4B con Llama Factory y los hiperparametros documentados.
-- Evaluacion de tecnicas de warm start: el nombre sugiere experimentos de inicializacion en caliente; puede emplearse como punto de partida en investigacion comparativa.
-- Integracion en pipelines de transformers y text-generation-inference: el modelo es compatible con endpoints y TGI segun los tags del repositorio.
-- Generacion de resumenes conversacionales: el tag conversational indica uso en dialogos; aplicable a resumen de hilos o transcripciones, con evaluacion manual previa.
-- Base para comparativas de modelos ajustados: util como referencia frente a Qwen3-4B base en tareas de abstraccion una vez evaluado.
-- Fine-tuning adicional: al ser un ajuste full con pesos safetensors, puede continuarse el entrenamiento con Llama Factory u otras herramientas.
+
+- Resumen y abstraccion de documentos tecnicos: el modelo esta ajustado sobre un dataset de abstraccion (`sft_abstractor`), por lo que su uso natural es condensar textos largos en resumenes estructurados, aprovechando la ventana de contexto heredada de Qwen3-4B.
+- Experimentos de investigacion sobre warm start: sirve como punto de partida reproducible (semilla 42, hiperparametros documentados) para comparar estrategias de SFT sobre Qwen3-4B frente a ajustes con LoRA.
+- Generacion de resumenes en pipelines de documentacion: integrable via `transformers` o Text Generation Inference (la ficha incluye `text-generation-inference` y `endpoints_compatible`) para resumir articulos o informes en lote.
+- Evaluacion comparativa de fine-tunings: al ser un full fine-tuning, permite medir el impacto de actualizar todos los pesos frente a adaptadores ligeros en tareas de abstraccion.
+- Prototipado conversacional: su etiqueta `conversational` permite usarlo en demos multi-turno para resumir o reformular contenido aportado por el usuario.
+- Base para ajustes posteriores: al estar en safetensors y ser compatible con transformers, puede servir de checkpoint inicial para nuevos SFT o DPO en tareas relacionadas.
 
 ## Benchmarks y rendimiento
-El model-index del autor declara una entrada (ape-warm-start-abstractor) con la lista de resultados vacia. No se han publicado resultados de benchmarks en la informacion disponible.
+
+El model-index del autor declara una entrada (`ape-warm-start-abstractor`) sin resultados (`results: []`). No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en precision completa (fp16/bf16, aproximadamente 4,4B parametros): del orden de 9-10 GB solo para pesos, mas memoria para activaciones y contexto.
-- Con cuantizacion de 8 bits: aproximadamente 4,5-5 GB de VRAM; con 4 bits, aproximadamente 2,5-3 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) suficiente para bf16 y cuantizacion.
-- Consumer GPU: cabe en tarjetas de 8-12 GB con cuantizacion, aunque no se han publicado pesos cuantizados en el repositorio.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun tags; llama.cpp, Ollama o vLLM requeririan conversion o verificacion.
+
+- VRAM estimada: no disponible en la ficha; depende del modelo base Qwen3-4B y de la precision de carga (el repo ocupa 8,8 GB en safetensors, lo que sugiere pesos en fp32/bf16 sin cuantizar).
+- GPU recomendadas: no especificadas por el autor. Por el tamano del base (4B), cabria en GPUs consumer de gama alta (p. ej. RTX 4090) en bf16, pero no se confirma.
+- Cabe en consumer GPU: probable en GPUs de 24 GB o mas en bf16; no confirmado por el autor.
+- Opciones de despliegue: transformers, Text Generation Inference (`text-generation-inference`), endpoints compatibles; no se publican pesos GGUF para llama.cpp ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| APE-warm-start-abstractor | 4,41B | no disponible | sin benchmarks | other | Hub, 0 descargas |
-| Qwen/Qwen3-4B (base) | 4,4B aprox. | no disponible en esta ficha | benchmarks oficiales de Qwen, no replicados aqui | licencia de Qwen3 | ampliamente disponible |
-| Otros fine-tunes de Qwen3-4B | variable | variable | variable | variable | Hub |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria; las alternativas de la tabla se indican por parentesco arquitectonico y no por rendimiento medido.
+| VladShash/APE-warm-start-abstractor | No disponible (base 4B) | No disponible | other | Hugging Face, safetensors | Fine-tuning completo de Qwen3-4B sobre `sft_abstractor` |
+| Qwen/Qwen3-4B | 4B (segun base) | No disponible en esta ficha | No disponible en esta ficha | Hugging Face | Modelo base original, ampliamente documentado |
+| Otros fine-tunings de Qwen3-4B | Variable | Variable | Variable | Hugging Face | No disponible comparativa concreta en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- La model card esta incompleta: descripcion, usos previstos y datos de entrenamiento aparecen como "More information needed".
-- Sin resultados de benchmarks ni evaluacion: no hay evidencia publicada de calidad o superioridad frente a Qwen3-4B base.
-- Licencia "other" sin terminos explicitos: es necesario revisar las condiciones antes de cualquier uso comercial; se desconoce si hereda restricciones de Qwen3-4B.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni la ventana de contexto efectiva tras el ajuste.
-- Riesgo de alucinacion y sesgos heredados del modelo base, sin mitigaciones documentadas.
-- Repositorio sin descargas ni likes: no hay senales de uso en produccion ni validacion por la comunidad.
-- Tamano del repositorio de 8,8 GB, coherente con pesos en bf16; no hay versiones cuantizadas publicadas.
+
+- La model card esta practicamente vacia ("More information needed" en descripcion, usos, datos y evaluacion), por lo que no hay garantias documentadas sobre su comportamiento.
+- Riesgo de alucinacion no evaluado: no se publican benchmarks ni analisis de fidelidad en resumenes.
+- Sesgos conocidos: no documentados; hereda los del modelo base y los del dataset `sft_abstractor`, ambos sin describir.
+- Idioma y contexto: no se especifican; cualquier afirmacion al respecto debe verificarse contra el modelo base.
+- Licencia "other": los terminos exactos no se detallan; es necesario revisar la licencia de Qwen3-4B antes de uso comercial.
+- Uso en produccion: desaconsejado sin evaluacion propia, dado el escaso soporte documental y la ausencia de versiones cuantizadas.
+- El recuento de parametros de la ficha no esta verificado; no debe usarse para dimensionar hardware.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/VladShash/APE-warm-start-abstractor
+
+- Modelo en Hugging Face: https://huggingface.co/VladShash/APE-warm-start-abstractor
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

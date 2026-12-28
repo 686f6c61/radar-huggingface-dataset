@@ -2,84 +2,89 @@
 
 ## Resumen
 
-FCSinger es un modelo de sintesis de voz cantada (singing voice synthesis) desarrollado por el usuario Henley04 y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un sistema no autorregresivo y guiado por partitura (score-driven) que genera audio a 24 kHz a partir de una partitura simbolica y una referencia de timbre, sin emplear difusion en la fase de inferencia. El modelo combina un backbone Transformer bidireccional local de 4 capas, bloques residuales y un refinador de mel, rematado por un vocoder VAE-SiFiGAN congelado.
+FCSinger es un modelo de síntesis de voz cantada (singing voice synthesis, SVS) no autorregresivo y guiado por partitura, publicado por el usuario Henley04 en Hugging Face bajo licencia Apache-2.0. Resuelve el problema de generar audio cantado a partir de una partitura (fonemas, duraciones y pitch) y una referencia de timbre de cantante, sin necesidad de pasar por un proceso de difusión en la inferencia ni de reentrenar el modelo para cada voz nueva. Su característica diferencial es el control de timbre en modo zero-shot: basta una referencia vocal seca de aproximadamente 4 segundos para transferir la identidad de un cantante arbitrario.
 
-El aspecto mas relevante es su capacidad de transferencia de timbre zero-shot: con unos 4 segundos de referencia vocal seca de cualquier cantante, el modelo adapta la identidad timbrica mediante un puente de identidad de bajo rango (rank 16) entrenado sobre un codificador BYOL congelado. Con 27.203.956 parametros de inferencia y un vocabulario de 64 simbolos IPA orientado al japones con un subconjunto reducido de vocales inglesas, es una propuesta ligera y desplegable en hardware modesto.
+Técnicamente es un sistema híbrido compuesto por un backbone acústico local bidireccional de 4 capas Transformer (`d_model=160`) con 8 bloques ResBlock1D y un refinador mel de 3 bloques sin F0, seguido de un vocoder VAE-SiFiGAN congelado de 20,7 millones de parámetros. El modelo opera a 200 Hz de tasa de trama acústica (5 ms por trama) y genera audio a 24 kHz con hop 120, usando representación log-mel de 80 dimensiones en dB. El repositorio ocupa 0,2 GB y el checkpoint liberado pesa 109,8 MB.
 
-El modelo se publica en un unico checkpoint de aproximadamente 110 MB y depende de dos artefactos externos (vocoder y codificador de identidad) que se descargan en tiempo de inferencia.
+El modelo es relevante ahora por el auge de pipelines de generación musical y de doblaje que requieren voces sintéticas personalizables sin coste de entrenamiento por cantante, y porque ofrece una alternativa determinista y de baja latencia frente a los enfoques generativos basados en difusión, con un consumo de recursos muy contenido (27,4 millones de parámetros de renderizado en inferencia).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional local no autorregresivo (4 capas, d_model=160) + 8 ResBlock1D + refinador mel de 3 bloques + vocoder VAE-SiFiGAN congelado |
-| Parametros totales | 27.203.956 (acustico + puente de identidad + vocoder, incluyendo los 20.684.574 del vocoder) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo guiado por partitura, sin ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Japones (principal) e ingles (subconjunto de vocales) |
+| Arquitectura | Transformer bidireccional local de 4 capas (`d_model=160`) + 8 ResBlock1D + refinador mel de 3 bloques; vocoder VAE-SiFiGAN congelado; no autorregresiva, sin difusión en inferencia |
+| Parámetros totales | 27.403.572 parámetros de renderizado en inferencia (pila acústica + vocoder de 20.684.574); excluye el codificador BYOL congelado de 5.288.548 parámetros |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (ventanas de 4 segundos y 800 tramas por segmento en adaptación de identidad) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Japonés (principal) y un conjunto reducido de vocales inglesas; chino no soportado |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, fichero `fc_singer_p1_byol_4000.pt`, 109.765.994 bytes) |
+| Formato de pesos | Checkpoint PyTorch `.pt` (`fc_singer_p1_byol_direct_8000_heldout.pt`, 109.802.611 bytes, formato `fc_singer_inference_direct_v1`); no se distribuye en GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-FCSinger emplea una arquitectura no autorregresiva y guiada por partitura: la entrada simbolica (fonemas IPA y notas) se convierte en representaciones acusticas a 200 Hz (5 ms por frame) mediante un backbone Transformer bidireccional local de 4 capas con `d_model=160`, seguido de 8 bloques residuales 1D y un refinador de mel (F0-free) de 3 bloques que predice log-mel de 80 dimensiones en dB. El vocoder es un VAE-SiFiGAN congelado de 20.684.574 parametros que convierte las caracteristicas en audio a 24 kHz con hop 120. El control de timbre usa un codificador BYOL congelado que produce un vector de identidad de 1000 dimensiones, proyectado a 192 mediante `byol_proj` y luego a 256 mediante un `IdentityBridge` de rango 16.
+El componente acústico combina un backbone Transformer bidireccional local de 4 capas con dimensión de modelo 160, ocho bloques ResBlock1D y un refinador mel de tres bloques que no depende de F0. El control de timbre se realiza mediante un codificador de identidad BYOL congelado que produce un vector de 1000 dimensiones, proyectado por una capa `Linear(1000→256)` entrenable (`byol_proj`, 256.256 parámetros) seguida de normalización L2 y modulación FiLM sobre el hablante. La proyección es directa, sin puente de identidad intermedio, lo que sustituye a la versión anterior de 192 dimensiones (`IdentityBridge`). El vocoder es un VAE-SiFiGAN congelado de 20.684.574 parámetros. El vocabulario consta de 64 símbolos IPA: 6 eventos reservados y 58 símbolos IPA.
 
-En cuanto al entrenamiento, el backbone acustico se entreno sobre aproximadamente 15 horas efectivas de clips de canto alineados a partitura (18.296 segmentos, 53 cantantes), derivadas de unas 48,9 horas de audio nominal. El checkpoint seleccionado corresponde al paso 50.000 con EMA de 0,9995. La adaptacion de identidad requirio 4.000 pasos sobre ventanas de referencia de 4 segundos (800 frames por segmento), manteniendo congelados el BYOL y entrenando la proyeccion 1000→192, el puente de identidad y el decodificador. No se detalla composicion completa del dataset ni se indica si hubo RLHF/DPO (no aplica a este tipo de modelo). El checkpoint liberado contiene 529 tensores de estado de inferencia para el decodificador, 4 tensores de `byol_proj` y metadatos de contrato de identidad; excluye estado de optimizador, metadatos de entrenamiento y pesos del discriminador.
+En cuanto a los datos, el autor no publica los corpus concretos, solo su duración: el backbone acústico se entrenó con aproximadamente 15 horas efectivas de clips cantados alineados con partitura (18.296 segmentos, 53 cantantes) derivadas de unas 48,9 horas de audio nominal, seleccionando el checkpoint en el paso 50.000 con EMA decay 0,9995. La adaptación de identidad se realizó en 8.000 pasos bajo protocolo estricto de cantante no visto (3 cantantes de desarrollo y 3 de test excluidos de ambas etapas; 47 cantantes de entrenamiento y 11.618 segmentos, incluidos 2.643 clips de frase corta), con ventanas de 4 segundos y 800 tramas por segmento. El modelo depende en inferencia de dos artefactos externos descargados de ModelScope: `vaesifigan.pkl` (repositorio `syxppp/vae-sifigan-svs`, licencia MIT) y `byol/model.ts` (repositorio `syxppp/singer-identity-byol`, licencia MIT).
 
 ## Capacidades
 
-- Sintesis de voz cantada guiada por partitura, no autorregresiva, sin pasos de difusion en inferencia.
-- Transferencia de timbre zero-shot a partir de una referencia vocal seca de unos 4 segundos.
-- Generacion de audio a 24 kHz a partir de representaciones log-mel de 80 dimensiones refinadas.
-- Manejo de 64 simbolos IPA (58 simbolos IPA y 6 eventos reservados), orientado al japones con un conjunto reducido de vocales inglesas.
-- Soporte de síntesis por frases o segmentos moderados; el control de identidad y la prediccion acustica se combinan en un unico pase.
-- No dispone de tool calling, function calling ni capacidades de agente (no es un modelo de lenguaje).
+- Síntesis de voz cantada guiada por partitura a 200 Hz de tasa de trama y 24 kHz de audio de salida.
+- Generación no autorregresiva y sin difusión en inferencia, lo que implica un coste de cómputo determinista por segmento.
+- Transferencia zero-shot de timbre de cantante con una referencia vocal seca de unos 4 segundos.
+- Control de identidad mediante proyección directa 1000→256 y modulación FiLM sobre el hablante.
+- Soporte de japonés como idioma principal y de un subconjunto pequeño de vocales inglesas mediante un vocabulario de 64 símbolos IPA.
+- No se documenta soporte de tool calling, function calling, comportamiento de agente ni razonamiento multi-paso.
+- No se documentan capacidades de visión, audio de entrada distinto de la referencia de timbre, ni modo de pensamiento.
 
 ## Casos de uso
 
-- Prototipado de voces virtuales para proyectos musicales independientes: el modelo permite generar tomas cantadas a partir de una partitura MIDI/SVS y una referencia vocal de 4 segundos, sin necesidad de entrenamiento adicional.
-- Localizacion y doblaje de canciones al japones: con soporte del inventario IPA japones, se puede adaptar una melodia a un cantante concreto manteniendo su timbre mediante el puente de identidad.
-- Generacion de coros y armonias en produccion musical: dado que el modelo es ligero (27 millones de parametros efectivos), su integracion en DAWs y pipelines de render por lotes es viable.
-- Investigacion en SVS y transferencia de identidad: sirve como baseline reproducible (checkpoint, hash SHA-256 y codigo de inferencia publico) para comparar tecnicas de identidad como BYOL frente a embeddings clasicos.
-- Educacion y entrenamiento vocal: permite generar ejemplos audibles de una melodia con distintas voces de referencia para practica de afonacion y afinacion.
-- Accesibilidad y musica personalizada: generacion de canciones con la voz de un usuario a partir de una grabacion seca de 4 segundos para uso personal, siempre que se respeten las advertencias legales de suplantacion.
+- Generación de voces para demos musicales: dado un MIDI o partitura con fonemas y duraciones, el modelo renderiza la línea vocal a 24 kHz sin entrenamiento adicional por cantante, lo que permite prototipar arreglos vocales en minutos.
+- Doblaje y localización de canciones al japonés: el vocabulario IPA orientado a japonés y el control de timbre zero-shot permiten mantener una identidad vocal coherente entre tomas usando una referencia seca de 4 segundos.
+- Sustitución de cantante en producción musical: con el protocolo de adaptación BYOL y la proyección `byol_proj`, se puede ajustar la identidad vocal a un cantante concreto sin reentrenar el backbone acústico ni el vocoder.
+- Investigación en SVS: la arquitectura no autorregresiva y sin difusión sirve como línea base reproducible para comparar calidad mel y fidelidad de identidad frente a modelos generativos, con un checkpoint de 109,8 MB.
+- Integración en herramientas de karaoke o aplicaciones de aficionados: el tamaño reducido (27,4 millones de parámetros de renderizado) permite ejecutar la inferencia en GPU de consumo con latencia baja por segmento.
+- Generación de coros y pistas de acompañamiento vocal: la representación log-mel de 80 dimensiones y la tasa de 200 Hz facilitan la renderización por frases que se mezclan posteriormente en un DAW.
+- Evaluación de identidad vocal: el codificador BYOL congelado de 1000 dimensiones y la proyección normalizada pueden reutilizarse para medir similitud de timbre en experimentos de verificación de cantante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 27.203.956 parametros, de los cuales 20.684.574 pertenecen al vocoder. En FP32, los pesos ocupan aproximadamente 109 MB; la memoria total requerida en inferencia depende del vocoder y de los tensores intermedios, pero es del orden de 1-2 GB incluyendo margen operativo.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (por ejemplo, GTX 1660, RTX 3060 o superiores). Modelos profesionales como A100, H100 o RTX 4090 funcionan sobradamente.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: la model card solo proporciona un repositorio de inferencia propio (CLI y API de Python, licencia Apache-2.0). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint liberado pesa 109,8 MB y el conjunto de parámetros de renderizado es de 27,4 millones, por lo que el peso en FP32 ronda los 110 MB y en FP16 unos 55 MB, a lo que se suman las activaciones del vocoder VAE-SiFiGAN (20,7 millones de parámetros) y del codificador BYOL congelado (5,3 millones de parámetros).
+- GPU recomendadas: no disponibles en la documentación; por el tamaño del modelo, cabría en cualquier GPU de consumo con al menos 2-4 GB de VRAM libre, aunque no se especifica.
+- Cabe en GPU de consumo: previsiblemente sí, dado el reducido número de parámetros, pero no hay confirmación del autor.
+- Opciones de despliegue: el autor solo documenta el repositorio de inferencia `Henley04/FCSinger-Inference` con CLI y API de Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FCSinger | 27,2 M (incluye vocoder) | No disponible (guiado por partitura, 200 Hz de frame) | Sin benchmarks publicados | Apache-2.0 | Checkpoint .pt en Hugging Face, espejo en ModelScope |
-| Models similares | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia, el propio autor cita el artículo de identidad de cantante BYOL de Sony CSL (Torres et al., ISMIR 2023) y la release de VAE-SiFiGAN, pero no ofrece métricas comparativas frente a otros sistemas de SVS.
 
-No se han identificado modelos comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FCSinger | 27,4 M (renderizado) | No disponible | Sin benchmarks publicados | Apache-2.0 | Hugging Face y ModelScope |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La transferencia de timbre zero-shot se degrada con referencias vocales muy ruidosas o procesadas; la similitud de identidad depende de la calidad de los 4 segundos de audio de referencia.
-- El vocabulario IPA de 64 simbolos no cubre fonemas del chino, por lo que ese idioma no es soportado.
-- La calidad de la sintesis en pasajes largos se degrada hacia el final; se recomienda renderizar por frases o segmentos moderados.
-- No se concede permiso explicito para suplantar la voz de personas reales; el uso de transferencia de identidad debe realizarse de forma responsable.
-- No se han publicado benchmarks comparativos, por lo que la evaluacion objetiva frente a otros sistemas de SVS no esta disponible.
-- Depende de artefactos externos (VAE-SiFiGAN y BYOL) que se descargan en tiempo de inferencia desde modelos de terceros (licencia MIT); es necesario verificar su disponibilidad y trazar su procedencia en entornos de produccion.
-- El modelo no es un modelo de lenguaje: no admite razonamiento textual, generacion de codigo ni agentes.
+- El vocabulario IPA de 64 símbolos no cubre fonemas chinos; el chino no está soportado.
+- La transferencia zero-shot de timbre funciona con referencias vocales secas de unos 4 segundos; referencias muy ruidosas o procesadas degradan la similitud de identidad.
+- La calidad de la síntesis de formato largo puede degradarse hacia el final; se recomienda renderizar por frases o usar segmentos moderados.
+- El author no otorga permiso explícito para la suplantación de identidad de personas reales; el uso debe ser responsable.
+- No hay datos publicados de sesgos, riesgo de alucinación (en un modelo de audio, artefactos o desviaciones de pitch) ni de rendimiento en condiciones de producción.
+- El modelo depende de dos artefactos externos descargados en inferencia (`vaesifigan.pkl` y `byol/model.ts`, ambos MIT); la disponibilidad de estos repositorios en ModelScope condiciona el funcionamiento.
+- La licencia Apache-2.0 del modelo no exime de las obligaciones de atribución de los componentes de terceros citados (BYOL de Sony CSL y VAE-SiFiGAN).
+- El checkpoint liberado sustituye a `fc_singer_p1_byol_4000.pt`; el repositorio de inferencia rechaza explícitamente el formato antiguo, por lo que versiones desactualizadas del código fallarán.
+- El número de descargas (33) y de likes (1) indica una adopción muy reducida, sin validación comunitaria de calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Henley04/FCSinger
-- Codigo de inferencia: https://github.com/Henley04/FCSinger-Inference
+- Código de inferencia: https://github.com/Henley04/FCSinger-Inference
 - Espejo en ModelScope: https://www.modelscope.cn/models/syxppp/FCSinger
-- Paper citado (Sony CSL BYOL singer-identity, Torres et al., ISMIR 2023): no disponible como enlace directo en la informacion proporcionada
-- Articulo de VAE-SiFiGAN: no disponible como enlace directo en la informacion proporcionada
+- Vocoder VAE-SiFiGAN: https://www.modelscope.cn/models/syxppp/vae-sifigan-svs
+- Codificador de identidad BYOL: https://www.modelscope.cn/models/syxppp/singer-identity-byol
+- Artículo de referencia citado (Torres et al., ISMIR 2023) sobre BYOL singer-identity: no disponible con enlace directo en la información proporcionada.

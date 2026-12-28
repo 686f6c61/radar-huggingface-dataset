@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Pearl 3B es un ajuste fino de tipo "voz interior" para agentes de IA, construido sobre SmolLM3-3B de Hugging Face. Publicado por el usuario robertmarshii junto con un articulo titulado *Pearl: Selective Non-Directive Reflection in an Autonomous AI Agent* (v6.2, enviado a Preprints.org), el modelo recibe los hechos disponibles por un agente (FACTS) y el borrador de accion o mensaje (DRAFT), y responde con una unica pregunta breve sobre el punto mas debil del borrador, o con la palabra SILENT si los hechos ya lo resuelven.
+Pearl 3B es un modelo derivado de SmolLM3-3B afinado mediante LoRA y fusionado, orientado a actuar como "voz interior" de un agente de IA. Su función es concreta: recibe los hechos disponibles para el agente (FACTS) y el borrador de la respuesta o acción que este va a emitir (DRAFT), y devuelve una única pregunta breve sobre el punto más débil del razonamiento, o la palabra SILENT cuando la evidencia ya resuelve la cuestión. No genera la respuesta final ni sustituye al agente: introduce una capa de reflexión selectiva y no directiva antes de ejecutar una acción.
 
-El objetivo es introducir reflexion selectiva y no directiva en pipelines agenticos sin que el modelo auxiliar reescriba ni sustituya el razonamiento del agente principal. La distribucion se realiza unicamente en GGUF Q4_K_M, con un contexto declarado de 4.096 tokens, temperatura 0, un maximo de 80 tokens nuevos y el modo de pensamiento desactivado.
+El desarrollo corresponde a Robert Marsh II, que publica la investigación asociada en Zenodo como preprint (*Pearl: Selective Non-Directive Reflection in an Autonomous AI Agent*, v6.2, DOI 10.5281/zenodo.25696587). El repositorio distribuido es una cuantización GGUF Q4_K_M del modelo base de 3.075.098.624 parámetros, con un tamaño de repo de 1,9 GB y contexto declarado de 4.096 tokens.
 
-La relevancia practica reside en su tamano reducido (3.000 millones de parametros) y su licencia Apache 2.0, que facilitan su despliegue local como capa de control en agentes autonomos sin costes de API ni dependencias externas.
+Su relevancia para desarrolladores es práctica: proporciona un mecanismo ligero y desplegable localmente (compatible con Ollama y llama.cpp, etiquetado como `endpoints_compatible` y conversacional) para añadir autoverificación en agentes autónomos sin recurrir a un segundo modelo grande. Eso permite insertar un paso de control de calidad en bucles de tool calling con coste de inferencia reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de SmolLM3-3B (ajuste fino LoRA fusionado) |
+| Arquitectura | Transformer (derivado de SmolLM3-3B, afinado con LoRA y fusionado) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens; no se admiten entradas mas largas |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (no se admite entrada más larga) |
+| Tipos de cuantizacion | Q4_K_M (distribución publicada), formato GGUF |
+| Idiomas soportados | No disponible en los metadatos; por herencia de SmolLM3-3B, multilingüe (no especificado en la ficha) |
+| Licencia | Apache 2.0 (la misma que el modelo base) |
+| Formato de pesos | GGUF (llama.cpp y compatible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B, una arquitectura transformer de 3.000 millones de parametros, y se ha adaptado mediante LoRA que posteriormente se fusiono con los pesos base. La cuantizacion aplicada es Q4_K_M en formato GGUF, lo que reduce el repositorio a 1,9 GB. La ficha del modelo no detalla el volumen de tokens de entrenamiento ni la composicion del dataset, y tampoco confirma el uso de RLHF o DPO.
+Pearl 3B parte de HuggingFaceTB/SmolLM3-3B, un transformer de 3.075 millones de parámetros. El ajuste se realizó con LoRA sobre ese modelo base y posteriormente se fusionó y cuantizó a Q4_K_M para su distribución. La model card no proporciona detalles sobre el dataset de ajuste, el número de tokens empleados, la composición de datos ni detalles de alineación como RLHF o DPO.
 
-La innovacion tecnica destacable es el procedimiento de reflexion selectiva: el modelo se entrena para emitir una unica pregunta especifica dirigida al agente, o la palabra SILENT cuando no existe duda relevante, evitando la tendencia de los modelos criticos habituales a fabricar objeciones. El prompt de sistema recomienda direccion directa con "you", prohibe dar respuestas, consejos o reescrituras y fija el formato de salida a una pregunta o SILENT. Las etiquetas think de SmolLM3 estan desactivadas.
+La innovación destacable no está en la arquitectura sino en el protocolo de entrenamiento e inferencia: el modelo opera como reflexión selectiva y no directiva. Se le instruye con un system prompt específico que le exige devolver una única pregunta, dirigida al agente y formulada en segunda persona, sobre el supuesto o paso más frágil del borrador, o bien responder exactamente SILENT si la evidencia disponible resuelve el desafío. Las instrucciones fijan además prohibiciones explícitas: no fabricar dudas, no dar consejos, no aportar respuestas y no reescribir el borrador. La configuración recomendada es temperature 0, máximo 80 tokens nuevos y etiquetas think desactivadas (thinking off) en la plantilla de chat de SmolLM3.
 
 ## Capacidades
 
-- Generacion de texto breve y controlada: una pregunta de reflexion o la palabra SILENT, con un maximo de 80 tokens nuevos.
-- Analisis critico de borradores de acciones o mensajes a partir de un bloque de hechos.
-- Reflexion selectiva: solo plantea objeciones si los hechos no resuelven la duda.
-- Integracion en agentes autonomos como capa de verificacion antes de que el agente ejecute o envie sus acciones.
-- Compatible con la plantilla de chat de SmolLM3 con el modo de pensamiento desactivado.
-- Soporte de tool calling: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Capacidades de vision o audio: no disponibles.
-- Modo de pensamiento (etiquetas think): desactivado en el uso recomendado.
+- Generación de texto con formato estrictamente restringido: una pregunta o la palabra SILENT.
+- Verificación de razonamiento y detección del paso más débil de un borrador de acción o respuesta.
+- Reflexión selectiva: capacidad de abstenerse (SILENT) cuando no hay objeción relevante, lo que reduce falsos positivos en el bucle del agente.
+- Integración en agentes y flujos multi-paso como capa de control previa a la ejecución de una acción o al envío de un mensaje.
+- Soporte conversacional y compatibilidad con endpoints (etiquetas `conversational` y `endpoints_compatible`).
+- Uso con plantilla de chat de SmolLM3 con las etiquetas think desactivadas.
+- Tool calling, function calling, visión, audio, matemáticas o generación de código: no disponible como capacidades declaradas en la ficha.
 
 ## Casos de uso
 
-- Revision previa de acciones de agentes: antes de que un agente ejecute una llamada a herramienta o envie una respuesta al usuario, se le pasa el borrador y los hechos disponibles; Pearl devuelve una pregunta sobre el supuesto mas debil o SILENT si el mango ya es suficiente.
-- Control de calidad en pipelines de automatizacion: el modelo actua como filtro barato entre la planificacion del agente principal y la ejecucion, sin consumir tokens de un modelo grande en cada paso.
-- Modalidad "inner voice" en asistentes conversacionales: el agente usa a Pearl para detectar posibles alucinaciones o conclusiones no respaldadas por los hechos antes de responder, sin interferir con el tono ni la estructura de la respuesta final.
-- Despliegue en entornos con recursos limitados: al ser un GGUF Q4_K_M de 3.000 millones de parametros, puede ejecutarse en portatiles o servidores modestos como capa de verificacion local para agentes que corren en la misma maquina.
-- Experimentacion academica sobre reflexion en agentes: el repo GitHub y el paper asociado permiten reproducir experimentos de reflexion no directiva con un modelo abierto y ligero.
-- Simulacion de debate o revision entre agentes: Pearl puede actuar como critico independiente en un bucle donde otro modelo propone y Pearl pregunta, facilitando razonamiento multi-paso supervisado.
-- Evaluacion rapida de borradores en entornos de desarrollo: los desarrolladores pueden alimentar borradores de documentacion tecnicos o de codigo junto con hechos conocidos para detectar supuestos no verificados.
+- Autoverificación en agentes de tool calling: antes de invocar una herramienta o API, el agente envía FACTS (resultados previos, parámetros conocidos) y DRAFT (la llamada propuesta); Pearl devuelve una pregunta sobre posibles supuestos erróneos y el agente decide si corrige o ejecuta.
+- Control de calidad en respuestas de atención al cliente: el borrador generado se pasa a Pearl con los datos del ticket como FACTS para detectar afirmaciones que no se sostienen en la información disponible antes del envío.
+- Hooks en pipelines de CI/CD para agentes de código: intercalar una llamada de bajo coste entre la generación del parche y su aplicación, de modo que el agente reexamine condiciones de borde o supuestos sobre el repositorio.
+- Sistemas de agentes autónomos con presupuesto de cómputo limitado: al caber en GGUF Q4_K_M con contexto de 4.096 tokens, puede desplegarse junto al agente en la misma máquina o incluso en hardware de consumo, añadiendo un paso de reflexión sin un segundo modelo grande.
+- Investigación sobre reflexión y autocrítica en LLM: el preprint asociado y el repositorio permiten reproducir el protocolo FACTS/DRAFT y evaluar la tasa de abstención (SILENT) frente a la tasa de objeciones válidas.
+- Enrutado y moderación de borradores en entornos de bajo riesgo: usar la salida SILENT como señal binaria de "sin objeción" y la pregunta como señal de revisión, con temperature 0 para obtener comportamiento determinista y auditable.
+- Integración local con Ollama: despliegue mediante `ollama run robertmarshii/pearl:3b-q4` para prototipar el bucle de reflexión en estaciones de trabajo antes de escalarlo a un servicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio GGUF Q4_K_M ocupa 1,9 GB, por lo que la inferencia cabe sobradamente en GPUs de consumo con 4 GB o mas de VRAM, como GTX 1660, RTX 3050 o superiores.
-- En GPU de consumo, RTX 3060 12 GB, RTX 4060 8 GB y RTX 4090 24 GB pueden ejecutar el modelo con margen amplio.
-- En GPUs de datacenter como A100 o H100, el modelo resulta sobredimensionado en hardware pero funciona sin problemas.
-- Puede ejecutarse en CPU (llama.cpp y Ollama), aunque la model card no ofrece datos de latencia o throughput.
-- Opciones de despliegue: Ollama (`ollama run robertmarshii/pearl:3b-q4`), llama.cpp y cualquier runtime compatible con GGUF, usando la plantilla de chat de SmolLM3 con el modo de pensamiento desactivado.
-- Configuracion recomendada: temperatura 0, un maximo de 80 tokens nuevos, contexto limitado a 4.096 tokens.
+- VRAM estimada: los pesos Q4_K_M publicados ocupan 1,9 GB de repositorio; con estado KV para 4.096 tokens, la inferencia cabe holgadamente en 4 GB de VRAM.
+- GPU recomendadas: cualquier GPU con 4 GB o más; válidas para producción Ligera RTX 3060, RTX 4060, RTX 4090; para servicio agregado, A10G, L4, A100 o H100 con vLLM si se convierte a un formato soportado.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (y en CPU con llama.cpp, con mayor latencia).
+- Opciones de despliegue: Ollama (`robertmarshii/pearl:3b-q4`), llama.cpp y cualquier runtime compatible con GGUF; los metadatos indican `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles; la ficha fija como parámetros de generación temperature 0 y un máximo de 80 tokens nuevos, lo que acota la longitud de salida pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pearl 3B | 3.000 millones | 4.096 | GGUF Q4_K_M | Apache 2.0 | Ajuste fino de SmolLM3-3B para reflexion selectiva; solo disponible en GGUF |
-| SmolLM3-3B | 3.000 millones | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 | Modelo base del que deriva Pearl; no especializado en reflexion |
-| Modelos criticos genericos de similar tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativa cuantitativa en la informacion proporcionada |
+| Pearl 3B (GGUF Q4_K_M) | 3.075.098.624 | 4.096 tokens | Voz interior de agente: pregunta o SILENT | Apache 2.0 | Hugging Face y Ollama |
+| SmolLM3-3B (modelo base) | 3.075.098.624 | No disponible en la información | Asistente generalista | Apache 2.0 | Hugging Face |
+| Otros modelos GGUF de ~3B para autocrítica de agentes | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+El único comparable directo identificable en la información proporcionada es SmolLM3-3B, del que Pearl hereda arquitectura, tamaño y licencia; la diferencia es de comportamiento: SmolLM3 responde a la tarea que se le pide, mientras que Pearl está restringido a emitir una pregunta de desafiado o SILENT según el protocolo FACTS/DRAFT.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 4.096 tokens; las entradas mas largas no estan soportadas y pueden truncarse o fallar.
-- El modelo no esta pensado para producir respuestas, consejos ni reescrituras; usarlo fuera de su formato FACTS/DRAFT puede degradar la calidad de salida.
-- El cumplimiento exacto del formato de salida (una pregunta o SILENT) no esta garantizado al 100%; debe validarse en produccion.
-- Al estar cuantizado solo en Q4_K_M, no se han publicado GPUs ni perdidas de calidad respecto al modelo sin cuantizar.
-- No se declaran idiomas soportados; se desconoce el rendimiento en castellano y en idiomas distintos del ingles.
-- Riesgo de alucinacion: aunque su tarea se limita a una pregunta breve, puede generar objeciones irrelevantes si los hechos de entrada son ambiguos; el prompt instruye a emitir SILENT en ese caso.
-- La ficha no detalla el proceso de entrenamiento (tokens, dataset, si hubo DPO o RLHF), lo que dificulta evaluar sesgos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de licencia del modelo base SmolLM3-3B.
-- El paper asociado se presenta como enviado a Preprints.org y con DOI pendiente, por lo que no se ha publicado una revision por pares.
+- Contexto duro de 4.096 tokens: entradas más largas no están soportadas, lo que limita el tamaño de FACTS y DRAFT que se pueden pasar en una sola llamada.
+- Salida restringida por diseño: el modelo no da respuestas, consejos ni reescrituras; cualquier expectativa de uso generalista fuera del protocolo FACTS/DRAFT no está respaldada por la ficha.
+- Riesgo de alucinación: es un modelo de 3B cuantizado a Q4_K_M; la pregunta generada puede referirse a elementos no presentes en FACTS o DRAFT, por lo que debe usarse como señal de revisión, no como veredicto.
+- La tasa de falsas objeciones o de SILENT incorrectos no está documentada con cifras en la información disponible.
+- Idiomas: no se especifican en los metadatos; la multilingüística de SmolLM3 no está cuantificada para este ajuste, así que la calidad fuera del inglés no está garantizada.
+- Licencia Apache 2.0: permite uso comercial con las condiciones estándar de atribución; no hay restricción adicional declarada, pero conviene revisar la licencia del modelo base y la del preprint.
+- Ajuste LoRA sin documentación publicada del dataset ni de métodos de alineación: el riesgo de sesgos heredados o introducidos en el ajuste no se puede evaluar con los datos disponibles.
+- En producción, fijar temperature 0 y un tope de 80 tokens nuevos, y desactivar las etiquetas think de la plantilla de chat, tal como indica la model card, para evitar derivas de formato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/robertmarshii/pearl-3b-gguf
-- Repositorio en GitHub: https://github.com/robertmarshii/pearl
+- Repositorio Hugging Face: https://huggingface.co/robertmarshii/pearl-3b-gguf
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Paper (v6.2, enviado a Preprints.org; DOI pendiente): no disponible
-- Demo: no disponible
+- Repositorio de código y demo: https://github.com/robertmarshii/pearl
+- Preprint en Zenodo (DOI): https://doi.org/10.5281/zenodo.25696587
+- Ollama: `ollama run robertmarshii/pearl:3b-q4`

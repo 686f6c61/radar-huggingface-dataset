@@ -2,90 +2,89 @@
 
 ## Resumen
 
-ApertureLine-12B es una coleccion de checkpoints en formato GGUF publicada por el usuario shrugging-shoulders, construida como fine-tune sobre google/gemma-4-12B-it. El objetivo declarado por el autor es desarrollar un razonamiento "mas denso en decisiones" sobre el modelo base de Google, es decir, reducir la verbosidad intermedia y forzar al modelo a tomar decisiones antes en la cadena de razonamiento. El repositorio se presenta explicitamente como un trabajo en curso ("wet paint ahead") destinado a pruebas, no a produccion.
+ApertureLine-12B es una colección de checkpoints en formato GGUF, en estado de trabajo en progreso (WIP), publicada por el usuario shrugging-shoulders a partir del modelo base google/gemma-4-12B-it. Su objetivo declarado es conseguir un razonamiento "más denso en decisiones" sobre Gemma 4 de 12B, es decir, afinar el modelo base para que tome decisiones intermedias de forma más explícita y útil durante tareas de razonamiento.
 
-El modelo conserva el tamano del base: 11.907.350.576 parametros totales (aproximadamente 11,9 mil millones), lo que lo situa en la gama de 12B. Se distribuye unicamente en GGUF, con checkpoints intermedios de distintos runs de entrenamiento (run 80, run 134 y run 260), cada uno con caracteristicas diferentes: el primero presenta problemas de bucle y tool calling roto, el segundo corrige el tool calling, y el tercero anade capacidades de vision-lenguaje mediante un proyector multimodal separado (mmproj) en F32.
+El modelo se distribuye exclusivamente como cuantizaciones GGUF orientadas a inferencia local y despliegue con motores compatibles con llama.cpp/vLLM, con variantes Q8_0, Q4_K_M y Q5_K_S, además de un proyector multimodal (mmproj) en F32 para habilitar capacidades visión-lenguaje. El repositorio ocupa 66,6 GB y acumula 4388 descargas, lo que indica interés de la comunidad por variantes afinadas del modelo base.
 
-La relevancia de esta ficha es acotada: no es un modelo oficial ni un lanzamiento estable, sino un experimento de la comunidad que ilustra el flujo de trabajo de fine-tuning sobre Gemma 4 y su empaquetado en GGUF para inferencia local. Cualquier evaluacion debe tratar los checkpoints como material de prueba, no como un artefacto listo para despliegue.
+La relevancia actual radica en que es un ejemplo de fine-tuning comunitario sobre un modelo 12B con licencia Apache 2.0, pero con un aviso explícito del autor: es un checkpoint de pruebas, con problemas conocidos (bucles en versiones iniciales, tool calling roto en la primera iteración) y sin benchmarks publicados. Debe tratarse como material experimental, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de google/gemma-4-12B-it) |
-| Parametros totales | 11.907.350.576 (~11,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (checkpoints publicados); mmproj en F32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (heredada de google/gemma-4-12B-it; no se especifica en la información proporcionada) |
+| Parametros totales | No disponible (el nombre indica 12B, pero la información del repositorio indica que el recuento de parámetros no está verificado; no se infiere tamaño de pesos) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, Q4_K_M, Q5_K_S; proyector multimodal mmproj en F32 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors solo como referencia del modelo base) |
+| Formato de pesos | GGUF (safetensors no disponible en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de google/gemma-4-12B-it, un transformer decoder-only de aproximadamente 11,9B parametros. El autor no documenta cambios estructurales en la model card: el trabajo consiste en un fine-tune sobre el checkpoint instruct de Gemma 4, orientado a modificar el estilo y la densidad del razonamiento generado. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o preference optimization. Tampoco se detalla la receta de alineacion ni hiperparametros.
+La arquitectura no se describe en la información proporcionada más allá de indicar que el modelo deriva de google/gemma-4-12B-it mediante un proceso de ajuste fino comunitario. El autor lo presenta como "un intento de desarrollar un razonamiento más denso en decisiones" sobre Gemma 4 12B, lo que sugiere un post-entrenamiento orientado a mejorar la calidad de las decisiones intermedias durante el razonamiento, aunque no se detallan el dataset, el número de tokens de entrenamiento ni la metodología (RLHF, DPO, SFT, etc.).
 
-La innovacion declarada es de comportamiento, no de arquitectura: el autor busca un razonamiento "mas denso en decisiones", con cadenas mas cortas y mayor proporcionalidad entre tokens de pensamiento y tokens de respuesta. El repositorio incluye tres checkpoints con evolucion incremental: el run 80 presenta problemas de bucle y tool calling roto; el run 134 corrige el tool calling y mejora la estabilidad; el run 260 anade capacidades de vision-lenguaje mediante un proyector multimodal separado (mmproj F32) y reduce, segun el autor, las preocupaciones de seguridad. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia.
+Sí se documenta la evolución entre checkpoints: el run 80 es la versión inicial "estable en la medida de lo posible", con problemas de bucle y tool calling roto; el run 134 mejora la estabilidad y arregla el tool calling; el run 260 añade capacidades de visión-lenguaje mediante el proyector mmproj y reduce las preocupaciones de seguridad; y el run 300 mejora la claridad del razonamiento, corrige la terminación del tool calling en vLLM y mejora la comprensión de tareas. La etiqueta "WIP" y el aviso "Wet paint ahead" confirman que el entrenamiento sigue en curso y que las versiones publicadas son hitos intermedios.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno (tag `conversational`).
-- Razonamiento con estilo "denso en decisiones" segun el autor, orientado a cadenas de pensamiento mas cortas.
-- Tool calling / function calling: funcional a partir del run 134; roto en el run 80.
-- Capacidades de vision-lenguaje en el run 260, mediante el mmproj F32 proporcionado en el repo.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de audio, thinking mode explicito ni agentes multi-paso mas alla del tool calling.
+- Generación de texto conversacional (la ficha de Hugging Face incluye la etiqueta conversational).
+- Razonamiento con modo de "densidad de decisión" mejorada, según el objetivo declarado del autor (las etiquetas think no se mencionan explícitamente en la información disponible).
+- Tool calling / function calling: roto en el run 80, corregido en el run 134, y con correcciones específicas para la terminación en vLLM en el run 300.
+- Capacidades visión-lenguaje en el run 260 en adelante, siempre que se use el proyector multimodal mmproj F32 proporcionado en el repositorio.
+- Capacidad de agente y razonamiento multi-paso: implícita en el objetivo de "razonamiento más denso en decisiones", aunque no se documenta formalmente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Pruebas de inferencia local en GGUF: el checkpoint Q8_0 permite ejecutar el modelo en llama.cpp u Ollama para validar comportamiento antes de comprometerse con un despliegue mayor.
-- Evaluacion comparativa de estilos de razonamiento: util para investigadores que quieran medir como cambia la densidad de decisiones respecto al Gemma 4 base en tareas de razonamiento logico.
-- Prototipado de asistentes conversacionales: el tag `conversational` y el formato GGUF facilitan montar un chatbot de prueba con contexto multi-turno en una estacion de trabajo.
-- Experimentos de vision-lenguaje con el run 260: el mmproj F32 permite probar tareas de descripcion de imagenes o VQA en local, siempre con caracter exploratorio.
-- Validacion de pipelines de tool calling: el run 134 sirve para probar integraciones de function calling en entornos de desarrollo antes de migrar a un modelo estable.
-- Investigacion sobre fine-tuning de Gemma 4: los checkpoints intermedios (80, 134, 260) documentan la evolucion del entrenamiento y son utiles para estudiar como cambian las capacidades con el numero de pasos.
-- Benchmarking de cuantizacion: comparar Q8_0 frente a otras cuantizaciones del mismo base para medir degradacion en tareas de razonamiento.
+- Inferencia local de chat en estaciones de trabajo: los checkpoints GGUF Q4_K_M y Q5_K_S permiten ejecutar un modelo de 12B en GPUs de consumo y en CPU con llama.cpp u Ollama, ideal para desarrolladores que quieren probar una variante afinada de Gemma 4 sin infraestructura de servidor.
+- Prototipado de agentes con tool calling: el run 134 y el run 300 corrigen el tool calling del run 80, por lo que son aptos para experimentar con flujos de llamadas a funciones en entornos de desarrollo, aunque no para producción dada la naturaleza WIP.
+- Experimentos de razonamiento en investigación: el objetivo declarado de aumentar la "densidad de decisiones" hace que el run 260 y el run 300 sean candidatos para estudiar cómo cambios en el post-entrenamiento afectan a la estructura del razonamiento, comparando con el modelo base.
+- Evaluación multimodal exploratoria: con el mmproj F32, los checkpoints del run 260 en adelante pueden procesar imágenes y texto, útil para probar pipelines de visión-lenguaje en local con llama.cpp.
+- Integración en vLLM para pruebas de carga: el run 300 incluye correcciones específicas para la terminación del tool calling en vLLM, lo que permite montar un servidor de pruebas con la API compatible con OpenAI y medir comportamiento antes de adoptar un modelo estable.
+- Análisis de seguridad y robustez: el run 260 menciona "menos preocupaciones de seguridad", lo que lo convierte en objeto de estudio para evaluar si el fine-tuning reduce o modifica los rechazos del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: aproximadamente 12-13 GB solo para los pesos, mas overhead de contexto KV; en la practica, 16 GB de VRAM o mas para contexto moderado.
-- El repositorio completo ocupa 38,2 GB, pero cada checkpoint Q8_0 individual ronda los 12-13 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 4080 (16 GB) para Q8_0; A100/H100 para despliegues multi-usuario o contexto largo.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas para Q8_0; con cuantizaciones menores (no publicadas en este repo) cabria en 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en plataformas de endpoints gestionados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. La información del repositorio advierte explícitamente de que el recuento de parámetros no está verificado y no se debe inferir tamaño de pesos ni VRAM a partir de él. Como referencia, el repositorio completo ocupa 66,6 GB, pero incluye múltiples checkpoints y cuantizaciones.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: llama.cpp (por el formato GGUF y el proyector mmproj), Ollama (formato GGUF), vLLM (el autor menciona correcciones de tool calling en vLLM para el run 300), y cualquier motor compatible con GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
 |---|---|---|---|---|---|
-| ApertureLine-12B (este) | ~11,9B | no disponible | Apache 2.0 | GGUF Q8_0 | Fine-tune WIP, tool calling variable segun checkpoint |
-| google/gemma-4-12B-it | ~11,9B | no disponible | Gemma license (segun base) | safetensors, GGUF | Modelo base oficial, estable |
-| Gemma 3 12B IT | ~12B | 128K (segun version) | Gemma license | safetensors, GGUF | Generacion anterior, referencia de tamano |
-
-La comparativa con modelos de la misma categoria queda limitada porque la informacion proporcionada no incluye datos de contexto ni benchmarks del modelo base. La diferencia principal frente a google/gemma-4-12B-it es el fine-tune de razonamiento y el empaquetado GGUF; frente a alternativas de la misma gama, la licencia Apache 2.0 declarada es mas permisiva que la licencia Gemma del base, aunque conviene verificar la compatibilidad de licencias al derivar de un modelo Gemma.
+| ApertureLine-12B (WIP) | No disponible (nombre indica 12B; recuento no verificado) | No disponible | Apache 2.0 | GGUF | Experimental, WIP, sin benchmarks |
+| google/gemma-4-12B-it | 12B (según nombre del modelo base) | No disponible | No disponible en la información proporcionada | No disponible | Modelo base oficial |
+| Otros GGUF comunitarios de Gemma 4 12B | No disponible | No disponible | No disponible | GGUF | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo explicitamente marcado como work in progress: no apto para produccion.
-- El run 80 presenta problemas de bucle y tool calling roto; solo el run 134 en adelante corrige el tool calling.
-- El run 260 anade vision pero el autor indica "menos preocupaciones de seguridad", lo que sugiere que los checkpoints previos podrian tener problemas de alineacion o seguridad.
-- Riesgo de alucinacion no cuantificado; sin benchmarks publicados.
-- Longitud de contexto e idiomas soportados no documentados: no se puede garantizar comportamiento multilingue ni ventanas largas.
-- La licencia declarada es Apache 2.0, pero el modelo base google/gemma-4-12B-it se distribuye bajo licencia Gemma; conviene revisar los terminos de uso comercial derivados del base antes de desplegar.
-- Sin garantias de mantenimiento: el autor lo describe como coleccion de pruebas, con actualizaciones posteriores al 13 de diciembre de 2026 sin compromiso.
-- El uso del mmproj para vision requiere cargar un proyector adicional y no esta validado mas alla de la mencion del autor.
+- Modelo en estado de trabajo en progreso: el propio autor lo califica como "work in progress checkpoint collection for testing" y advierte "Wet paint ahead". No debe usarse en producción.
+- El run 80 tiene problemas de bucle y tool calling roto; si se usa, debe preferirse un run posterior (134, 260 o 300).
+- Sin benchmarks publicados: no hay evidencia cuantitativa de que el fine-tuning mejore al modelo base en tareas estándar.
+- El recuento de parámetros no está verificado según el repositorio; no se deben inferir requisitos de memoria a partir del nombre.
+- Idiomas soportados no documentados.
+- Licencia Apache 2.0 declarada, pero el modelo base google/gemma-4-12B-it puede tener sus propias condiciones; no se detallan en la información proporcionada.
+- Riesgo de alucinación y sesgos: no disponible, pero, al ser un fine-tuning comunitario sobre un modelo base, hereda los sesgos del modelo base y añade los del proceso de ajuste.
+- La capacidad de visión requiere el proyector mmproj F32 del repositorio; sin él, el modelo funciona solo como texto.
+- La terminación del tool calling en vLLM solo se corrige en el run 300; versiones anteriores pueden fallar en ese escenario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Checkpoint run 80: https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-182-Bf16-12B-Q8_0.gguf
-- Checkpoint run 134: https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-256-Bf16-12B-Q8_0.gguf
-- Checkpoint run 260: https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-242-Bf16-12B-Q8_0.gguf
+- Checkpoint run 80 (Q8_0): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-182-Bf16-12B-Q8_0.gguf
+- Checkpoint run 134 (Q8_0): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-256-Bf16-12B-Q8_0.gguf
+- Checkpoint run 260 (Q8_0): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Checkpoint-242-Bf16-12B-Q8_0.gguf
 - Proyector multimodal mmproj F32: https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/Gemma4-12B-mmproj-F32.gguf
+- Checkpoint run 300 (Q8_0): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/run300-Checkpoint-242-Bf16-12B-Q8_0.gguf
+- Checkpoint run 300 (Q4_K_M): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/run300-Checkpoint-242-Bf16-12B-Q4_K_M.gguf
+- Checkpoint run 300 (Q5_K_S): https://huggingface.co/shrugging-shoulders/gemma-4-12B-ApertureLine-WIP-GGUF/blob/main/run300-Checkpoint-242-Bf16-12B-Q5_K_S.gguf

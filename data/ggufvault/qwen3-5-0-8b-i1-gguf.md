@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-i1-GGUF es el paquete de cuantizaciones GGUF de tipo iMatrix (perfiles `IQ4_NL`, `IQ4_XS` e `IQ3_M`) generado por ggufvault a partir del modelo multimodal Qwen/Qwen3.5-0.8B, desarrollado por el equipo Qwen de Alibaba. El modelo resuelve el problema de ejecutar un modelo vision-lenguaje de menos de mil millones de parámetros en hardware de consumo, manteniendo calidad de cuantizacion mediante pesos calibrados con una matriz de importancia en lugar de una cuantizacion uniforme.
+Qwen3.5-0.8B-i1-GGUF es una coleccion de pesos cuantizados en formato GGUF del modelo Qwen/Qwen3.5-0.8B, generada por el usuario ggufvault mediante llama.cpp. El modelo base es un modelo multimodal de tipo image-text-to-text de 0,8B de parametros (772.845.888 parametros segun los metadatos del Hub; la model card indica 873M), con arquitectura Qwen3_5ForConditionalGeneration y licencia Apache 2.0. La cuantizacion emplea iMatrix con los perfiles IQ4_NL, IQ4_XS e IQ3_M, orientados a despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo base tiene 772.845.888 parámetros según los metadatos del Hub (el autor indica 873M en su ficha), usa la arquitectura `Qwen3_5ForConditionalGeneration` y acepta entradas de imagen y texto (`image-text-to-text`). Al estar en formato GGUF con proyección multimodal `mmproj`, se puede desplegar con llama.cpp, Ollama, LM Studio, Jan u Open WebUI sin GPU dedicada. El repositorio ocupa 1,8 GB y se publica bajo licencia Apache 2.0.
+El interes de esta publicacion reside en que permite ejecutar un modelo multimodal con capacidades de razonamiento y tool calling en hardware de consumo, reduciendo el peso del repositorio a 1,8 GB. Incluye un proyector multimodal (mmproj) para vision y una plantilla de chat ChatML con soporte de think y de llamadas a herramientas, lo que facilita su integracion en pipelines de agentes.
 
-La relevancia actual es practica: es una de las pocas combinaciones disponibles de un modelo multimodal de 0,8B con cuantizaciones iMatrix y plantilla de chat con soporte de razonamiento y de llamadas a herramientas, lo que permite ejecutar visión y texto en portátiles y equipos de gama media con un consumo de memoria muy bajo.
+La ficha se refiere exclusivamente a la variante cuantizada i1-GGUF; no se dispone de datos sobre la longitud de contexto ni sobre los idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal imagen-texto), familias de layers y detalles internos no disponibles |
-| Parametros totales | 772.845.888 según metadatos del Hub (el autor declara 873M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, segun model card) |
+| Parametros totales | 772.845.888 (metadatos del Hub); 873M segun la model card |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (perfil iMatrix i1-GGUF); las variantes Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en un repositorio aparte |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con archivo `mmproj` para la torre de visión; el modelo base esta en safetensors |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M disponibles en el repo ggufvault/Qwen3.5-0.8B-GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una cuantizacion, no de un entrenamiento nuevo: los pesos provienen de Qwen/Qwen3.5-0.8B, cuyo linaje upstream es Qwen/Qwen3.5-0.8B-Base. La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, un modelo causal multimodal que procesa texto e imágenes mediante tokens especiales de visión (`vision_start`, `image_pad`, `vision_end`, y equivalentes para vídeo). La torre de visión se distribuye como proyección `mmproj`, necesaria para que llama.cpp pueda procesar imágenes.
+La model card indica que el modelo base emplea la clase Qwen3_5ForConditionalGeneration, propia de la familia Qwen3.5, con pipeline image-text-to-text y soporte de vision mediante un proyector mmproj. La plantilla Jinja2 incrustada en el GGUF gestiona contenido multimodal con marcadores de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), ademas de bloques `<tools>` para function calling. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-El proceso de cuantizacion usa iMatrix ponderada con `llama.cpp`: se calcula una matriz de importancia sobre un corpus de calibracion y se protegen los tensores sensibles (`sota_protect`), con corpus de referencia `bartowski_v6` (mezcla híbrida de chat, herramientas, código y cadena de pensamiento). La composición del dataset de calibracion es `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parámetros de calibracion son `--chunks 40` y `--chunk 512`, es decir, unos 20.480 tokens. No se dispone de datos sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO).
+La cuantizacion se realizo con llama.cpp usando iMatrix (Weighted iMatrix GGUF) y un perfil de proteccion de tensores denominado `sota_protect`, con el corpus de referencia `bartowski_v6`. El corpus de calibracion se compone de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). Esta mezcla esta disenada para cubrir chat multi-turno, tool calling, razonamiento matematico y codigo.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML de Qwen, lista para razonamiento (etiquetas think) y para `--jinja`.
-- Comprension de imágenes (image-text-to-text) y soporte de entradas de vídeo según la plantilla Jinja embebida.
-- Llamada a herramientas y funciones en formato `<tool_call>` con bloque `<tools>` en el mensaje de sistema.
-- Modo conversacional multi-turno con roles system, user y assistant.
-- Capacidades de código y matematicas derivadas del modelo base, aunque no se publican benchmarks que las cuantifiquen.
-- No se documenta soporte de audio.
-- Idiomas: no disponibles.
+- Generacion de texto conversacional y razonamiento multi-turno mediante plantilla ChatML.
+- Modalidad imagen-texto (image-text-to-text) con proyector mmproj; la plantilla admite marcadores de imagen y video.
+- Tool calling / function calling con formato `<tool_call>` y bloque `<tools>` en el prompt.
+- Soporte de modo think (la plantilla se describe como Thinking-Ready); las etiquetas think se gestionan en la plantilla del modelo base.
+- Razonamiento matematico y generacion de codigo, evidenciados por el corpus de calibracion (gsm8k y python_code_instructions).
+- Compatible con endpoints y con los runtimes Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local de accesibilidad: el modelo puede describir imagenes capturadas por camara o portapapeles en tiempo real y responder preguntas sobre ellas, ejecutandose en un portatil sin GPU dedicada con cuantizacion IQ4_XS.
-- Clasificacion y extraccion de datos de recibos o formularios: se envia la imagen y se pide un JSON estructurado; el tamaño de 0,8B permite procesar lotes en CPU con latencia baja.
-- Chat de soporte integrado en escritorio: con plantilla ChatML y soporte de `<tool_call>` se pueden encadenar consultas a una base de datos o API interna desde LM Studio u Ollama.
-- Automatizacion de agentes locales: el soporte de tool calling y el modo de razonamiento permiten construir cadenas multi-paso que consultan herramientas del sistema (lectura de archivos, busqueda) sin salir del equipo.
-- Prototipado rapido de pipelines multimodales: los archivos GGUF con `mmproj` se cargan directamente en llama.cpp y sirven para validar flujos de visión antes de escalar a modelos mayores.
-- Educacion y demos offline: sirve como modelo de ejemplo para talleres sobre cuantizacion GGUF e iMatrix, ya que el repositorio documenta el corpus de calibracion y los parametros usados.
-- Filtrado previo de imagenes en pipelines de datos: etiquetado automatico de capturas y generacion de descripciones cortas antes de pasar a un modelo mayor.
+- Asistente conversacional local en portatil: con cuantizacion IQ4_XS o IQ3_M el modelo cabe en VRAM reducida y permite chat multi-turno con plantilla ChatML, sin depender de la nube.
+- Analisis de imagenes en escritorio: usando el proyector mmproj, se puede pasar una imagen al modelo para describirla o responder preguntas sobre ella en aplicaciones integradas con LM Studio u Open WebUI.
+- Agente ligero con tool calling: la plantilla incluye soporte nativo de `<tool_call>`, lo que permite conectar el modelo a herramientas locales (calendario, busqueda, ejecucion de scripts) mediante un runtime compatible con llama.cpp.
+- Autocompletado y generacion de codigo en IDE offline: el modelo se calibro con instrucciones de codigo Python y puede integrarse en asistentes locales tipo Continue o plugins de VS Code que hablen con un servidor llama.cpp.
+- Prototipado de pipelines RAG en entornos sin GPU dedicada: al ocupar menos de 1 GB en IQ3_M, se puede levantar junto a una base vectorial en la misma maquina y servir peticiones de razonamiento sobre documentos cortos.
+- Filtrado y clasificacion de imagenes en lotes pequenos: el modelo image-text-to-text puede etiquetar imagenes por lotes en scripts locales, usando llama.cpp como backend y evitando costes de API.
+- Educacion y demostraciones: su tamano reducido lo hace adecuado para talleres y demos donde se necesita ejecutar un modelo multimodal en CPU o GPU de gama media sin descargas de varios GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor etiqueta el repositorio con `eval-results`, pero no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numericas en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta `eval-results`, pero no incluye tablas de resultados de MMLU, HumanEval, GSM8K u otros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizacion IQ4 de 0,8B el archivo principal ronda 0,5-0,6 GB, mas el `mmproj` (unos cientos de MB); el conjunto completo cabe en menos de 1 GB de memoria.
-- GPU recomendadas: cualquier GPU con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090, A100, H100); en la practica el modelo esta limitado por CPU y ancho de banda, no por computo.
-- Cabe en GPU de consumo y tambien en CPU: con 2-4 GB de RAM libre es viable en portatiles; con cuantizacion IQ3_M el uso baja aun mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; para vision hay que cargar el archivo `mmproj` junto al GGUF principal.
-- Latencia y throughput: no disponibles; no se publican mediciones.
-- El repositorio completo ocupa 1,8 GB, pero solo se descarga la variante elegida.
+- VRAM estimada en inferencia: aproximadamente 0,5-0,7 GB en IQ3_M, 0,6-0,8 GB en IQ4_XS y 0,7-0,9 GB en IQ4_NL, a los que se anade el proyector mmproj si se usa vision.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; tambien funciona en CPU mediante llama.cpp.
+- Uso en GPU de consumo: cabe holgadamente en tarjetas de 4-8 GB (GTX 1650, RTX 3050, RTX 4060, Apple Silicon M1 en adelante).
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio, Jan y Open WebUI, segun la model card; compatible con endpoints.
+- Throughput y latencia: no disponibles en la informacion proporcionada. Para un modelo de menos de 1B de parametros en IQ4_XS sobre GPU de gama media se espera decenas de tokens por segundo, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Modalidad | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.5-0.8B (i1-GGUF) | 772,8M (873M declarados) | no disponible | Si (imagen y vídeo) | Apache 2.0 | GGUF + mmproj | Hugging Face (ggufvault) |
-| Qwen/Qwen3.5-0.8B | 772,8M | no disponible | Si | Apache 2.0 | safetensors | Hugging Face (oficial) |
-| ggufvault/Qwen3.5-0.8B-GGUF | 772,8M | no disponible | Si | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face (ggufvault) |
-| Modelos comparables de otras familias de 0,5-1B | no disponibles | no disponibles | no disponibles | no disponibles | no disponibles | no disponibles |
+| ggufvault/Qwen3.5-0.8B-i1-GGUF | 772.845.888 (~873M) | Imagen-texto, texto | no disponible | apache-2.0 | GGUF (IQ) | Hugging Face |
+| ggufvault/Qwen3.5-0.8B-GGUF | no disponible | Imagen-texto, texto | no disponible | apache-2.0 | GGUF (K-quants) | Hugging Face |
+| Qwen/Qwen3.5-0.8B | no disponible | Imagen-texto, texto | no disponible | apache-2.0 | safetensors (formato original) | Hugging Face |
+| Qwen/Qwen3.5-0.8B-Base | no disponible | base de texto (lineage) | no disponible | apache-2.0 | safetensors | Hugging Face |
 
-La diferencia principal frente al repositorio oficial es el formato ejecutable y frente al otro repositorio de ggufvault, el esquema de cuantizacion (iMatrix frente a K-quants estandar).
+Los datos de la comparativa se limitan a lo declarado en la model card y en los metadatos del Hub; no se dispone de resultados de benchmark comparativos.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay informacion sobre sesgos del modelo base ni sobre el impacto de la cuantizacion en ellos.
-- Alucinacion: con 0,8B de parametros y cuantizacion de 4 bits, la tasa de alucinacion en tareas de conocimiento factual es previsiblemente alta; conviene limitar el uso a tareas acotadas o con verificacion.
-- Contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial; no obstante, las cuantizaciones derivadas deben mantener la misma licencia.
-- Cuantizacion iMatrix: los archivos son de tipo IQ4 e IQ3, con perdida perceptible frente a safetensors; para tareas sensibles conviene comparar con Q8_0 del repositorio hermano.
-- Vision: sin el archivo `mmproj` cargado el modelo solo procesa texto; es un error frecuente de configuracion.
-- Plantilla de chat: el repositorio embebe la plantilla Jinja de Qwen3.5 (7.755 caracteres) y requiere `--jinja` en llama.cpp; cargarla mal rompe el formato de tool calling.
-- Produccion: no se aportan mediciones de latencia ni de calidad tras la cuantizacion, por lo que cualquier despliegue productivo deberia validarse con una evaluacion propia.
+- El modelo tiene menos de 1B de parametros, lo que limita su fiabilidad en tareas complejas de razonamiento, matematicas avanzadas y contextos muy largos.
+- Riesgo de alucinacion presente como en cualquier modelo de su tamano; conviene validar salidas en produccion.
+- No se especifican sesgos conocidos ni composicion detallada del entrenamiento en la informacion disponible.
+- No consta la longitud de contexto soportada; planificar integraciones asumiendo ventanas cortas hasta confirmar.
+- No consta la lista de idiomas; aunque la familia Qwen suele ser multilingue, no hay garantia documentada en esta ficha.
+- La cuantizacion IQ3_M introduce perdidas mayores que IQ4_XS e IQ4_NL; en tareas sensibles a precision conviene usar la variante IQ4_NL o los K-quants del repositorio hermano.
+- El proyector multimodal mmproj debe descargarse e integrarse correctamente en llama.cpp; sin el, las capacidades de vision no estan disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero revisar siempre la licencia del modelo base Qwen/Qwen3.5-0.8B.
+- El autor de la cuantizacion es un tercero (ggufvault) y no Qwen; la calidad numerica depende del corpus y del perfil iMatrix usados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-0.8B-i1-GGUF
+- Repositorio principal: https://huggingface.co/ggufvault/Qwen3.5-0.8B-i1-GGUF
+- Repositorio de K-quants: https://huggingface.co/ggufvault/Qwen3.5-0.8B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo base (upstream Base): https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Repositorio hermano con K-quants: https://huggingface.co/ggufvault/Qwen3.5-0.8B-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Lineage base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Datasets de calibracion citados:
-  - https://huggingface.co/datasets/teknium/OpenHermes-2.5
-  - https://huggingface.co/datasets/openai/gsm8k
-  - https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

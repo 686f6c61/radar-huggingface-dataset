@@ -1,103 +1,92 @@
 # ggufvault/DeepScaleR-1.5B-Preview-GGUF
 
 ## Resumen
+DeepScaleR-1.5B-Preview es un modelo de razonamiento matematico de 1.78 mil millones de parametros desarrollado por Agentica, afinado mediante aprendizaje por refuerzo sobre DeepSeek-R1-Distill-Qwen-1.5B. Esta ficha corresponde a la reedicion cuantizada en GGUF publicada por ggufvault, pensada para ejecucion local con llama.cpp, Ollama y LM Studio. La arquitectura es Qwen2ForCausalLM, con una ventana de contexto maxima de 131.072 tokens y plantilla de chat ChatML compatible con modo de razonamiento.
 
-DeepScaleR-1.5B-Preview es un modelo de lenguaje especializado en razonamiento matemático desarrollado por Agentica, destilado a partir de DeepSeek-R1-Distill-Qwen-1.5B y entrenado con aprendizaje por refuerzo escalado sobre problemas de competición. La ficha corresponde a la cuantización GGUF publicada por ggufvault, que incluye los formatos Q8_0, Q6_K, Q5_K_M y Q4_K_M para despliegue local con llama.cpp, Ollama, LM Studio y Jan.
+El modelo resuelve problemas de matematicas competitivas, incluidas las pruebas de AIME, MATH 500, AMC 2023, Minerva Math y OlympiadBench. Es relevante porque consigue, con 1.5B parametros, puntuaciones superiores a varios modelos de 7B en 2024, con un promedio de 57.0 en la tabla de benchmarks publicada por el autor del modelo base.
 
-El modelo parte de una arquitectura Qwen2ForCausalLM de 1.777.088.000 parámetros con una ventana de contexto de 131.072 tokens, lo que lo sitúa en la categoría de modelos pequeños aptos para GPU de consumo. Su relevancia reside en que, con menos de 2.000 millones de parámetros, obtiene un 43,1 en AIME 2024 y un 87,8 en MATH 500, resultados que superan a modelos de 7.000 millones como Qwen-2.5-7B-Instruct y a DeepSeek-R1-Distill-Qwen-1.5B en tareas de matemáticas de competición.
-
-La licencia MIT y los formatos GGUF lo hacen directamente utilizable en entornos de producción con hardware limitado, siempre que la tarea sea de razonamiento matemático o generación de cadenas de razonamiento.
+Los archivos GGUF disponibles emplean cuantizacion estatica de tipo K-Quant en cuatro variantes: Q8_0, Q6_K, Q5_K_M y Q4_K_M. La licencia es MIT y el unico idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
-| Parametros totales | 1.777.088.000 (1.78B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticos K-Quant via llama.cpp); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Qwen2ForCausalLM |
+| Parametros totales | 1.777.088.000 (1,78B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estatica con llama.cpp); IQ4_NL, IQ4_XS, IQ3_M en un repositorio separado i1-GGUF |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base agentica-org/DeepScaleR-1.5B-Preview) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal denso derivado de la familia Qwen2, con 1,78B de parametros y ventana de contexto de 131.072 tokens. Linaje: DeepSeek-R1-Distill-Qwen-1.5B (destilado de R1) sirve de base a agentica-org/DeepScaleR-1.5B-Preview, que a su vez es el origen de esta cuantizacion GGUF.
 
-El modelo reutiliza la arquitectura Qwen2ForCausalLM con 1,78B parámetros, heredada de la línea DeepSeek-R1-Distill-Qwen-1.5B. La plantilla de chat es ChatML en formato Qwen, con compatibilidad con modo de razonamiento (etiquetas think) y soporte de tool calling mediante el formato `<tool_call>`. Los tokens de parada son `<|im_end|>` y `<|im_start|>`.
-
-La model card referencia los datasets utilizados en el entrenamiento del modelo base: AI-MO/NuminaMath-CoT, KbsdJames/Omni-MATH, RUC-AIBOX/STILL-3-Preview-RL-Data y hendrycks/competition_math, todos orientados a matemáticas de competición. El nombre "DeepScaleR" indica entrenamiento con aprendizaje por refuerzo sobre razonamiento, aunque la model card no detalla hiperparámetros ni número exacto de tokens de entrenamiento. La cuantización obra de ggufvault se genera con llama.cpp mediante conversión K-Quant estática, calibrada con el corpus bartowski_v6 (mezcla de chat, tool calling, código y chain-of-thought).
+El afinado del modelo base utiliza aprendizaje por refuerzo con datos de matematicas competitivas; la model card cita los conjuntos AI-MO/NuminaMath-CoT, KbsdJames/Omni-MATH, RUC-AIBOX/STILL-3-Preview-RL-Data y hendrycks/competition_math. La cuantizacion GGUF se realizo con calibracion "bartowski_v6 — GGUFVault v6 Hybrid", un corpus que mezcla chat multiturno, llamada a herramientas, codigo y razonamiento en cadena, a partir de Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. La plantilla de chat embedida es ChatML copiada de DeepSeek-R1-Distill-Qwen-1.5B, con tokens de parada `<|im_end|>` y `<|im_start|>`.
 
 ## Capacidades
-
-- Razonamiento matemático de competición: problemas de AIME, AMC, MATH y OlympiadBench resueltos con cadenas de razonamiento largas.
-- Generación de texto en inglés con plantilla ChatML y soporte de modo de razonamiento (etiquetas think).
-- Tool calling / function calling con formato `<tool_call>` en el prompt.
-- Razonamiento multi-paso: apto para agentes que requieren descomposición explícita de problemas.
-- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
-- No dispone de visión, audio ni otra modalidad distinta del texto.
+- Generacion de texto y razonamiento matematico competitivo (AIME, MATH 500, AMC, OlympiadBench, Minerva Math).
+- Razonamiento en cadena con etiquetas think, heredado de la destilacion de DeepSeek R1.
+- Plantilla ChatML con soporte de llamada a herramientas y funciones (bloques `tool_call` con argumentos en JSON).
+- Uso potencial en agentes y razonamiento de varios pasos, aunque el entrenamiento principal se orienta a matematicas.
+- Cuantizacion GGUF preparada para llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Idioma declarado: solo ingles.
 
 ## Casos de uso
-
-- Resolución automatizada de problemas matemáticos de nivel universitario o de competición: el modelo puede recibir un enunciado de AIME o MATH y generar una solución detallada con cadena de razonamiento, gracias a su entrenamiento específico con RL sobre datasets de matemáticas.
-- Plataforma de tutoría de matemáticas: integrando el modelo en una aplicación que responde paso a paso a preguntas de estudiantes, con contexto suficiente (128K tokens) para mantener una sesión completa de ejercicios.
-- Generación de soluciones verificadas para bancos de problemas: en pipelines offline que producen soluciones candidatas y las validan contra respuesta conocida, aprovechando los formatos GGUF para ejecución económica en CPU o GPU modesta.
-- Fundamentos de agentes matemáticos: el soporte de tool calling permite conectar el modelo con una calculadora, un intérprete de Python o un solver simbólico mediante el formato `<tool_call>`.
-- Inferencia local en portátil o mini-PC con Ollama o LM Studio: la cuantización Q4_K_M permite ejecutar el modelo en menos de 2 GB de VRAM, útil para desarrolladores que quieren razonamiento matemático sin dependencia de la nube.
-- Evaluación de técnicas de RL y destilación: investigadores pueden usar este modelo como referencia ligera para comparar métodos de razonamiento en ELBO o modelos de la misma familia.
-- Generación de cadenas de razonamiento etiquetadas para fine-tuning: el modelo produce reasoning traces coherentes en inglés que pueden reutilizarse como datos sintéticos en pipelines de destilación.
+- Correccion de problemas matematicos en un entorno educativo: el modelo razona paso a paso sobre problemas de competicion y puede desplegarse localmente por escuela con Ollama en hardware modesto.
+- Generacion de soluciones de olimpiada matematicas: apropiado para conjuntos de AIME y OlympiadBench, donde el modelo base obtiene 43.1 y 50.0 respectivamente.
+- Evaluacion automatica en pipelines de investigacion sobre aprendizaje por refuerzo: util para comparar con modelos de 7B como Qwen2.5-7B-Instruct o Eurus-2-7B-PRIME.
+- Despliegue en CPU o GPU consumer para prototipos: los archivos Q4_K_M y Q5_K_M permiten inferencia local con llama.cpp y LM Studio.
+- Integracion con IDEs o asistentes de codigo matematico: la plantilla ChatML permite conectar el modelo a un cliente compatible con la API de Ollama.
+- Generacion de cadenas de razonamiento para datasets de entrenamiento: el modelo puede producir trazas CoT utilizables como datos sinteticos.
+- Aplicaciones de chat multiturno con contexto largo: con 131.072 tokens de ventana, puede mantener conversaciones extensas sobre un conjunto de problemas, aunque su entrenamiento principal es matematico.
 
 ## Benchmarks y rendimiento
+Datos del modelo base antes de la cuantizacion, extraidos de la model card de agentica-org/DeepScaleR-1.5B-Preview:
 
-Datos del modelo base (pre-cuantización) según la model card de agentica-org/DeepScaleR-1.5B-Preview:
-
-| Modelo | AIME 2024 | MATH 500 | AMC 2023 | Minerva Math | OlympiadBench | Avg. |
+| Modelo | AIME 2024 | MATH 500 | AMC 2023 | Minerva Math | OlympiadBench | Promedio |
 |---|---|---|---|---|---|---|
 | Qwen-2.5-7B-Instruct | 13.3 | 79.8 | 50.6 | 34.6 | 40.7 | 43.8 |
-| rStar-Math-7B | 26.7 | 78.4 | 47.5 | - | 47.1 | - |
+| rStar-Math-7B | 26.7 | 78.4 | 47.5 | no disponible | 47.1 | no disponible |
 | Eurus-2-7B-PRIME | 26.7 | 79.2 | 57.8 | 38.6 | 42.1 | 48.9 |
 | Qwen2.5-7B-SimpleRL | 26.7 | 82.4 | 62.5 | 39.7 | 43.3 | 50.9 |
 | DeepSeek-R1-Distill-Qwen-1.5B | 28.8 | 82.8 | 62.9 | 26.5 | 43.3 | 48.9 |
 | Still-1.5B | 32.5 | 84.4 | 66.7 | 29.0 | 45.4 | 51.6 |
 | DeepScaleR-1.5B-Preview | 43.1 | 87.8 | 73.6 | 30.2 | 50.0 | 57.0 |
-| O1-Preview | 40.0 | 81.4 | - | - | - | - |
+| O1-Preview | 40.0 | 81.4 | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (según cuantización): Q8_0 ≈ 1,9 GB; Q6_K ≈ 1,5 GB; Q5_K_M ≈ 1,3 GB; Q4_K_M ≈ 1,1 GB, sin contar KV cache.
-- Memoria adicional por la ventana de 128K tokens: el KV cache puede añadir varios gigabytes si se usa el contexto completo, por lo que conviene limitar el contexto en despliegues pequeños.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (RTX 3050, RTX 3060, RTX 4060, Apple Silicon M1/M2). Para máxima precisión, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en todas las RTX 30/40 series y en Apple Silicon; también en CPU con 8-16 GB de RAM usando llama.cpp u Ollama.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y endpoints compatibles; el repositorio declara compatibilidad con transformers y endpoint compatible.
-- Latencia y throughput: no disponible datos específicos por cuantización; en GPU de consumo debería esperarse una velocidad notablemente superior a cualquier modelo de 7B, pero no se publican cifras.
+- VRAM estimada: un modelo de 1,78B parametros requiere aproximadamente 1-2 GB en cuantizacion Q4_K_M y Q5_K_M; en Q8_0 se aproxima a 2 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090); tambien funciona en CPU.
+- Cabe en GPU consumer y tambien en CPU con llama.cpp y Ollama, incluidos equipos portatiles.
+- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI segun la model card; vLLM y TGI son compatibles con el modelo base en transformers, aunque la model card del GGUF no los menciona explicitamente.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio GGUF: 6,2 GB en total (sumando las cuatro variantes).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepScaleR-1.5B-Preview (este) | 1.78B | 128K | MIT | GGUF y safetensors |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 128K | MIT | safetensors y GGUF |
-| Still-1.5B | 1.5B | no disponible | MIT | safetensors y GGUF |
-| Qwen2.5-7B-Instruct | 7.6B | 128K | Apache-2.0 | safetensors y GGUF |
-| Qwen2.5-7B-SimpleRL | 7.6B | 128K | Apache-2.0 | safetensors |
-
-Frente a DeepSeek-R1-Distill-Qwen-1.5B, DeepScaleR mejora AIME 2024 (43,1 frente a 28,8) y MATH 500 (87,8 frente a 82,8) con menos de 2B de parámetros; frente a Qwen2.5-7B-SimpleRL, mejora AIME 2024 (43,1 frente a 26,7) y OlympiadBench (50,0 frente a 43,3) a costa de Minerva Math (30,2 frente a 39,7) y con un 25% de los parámetros.
+| Modelo | Parametros | Contexto | AIME 2024 | Promedio benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DeepScaleR-1.5B-Preview (GGUF) | 1,78B | 131.072 | 43.1 | 57.0 | MIT | GGUF local |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B aprox. | no disponible | 28.8 | 48.9 | MIT | Peso original y GGUF |
+| Still-1.5B | 1,5B aprox. | no disponible | 32.5 | 51.6 | no disponible | no disponible |
+| Qwen2.5-7B-SimpleRL | 7B | no disponible | 26.7 | 50.9 | no disponible | no disponible |
+| Eurus-2-7B-PRIME | 7B | no disponible | 26.7 | 48.9 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinación en problemas fuera del dominio matemático: el modelo está especializado y probablemente genera pasos incorrectos en tareas no vistas durante el RL.
-- Sesgos: solo se ha evaluado en inglés; los metadatos declaran `language: en`. La calidad en castellano o en otros idiomas no está documentada.
-- Contexto efectivo menor que los 131.072 tokens nominales: en la práctica, el rendimiento en cadenas de razonamiento extremadamente largas no está verificado.
-- Licencia MIT permite uso comercial y modificación, pero conviene revisar la licencia del modelo base (agentica-org) y de la línea Qwen2.
-- Las cuantizaciones estáticas K-Quant pueden degradar la precisión del razonamiento matemático frente a los pesos originales; no se publican curvas de degradación por nivel de cuantización.
-- La ventana de 128K implica costes de memoria en KV cache que en GPU de consumo limitan el contexto real utilizable.
-- No es un modelo de propósito general: no se recomienda para diálogo abierto, redacción, código o multimodología.
-- El modelo base puede requerir reintentos con distintas configuraciones de muestreo (la model card sugiere temperature=0.6, top_p=0.95) para obtener cadenas de razonamiento estables.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Sesgo: no se detalla analisis de sesgos en la model card.
+- Riesgo de alulcinacion: al ser un modelo afinado para matematicas y sin RLHF generalista declarado, puede producir razonamientos erroneos o inventar pasos en dominios ajenos a matematicas.
+- Contexto: aunque la ventana es de 131.072 tokens, el entrenamiento principal se centra en matematica y el uso en conversaciones generales largas no esta validado.
+- Uso comercial permitido por licencia MIT, aunque la licencia del base model y de los datasets subyacentes debe verificarse por separado.
+- Cuantizacion: los resultados de benchmark corresponden al modelo base sin cuantizar; el chat template embedido muestra una discrepancia entre el bloque documentado con `<|im_start|>` y el template Jinja transcripto con `<|User|>`, por lo que conviene validar la plantilla en tiempo de ejecucion.
 
 ## Enlaces
-
-- Hugging Face del modelo cuantizado: https://huggingface.co/ggufvault/DeepScaleR-1.5B-Preview-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/DeepScaleR-1.5B-Preview-GGUF
 - Modelo base: https://huggingface.co/agentica-org/DeepScaleR-1.5B-Preview
-- Modelo de referencia upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Repo secundario de cuantizaciones i1: https://huggingface.co/ggufvault/DeepScaleR-1.5B-Preview-i1-GGUF
+- Linaje: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Repositorio i1-GGUF: https://huggingface.co/ggufvault/DeepScaleR-1.5B-Preview-i1-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Perfil del autor: https://huggingface.co/ggufvault
+- Datasets: https://huggingface.co/datasets/AI-MO/NuminaMath-CoT, https://huggingface.co/datasets/KbsdJames/Omni-MATH, https://huggingface.co/datasets/RUC-AIBOX/STILL-3-Preview-RL-Data, https://huggingface.co/datasets/hendrycks/competition_math

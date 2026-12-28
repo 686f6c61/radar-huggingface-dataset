@@ -1,0 +1,159 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-de-gmq",
+  "slug": "helsinki-nlp-opus-mt-tc-big-de-gmq",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-de-gmq",
+  "created_at": "2022-08-12T15:55:24.000Z",
+  "updated_at": "2026-12-28T18:07:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "da",
+    "de",
+    "is",
+    "nb",
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "da",
+    "de",
+    "is",
+    "nb",
+    "sv",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 88,
+  "trending_score": 0,
+  "parameters": 234503576,
+  "parameters_human": "234.5M",
+  "storage_bytes": 3059891133,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation deu-dan",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 35.6
+    },
+    {
+      "task": "Translation deu-dan",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.62363
+    },
+    {
+      "task": "Translation deu-isl",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 20.6
+    },
+    {
+      "task": "Translation deu-isl",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.48691
+    },
+    {
+      "task": "Translation deu-nob",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 25.3
+    },
+    {
+      "task": "Translation deu-nob",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.55765
+    },
+    {
+      "task": "Translation deu-swe",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 34.7
+    },
+    {
+      "task": "Translation deu-swe",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.62323
+    },
+    {
+      "task": "Translation deu-dan",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 58.7
+    },
+    {
+      "task": "Translation deu-dan",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.74306
+    },
+    {
+      "task": "Translation deu-isl",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 47.1
+    },
+    {
+      "task": "Translation deu-isl",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.6518
+    },
+    {
+      "task": "Translation deu-nob",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 52.5
+    },
+    {
+      "task": "Translation deu-nob",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.71062
+    },
+    {
+      "task": "Translation deu-swe",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 58.3
+    },
+    {
+      "task": "Translation deu-swe",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.72658
+    }
+  ],
+  "sources": []
+}

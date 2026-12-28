@@ -2,84 +2,93 @@
 
 ## Resumen
 
-KARG-35B es una conversion cuantizada y empaquetada de Qwen3.6-35B-A3B, el modelo Mixture-of-Experts de 35 000 millones de parametros desarrollado por el equipo Qwen de Alibaba Cloud. Lo publica Karglabs, un proyecto independiente, y esta pensado como dependencia de runtime para KARG, una aplicacion de IA local para Macs con Apple silicon: el modelo se descarga automaticamente la primera vez que la app lo necesita.
+KARG-35B es una redistribución y recompresión de pesos derivada de `mlx-community/Qwen3.6-35B-A3B-4bit`, a su vez una cuantización de 4 bits del modelo Qwen3.6-35B-A3B desarrollado por el equipo Qwen de Alibaba Cloud. La ficha pertenece a Karglabs y está etiquetada con el pipeline `text-generation`, los tags `karg` y `apple-silicon`, y la licencia Apache 2.0. El propósito declarado por el autor no es ofrecer un modelo de propósito general, sino los artefactos de pesos que consume KARG, una aplicación de IA para Macs con Apple Silicon que descarga estos ficheros automáticamente la primera vez que los necesita.
 
-El modelo parte de la conversion de 4 bits de `mlx-community` y aplica un repack de pesos al formato interno del motor de KARG, ademas de reducir aproximadamente la mitad de los expertos de 4 a 3 bits. El resultado es un repositorio de 17,5 GB con solo la parte textual del modelo, sin vision ni video, bajo licencia Apache 2.0.
+El repositorio ocupa 17,5 GB y contiene un `manifest.json` con el tamaño y el SHA-256 de cada fichero, de modo que la aplicación verifica la integridad tras la descarga. La model card advierte de forma explícita de que estos pesos solo funcionan en el motor propio de KARG y no cargan en Transformers, MLX, llama.cpp ni Ollama; para esos entornos debe usarse el modelo original. Los cambios respecto al modelo base se limitan a una compresión adicional de los pesos, su reorganización para el motor de KARG, la exclusión de las partes de imagen y vídeo (solo se conserva el texto) y el mantenimiento sin cambios del tokenizador y de la plantilla de chat.
 
-Su relevancia para desarrolladores es limitada pero clara: no es un modelo utilizable en los runtimes habituales (Transformers, MLX, llama.cpp, Ollama), sino un artefacto de despliegue propietario. Quien quiera el modelo debe usar el original de Qwen o la cuantizacion de mlx-community.
+Su relevancia es acotada pero práctica: documenta un caso de redistribución cuantizada con verificación de integridad dirigida a un runtime de inferencia local en Apple Silicon, e ilustra un patrón habitual en el ecosistema open source, el de artefactos ligados a una aplicación concreta que no son portables a los frameworks estándar. Los parámetros totales y activos no se detallan en la model card; por el identificador del modelo base (35B-A3B) cabe esperar una arquitectura MoE de aproximadamente 35.000 millones de parámetros con unos 3.000 millones activos, aunque el autor no publica estos datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts derivada de Qwen3.6-35B-A3B (reempaquetado propietario para el motor de KARG) |
-| Parametros totales | 35 000 millones (heredados de Qwen3.6-35B-A3B; el repositorio no detalla el conteo tras la cuantizacion) |
-| Parametros activos | No disponible en la informacion proporcionada |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta: 4 bits para una parte de los expertos y 3 bits para aproximadamente la mitad de ellos |
-| Idiomas soportados | No disponible (no se especifica; el tokenizer es el original de Qwen) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Layout propio del motor de KARG con `manifest.json` (tamanos y SHA-256 por fichero); no compatible con safetensors estandar, GGUF ni MLX |
+| Arquitectura | no disponible (derivado de Qwen3.6-35B-A3B; clave de nombre A3B compatible con MoE, sin confirmar en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | pesos comprimidos por encima del 4 bits del modelo intermedio `mlx-community/Qwen3.6-35B-A3B-4bit`; numero de bits no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (formato propietario del motor de KARG, con `manifest.json` de tamanos y SHA-256); no compatible con Transformers, MLX, llama.cpp ni Ollama |
+| Tamano del repositorio | 17.5 GB |
+| Modelo base | mlx-community/Qwen3.6-35B-A3B-4bit (relacion: quantized) |
+| Modalidades | solo texto (imagen y video excluids) |
+| Tokenizador y plantilla de chat | sin cambios respecto al modelo base |
 
 ## Arquitectura y entrenamiento
 
-KARG-35B no es un modelo entrenado desde cero: es una derivacion de Qwen3.6-35B-A3B, un modelo Mixture-of-Experts de Alibaba Cloud. El autor no documenta los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no aparecen en la informacion disponible.
+No se publica informacion sobre la arquitectura interna, los datos de entrenamiento, el proceso de alineamiento (RLHF, DPO u otros) ni las tecnicas de optimizacion del modelo. Todo lo que la model card indica sobre el origen es la cadena de derivacion: Qwen3.6-35B-A3B (Qwen, Alibaba Cloud) pasó a `mlx-community/Qwen3.6-35B-A3B-4bit` y de ahí a KARG-35B. Por la nomenclatura habitual de Qwen, "35B-A3B" codifica un modelo de mezcla de expertos con unos 35.000 millones de parametros totales y unos 3.000 millones activos por token, cifra que debe tomarse como inferencia terminologica y no como dato confirmado por el autor.
 
-Las modificaciones respecto a `mlx-community/Qwen3.6-35B-A3B-4bit` son tres: repack de los pesos de 4 bits al layout que lee el motor de KARG; reduccion de aproximadamente la mitad de los expertos de 4 a 3 bits, lo que ahorra espacio a costa de una posible degradacion leve de la calidad; y eliminacion de las partes de vision y video, conservando solo el modulo de texto. El tokenizer y la plantilla de chat no se han modificado. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal en este repositorio.
+Los cambios tecnicos que declara Karglabs son tres: compresion adicional de los pesos y reorganizacion para su propio motor, eliminacion de los componentes multimodales (imagen y video) para quedarse solo con la parte textual, y conservacion del tokenizador y la plantilla de chat del modelo base. El autor advierte de que, como consecuencia de la recompresion, algunas respuestas pueden ser ligeramente peores que las del original. No se detalla el metodo de cuantizacion, la epoca de corte ni la tasa de bits efectiva.
 
 ## Capacidades
 
-- Generacion de texto en el pipeline declarado (`text-generation`), limitada al modulo de texto del modelo base.
-- Capacidades heredadas de Qwen3.6-35B-A3B (razonamiento, codigo, matematicas, tool calling, agentes) en la medida en que sobrevivan a la cuantizacion mixta 4/3 bits; el autor no las verifica ni las detalla.
-- No incluye entrada de imagen ni video: esas capacidades del modelo base estan ausentes.
-- Capacidades multilingues: no documentadas en este repositorio.
-- Ejecucion exclusivamente en el motor interno de KARG sobre Apple silicon; no carga en Transformers, MLX, llama.cpp ni Ollama.
+- Generacion de texto en modo conversacional, con la plantilla de chat del modelo base sin modificar.
+- Razonamiento y conocimiento general heredados de Qwen3.6-35B-A3B, en la medida en que la recompresion adicional no los degrade.
+- Capacidades multimodales no disponibles: la redistribucion elimina las partes de imagen y video.
+- Tool calling, uso de agentes y razonamiento multi-paso: no disponibles de forma verificable en la model card; depende de la plantilla de chat heredada y del motor de KARG.
+- Idiomas: no disponibles; la ficha de Hugging Face no declara ninguno.
+- Modo de razonamiento o etiquetas think: no disponible como caracteristica documentada en esta ficha.
+- Ejecucion restringida a KARG, la aplicacion de escritorio para Macs con Apple Silicon.
 
 ## Casos de uso
 
-- Asistente local en Mac con Apple silicon: es el caso para el que existe el artefacto; KARG descarga los pesos automaticamente y los ejecuta en su propio motor, sin salida a la nube.
-- Escritura y edicion de texto offline: para usuarios de KARG que necesitan generar o reescribir documentos sin depender de servicios externos, con los 17,5 GB de pesos en disco.
-- Integracion como dependencia de aplicacion: un desarrollador que construya sobre el motor de KARG puede usar este repositorio como cache de modelo gestionada por la app, con verificacion de integridad via SHA-256 en `manifest.json`.
-- Experimentacion con cuantizacion mixta 4/3 bits: util para estudiar el impacto de bajar la mitad de los expertos a 3 bits frente a la conversion uniforme de 4 bits de mlx-community.
-- Distribucion reproducible en equipos de desarrollo: el manifiesto con hashes permite desplegar el mismo artefacto en varias maquinas y comprobar que no se ha alterado.
-- Base para derivaciones propias: al ser Apache 2.0, se puede inspeccionar el layout y reutilizar el modelo en un motor compatible con el formato de KARG, siempre que se implemente dicho formato.
+- Uso como asistente local en Mac con Apple Silicon: es el unico escenario para el que el artefacto esta disenado; la aplicacion KARG descarga los 17,5 GB, valida cada fichero contra el `manifest.json` y ejecuta la inferencia en su propio motor.
+- Generacion de texto y asistencia de escritura sin salida a red: al tratarse de pesos descargados y verificados localmente, encaja en flujos de trabajo donde el texto no debe salir del equipo.
+- Prototipado de aplicaciones de escritorio con inferencia local en Apple Silicon: util para integrar una experiencia de chat en una app macOS sin depender de APIs externas, aceptando la dependencia del motor de KARG.
+- Resumen y reformulacion de documentos en local: tareas de un solo turno o de conversacion corta donde la calidad del base de 35.000 millones de parametros es mas que suficiente.
+- Reproduccion e instalacion verificable: el `manifest.json` con SHA-256 permite auditar la integridad de los pesos, algo relevante en entornos con requisitos de trazabilidad.
+- Referencia para quien construya un pipeline propio de cuantizacion y empaquetado: la ficha sirve como ejemplo documentado de redistribucion de pesos con verificacion de integridad y recorte de modalidades.
+- No es adecuado como caso de uso para el que no esta previsto cargar los pesos en LiteLLM, vLLM, llama.cpp, Ollama o MLX, ni en servidores Linux con GPU; para esos escenarios debe usarse `Qwen/Qwen3.6-35B-A3B` o `mlx-community/Qwen3.6-35B-A3B-4bit`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo advierte de que la reduccion de expertos a 3 bits "puede empeorar ligeramente algunas respuestas" respecto a la version de 4 bits.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Solo funciona en Apple silicon (Macs con chip M de Apple), segun los tags del repositorio y la model card.
-- VRAM/RAM unificada estimada: el autor no la publica; el repositorio ocupa 17,5 GB en disco, por lo que se necesita al menos esa cantidad de memoria disponible mas el margen del runtime.
-- GPU recomendadas: no disponible (el modelo esta orientado a GPU integrada de Apple silicon y no a A100, H100 ni RTX).
-- Opciones de despliegue: unicamente el motor interno de KARG. No es compatible con vLLM, llama.cpp, Ollama, TGI, MLX ni Transformers.
+- Hardware objetivo declarado: Macs con Apple Silicon; el tag `apple-silicon` y la naturaleza de la aplicacion apuntan a memoria unificada del SoC, no a GPU dedicadas.
+- Memoria necesaria estimada: el paquete completo de pesos ocupa 17,5 GB, por lo que hace falta al menos esa cantidad de memoria unificada mas el margen del runtime y del contexto; no se publica cifra oficial.
+- GPU recomendadas: no disponible. No se documenta compatibilidad con NVIDIA, AMD ni aceleradores de servidor.
+- Modelos comparables en memoria: por tamano de pesos, corresponderia a un Mac con 32 GB de memoria unificada o superior; el autor no lo confirma.
+- Opciones de despliegue: exclusivamente KARG. Transformers, MLX, llama.cpp y Ollama no son compatibles segun el propio autor.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: aproximadamente 17,5 GB libres, mas el espacio temporal de descarga y verificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad / runtime |
-|---|---|---|---|---|
-| KARG-35B (este repositorio) | 35B totales (MoE, base Qwen3.6-35B-A3B) | No disponible | Apache 2.0 | Solo motor de KARG en Apple silicon; 17,5 GB |
-| mlx-community/Qwen3.6-35B-A3B-4bit | 35B totales (MoE) | No disponible | Apache 2.0 | MLX, Apple silicon |
-| Qwen/Qwen3.6-35B-A3B | 35B totales (MoE) | No disponible | Apache 2.0 | Transformers, vLLM y otros runtimes estandar |
-
-El principal diferencial de KARG-35B es negativo en interoperabilidad: frente a las otras dos opciones pierde vision y video, degrada parte de los expertos a 3 bits y queda atado a un runtime propietario.
+| Modelo | Origen | Tamano | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KARG-35B | Karglabs (derivado) | 17.5 GB de pesos | no disponible | propietario de KARG | apache-2.0 | HF, solo util dentro de KARG |
+| mlx-community/Qwen3.6-35B-A3B-4bit | mlx-community (derivado) | no disponible | no disponible | MLX 4 bits | apache-2.0 (segun el modelo base) | HF, ejecutable con MLX en Apple Silicon |
+| Qwen/Qwen3.6-35B-A3B | Qwen, Alibaba Cloud | no disponible (nombre: 35B totales / A3B activos) | no disponible | safetensors de referencia y cuantizaciones | apache-2.0 | HF, soportado por los frameworks habituales |
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad total con runtimes estandar: no carga en Transformers, MLX, llama.cpp ni Ollama; usar el original si se necesita integracion.
-- Perdida de capacidades multimodales: solo se conserva la parte de texto, sin imagen ni video.
-- Degradacion de calidad asumida por el autor al bajar aproximadamente la mitad de los expertos de 4 a 3 bits.
-- Riesgo de alucinacion no evaluado en este repositorio; no hay benchmarks publicados.
-- Idiomas y longitud de contexto no documentados en la ficha; conviene consultar la del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero KARG no esta avalado ni fabricado por Qwen ni Alibaba Cloud, segun el propio autor.
-- Artefacto muy reciente (creado el 25 de diciembre de 2026) con 0 descargas y 0 likes: sin validacion de la comunidad.
-- El contacto del autor es un correo personal (`karglabs@gmail.com`); no hay repositorio ni soporte formal documentado.
+- No es portable: los pesos solo cargan en el motor de KARG y no funcionan con Transformers, MLX, llama.cpp ni Ollama.
+- Degradacion por recompresion: el propio autor advierte de que algunas respuestas pueden ser ligeramente peores que las del original, porque la cuantizacion es mas agresiva que la de 4 bits de partida.
+- Sin multimodalidad: se han eliminado las partes de imagen y video, de modo que no sirve para tareas de vision.
+- Sesgos y alucinaciones: no se han publicado evaluaciones; hereda los del modelo base, sobre el que tampoco hay datos en la informacion proporcionada.
+- Idiomas: no declarados; si se necesita cobertura multilingue debe verificarse en la ficha de Qwen.
+- Licencia: Apache 2.0 con enlace al `LICENSE` de `Qwen/Qwen3.6-35B-A3B`, por lo que el uso comercial esta permitido; conviene revisar `NOTICE` por las atribuciones que imponga.
+- Sin relacion oficial: KARG y KARG-35B no estan hechos ni respaldados por Qwen ni por Alibaba Cloud; no hay soporte ni garantias del proveedor original.
+- Senales de adopcion nulas: 0 descargas y 0 likes en el momento de la consulta, con repositorio creado el 25 de diciembre de 2026; se trata de un artefacto muy reciente y sin validacion de terceros.
+- Riesgo operativo de descarga: la aplicacion descarga 17,5 GB en la primera ejecucion; conviene prever espacio y una conexion estable, y comprobar el `manifest.json` tras la descarga.
 
 ## Enlaces
 
-- https://huggingface.co/Karglabs/KARG-35B
-- https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-4bit
-- https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
+- Repositorio de KARG-35B: https://huggingface.co/Karglabs/KARG-35B
+- Modelo base intermedio: https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-4bit
+- Modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Licencia original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
+- Contacto del autor: karglabs@gmail.com

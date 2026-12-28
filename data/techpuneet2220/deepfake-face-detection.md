@@ -2,83 +2,78 @@
 
 ## Resumen
 
-TechPuneet2220/deepfake-face-detection es un repositorio publicado en Hugging Face por el usuario TechPuneet2220 el 25 de diciembre de 2026. Por su identificador y su nombre, el repositorio esta orientado a la deteccion de caras generadas o manipuladas (deepfakes), una tarea de clasificacion de imagen dentro del ambito de la vision por computador. Es relevante porque la deteccion de contenido sintetico es una linea activa de trabajo para moderacion de plataformas, verificacion de identidad y analisis forense de medios.
+Deepfake Face Detection es un clasificador de imágenes binario desarrollado por TechPuneet2220 que distingue entre rostros reales y rostros generados o manipulados (deepfakes). Utiliza como backbone la arquitectura EfficientNet-B0 y se ha entrenado en PyTorch sobre el conjunto de datos público `xhlulu/140k-real-and-fake-faces`, compuesto por 70 000 imágenes reales y 70 000 falsas.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia MIT y no incluye descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica que no existe validacion comunitaria ni evidencia publica de uso en produccion.
+El modelo resuelve una tarea concreta de moderación y verificación de contenido: dada una imagen de un rostro, devuelve una etiqueta «Real» o «Fake». Su relevancia práctica radica en su ligereza (EfficientNet-B0 es una CNN compacta y ampliamente soportada) y en que, pese a ello, incorpora explicabilidad mediante Grad-CAM en la aplicación web asociada, lo que facilita la inspección visual de las regiones que motivan cada decisión.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, resolucion de entrada, conjunto de datos de entrenamiento ni metricas de evaluacion. Cualquier dato tecnico distinto de la licencia debe considerarse no disponible a partir de la informacion publicada.
+Se trata de un repositorio recién publicado (25 de diciembre de 2026), con licencia MIT, cero descargas registradas y un tamaño de repositorio prácticamente nulo en el momento de la consulta, por lo que la información técnica disponible es escasa y limitada a la model card. No se han publicado detalles sobre cuantización, idiomas (no aplica, es una tarea de visión) ni datos de evaluación formal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (tarea de vision, no se especifica resolucion de entrada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | EfficientNet-B0 (CNN) |
+| Parámetros totales | no disponible (EfficientNet-B0 estándar ronda los 5,3 M, dato no confirmado en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (tarea de visión, no lingüística) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (no disponible el detalle exacto de los archivos; el repo no especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura del modelo. No se indica si se trata de una red convolucional, un transformer de vision (ViT), un modelo hibrido o un clasificador binario construido sobre un backbone preentrenado. Tampoco se especifica el numero de parametros, la resolucion de las imagenes de entrada ni si el modelo realiza una clasificacion binaria (real frente a deepfake) o una segmentacion de las regiones manipuladas.
+El modelo emplea un backbone EfficientNet-B0, una red convolucional diseñada mediante escalado compuesto, que equilibra profundidad, anchura y resolución de entrada para maximizar la eficiencia computacional. La cabeza de clasificación se ha adaptado a una tarea binaria (Real/Fake). La model card menciona que la aplicación web asociada incorpora Grad-CAM para ofrecer explicabilidad de las predicciones, lo que sugiere que se conservan las activaciones de las últimas capas convolucionales.
 
-No hay informacion sobre el conjunto de datos de entrenamiento: ni volumen de imagenes, ni fuentes (por ejemplo, FaceForensics++, DFDC, Celeb-DF), ni composicion de clases, ni tecnicas de aumento de datos. Tampoco se documenta si se aplico ajuste fino supervisado, destilacion o tecnicas de explicabilidad como mapas de atencion o Grad-CAM. Toda esta informacion se considera no disponible.
+El entrenamiento se realizó en PyTorch sobre el dataset `xhlulu/140k-real-and-fake-faces` (70 000 imágenes reales y 70 000 falsas), durante 5 épocas con batch size 64 sobre una GPU Tesla T4. No se indica si hubo augmentación de datos, congelación de capas previas al fine-tuning, uso de esquemas de validación específicos ni ajuste de hiperparámetros adicional. No se documenta ningún tipo de refinamiento por preferencias (RLHF, DPO) ni técnicas de decodificación especulativa, ya que no es un modelo generativo.
 
 ## Capacidades
 
-- No hay descripcion explicita de capacidades en la model card; por el nombre del repositorio se infiere que el proposito es la deteccion de caras falsas o manipuladas, pero no se detalla el formato de salida (etiqueta, probabilidad o mapa de manipulacion).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; al ser una tarea de vision, la nocion de idioma no aplica de forma directa y no se especifica manejo de texto asociado.
-- Capacidades especiales: no disponible; no se mencionan modos de razonamiento, vision adicional, audio ni otras modalidades.
+- Clasificación binaria de imágenes de rostros: distingue entre «Real» y «Fake (Deepfake)».
+- Inferencia sobre imágenes individuales mediante la tarea `image-classification` de Hugging Face.
+- Explicabilidad mediante Grad-CAM en la aplicación web del autor (no garantizada en el uso directo del checkpoint).
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes ni capacidades multilingües (no aplica).
+- No hay modo «thinking», visión generativa, audio ni ninguna otra capacidad especial documentada.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas sociales: si el modelo funciona como clasificador binario de imagenes, podria filtrar publicaciones con caras sinteticas antes de su difusion. No obstante, al no existir metricas publicadas, no puede avalarse su idoneidad en produccion.
-- Verificacion de identidad en procesos KYC: deteccion de imagenes de prueba de vida o documentos manipulados. Requiere una tasa de falsos negativos muy baja que no se puede confirmar con la informacion disponible.
-- Analisis forense de medios en redaccion: apoyo a equipos de fact-checking para priorizar imagenes sospechosas antes de revision humana.
-- Enriquecimiento de pipelines de confianza y seguridad: integracion como etapa previa de un clasificador de riesgo que decida si una imagen requiere revision manual.
-- Investigacion academica en deteccion de deepfakes: uso como referencia base para comparar arquitecturas, siempre que se publique el codigo y los pesos.
-- Auditoria de conjuntos de datos: cribado de datasets de imagenes para estimar la proporcion de caras generadas sinteticamente y evitar contaminacion en entrenamientos posteriores.
-- Filtrado en plataformas de citas o mercado de fichajes: descarte automatico de perfiles con fotografia generada, con la cautela de que el repositorio no documenta su rendimiento.
-- Prototipado rapido de demostraciones: al estar bajo licencia MIT, puede usarse como punto de partida en pruebas internas sin restricciones comerciales.
+- **Moderación de contenido en redes sociales**: el modelo puede filtrar imágenes subidas por usuarios que contengan rostros sintéticos antes de su publicación, reduciendo el riesgo de suplantación de identidad. Su pequeño tamaño conviene para despliegue en entornos de moderación de alto volumen.
+- **Verificación de perfiles en plataformas de citas o registros**: se puede integrar en un pipeline de onboarding que marque cuentas cuya foto de perfil reciba una puntuación alta de «Fake» para revisión humana adicional.
+- **Análisis forense preliminar en periodismo**: redacciones o equipos de verificación pueden usarlo como primer filtro para detectar imágenes candidatas a manipulación antes de aplicar técnicas forenses más costosas.
+- **Detección de identidades falsas en plataformas KYC**: como capa adicional (no excluyente) en procesos de verificación, señalando imágenes sospechosas para revisión manual antes de validar una identidad.
+- **Investigación académica en detección de deepfakes**: como baseline reproducible y ligero para comparar contra detectores más complejos en estudios sobre generalización de detectores.
+- **Auditoría de datasets**: revisar conjuntos de datos de caras antes de usarlos para entrenar modelos de reconocimiento facial, detectando muestras generadas que puedan contaminar el conjunto.
+- **Piloto en aplicaciones web con Grad-CAM**: demos educativas que muestran cómo se localizan las regiones que delatan una imagen falsa, útil para formación y divulgación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de exactitud, precision, recall, F1 ni AUC en conjuntos como FaceForensics++, DFDC o Celeb-DF, ni comparaciones con detectores de referencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de accuracy, precision, recall, F1 ni AUC, ni sobre el dataset de entrenamiento ni sobre conjuntos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de una arquitectura que no se documenta.
-- GPU recomendadas: no disponible; con la informacion proporcionada no puede indicarse si el modelo requiere una GPU de datacenter (A100, H100) o basta una tarjeta de consumo (RTX 4090, RTX 3090, RTX 4060).
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo y el formato de pesos.
-- Opciones de despliegue: no disponible; no se indican formatos (ONNX, TorchScript, safetensors) ni compatibilidad con frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI, Triton).
-- Latencia y throughput: no disponible.
+- **VRAM estimada para inferencia**: al tratarse de un EfficientNet-B0 estándar, los requisitos son muy bajos; se estima (no confirmado en la información) del orden de menos de 1 GB para inferencia en float32 en GPU y bastante menos en fp16. Los detalles no están disponibles en la model card.
+- **GPU recomendadas**: no disponibles explícitamente; el entrenamiento se realizó en una Tesla T4, lo que sugiere que la inferencia funciona con solidez en GPU de gama media o baja.
+- **Consumo en GPU de consumo**: por la arquitectura y el tamaño típico de EfficientNet-B0, es muy probable que quepa en GPUs de consumo (p. ej. RTX 3060, RTX 4090) e incluso en CPU; sin embargo, esto no está documentado en la model card y debe confirmarse a partir de los archivos reales del repositorio.
+- **Opciones de despliegue**: no documentadas. Dado que se empaqueta como modelo de `image-classification` en PyTorch, cabe esperar compatibilidad con `transformers`/`timm` y servidores de inferencia estándar, pero el detalle no está confirmado.
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de tarea | Parametros | Licencia | Documentacion | Estado |
-|---|---|---|---|---|---|
-| TechPuneet2220/deepfake-face-detection | Deteccion de caras falsas (inferida) | no disponible | MIT | Model card vacia | Publicado el 2026-12-25; 0 descargas |
-| Alternativas especificas de deteccion de deepfake | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion en la fuente consultada |
-
-No se dispone de datos suficientes para establecer una comparacion tecnica con otros detectores, ya que no se conocen los parametros, el conjunto de entrenamiento ni las metricas de este modelo.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay descripcion de arquitectura, datos de entrenamiento, formato de entrada ni instrucciones de inferencia, lo que impide reproducir el resultado.
-- Sin evidencia de rendimiento: no existe ningun benchmark publicado, por lo que no puede afirmarse que el modelo detecte deepfakes con una tasa de error aceptable.
-- Riesgo de alucinacion: en una tarea de clasificacion, el riesgo equivalente es emitir una etiqueta segura con alta confianza sobre imagenes fuera de la distribucion de entrenamiento; no se documenta calibracion ni umbral de decision.
-- Sesgos conocidos: no documentados; en deteccion de deepfakes son habituales los sesgos por sesgo de genero, etnia, iluminacion y calidad de la imagen, pero no hay informacion para confirmarlos ni descartarlos.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion e inclusion del aviso de copyright; no impone restricciones de investigacion ni de uso etico adicionales.
-- Riesgo de reutilizacion sin atribucion de entrenamiento: no se documenta la procedencia de los datos, por lo que debe verificarse la licencia de las imagenes utilizadas antes de reutilizar el modelo en entornos comerciales.
-- Sin mantenimiento verificable: el repositorio se creo y actualizo en la misma fecha y no presenta historial ni incidencias, lo que sugiere que no existe soporte activo.
-- Advertencia de seguridad: un detector de deepfakes con rendimiento no verificado no debe emplearse como unico criterio en decisiones de identidad, credito o moderacion con consecuencias legales.
+- **Rendimiento no verificado**: no se han publicado métricas de evaluación en el repositorio; no hay evidencia cuantitativa de precisión, recall ni de rendimiento sobre deepfakes modernos o generados por modelos de difusión recientes.
+- **Generalización limitada**: entrenado íntegramente sobre `xhlulu/140k-real-and-fake-faces`, con solo 5 épocas y sin pruebas de generalización documentadas; es probable que su rendimiento caiga ante estilos, compresiones, resoluciones o generadores no representados en ese dataset.
+- **Riesgo de sesgo**: el dataset de entrenamiento puede heredar sesgos de representación demográfica (etnia, edad, género); no hay documentación sobre la distribución de estas variables ni medidas de mitigación.
+- **Riesgo de alucinación/clasificación errónea**: como todo clasificador binario, puede clasificar falsos positivos y negativos, especialmente ante imágenes reales con retoques o ilustraciones.
+- **Licencia**: MIT, sin restricciones conocidas para uso comercial, con el caveat habitual de que el uso del modelo es responsabilidad del usuario.
+- **Estado del repositorio**: publicado recientemente, con 0 descargas y 1 like; no hay evidencia de mantenimiento, versionado ni soporte. El tamaño de repo 0,0 GB sugiere que los pesos pueden no estar publicados o que se accede a ellos mediante otros artefactos.
+- **XAI limitado en el uso directo**: Grad-CAM solo se menciona en la aplicación web; el checkpoint no aclara si expone activaciones necesarias para reproducirlo fuera de esa app.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TechPuneet2220/deepfake-face-detection
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion disponible.
+- Hugging Face: https://huggingface.co/TechPuneet2220/deepfake-face-detection
+- Dataset de entrenamiento: https://huggingface.co/datasets/xhlulu/140k-real-and-fake-faces
+- Artículo de EfficientNet: https://arxiv.org/abs/1905.11946 (no enlazado en la model card, referencia al backbone indicado)
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código ni demos.

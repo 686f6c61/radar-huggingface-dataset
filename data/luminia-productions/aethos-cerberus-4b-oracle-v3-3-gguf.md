@@ -2,103 +2,107 @@
 
 ## Resumen
 
-AETHOS Cerberus-4B Oracle v3.3 es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 B) especializado en tareas auxiliares de triaje, compresion de trazas y enrutamiento de herramientas. Lo desarrolla Luminia Privacy Labs (Luminia Productions) y se distribuye como GGUF cuantizado en Q8_0, con un peso de 4,48 GB. Su funcion principal es actuar como "sidecar" de baja latencia junto a un modelo de razonamiento mayor, monitorizando trazas de ejecucion multi-paso, detectando bucles y comprimiendo salidas de compiladores, CI y volcados de depuracion.
+AETHOS-Cerberus-4B-Oracle-v3.3-GGUF es un modelo de generación de texto de 4.205.751.296 parámetros (~4,2 mil millones) desarrollado por Luminia Privacy Labs (Luminia-productions) y publicado en formato GGUF cuantizado en Q8_0 (4,48 GB en cuantización pura, según la model card). Su función declarada es la de un sidecar de baja latencia para triaje auxiliar, compresión de trazas y enrutado de herramientas, pensado para ejecutarse en paralelo a un modelo de razonamiento principal (por ejemplo, los Shogun-20B-Apex o Shogun-35B de la misma suite AETHOS).
 
-El modelo esta orientado a ciberseguridad, higiene frente a inyeccion de prompts y enrutamiento canonico de herramientas, con soporte para espanol no declarado y si para ingles, neerlandes y frances. La ficha y los repositorios del autor lo presentan como una Research Preview de pesos abiertos: las variantes de produccion (AETHOS PALAMEDES) y el pipeline de verificacion determinista no se publican. Su relevancia actual radica en que propone un patron de arquitectura "modelo grande + sidecar pequeno" para agentes autonomos, con cuantizacion Q8_0 pura (0 % Q4) y ejecucion en GPUs de 6 GB.
+El modelo está orientado a casos de seguridad, análisis de logs, detección de bucles en trazas multi-paso de agentes y enrutado canónico de llamadas a herramientas, con soporte declarado de 16K de contexto en la invocación de ejemplo. Se distribuye bajo licencia Apache-2.0 y con etiquetas de Ollama, LM Studio y llama.cpp, lo que facilita su despliegue en entornos locales con poca VRAM.
+
+Su relevancia actual radica en que propone un patrón de arquitectura de inferencia en dos niveles (sidecar pequeño + modelo principal) para pipelines agénticos, con énfasis en higiene frente a inyección de prompts y en la reducción del contexto antes de pasarlo a modelos más grandes. La información pública disponible es escasa en cuanto a detalles de entrenamiento y benchmarks verificables externamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas del repo: gguf, aethos, cerberus, oracle; no se especifica tipo de transformer ni mezcla de expertos) |
-| Parametros totales | 4.205.751.296 (segun metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 16.384 tokens (valor usado en el ejemplo de `llama-server` de la model card; la card menciona 1M nativo para otros modelos de la suite, no para este) |
-| Tipos de cuantizacion | Q8_0, con cuantizacion de cache KV q8_0 (`-ctk q8_0 -ctv q8_0`) segun el ejemplo de despliegue |
-| Idiomas soportados | Ingles (en), neerlandes (nl), frances (fr) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | no disponible (el nombre sugiere transformer, no confirmado en la model card) |
+| Parametros totales | 4.205.751.296 (~4,2B) |
+| Parametros activos | no disponible (no se indica MoE) |
+| Longitud de contexto | 16.384 tokens en la invocación de ejemplo (`-c 16384`); el enclave alojado anuncia 256K para el stack completo, no por este checkpoint |
+| Tipos de cuantizacion | Q8_0 (repo de 4,5 GB; 4,48 GB según la model card) |
+| Idiomas soportados | en, nl, fr |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna: no se indica si es un transformer denso, una mezcla de expertos o un modelo hibrido, ni el numero de capas, cabezas de atencion o dimension del estado oculto. Los metadatos del Hub cifran los parametros en 4.205.751.296, coherente con un modelo de ~4,2 B, y el paquete se distribuye en formato GGUF con cuantizacion Q8_0 pura (segun la model card, 0 % Q4). El nombre del fichero de pesos incluye el sufijo "neuro-oracle", pero no se especifica que implica tecnicamente.
+No hay información pública detallada sobre la arquitectura interna del modelo: la model card no especifica si emplea un transformer estándar, atención con ventana deslizante, atención lineal ni ningún mecanismo híbrido. Tampoco se detalla el número de capas, dimensiones del estado oculto, número de cabezas de atención ni si se aplicó destilación, poda o cualquier técnica de reducción de parámetros.
 
-Tampoco se publican datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones multilingues), ni si hubo fase de RLHF, DPO o ajuste por instrucciones. La model card declara evaluaciones deterministas con `temp=0.0` y `pass@1` sobre 40 tareas (esquema JSON de seguridad, matematicas criptograficas, verificacion con Z3/SMT y algebra lineal cuantica), pero sin describir el harness ni el metodo de entrenamiento. Las innovaciones citadas por el autor son de diseno operativo (deteccion de bucles, flagging de frontera no explorada, handoff con anclaje de hash) mas que de arquitectura de red.
+Respecto al entrenamiento, la model card no proporciona datos sobre corpus, millones de tokens de entrenamiento, composición del dataset ni uso de RLHF, DPO o RLAIF. Se mencionan capacidades específicas (detección de bucles, compresión de logs, higiene frente a prompt injection) que sugieren un entrenamiento orientado a tareas de razonamiento sobre trazas y seguridad, pero no hay documentación técnica verificable. El SHA-256 del archivo Q8_0 se publica (`a26675a6f549a989515f3cfcf617a9b16a5c1f1f3bf34c90d835500feeb90362`), y existe un harness de evaluación determinista del autor (`aethos-eval-harness`) que permite reproducir los resultados autoinformados.
 
 ## Capacidades
 
-- Generacion de texto con perfil conversacional y de triaje auxiliar.
-- Deteccion autonoma de bucles en trazas de herramientas multi-paso y senalizacion de archivos, endpoints o hipotesis no exploradas (lateral-pivot signals).
-- Compresion de registro: destilacion de salidas de compilador, trazas de CI y volcados multiarchivo en handoffs estructurados con anclas de hash.
-- Higiene frente a inyeccion de prompts presente en registros, diffs u otros contenidos no confiables.
-- Enrutamiento canonico de herramientas: mapeo de peticiones ambiguas con multiples herramientas a esquemas canonicos.
-- Cumplimiento de esquemas JSON estrictos (la model card reporta 3/3 en un test de esquema de seguridad con `temp=0.0`).
-- Razonamiento matematico y de verificacion (matematicas criptograficas, Z3/SMT, algebra lineal cuantica) segun los tests declarados.
-- Capacidades multilingues en ingles, neerlandes y frances; no se declara espanol.
-- Integracion con `llama.cpp`, `llama-server`, Ollama y LM Studio, con soporte de plantilla Jinja (`--jinja`), lo que permite tool calling si la plantilla lo expone (no detallado).
-- Uso como sidecar concurrente de un modelo principal (Shogun-20B-Apex v2.0 o Shogun-35B v3.3), segun el propio autor.
+- Generación de texto conversacional en inglés, neerlandés y francés.
+- Detección autónoma de bucles en trazas multi-paso de agentes y marcado de "fronteras no exploradas" (archivos, endpoints o hipótesis no cubiertas).
+- Compresión de logs y dumps de depuración en "handoffs" estructurados con anclaje por hash.
+- Higiene frente a prompt injection y enrutado canónico de herramientas hacia esquemas de tool calling.
+- Triaje ejecutivo y resúmenes de salida para pipelines de CI/CD.
+- Razonamiento matemático y criptográfico en tareas de laboratorio (según autoinforme: 80 % en matemática criptográfica y 60 % en álgebra lineal cuántica).
+- Verificación con Z3/SMT en tareas criptográficas (67 %, autoinformado).
+- Cumplimiento estricto de esquemas JSON de seguridad (100 %, autoinformado, 3/3).
+- Modo `temp=0.0` verificado para comportamiento determinista en el domino evaluado.
+- Compatibilidad con Ollama, LM Studio, llama.cpp y endpoints compatibles con OpenAI según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Monitorizacion de agentes en ejecucion: se ejecuta en paralelo a un modelo principal de razonamiento para escanear las trazas de llamadas a herramientas en tiempo real y emitir alertas de bucle o de frontera no explorada, evitando razonamientos largos sin progreso.
-- Compresion de salidas de compilacion y CI: convierte logs extensos de compiladores y pipelines de integracion continua en resumenes estructurados anclados por hash, de modo que el modelo principal reciba solo la senal relevante y no sature su contexto.
-- Enrutamiento de herramientas en asistentes con muchas funciones: normaliza peticiones ambiguas de usuario hacia esquemas canonicos de funciones, reduciendo errores de seleccion de herramienta en sistemas con decenas de API.
-- Triaje de seguridad en pipelines de revision: procesa diffs y registros no confiables con higiene frente a inyeccion de prompts y devuelve un resumen de nivel ejecutivo con hallazgos priorizados.
-- Despliegue en equipos de 6 GB de VRAM: su tamano (4,48 GB en Q8_0) permite ejecutarlo en GPUs modestas como una RTX 3060 Laptop, lo que encaja en portatiles de desarrollo o entornos de borde con baja latencia.
-- Validacion de salidas estructuradas JSON: su cumplimiento de esquemas estrictos lo hace util como capa de verificacion para extractores de datos donde el formato de salida es critico.
-- Evaluacion de tareas criptograficas y de verificacion formal: el autor lo valida en tareas de matematicas criptograficas y Z3/SMT, por lo que puede servir como asistente en revisiones de contratos o demostraciones formales sencillas.
+- **Sidecar de monitorización de agentes:** se ejecuta en paralelo a un modelo principal (Shogun-20B-Apex o similar) con `-c 16384` para inspeccionar trazas de tool calling y emitir señales de redirección cuando detecta bucles o hipótesis estancadas. Su tamaño (~4,2B) permite coexistir con el modelo principal en una GPU de 6 GB.
+- **Compresión de logs en pipelines de CI/CD:** se le entregan logs de compilación y salidas de testers (a menudo de cientos de KB) para producir un resumen estructurado y anclado por hash que el modelo principal consume en lugar del log completo, reduciendo el consumo de contexto.
+- **Filtro anti prompt injection en logs no confiables:** se pasa por el modelo el contenido de diffs, issues o logs de usuario antes de exponerlos a un agente principal, aprovechando su entrenamiento declarado en higiene de inyección.
+- **Enrutado de herramientas en asistentes:** mapeo de peticiones ambiguas a esquemas de tools canónicos con salida JSON estricta, apropiado cuando se necesita robustez de esquema por encima de la generación libre.
+- **Evaluación local en entornos de borde:** despliegue en portátiles con GPU de 6 GB (la model card cita >100 tok/s en una RTX 3060 Laptop) para tareas de triaje sin depender de la nube.
+- **Asistencia en auditoría de seguridad con poca latencia:** resúmenes ejecutivos y clasificación de hallazgos en pipelines de auditoría, con la advertencia de que el modelo es un "Research Preview" y no sustituye a un analista humano.
+- **Traducción y resumen multilingüe limitado:** generación de texto y resúmenes en inglés, neerlandés y francés (únicamente estos tres idiomas declarados).
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la model card del autor, con evaluacion determinista (`pass@1`, `temp=0.0`) sobre 40 tareas. No se comparan con modelos externos.
+La model card publica resultados deterministas a `temp=0.0`, en su mayoría en dominios muy acotados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) comparables con otros modelos en la información disponible.
 
-| Benchmark declarado | Resultado |
+| Prueba (autoinformado, `temp=0.0`) | Resultado |
 |---|---|
-| Esquema JSON estricto de seguridad | 100 % (3/3) |
-| Matematicas criptograficas | 80 % (4/5) |
-| Verificacion criptografica con Z3 / SMT | 67 % (2/3) |
-| Algebra lineal cuantica | 60 % (6/10) |
-| Salidas vacias o filtradas en 40 tareas | 0 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Exactitud de esquema JSON de seguridad | 100 % (3/3) |
+| Matemática criptográfica | 80 % (4/5) |
+| Verificación Z3 / SMT cripto | 67 % (2/3) |
+| Álgebra lineal cuántica | 60 % (6/10) |
+| Salidas vacías o con fugas (40 tareas) | 0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,48 GB para el fichero GGUF en Q8_0, mas consumo de cache KV; con `-c 16384` y cache KV en q8_0 (`-ctk q8_0 -ctv q8_0`) se necesita margen adicional, pero el autor afirma que cabe en cualquier GPU de 6 GB.
-- GPU recomendadas: RTX 3060 Laptop 6 GB (el autor cita mas de 100 tok/s), y por encima cualquier GPU de 6 GB o mas.
-- Cabe en GPUs consumer: si, en modelos con 6 GB o mas de VRAM.
-- Opciones de despliegue: `llama.cpp` y `llama-server` (ejemplo del autor con `-ngl 99 -c 16384 -np 1 -ctk q8_0 -ctv q8_0 -fa on --jinja`), Ollama y LM Studio (etiquetados en el repo), con endpoints compatibles.
-- Latencia y throughput: segun el autor, mas de 100 tok/s en una RTX 3060 Laptop 6 GB y latencia por debajo del segundo como sidecar; no se aportan mediciones independientes.
+- **VRAM estimada:** el checkpoint Q8_0 ocupa ~4,48 GB en disco; con overhead de contexto KV (q8_0, 16K) se recomienda reservar entre 5 y 6 GB de VRAM.
+- **GPUs recomendadas:** la model card cita explícitamente una RTX 3060 Laptop con 6 GB como plataforma de referencia (>100 tok/s). Cualquier GPU con ≥6 GB (RTX 3060/4060/4070, etc.) es suficiente; A100/H100 quedan sobredimensionados para el modelo.
+- **Consumer GPU:** sí, cabe en GPUs de 6 GB. En 4 GB exigiría cuantizaciones menores (no publicadas en este repo).
+- **Opciones de despliegue:** llama.cpp (`llama-server` con `-ngl 99 -c 16384 -ctk q8_0 -ctv q8_0 -fa on --jinja`), Ollama y LM Studio (etiquetas del repo). También es compatible con endpoints OpenAI vía la API hospedada del autor.
+- **Latencia y throughput:** >100 tok/s en RTX 3060 Laptop según la model card; no hay cifras publicadas en A100/H100 ni latencias p95. El store anuncia el enclave alojado con 0 VRAM local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AETHOS Cerberus-4B Oracle v3.3 (GGUF Q8_0) | 4,2 B | 16.384 (segun config de ejemplo) | 100 % esquema JSON de seguridad; 80 % matematicas criptograficas; 60 % algebra lineal (tests propios) | Apache-2.0 | Hugging Face (pesos abiertos, Research Preview) |
-| AETHOS Shogun-20B-Apex v2.0 | ~20 B | 1M (declarado por el autor) | No disponible en esta busqueda | No disponible | Hugging Face, en la misma organizacion |
-| AETHOS Shogun-35B v3.3 | ~35 B | 1M (declarado para la familia) | No disponible en esta busqueda | No disponible | Hugging Face, en la misma organizacion |
-| AETHOS PALAMEDES (hosted) | No disponible | No disponible | No disponible | Propietaria | Solo plataforma del autor |
+Comparativa a nivel de tamaño con modelos de ~4B ampliamente disponibles (datos de contexto y licencia; benchmarks no directamente comparables con los del modelo analizado).
 
-No se dispone de datos de terceros comparables con el mismo enfoque de sidecar de triaje; los modelos de la misma organizacion aparecen solo como contexto de familia.
+| Modelo | Parámetros | Contexto | Licencia | Especialización |
+|---|---|---|---|---|
+| AETHOS-Cerberus-4B-Oracle-v3.3 | ~4,2B | 16K en ejemplo (256K en stack alojado) | Apache-2.0 | Sidecar de seguridad, routing y compresión de trazas |
+| Qwen 2.5-3B / 7B | 3B / 7B | 32K / 128K | Apache-2.0 / otras | Propósito general |
+| Llama 3.2-3B | 3,2B | 128K | Llama Community | Propósito general multilingüe |
+| Phi-3.5-mini | 3,8B | 128K | MIT | Razonamiento y código |
+
+La ventaja diferencial de Cerberus-4B-Oracle es su especialización declarada en routing, compresión de logs y filtrado de inyección, así como la existencia de un harness determinista reproductible. Sus desventajas frente a los comparables son la ausencia de benchmarks estándar verificables, un contexto declarado menor en la invocación de ejemplo (16K frente a 128K) y un soporte lingüístico limitado a tres idiomas frente a los comparables que cubren decenas.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son propios y limitados (40 tareas), sin ediciones estandar ni evaluacion independiente; los porcentajes deben tratarse como indicativos.
-- La arquitectura no se describe: se desconoce si es densa o de mezcla de expertos, y no hay datos de entrenamiento ni de alineacion.
-- Idiomas declarados: ingles, neerlandes y frances; el espanol no esta listado, por lo que su calidad en castellano no esta garantizada.
-- El contexto de ejemplo es 16.384 tokens; no se documenta un limite maximo verificado ni comportamiento en contextos mas largos.
-- Riesgo de alucinacion no cuantificado; en tareas de criptografia y verificacion formal los resultados del propio autor son del 60-80 %, lo que implica errores frecuentes en casos complejos.
-- Etiqueta "Research Preview" en la model card: el autor advierte de que las variantes de produccion y el pipeline de verificacion no son publicos.
-- Licencia Apache-2.0, permisiva para uso comercial, pero sin garantias de soporte ni mantenimiento; el repositorio tiene solo 1 like y 1.126 descargas, por lo que la comunidad de usuarios es muy reducida.
-- Las afirmaciones comerciales de la model card (por ejemplo, reduccion de modelos de 30-70 B a 24 GB sin degradacion Q4) no estan respaldadas por datos publicados en la informacion disponible.
+- No hay datos públicos sobre el corpus de entrenamiento, por lo que no es posible evaluar sesgos sistemáticos.
+- El riesgo de alucinación no está medido con benchmarks estándar; los porcentajes publicados (60-100 %) proceden de conjuntos de evaluación muy pequeños (2-10 tareas) y autoinformados.
+- Contexto real limitado a 16K en el exemplo de despliegue; no confirmado si el modelo soporta más sin degradación.
+- Idiomas soportados solo en, nl y fr; el español no está declarado.
+- La model card indica que se trata de un "Research Preview" y que los motores de producción de Luminia (PALAMEDES) no están liberados públicamente, por lo que el checkpoint abierto puede divergir del servicio comercial.
+- La licencia Apache-2.0 permite uso comercial, pero la model card remite a servicios de pago para el stack de producción; conviene leer los términos del repositorio antes de integrarlo en producto.
+- Las afirmaciones de "100+ tok/s" y del rendimiento del enclave alojado no han sido verificadas de forma independiente.
+- El modelo está diseñado como componente auxiliar, no como sistema de decisión de seguridad autónomo; en tareas críticas requiere validación humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
-- Modelo relacionado (Shogun-20B-Apex): https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
-- Modelo relacionado (Shogun-35B v3.3): https://huggingface.co/Luminia-productions/AETHOS-Shogun-35B-v3.3-GGUF
-- Plataforma del autor: https://platform.luminiaproductions.com
+- Hugging Face: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
+- Plataforma AETHOS (enclave alojado): https://platform.luminiaproductions.com/
+- Benchmarks (24/24 Gauntlet): https://platform.luminiaproductions.com/benchmarks/
+- Tienda y hardware: https://luminiaproductions.com/store/
 - Web del autor: https://luminiaproductions.com
-- Pagina de contacto: https://luminiaproductions.com/contact/
-- SDK de Python: https://github.com/luminiaproductions-ai/luminia-sdk-python
-- Harness de evaluacion: https://github.com/luminiaproductions-ai/aethos-eval-harness
+- SDK Python: https://github.com/luminiaproductions-ai/luminia-sdk-python
+- Harness de evaluación: https://github.com/luminiaproductions-ai/aethos-eval-harness
+- Modelo hermano (Shogun-20B-Apex): https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
+- Modelo hermano (Shogun-35B): https://huggingface.co/Luminia-productions/AETHOS-Shogun-35B-v3.3-GGUF
+- CLI: `curl -fsSL https://platform.luminiaproductions.com/downloads/luminia-cli-latest.tar.gz`

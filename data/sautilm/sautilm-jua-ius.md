@@ -2,106 +2,98 @@
 
 ## Resumen
 
-SautiLM-Jua-Ius es un ajuste fino (fine-tuning) de tipo LoRA sobre el modelo base Gemma 3 270M IT de Google, desarrollado por MusanTek Research (Bunia, Ituri, República Democrática del Congo) para el ecosistema SautiLM. Se trata de un modelo de generación de texto de 270 millones de parámetros orientado a despliegue 100% offline en dispositivos de gama baja, concretamente Android 8.0+ (API 26+) con al menos 2 GB de RAM y CPU ARM Cortex-A53/A55. Su dominio declarado es el derecho de la RDC y el marco OHADA, dentro de la arquitectura multinivel de SautiLM (Jua para móvil, Kuu para escritorio, Nuru para visión y Radi para enrutamiento ultrarrápido).
+SautiLM-Jua-Ius es un ajuste fino (LoRA) del modelo Gemma 3 270M IT de Google, elaborado por SautiLM Research en Bunia (Ituri, Republica Democratica del Congo). Esta disenado como modelo de generacion de texto para dispositivos moviles, con inferencia totalmente offline mediante LiteRT-LM y un bundle de 283,48 MB cuantizado en INT8 (`dynamic_wi8_afp32`). Su dominio objetivo es la legislacion de la Republica Democratica del Congo y el espacio OHADA, dentro de la familia modular SautiLM (SautiLM-Jua, SautiLM-Nuru, SautiLM-Kuu).
 
-El modelo se distribuye como artefacto LiteRT-LM cuantizado en INT8 dinámico (`dynamic_wi8_afp32`) con un tamaño de bundle de 283,48 MB, lo que lo hace viable en terminales sin acelerador dedicado ni conexión a red. La relevancia actual reside en su propuesta de IA soberana y de borde para contextos con conectividad limitada, aunque su escala de parámetros y su volumen de entrenamiento (338 ejemplos verificados) lo sitúan como un componente de un sistema con guardarraíles deterministas, no como un modelo de razonamiento autónomo.
+El modelo parte de la arquitectura Gemma 3 de 270M de parametros (18 capas, `hidden_size=640`, contexto de cache de 2048 tokens) y fue entrenado sobre 338 ejemplos verificados en 111 pasos de LoRA (`r=16`, `alpha=32`), con una perdida de entrenamiento de 2,0446 y una mejor de validacion de 2,4704. Su relevancia radica en demostrar un flujo de entrenamiento y despliegue de IA en el borde (edge AI) para contextos con conectividad limitada, con soporte declarado de frances, ingles y suajili.
 
-La model card es explícita al respecto: a 270M de parámetros, los pesos paramétricos crudos obtienen un 15,0% de precisión semántica en `domain_eval_v2` y un 5,56% (47,78% con RAG híbrido) en `bbadha_eval_v1`. Por tanto, el modelo está diseñado para operar siempre emparejado con motores deterministas (lexicón, guardas clínicas, verificador de citas legales) en la aplicación `com.musantek.sautilm`.
+Los propios autores advierten de que, con 270M de parametros, el rendimiento parametrizado puro es limitado (15,0 % semantico en `domain_eval_v2` y 5,56 % en `bbadha_eval_v1`, 47,78 % con RAG hibrido), por lo que en produccion se empareja obligatoriamente con componentes deterministas como `BbadhaDeterministicLexiconEngine`, `ClinicalMobileGuard` y `LegalCitationVerifier`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Gemma 3 270M IT, `Gemma3ForCausalLM`, 18 capas, `hidden_size=640`) |
-| Parametros totales | 270M (modelo base Gemma 3 270M IT) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros totales | 270M (no se detalla el recuento exacto tras el ajuste) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens (`cache_length=2048`) |
-| Tipos de cuantizacion | INT8 dinámico con activaciones FP32 (`dynamic_wi8_afp32`) |
-| Idiomas soportados | Francés (fr), inglés (en), suajili (sw) |
+| Tipos de cuantizacion | `dynamic_wi8_afp32` (INT8 para pesos, activaciones FP32) |
+| Idiomas soportados | Frances (fr), ingles (en), suajili (sw) |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | LiteRT-LM (`.litertlm`), safetensors en el repo |
-| Tamano del bundle | 283,48 MB |
-| Tamano del repo | 0,9 GB |
-| Hardware objetivo | Android 8.0+ (API 26+), >= 2 GB RAM, CPU ARM Cortex-A53/A55 |
-| Libreria | litert-lm |
-| Modelo base | unsloth/gemma-3-270m-it |
+| Formato de pesos | Bundle LiteRT-LM (`sautilm-jua-ius.litertlm`, 283,48 MB); repo con safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 3 270M IT: un transformer decoder-only con 18 capas, dimensión oculta de 640 y ventana de caché de 2048 tokens. Sobre esta base se aplicó un ajuste fino con LoRA de rango 16 y alpha 32, ejecutado durante 111 pasos sobre un conjunto de 338 ejemplos verificados con aislamiento estricto de dominio (0% de filtración del lexicón Bbadha). La pérdida final de entrenamiento fue de 2,0446 y la mejor de validación de 2,4704.
+El modelo hereda la arquitectura Gemma 3 de 270M de parametros en su variante instruct (`Gemma3ForCausalLM`), un transformer decoder-only de 18 capas y dimension oculta 640, con una longitud de cache de 2048 tokens. No incorpora mecanismos MoE, atencion lineal ni decodificacion especulativa segun la informacion disponible.
 
-La exportación se realizó mediante `litert-torch` con cuantización INT8 dinámica para pesos y activaciones en FP32, generando el bundle `.litertlm`. No se documenta en la información disponible el uso de RLHF, DPO ni una fase de alineación adicional; el ajuste es puramente supervisado sobre el corpus de dominio. La verificación en tiempo de ejecución reportada es de 5/8 (con 4/8 en la base de 0 pasos y 4/8 en el modelo seleccionado), un dato que conviene interpretar con cautela dado el reducido tamaño del conjunto de evaluación.
+El ajuste se realizo con LoRA (`r=16`, `alpha=32`) durante 111 pasos sobre 338 ejemplos verificados, con aislamiento estricto de dominio (0 % de filtracion de datos de Bbadha). Las metricas reportadas son perdida de entrenamiento de 2,0446 y mejor perdida de validacion de 2,4704. La exportacion se realizo con `litert-torch` en cuantizacion `dynamic_wi8_afp32`. No se detallan en la informacion disponible la composicion completa del dataset, el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en francés, inglés y suajili, con foco declarado en terminología jurídica de la RDC y el marco OHADA.
-- Respuesta a consultas de dominio legal dentro de un pipeline con verificación de citas (`LegalCitationVerifier`).
-- Recuperación asistida por RAG: el modelo alcanza un 47,78% en `bbadha_eval_v1` cuando se combina con recuperación híbrida, frente al 5,56% en modo paramétrico puro.
-- Integración en el ecosistema SautiLM como capa de generación del tier móvil (Jua), junto a clasificadores de visión (Nuru) y modelos mayores (Kuu).
-- Ejecución completamente offline en dispositivo, sin dependencia de red ni de servicios en la nube.
-- Soporte de cuantización INT8 para inferencia en CPU ARM sin acelerador dedicado.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generacion de texto en frances, ingles y suajili.
+- Ajuste especifico al dominio legal de la Republica Democratica del Congo y del espacio OHADA (tag `drc`, identificador `Ius`).
+- Inferencia 100 % offline en dispositivos Android 8.0+ (API 26+) con ARM Cortex-A53/A55 y al menos 2 GB de RAM.
+- Ejecucion en el borde mediante LiteRT-LM, sin dependencia de red.
+- Integracion prevista con modulos deterministas de salvaguarda (lexico Bbadha, guardas clinicas y verificacion de citas legales).
+- Capacidad de funcionar como componente de un ecosistema modular (SautiLM-Jua, SautiLM-Nuru, SautiLM-Kuu, SautiLM-Radi).
+- No se declaran capacidades de vision, audio, tool calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia jurídica de primer nivel en movilidad: un profesional o ciudadano en la RDC puede consultar terminología y referencias del marco OHADA desde un terminal Android sin conexión, con el modelo generando borradores que después pasa por el verificador de citas legales antes de mostrarse.
-- Triage documental en juzgados con conectividad intermitente: el modelo clasifica y resume consultas entrantes en francés o suajili, y el sistema deriva los casos que requieren revisión humana al tier Kuu (1B/4B) o a un especialista.
-- Atención al ciudadano en oficinas públicas: respuestas guiadas sobre procedimientos administrativos y legales, siempre con el lexicón determinista Bbadha como fuente de verdad para definiciones y términos normalizados.
-- Despliegue en programas de alfabetización jurídica: generación de explicaciones simplificadas en suajili para población rural, con el modelo actuando como redactor sobre contenido previamente recuperado y validado.
-- Filtro de preconsulta en aplicaciones móviles de ONG: el modelo reformula y estructura la consulta del usuario antes de enviarla a un sistema RAG o a un operador humano, reduciendo el coste de las consultas que llegan al tier superior.
-- Componente de un pipeline híbrido RAG: dado su bajo coste computacional, se usa como generador de borradores en el borde y se complementa con recuperación híbrida para alcanzar el 47,78% de precisión reportado en `bbadha_eval_v1`.
-- Prototipado e investigación en IA de borde: sirve como banco de pruebas para evaluar LiteRT-LM, cuantización INT8 dinámica y ajustes LoRA de bajo rango en hardware ARM de gama baja.
+- Asistencia legal offline en zonas rurales de la RDC: el modelo puede responder consultas basicas sobre normativa congolesa y OHADA en un movil sin conexion, apoyandose en el lexico determinista `BbadhaDeterministicLexiconEngine` para garantizar precision terminologica.
+- Verificacion de citas legales en aplicaciones judiciales: combinado con `LegalCitationVerifier`, permite comprobar referencias normativas antes de mostrarlas al usuario, reduciendo el riesgo de citas inventadas en un dominio de 270M.
+- Apoyo a la atencion sanitaria en el borde: emparejado con `ClinicalMobileGuard`, sirve como capa de texto en aplicaciones de salud comunitaria, con restricciones explicitas contra dosis pediatricas generadas libremente.
+- Traduccion y asistencia multilingue frances-suajili-ingles en entornos de conectividad intermitente, aprovechando los tres idiomas declarados y el bajo consumo de memoria (283,48 MB).
+- Clasificacion y enrutado de consultas en aplicaciones de campo: su tamano reducido permite ejecutarlo como primer filtro antes de invocar modulos mayores (SautiLM-Kuu) o servicios en la nube.
+- Educacion y formacion en dispositivos economicos: generacion de resumenes y explicaciones breves en frances y suajili para estudiantes con equipos Android de gama baja.
+- Prototipado de pipelines edge AI soberanos: sirve como referencia reproducible de flujo LoRA + exportacion LiteRT-LM para equipos que necesiten desplegar modelos en el borde sin infraestructura externa.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son evaluaciones internas del autor, no benchmarks estándar de la comunidad:
+| Evaluacion | Resultado |
+|---|---|
+| Perdida de entrenamiento (111 pasos) | 2,0446 |
+| Mejor perdida de validacion | 2,4704 |
+| `domain_eval_v2` (semantico, pesos crudos) | 15,0 % |
+| `bbadha_eval_v1` (pesos crudos) | 5,56 % |
+| `bbadha_eval_v1` (RAG hibrido) | 47,78 % |
+| `BbadhaDeterministicLexiconEngine` (precision semantica declarada) | 81,11 % |
+| Verificacion de runtime | 5/8 (base 0-step 4/8; seleccionado 4/8) |
 
-| Evaluacion | Modo | Resultado |
-|---|---|---|
-| `domain_eval_v2` (semantica) | Pesos parametricos crudos | 15,0% |
-| `bbadha_eval_v1` | Pesos parametricos crudos | 5,56% |
-| `bbadha_eval_v1` | RAG hibrido | 47,78% |
-| `bbadha_eval_v1` | `BbadhaDeterministicLexiconEngine` (guardarrail, no el modelo) | 81,11% |
-| Verificacion en runtime | Modelo seleccionado | 4/8 (base 0-step: 4/8) |
-| Verificacion en runtime | Verificacion global | 5/8 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el bundle INT8 ocupa 283,48 MB; se recomienda al menos 2 GB de RAM libre en el dispositivo, tal como indica el autor.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU ARM Cortex-A53/A55 en Android 8.0+ (API 26+). No se documenta soporte de GPU dedicada.
-- Cabe en dispositivos consumer: sí, en teléfonos Android de gama media/baja con al menos 2 GB de RAM. No se documenta su ejecución en GPU de escritorio (RTX 4090, A100, H100).
-- Opciones de despliegue: LiteRT-LM (runtime oficial del bundle `.litertlm`); el repo incluye safetensors, por lo que en teoría sería convertible a otros runtimes, aunque no se documenta el procedimiento ni se garantiza la paridad.
-- Latencia y throughput: no disponibles en la información proporcionada. El ecosistema menciona un tier Radi con latencia objetivo inferior a 50 ms, pero ese dato corresponde a un modelo distinto y planificado, no a SautiLM-Jua-Ius.
+- VRAM estimada: no aplica para el despliegue objetivo; el bundle LiteRT-LM ocupa 283,48 MB en almacenamiento y requiere al menos 2 GB de RAM en el dispositivo.
+- GPU recomendadas: no se especifican GPU de servidor; el objetivo declarado es CPU ARM Cortex-A53/A55 en Android 8.0+ (API 26+).
+- Cabe en GPU de consumo: no disponible; el perfil de despliegue es movil/edge, no GPU de escritorio.
+- Opciones de despliegue: LiteRT-LM (runtime oficial del bundle), `litert-torch` para exportacion; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SautiLM-Jua-Ius | 270M | 2048 | Gemma Terms of Use | Hugging Face (22 descargas) | Ajuste LoRA de dominio legal RDC/OHADA, INT8 LiteRT-LM |
-| Gemma 3 270M IT (base) | 270M | 32K (según ficha oficial de Google; el bundle aquí declara 2048) | Gemma Terms of Use | Google / Hugging Face | Modelo generalista; el ajuste de SautiLM reduce el contexto efectivo declarado |
-| Qwen2.5-0.5B-Instruct | 500M | 32K | Apache 2.0 | Hugging Face | Alternativa generalista de tamaño similar, licencia más permisiva, sin especialización legal |
-| SmolLM2-360M-Instruct | 360M | 8K | Apache 2.0 | Hugging Face | Modelo pequeño generalista, sin soporte nativo de suajili ni dominio legal |
-
-La comparación con los modelos base es orientativa: no se dispone de resultados de benchmarks comunes que permitan establecer una comparación cuantitativa fiable entre SautiLM-Jua-Ius y las alternativas.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SautiLM-Jua-Ius | 270M | 2048 | Gemma Terms of Use | Ajuste LoRA sobre Gemma 3 270M IT, dominio legal RDC/OHADA, bundle LiteRT-LM INT8 de 283,48 MB |
+| Gemma 3 270M IT (base) | 270M | 2048 | Gemma Terms of Use | Modelo base de Google; el ajuste de SautiLM parte de la version de Unsloth |
+| SautiLM-Jua-Lex | 270M (tier) | no disponible | Gemma Terms of Use (heredada) | Variante del mismo tier centrada en Bbadha (1150 entradas) |
+| SautiLM-Kuu-Ius | 1B / 4B (tier) | no disponible | no disponible | Variante de mayor tamano del ecosistema para escritorio (pre-piloto) |
 
 ## Limitaciones y advertencias
 
-- Escala muy reducida: con 270M de parámetros y 338 ejemplos de entrenamiento, la precisión semántica paramétrica es del 15,0% en `domain_eval_v2` y del 5,56% en `bbadha_eval_v1`; el modelo no es fiable sin recuperación y guardarraíles.
-- Riesgo elevado de alucinación en citas legales y terminología especializada. El autor exige emparejarlo con `LegalCitationVerifier` y `BbadhaDeterministicLexiconEngine` en producción.
-- Prohibición explícita de uso libre para dosificación pediátrica, citas legales no fundamentadas y recuperación de diccionario sin asistencia; el modelo debe operar dentro de la aplicación `com.musantek.sautilm` con las guardas `ClinicalMobileGuard` y `LegalCitationVerifier`.
-- Contexto efectivo limitado a 2048 tokens, lo que restringe conversaciones multi-turno largas y documentos extensos.
-- Cobertura lingüística reducida a francés, inglés y suajili; no se documenta soporte de lingala, swahili congoleño ni otras lenguas locales de la RDC.
-- Licencia Gemma Terms of Use: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de un despliegue en producción.
-- Verificación en runtime de solo 5/8, con 4/8 en el modelo seleccionado; la evidencia de calidad es escasa y proviene de evaluaciones internas no replicadas por terceros.
-- El bundle está atado a LiteRT-LM; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita las opciones de despliegue fuera de Android.
-- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar los sesgos del corpus de 338 ejemplos y del modelo base Gemma 3.
+- Rendimiento limitado del modelo crudo: 15,0 % en `domain_eval_v2` y 5,56 % en `bbadha_eval_v1` sin RAG; los propios autores proscriben su uso libre sin guardas deterministas.
+- Riesgo elevado de alucinacion en citas legales y datos clinicos si no se empareja con `LegalCitationVerifier`, `ClinicalMobileGuard` y `BbadhaDeterministicLexiconEngine`.
+- Prohibido explicitamente el uso para dosificacion pediatrica en texto libre o citas legales sin respaldo.
+- Contexto de 2048 tokens, insuficiente para documentos legales extensos sin segmentacion previa.
+- Entrenamiento con solo 338 ejemplos: cobertura limitada y probable sobreajuste al dominio; mejor perdida de validacion (2,4704) superior a la de entrenamiento (2,0446).
+- Soporte idiomatico declarado solo para frances, ingles y suajili; puede degradarse en otras lenguas presentes en la RDC.
+- Licencia Gemma Terms of Use: existen obligaciones de uso y restricciones de uso prohibido que deben revisarse antes de despliegue comercial.
+- Repositorio con 10 descargas y 0 likes: escasa validacion comunitaria y ausencia de pruebas independientes.
+- Despliegue limitado a LiteRT-LM/Android; no hay soporte documentado para servidores GPU ni cuantizaciones GGUF.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua-Ius
-- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
-- Sitio web de SautiLM: https://sautilm.com
-- MusanTek: https://musantek.com
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Sitio de SautiLM: https://sautilm.com
+- Socio tecnico MusanTek: https://www.musantek.com
+- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it

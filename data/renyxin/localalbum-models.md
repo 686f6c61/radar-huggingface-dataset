@@ -2,89 +2,95 @@
 
 ## Resumen
 
-LocalAlbum-Models es un repositorio de paquetes de modelos de IA empaquetados para su uso offline por parte de la aplicacion LocalAlbum (edicion `full` para Android) y su companero de escritorio (`pc_scanner`). Lo mantiene el usuario renyxin y no es un modelo unico, sino un catalogo de mas de treinta modelos convertidos a formatos ligeros (ONNX y TFLite) que cubren cuatro ranuras funcionales: busqueda semantica de imagenes (codificadores duales tipo CLIP), reconocimiento y agrupacion de caras (SCRFD + ArcFace), clasificacion de escenas y etiquetado multilabel, y OCR y transcripcion de audio (ASR).
+LocalAlbum-Models es un repositorio de paquetes de modelos de IA preempaquetados para la aplicación Android LocalAlbum (edición full) y su compañero de escritorio (pc_scanner). Lo publica el usuario renyxin en Hugging Face y agrupa, en un único repositorio de 18,9 GB, una colección heterogénea de modelos ONNX y TFLite orientados a la gestión local de una biblioteca de fotografías: búsqueda semántica, reconocimiento y agrupación de rostros, clasificación de escenas y OCR. El problema que resuelve es puramente operativo: ofrecer una fuente única, verificable con SHA-256 y descargable sin conexión, de todos los paquetes que la aplicación necesita para funcionar íntegramente en local sin enviar datos a servicios en la nube.
 
-El objetivo del proyecto es dotar a una aplicacion de gestion de fotos de capacidades de indexado, busqueda por texto, deteccion facial y transcripcion sin enviar datos a la nube: la app Android nunca descarga modelos directamente, sino que el usuario importa archivos ZIP mediante el selector SAF local. El repositorio ocupa 18,8 GB y agrupa pesos de modelos upstream de terceros (EVA-02-CLIP, MobileCLIP 2, SigLIP 2, Chinese-CLIP, MetaCLIP 2, InsightFace, PP-OCR, Whisper, Paraformer, entre otros) redistribuidos o indexados bajo la licencia de cada proyecto original.
+El repositorio no contiene un modelo generativo propio ni un transformador de lenguaje de gran tamaño; contiene varios modelos pequeños y medianos, cada uno con su licencia upstream independiente, empaquetados como archivos `.zip` que el usuario importa mediante el selector de archivos SAF de Android o copia en `dist/model_packages/` en el PC. La gestión se articula a través de un `catalog.json` con URLs oficiales y de espejo (hf-mirror.com) y de un script `model_hub.py` de descarga por línea de comandos. La relevancia actual está en la tendencia hacia el procesamiento de imágenes completamente offline por motivos de privacidad, y este repositorio actúa como catálogo de referencia de ese ecosistema concreto.
 
-Su relevancia actual radica en el enfoque de privacidad y ejecucion local en dispositivos moviles y PC, con un catalogo que empareja modelos de PC de alta precision con "companion packages" de texto podados para movil, de modo que las consultas en lenguaje natural se codifican en el telefono y se comparan con embeddings precalculados en el escritorio.
+La información disponible no especifica parámetros, arquitecturas internas detalladas ni resultados de benchmarks de los modelos incluidos; las especificaciones se limitan al tipo de arquitectura declarada en el catálogo, el tamaño en MB de cada paquete y las licencias upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogeneo: codificadores duales CLIP (ViT, ConvNeXt), detectores SCRFD + ArcFace, clasificadores de imagen (ResNet-50, MobileNetV3), taggers multilabel (SwinV2, ConvNeXt, ViT, RAM), OCR PP-OCR (DB + CTC), ASR (Whisper, Paraformer, FireRed) |
-| Parametros totales | No disponible (varia por modelo; el paquete mas pequeno ocupa 14,3 MB y el mayor 2005,0 MB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX (incluye un paquete INT8: `wd-vit-tagger-v3-mobile-int8`) y TFLite; no se detallan otros esquemas |
-| Idiomas soportados | No disponibles de forma global; por modelo: chino e ingles (PP-OCR, Chinese-CLIP, FG-CLIP 2, RAM+), 99 idiomas en Whisper Large-v3-Turbo, multilingue en XLM-RoBERTa, SigLIP 2 y MetaCLIP 2 |
-| Licencia | `other` para el repositorio; cada modelo upstream conserva su licencia (MIT, Apache-2.0, CC-BY-4.0, Apple AMLR y "Non-Commercial Research Only" para InsightFace) |
-| Formato de pesos | ONNX y TFLite, distribuidos en archivos ZIP con `catalog.json` |
+| Arquitectura | Heterogénea: CLIP dual encoder (ONNX), SCRFD+ArcFace (ONNX), clasificador de imágenes TFLite (MobileNetV3), PP-OCR DB+CTC (ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (los paquetes se distribuyen en formato ONNX/TFLite; no se detallan niveles de cuantización) |
+| Idiomas soportados | OCR equilibrado chino-inglés (paquete `ppocr-v6det-v5rec`); resto no aplica o no disponible |
+| Licencia | other (repositorio); licencias upstream por paquete: MIT, Apache-2.0 y Non-Commercial Research Only |
+| Formato de pesos | ONNX y TFLite empaquetados en archivos `.zip` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define un entrenamiento propio: agrupa pesos convertidos de proyectos upstream. Las ranuras `semantic` usan codificadores duales imagen-texto de tipo CLIP, con variantes ViT-B/16, ViT-L/14-336, MobileCLIP 2 (S2 y S4), SigLIP 2 (base-224 y SO400M-384), FG-CLIP 2 (base y SO400M), Chinese-CLIP y MetaCLIP 2 Worldwide Huge-378. La ranura `face` combina deteccion SCRFD con embeddings ArcFace (buffalo_l/s/m, antelopev2, auraface-v1, adaface-ir101). La ranura `scene` incluye clasificadores de escena (MobileNetV3-Large, Places365 ResNet-50, WD SwinV2/ConvNeXt/ViT taggers, RAM+ Swin-Large con 4.585 clases). Las ranuras `ocr` y `asr` usan PP-OCR (DB + CTC) y modelos de reconocimiento de voz con VAD (Whisper Large-v3-Turbo, Paraformer-zh, FireRed ASR2 CTC).
+El repositorio no entrena ni publica un modelo uniforme: redistribuye paquetes de terceros. Cada slot funcional corresponde a una familia arquitectónica distinta. El slot `semantic` usa codificadores duales CLIP basados en EVA-02 (variantes B/16 a 224 y L/14 a 336, 97,6 MB y 268,6 MB respectivamente) para búsqueda semántica texto-imagen. El slot `face` usa el pipeline SCRFD para detección más ArcFace para extracción de embeddings, con variantes de InsightFace (buffalo-s, buffalo-m, buffalo-l), AntelopeV2 (Glint360K-R100) y AuraFace v1. El slot `scene` usa MobileNetV3-Large en TFLite (19,4 MB) para clasificación de escenas sobre ImageNet-1K. El slot `ocr` usa PP-OCR con detector DB y reconocedor CTC (21,2 MB) para chino e inglés.
 
-La innovacion practica del proyecto es el empaquetado por "slots" y "batches" (starter, A, B, C) que empareja modelos de PC con paquetes de texto companion podados para movil (`cn-clip-vit-l14-336-text`, `siglip2-so400m-384-text`, `fg-clip2-so400m-text`, `metaclip2-worldwide-huge-378-text`). Esto permite codificar la consulta textual en el telefono con un modelo reducido y compararla contra embeddings generados por el modelo grande en PC. No se documentan datos de entrenamiento, numero de tokens, ni procesos de RLHF o DPO, ya que el repositorio solo redistribuye pesos convertidos.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición de los datasets upstream, ni procesos de ajuste fino como RLHF o DPO, porque los modelos son redistribuciones de checkpoints preexistentes de sus respectivos autores. Tampoco se documentan innovaciones técnicas propias del repositorio salvo el sistema de empaquetado, la verificación de integridad por SHA-256 y la doble fuente de descarga oficial y espejo.
 
 ## Capacidades
 
-- Busqueda semantica de imagenes por texto en ingles, chino y multilingue segun el modelo elegido (CLIP, Chinese-CLIP, SigLIP 2, MetaCLIP 2, XLM-RoBERTa).
-- Comprension de texto en imagen y OCR en chino e ingles (PP-OCR v5/v6, deteccion DB + reconocimiento CTC).
-- Deteccion, reconocimiento y agrupacion (clustering) de caras con SCRFD + ArcFace, incluyendo variantes para baja luz, desenfoque y poses grandes (adaface-ir101).
-- Clasificacion de escenas en 365 clases (Places365) y etiquetado multilabel de ilustraciones/anime (WD taggers) y de fotos realistas en 4.585 clases (RAM+).
-- Transcripcion de audio y subtitulado con deteccion de actividad de voz (VAD): chino puro (Paraformer), chino-ingles mixto (FireRed ASR2) y 99 idiomas (Whisper Large-v3-Turbo).
-- Ejecucion completamente offline: modelos en ONNX/TFLite, sin llamadas a red en tiempo de inferencia.
-- Soporte de espejo domestico (`hf-mirror.com`) y descarga mediante `scripts/model_hub.py`.
+- Búsqueda semántica de imágenes mediante texto con codificadores CLIP duales (EVA-02), en dos niveles de precisión.
+- Detección y agrupación de rostros con SCRFD y ArcFace en varias variantes de tamaño y precisión, desde ~14 MB hasta ~246 MB.
+- Clasificación de escenas y objetos con MobileNetV3-Large sobre ImageNet-1K.
+- OCR en chino e inglés con PP-OCR (detector DB más reconocedor CTC), apto tanto en móvil como en PC.
+- Ejecución completamente offline en Android y en PC, sin llamadas de red desde la aplicación móvil.
+- Importación de paquetes `.zip` mediante SAF en Android y carga en caliente en el compañero de escritorio.
+- Verificación de integridad mediante SHA-256 y descarga programática con `scripts/model_hub.py`.
+- No incluye generación de texto, razonamiento, código, tool calling, capacidades de agentes ni modo thinking.
 
 ## Casos de uso
 
-- Busqueda de fotos en lenguaje natural en el movil: el usuario escribe una consulta en chino o ingles y la app la codifica con un modelo companion podado (`cn-clip-vit-l14-336-text`, `siglip2-so400m-384-text`) para compararla con embeddings precalculados, sin salir del dispositivo.
-- Organizacion automatica de albumes por personas: los modelos `insightface-buffalo-*`, `antelopev2-mobile` o `adaface-ir101` detectan caras con SCRFD y generan embeddings ArcFace que se agrupan por similitud para crear albumes por persona, con opciones de bajo consumo (buffalo-s, 14,3 MB) para telefonos antiguos.
-- Indexado y busqueda de capturas y documentos: PP-OCR (`ppocr-v5-server` en PC, `ppocr-v6det-v5rec` en movil) extrae texto de capturas y documentos para permitir busqueda por contenido textual.
-- Etiquetado masivo de una biblioteca fotografica en PC: `ram-plus-swin-large` asigna etiquetas entre 4.585 clases en chino e ingles y `places365-resnet50-zh` clasifica escenas, habilitando filtros y albumes automaticos.
-- Subtitulado de videos grabados con el movil: `whisper-large-v3-turbo-vad` transcribe 99 idiomas con VAD incluido para generar subtitulos offline; `paraformer-zh-vad` y `firered-asr2-ctc-vad` ofrecen alternativas mas rapidas o especificas para chino.
-- Etiquetado de ilustraciones y colecciones anime: `wd-swinv2-tagger-v3` y `wd-vit-tagger-v3-mobile-int8` generan etiquetas multilabel para catalogar fanarts e ilustraciones.
-- Despliegue en entornos con restricciones de red o privacidad: el flujo de importacion por ZIP con SAF permite usar todo el catalogo en dispositivos sin conexion y sin transferir imagenes a servidores externos.
+- Organización de bibliotecas fotográficas personales: los paquetes CLIP permiten indexar miles de fotos en el dispositivo y recuperarlas escribiendo consultas en lenguaje natural, sin subir imágenes a la nube. El paquete ligero de 97,6 MB es adecuado para móviles de gama media; el de 268,6 MB para mayor precisión.
+- Agrupación automática de personas en álbumes: los modelos InsightFace y AntelopeV2 detectan y agrupan rostros por identidad; la variante buffalo-s (~14 MB) sirve para dispositivos antiguos y AntelopeV2 R100 para colecciones grandes donde la precisión es crítica.
+- Digitalización de documentos con reconocimiento de texto: PP-OCR en 21,2 MB procesa tarjetas, recibos o capturas de pantalla en chino e inglés e inserta el texto como metadatos buscables en la biblioteca.
+- Clasificación por escena y etiquetado automático: MobileNetV3-Large en 19,4 MB etiqueta cada imagen con categorías de ImageNet y permite filtros rápidos por playa, montaña, comida o animales.
+- Despliegue en dispositivos sin conectividad o con restricciones de privacidad: la arquitectura de paquetes importables por SAF y la ausencia de llamadas de red hacen del repositorio la opción para entornos de empresa o personales con requisitos estrictos de confidencialidad.
+- Integración en un pipeline de escritorio con `pc_scanner`: los modelos de cara, escena y OCR pueden cargarse en `dist/model_packages/` y combinarse con el escaneo por lotes del compañero de PC para procesar bibliotecas grandes en lote.
+- Descarga programática en entornos con acceso restringido a Hugging Face: el script `model_hub.py` con opción `--hf-mirror` automatiza la obtención de los paquetes desde el espejo chino con verificación de integridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma agregada; los paquetes individuales van de 14,3 MB (`insightface-buffalo-s`) a 2005,0 MB (`metaclip2-worldwide-huge-378`), por lo que los modelos "starter" y "A" caben holgadamente en memoria de movil y los de batch "C" estan pensados para PC.
-- GPU recomendadas: no se especifican; los modelos estan en ONNX/TFLite y estan disenados para ejecucion en CPU/NPU movil y en PC sin requisitos de GPU dedicada documentados.
-- Compatibilidad con GPU consumer: no disponible; al ser formatos ONNX/TFLite, la ejecucion en GPU consumer dependeria de los proveedores de ejecucion (ONNX Runtime, TFLite) y no se documenta soporte especifico.
-- Opciones de despliegue: aplicacion Android LocalAlbum (edicion `full`), PC Companion (`pc_scanner`), y descarga/importacion mediante `scripts/model_hub.py` y selector SAF local; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelos).
-- Latencia y throughput: no disponibles; solo se indica cualitativamente "lightweight/fast" en algunos modelos (EVA-02-CLIP B/16, MobileNetV3, MobileCLIP 2).
+- VRAM estimada: no aplica directamente; los modelos son de visión, no de lenguaje, y pueden ejecutarse en CPU o con aceleración gráfica opcional. Las estimaciones de memoria dependen del runtime (ONNX Runtime, ONNX Runtime Mobile o TFLite) y de la cuantización, que no se detalla.
+- GPU recomendadas: no se especifican; los paquetes están diseñados para ejecutarse en el propio teléfono Android o en CPU de PC. Cualquier GPU compatible con ONNX Runtime o con el acelerador NNAPI de Android puede aprovecharse.
+- Cabe en consumer GPU: sí, por las dimensiones de los modelos (los mayores superan por poco los 200 MB), aunque no es requisito.
+- Opciones de despliegue: ONNX Runtime (móvil y escritorio), NNAPI en Android para TFLite, y el companion `pc_scanner` con carga en caliente desde `dist/model_packages/`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos formatos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Aspecto | LocalAlbum-Models | InsightFace (upstream) | OpenCLIP / SigLIP (upstream) |
-|---|---|---|---|
-| Tipo | Catalogo de paquetes ONNX/TFLite para app offline | Libreria de reconocimiento facial | Codificadores imagen-texto |
-| Parametros | No disponible (por paquete, 14 MB a 2 GB) | No disponible | No disponible |
-| Contexto | No aplica | No aplica | No aplica |
-| Rendimiento | Sin benchmarks publicados | Sin datos en esta ficha | Sin datos en esta ficha |
-| Licencia | `other` + licencias upstream (incluye no comercial) | Non-Commercial Research Only (buffalo/antelopev2) | MIT / Apache-2.0 / Apple AMLR |
-| Disponibilidad | Hugging Face (renyxin/LocalAlbum-Models) y hf-mirror | Hugging Face / GitHub | Hugging Face / GitHub |
+| Modelo | Tipo | Tamaño | Licencia | Uso offline | Notas |
+|---|---|---|---|---|---|
+| LocalAlbum-Models (este repositorio) | Colección de paquetes ONNX/TFLite para visión | 18,9 GB total; paquetes individuales de 14 MB a 269 MB | Licencia del repositorio: other; licencias upstream variables | Sí | Catálogo integrado para Android y PC, con espejo en hf-mirror |
+| Open CLIP (LAION / EVA-02) | Codificador dual CLIP | Variantes de ~97 MB a ~269 MB | MIT (en las variantes incluidas) | Sí, si se empaqueta | Componente individual equivalente al slot `semantic` |
+| InsightFace (buffalo family) | Detección y reconocimiento facial | ~14 MB a ~167 MB según variante | MIT para código; modelos con restricciones de investigación | Sí | Componente individual equivalente al slot `face` |
+| PP-OCR (PaddleOCR) | Detección + reconocimiento OCR | ~21 MB en la variante móvil | Apache-2.0 | Sí | Componente individual equivalente al slot `ocr` |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La diferencia clave de este repositorio frente a los paquetes upstream por separado es la curaduría: versiones concretas, empaquetado `.zip` para SAF, catálogo `catalog.json` con SHA-256 y doble URL oficial y espejo. No se ha encontrado un repositorio equivalente que agrupe estas mismas capacidades para bibliotecas fotográficas locales.
 
 ## Limitaciones y advertencias
 
-- Licencias restrictivas: los pesos de InsightFace (`buffalo_*`, `antelopev2`) son solo para investigacion no comercial; para uso comercial deben usarse `auraface-v1` (Apache-2.0) o `adaface-ir101` (MIT).
-- Licencia del repositorio marcada como `other`: es necesario revisar la licencia de cada modelo upstream antes de redistribuir o usar en produccion.
-- No es un modelo de lenguaje generativo: no hay generacion de texto, razonamiento ni tool calling; las capacidades se limitan a vision, OCR y ASR.
-- Idiomas dependientes del modelo elegido: algunos codificadores son solo en ingles (MobileCLIP 2 S4, EVA-02-CLIP) o solo en chino (Paraformer-zh); hay que seleccionar el paquete adecuado.
-- Tamano del repositorio (18,8 GB): la descarga completa es pesada; conviene descargar solo los paquetes necesarios con `model_hub.py`.
-- Riesgo de errores en OCR y ASR en condiciones de baja calidad, ruido o idiomas no cubiertos por el paquete seleccionado; no se documentan tasas de error.
-- Dependencia de la app LocalAlbum y su formato de catalogo (`catalog.json`): los pesos no estan pensados para uso generico fuera de ese ecosistema sin conversion adicional.
-- Fechas del repositorio (creado y actualizado en 2026) y ausencia de descargas/likes: no hay evidencia publica de validacion por la comunidad.
+- El repositorio no es un modelo único sino un catálogo: cada paquete tiene su propia licencia upstream, por lo que el uso comercial debe verificarse paquete a paquete. En particular, los modelos InsightFace y AntelopeV2 están marcados como "Non-Commercial Research Only"; solo AuraFace v1 (Apache-2.0) y los de búsqueda semántica (MIT) y OCR (Apache-2.0) admiten uso comercial en los términos declarados.
+- La licencia global del repositorio es "other"; no se detalla el texto completo del acuerdo y conviene revisarlo antes de redistribuir o integrar los paquetes en productos propios.
+- No se han publicado datos de benchmarks, parámetros exactos ni métricas de precisión por paquete; las descripciones de precisión son cualitativas.
+- El OCR solo se especifica para chino e inglés; el rendimiento en castellano u otros idiomas no está confirmado.
+- Los modelos de reconocimiento facial tienen sesgos conocidos de acuerdo con sus propios papers upstream, que no se detallan en esta información; deben considerarse antes de emplearlos en decisiones automatizadas sobre personas.
+- La importación en Android está pensada exclusivamente mediante SAF y paquetes `.zip` sin descomprimir; un uso distinto del flujo previsto puede no ser soportado.
+- El tamaño total de 18,9 GB implica consumo de almacenamiento considerable en móviles; los usuarios deben descargar solo los paquetes correspondientes a los slots que necesiten.
+- El proyecto está en versión v0.5.0, por lo que la interfaz, los formatos y el catálogo pueden cambiar entre versiones.
+- No se documenta soporte de aceleración gráfica concreta, latencias ni throughput, lo que dificulta estimar prestaciones en producción sin medirlas en cada dispositivo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/renyxin/LocalAlbum-Models
-- Espejo para China continental: https://hf-mirror.com (mencionado en la model card para descargas via `scripts/model_hub.py`)
-- No se proporcionan enlaces a papers, blogs, repositorios de codigo ni demos en la informacion disponible.
+- Espejo en China: https://hf-mirror.com/renyxin/LocalAlbum-Models
+- Catálogo con hashes: https://hf-mirror.com/renyxin/LocalAlbum-Models/raw/main/catalog.json
+- GitHub del proyecto: https://github.com/r-y-ren/Local-Album
+- Release v0.5.0: https://github.com/r-y-ren/Local-Album/releases/tag/v0.5.0
+- Guía Android: https://github.com/r-y-ren/Local-Album/blob/main/docs/ANDROID_GUIDE.md
+- Guía Android (inglés): https://github.com/r-y-ren/Local-Album/blob/main/docs/ANDROID_GUIDE.en.md
+- Guía del companion de PC: https://github.com/r-y-ren/Local-Album/blob/main/docs/PC_COMPANION_GUIDE.md
+- Guía del companion de PC (inglés): https://github.com/r-y-ren/Local-Album/blob/main/docs/PC_COMPANION_GUIDE.en.md

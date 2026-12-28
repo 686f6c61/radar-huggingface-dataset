@@ -2,90 +2,95 @@
 
 ## Resumen
 
-MaFaiTTS-v1 (มะไฟ TTS) es un modelo de sintesis de voz (text-to-speech) en tailandes e ingles desarrollado por PyThaiNLP como ajuste fino del modelo base openbmb/VoxCPM2. Se trata de un modelo TTS independiente que opera a 48 kHz, entrenado sobre 29,91 horas de voz tailandesa grabada exclusivamente en estudio, y que incorpora tanto diseno de voz nativo (zero-shot) como clonacion de voz zero-shot y entre idiomas.
+MaFaiTTS (มะไฟ TTS) es un modelo de síntesis de voz (text-to-speech) en tailandés e inglés desarrollado por PyThaiNLP, el colectivo de referencia en procesamiento de lenguaje natural en tailandés. Se trata de un ajuste fino (fine-tune) del modelo base openbmb/VoxCPM2, adaptado específicamente para producir voz en tailandés a 48 kHz con calidad de estudio, entrenado sobre 29,91 horas de audio de estudio en tailandés. El modelo combina dos capacidades: diseño de voz (voice design) mediante descripciones textuales y clonación de voz zero-shot, incluyendo clonación cross-lingual.
 
-Su propuesta diferencial es la generacion de voz sin traductor intermedio: el usuario puede describir la voz en lenguaje natural dentro del propio texto (genero, edad, tono, emociones, estilo locutor de noticias o documental, susurro) y el modelo sintetiza la locucion con esas caracteristicas. Ademas, permite clonar una voz a partir de un audio de referencia, con soporte para hablantes de tailandes, ingles y japones.
+La relevancia de MaFaiTTS radica en que cubre un hueco importante: la mayoría de sistemas TTS de alta calidad están optimizados para inglés o chino, mientras que el tailandés —un idioma tonal con seis tonos y una fonología compleja— suele quedar relegado a voces sintéticas de baja naturalidad. MaFaiTTS ofrece una alternativa nativa en tailandés con control fino sobre género, edad, tono, emociones y estilos (locutor de noticias, documental, susurro), manteniendo además soporte para inglés y clonación cross-lingual con japonés.
 
-El modelo se publica con licencia Apache-2.0, lo que habilita su uso comercial, y cuenta con 2.290.004.544 parametros segun los metadatos del Hub, con un tamano de repositorio de 5,0 GB en formato safetensors y la libreria voxcpm. Su relevancia radica en ser un TTS tailandes nativo de alta calidad que cubre una laguna significativa en herramientas de voz abiertas para ese idioma.
+Con aproximadamente 2.290 millones de parámetros y un repositorio de 5,0 GB en formato safetensors, se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones significativas. Su librería de inferencia es `voxcpm`, y el modelo está pensado para despliegue tanto en entornos de investigación como en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS basado en difusion, implementado con la libreria voxcpm, ajustado desde openbmb/VoxCPM2 |
-| Parametros totales | 2.290.004.544 (~2,29 mil millones) |
-| Parametros activos | No disponible |
+| Arquitectura | Modelo de difusión para TTS basado en VoxCPM2 (fine-tune de openbmb/VoxCPM2) |
+| Parámetros totales | 2.290.004.544 (~2,29 mil millones) |
+| Parámetros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors) |
-| Idiomas soportados | Tailandes e ingles (para diseno de voz); clonacion soportada para hablantes de tailandes, ingles y japones |
+| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones adicionales no documentadas) |
+| Idiomas soportados | Tailandés (nativo), inglés; clonación cross-lingual con japonés |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Frecuencia de muestreo | 48 kHz |
-| Dataset de entrenamiento | pythainlp/MaFaiTTS-v1-dataset (29,91 horas de voz tailandesa en estudio) |
+| Frecuencia de muestreo de salida | 48 kHz |
+| Librería de inferencia | voxcpm |
 | Modelo base | openbmb/VoxCPM2 |
-| Tamano del repositorio | 5,0 GB |
+| Dataset de entrenamiento | pythainlp/MaFaiTTS-v1-dataset (29,91 horas de habla tailandesa de estudio) |
+| Tamaño del repositorio | 5,0 GB |
 
 ## Arquitectura y entrenamiento
 
-MaFaiTTS-v1 es un ajuste fino (finetune) de openbmb/VoxCPM2, por lo que hereda la arquitectura de generacion diffussion del modelo base y se sirve con la libreria voxcpm. El modelo trabaja de forma nativa a 48 kHz y soporta dos modos de control de la voz: diseno de voz mediante descripciones textuales entre parentesis antepuestas al texto a sintetizar, y clonacion de voz zero-shot a partir de una muestra de referencia (`reference_wav_path` o `prompt_wav_path` junto con `prompt_text`).
+MaFaiTTS se construye sobre VoxCPM2 de OpenBMB, un modelo de difusión para síntesis de voz. El ajuste fino se ha realizado sobre 29,91 horas de habla tailandesa grabada exclusivamente en estudio, lo que explica la calidad de 48 kHz y la naturalidad de la voz resultante. El modelo hereda la arquitectura de difusión del base, que genera audio a partir de representaciones latentes mediante un proceso iterativo de denoising, con control sobre el número de pasos de inferencia (`inference_timesteps`, típicamente 10) y el parámetro de clasificador libre de guía (`cfg_value`, típicamente 2.0).
 
-El entrenamiento especifico del ajuste se realizo sobre 29,91 horas de voz tailandesa grabada integramente en estudio, lo que reduce la presencia de ruido de fondo y variabilidad acustica adversa en la muestra de entrenamiento. La model card no detalla el numero total de tokens, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos no estan disponibles. Los parametros de inferencia mencionados en la documentacion incluyen `cfg_value` (2,0 en los ejemplos) e `inference_timesteps` (10 en los ejemplos), propios de un muestreador de difusion que controla adherencia a la condicion y coste de generacion.
+La innovación principal del ajuste es la adaptación nativa al tailandés sin traductor intermedio ("zero translator"), es decir, el modelo procesa directamente texto tailandés y descripciones de voz en tailandés. Además, el modelo soporta dos modos de condicionamiento: diseño de voz mediante descripciones textuales entre paréntesis al inicio del texto (por ejemplo, género, edad, tono, emoción, estilo), y clonación de voz mediante un audio de referencia (`reference_wav_path`) o un par audio+texto (`prompt_wav_path` + `prompt_text`). No se han publicado detalles sobre el proceso de entrenamiento (RLHF, DPO, composición exacta del dataset más allá de las horas y el idioma) en la información disponible.
 
 ## Capacidades
 
-- Diseno de voz nativo en tailandes e ingles sin traductor intermedio: permite controlar genero, edad, tono de voz, estilo anime, emociones (ira, tristeza, alegria), estilo de locutor de noticias, documental y susurro mediante la sintaxis `(descripcion de voz)texto`.
-- Clonacion de voz zero-shot a 48 kHz a partir de un audio de referencia (`reference_wav_path`).
-- Clonacion de voz entre idiomas (cross-lingual) usando `prompt_wav_path` junto con `prompt_text`, con cobertura de hablantes de tailandes, ingles y japones.
-- Sintesis de voz (text-to-speech) como tarea principal (`pipeline_tag: text-to-speech`).
-- Control de la generacion mediante parametros de difusion (`cfg_value` e `inference_timesteps`).
-- Capas opcionales de denoising y optimizacion desactivables en la carga (`load_denoiser=False`, `optimize=False`).
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni procesamiento de otra modalidad distinta del audio.
+- Síntesis de voz en tailandés nativo a 48 kHz con calidad de estudio.
+- Síntesis de voz en inglés.
+- Diseño de voz (voice design) mediante descripciones textuales en tailandés e inglés: control de género, edad, tono, estilo anime, emociones (enfadado, triste, feliz), estilo de locutor de noticias, documental y susurro.
+- Clonación de voz zero-shot en tailandés, inglés y japonés mediante audio de referencia.
+- Clonación de voz cross-lingual (usar una voz de referencia en un idioma para sintetizar texto en otro).
+- Control de la inferencia mediante `cfg_value` (guía) e `inference_timesteps` (pasos de difusión).
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documenta soporte de visión ni audio de entrada más allá de los audios de referencia para clonación.
 
 ## Casos de uso
 
-- Doblaje y localizacion de contenido audiovisual al tailandes: el modelo sintetiza voz nativa a 48 kHz y permite clonar la voz del locutor original a partir de una muestra, manteniendo el timbre en el idioma destino mediante clonacion cross-lingual.
-- Audiolibros y narrativa automatizada: el diseno de voz permite seleccionar perfiles (edad, genero, estilo documental o susurro) y emociones, lo que facilita producir una narracion coherente a lo largo de capitulos sin requerir grabacion humana.
-- Generacion de voces para animacion y videojuegos: el estilo anime y el control de emociones permiten crear personajes con voces diferenciadas a partir de descripciones de texto, sin necesidad de contratar actores de voz por personaje.
-- Asistentes de voz y atencion al cliente en tailandes: el modelo gestiona sintesis en tailandes nativo con control de tono (por ejemplo, voz de locutor de noticias o de documental), adecuado para mensajes estandarizados o respuestas dinasticas en aplicaciones de servicio.
-- Herramientas de accesibilidad: lectura en voz alta de documentos y sitios web para usuarios con discapacidad visual, con la ventaja de una salida a 48 kHz y la posibilidad de elegir la voz mas legible segun el contenido.
-- Investigacion en sintesis de voz para idiomas con menos recursos: el modelo, publicado con licencia Apache-2.0 y con su dataset asociado, sirve de punto de partida para estudios comparativos de diseno de voz y clonacion en tailandes.
+- **Locución de noticias y boletines en tailandés**: el modelo permite generar voces con estilo de locutor de noticias mediante descripciones textuales, adecuado para medios digitales que necesitan producir boletines informativos en tailandés de forma automatizada con calidad de 48 kHz.
+- **Audiolibros y narración en tailandés**: con control de edad, tono y estilo documental, el modelo puede narrar textos largos con una voz consistente, y la clonación zero-shot permite reproducir la voz de un narrador concreto a partir de una muestra de referencia.
+- **Clonación de voz para accesibilidad**: usuarios que han perdido la voz pueden clonar su propia voz a partir de grabaciones previas y generar mensajes personalizados en tailandés o inglés, gracias a la clonación cross-lingual.
+- **Doblaje y localización de contenido**: la clonación cross-lingual con japonés y la capacidad de sintetizar en inglés y tailandés permiten doblar contenido audiovisual manteniendo la identidad vocal del hablante original.
+- **Asistentes de voz y atención al cliente en tailandés**: integrado en un pipeline de diálogo, el modelo puede generar respuestas habladas naturales en tailandés con emociones controladas (tono amable, formal, etc.), algo crítico en un idioma tonal donde la entonación afecta al significado.
+- **Generación de contenido para videojuegos y animación**: el control de estilo anime, emociones y susurro permite crear voces de personajes diferenciadas sin necesidad de contratar actores de voz para cada personaje.
+- **Prototipado rápido de voces para investigación en TTS tailandés**: al ser un modelo abierto Apache-2.0 con demo en Google Colab, sirve como base para experimentos académicos sobre síntesis de voz en tailandés y clonación cross-lingual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, los pesos suman aproximadamente 2,29 mil millones de parametros (unos 4,6 GB en precision fp16 solo para los pesos, mas las activaciones del muestreador de difusion y el codificador de audio).
-- GPU recomendadas: no disponible en la documentacion.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por el tamano de pesos (~2,29 mil millones de parametros) y el repositorio de 5,0 GB, es probable que requiera GPUs con capacidad de VRAM suficiente para cargar los pesos mas las activaciones, pero no hay datos oficiales.
-- Opciones de despliegue: la model card unicamente documenta el uso mediante la libreria `voxcpm` con `VoxCPM.from_pretrained(...)`. No se mencionan integraciones con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
-- Latencia y throughput: no disponibles. Los ejemplos de la model card usan `inference_timesteps=10`, que sugiere un coste de difusion de 10 pasos por generacion, pero no se reportan tiempos medidos.
+- **VRAM estimada para inferencia**: con 2,29 mil millones de parámetros en precisión completa (fp32), el modelo ocuparía aproximadamente 9,2 GB solo en pesos; en fp16/bf16, unos 4,6 GB; en cuantización de 8 bits, unos 2,3 GB. No se documentan cuantizaciones oficiales, por lo que estas cifras son estimaciones basadas en el número de parámetros.
+- **GPU recomendadas**: no se especifican en la documentación. Por tamaño, una GPU con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) debería ser suficiente en fp16; para producción con mayor throughput, A100 o H100.
+- **¿Cabe en consumer GPU?**: sí, previsiblemente en GPUs consumer con 8 GB o más en fp16, aunque no hay confirmación oficial.
+- **Opciones de despliegue**: la librería oficial es `voxcpm` (Python), con carga mediante `VoxCPM.from_pretrained("pythainlp/MaFaiTTS-v1", load_denoiser=False, optimize=False)`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a modelos de difusión de audio).
+- **Latencia y throughput**: no disponibles. El parámetro `inference_timesteps` (10 por defecto) controla el coste computacional de la difusión, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion proporcionada datos de rendimiento que permitan una comparativa numerica con alternativas. Como referencia estructural, el unico modelo directamente relacionado citado es su base:
-
-| Modelo | Parametros | Idiomas | Licencia | Uso comercial | Notas |
+| Modelo | Parámetros | Idiomas | Frecuencia de salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pythainlp/MaFaiTTS-v1 | 2.290.004.544 | Tailandes e ingles (clonacion: ta, en, ja) | Apache-2.0 | Si | Ajuste fino de VoxCPM2 con 29,91 h de voz tailandesa en estudio; 48 kHz |
-| openbmb/VoxCPM2 | No disponible | No disponible | No disponible | No disponible | Modelo base sobre el que se ajusta MaFaiTTS-v1 |
+| MaFaiTTS-v1 | ~2,29 mil millones | Tailandés, inglés (+ clonación japonés) | 48 kHz | Apache-2.0 | Hugging Face (pythainlp/MaFaiTTS-v1) |
+| openbmb/VoxCPM2 (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face (openbmb/VoxCPM2) |
+| Otros TTS tailandeses open source | No disponible | Tailandés | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos sobre otros TTS comparables (rendimiento, contexto, parametros) en la informacion facilitada.
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas concretas de la misma categoría (TTS tailandés open source). El único modelo directamente comparable es el base openbmb/VoxCPM2, del que no se detallan parámetros ni idiomas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. El entrenamiento se limita a 29,91 horas de voz tailandesa, por lo que la cobertura de acentos, registros y variantes dialectales es acotada.
-- Riesgo de alucinacion: no se cuantifica. En el contexto de TTS, cabe esperar degradaciones de inteligibilidad y prosodia en entradas con caracteres poco frecuentes o fuera del dominio de entrenamiento; no hay datos publicados.
-- Limitaciones de idioma: el entrenamiento se ha realizado sobre voz tailandesa; la cobertura del ingles y del japones depende del modelo base VoxCPM2 y no se detalla su calidad ni sus datos de entrenamiento.
-- Longitud de contexto y de texto de entrada: no disponibles, lo que dificulta planificar generaciones de segmentos muy largos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion, con obligacion de incluir la licencia y el aviso de copyright. El autor recomienda, no obstante, realizar pruebas y evaluaciones de seguridad especificas antes de desplegar en produccion.
-- Clonacion de voz: la funcionalidad de clonacion zero-shot implica riesgos de suplantacion de identidad y de uso fraudulento; el autor no documenta mecanismos de consentimiento, marcas de agua ni deteccion de voz sintetica.
-- Metadatos incompletos: no se publican punto de precision de los pesos, requisitos de hardware, ni benchmarks; estos datos faltan en la informacion disponible.
+- **Idioma**: el modelo está optimizado para tailandés; aunque soporta inglés, no se documenta su calidad en inglés ni en otros idiomas más allá de la clonación cross-lingual con japonés.
+- **Riesgo de alucinación en audio**: como todo modelo generativo de TTS, puede producir artefactos, pronunciaciones incorrectas o prosodia inadecuada, especialmente en textos largos o con caracteres poco frecuentes. El autor recomienda pruebas exhaustivas antes de producción.
+- **Sesgos**: el entrenamiento se realizó sobre 29,91 horas de habla tailandesa de estudio, lo que puede limitar la diversidad de acentos, dialectos y voces regionales de Tailandia.
+- **Clonación de voz**: la capacidad de clonación zero-shot plantea riesgos de uso indebido (suplantación de identidad, deepfakes de audio). El autor recomienda evaluaciones de seguridad adaptadas al caso de uso.
+- **Licencia**: Apache-2.0 permite uso comercial, pero el autor recomienda pruebas y evaluación de seguridad antes de despliegues en producción.
+- **Documentación técnica limitada**: no se publican detalles sobre arquitectura interna, cuantizaciones, requisitos de hardware ni benchmarks, lo que dificulta la evaluación rigurosa del rendimiento.
+- **Dependencia de la librería `voxcpm`**: el modelo requiere esta librería específica, lo que puede limitar la portabilidad a otros frameworks de inferencia.
+- **Contexto y longitud de texto**: no se documenta la longitud máxima de texto por inferencia ni el contexto del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pythainlp/MaFaiTTS-v1
+- GitHub: https://github.com/PyThaiNLP/MaFaiTTS
+- Demo Google Colab: https://colab.research.google.com/github/PyThaiNLP/MaFaiTTS/blob/main/MaFaiTTS_v1_Demo-colab.ipynb
 - Dataset: https://huggingface.co/datasets/pythainlp/MaFaiTTS-v1-dataset
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

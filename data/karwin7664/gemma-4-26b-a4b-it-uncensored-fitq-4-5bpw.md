@@ -2,91 +2,94 @@
 
 ## Resumen
 
-`gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw` es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization, extensión `.fitq`) publicado por el usuario karwin7664. Deriva de `TrevorJS/gemma-4-26B-A4B-it-uncensored`, a su vez una variante sin censura de `google/gemma-4-26B-A4B-it`, un modelo MoE multimodal de 26 000 millones de parámetros totales con 4 000 millones activos por token según la nomenclatura A4B.
+`gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw` es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization, extensión `.fitq`) del modelo `TrevorJS/gemma-4-26B-A4B-it-uncensored`, a su vez un ajuste "uncensored" del `google/gemma-4-26B-A4B-it`. Lo publica el usuario karwin7664 y se distribuye con licencia Apache 2.0. La nomenclatura indica una arquitectura Mixture-of-Experts de 26.000 millones de parámetros totales con unos 4.000 millones activos por token, y capacidades multimodales de visión (pipeline `image-text-to-text`).
 
-El checkpoint aplica una cuantizacion trellis con una tasa media objetivo de 4,5 bits por peso en el tronco y cuantizacion int8 del codificador de vision, generando un unico fichero `model.fitq` de 15 911 903 360 bytes (14,82 GiB) con 12 625 tensores verificados. La propuesta principal del formato FITQ 1.0 es la portabilidad de hardware: el mismo fichero es determinista y se ejecuta sin reconversion en CUDA (sm_70 hasta sm_120) y en Apple Metal mediante el runtime CUDAXceed.
+El modelo base pertenece a la familia Gemma 4 de Google, orientada a instrucciones y conversación, con soporte de imagen y texto. La variante "uncensored" elimina o relaja los filtros de rechazo del modelo original, mientras que la cuantización FITQ reduce el peso a un promedio de 4,5 bits por peso (bpw) manteniendo el planificador de expertos y el encoder de visión en int8.
 
-Su relevancia ahora radica en que permite desplegar un modelo MoE multimodal de 26B con vision en GPUs de consumo y estaciones Apple Silicon con un unico artefacto, algo que los formatos cuantizados dependientes de arquitectura no ofrecen. El repositorio no registra descargas ni likes en el momento de la consulta y la libreria de inferencia `fitq` es de nicho, por lo que la validacion independiente de calidad es limitada.
+Su relevancia ahora es doble: por un lado, ofrece una ventana práctica para ejecutar un MoE de 26B en GPU de consumo o de gama profesional con VRAM limitada (15,9 GB de payload); por otro, FITQ 1.0 promete portabilidad binaria entre generaciones CUDA (`sm_70` a `sm_120`) y Apple Metal sin reconvertir el checkpoint, algo poco habitual en cuantizaciones específicas de arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + vision, pipeline image-text-to-text) |
-| Parametros totales | 26B (segun nomenclatura del modelo base 26B-A4B) |
-| Parametros activos | 4B (segun nomenclatura A4B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 1.0 trellis a 4,5 bpw en el tronco; int8 en el codificador de vision |
-| Idiomas soportados | ingles, coreano, chino simplificado, japones |
-| Licencia | Apache 2.0 (heredada del modelo upstream) |
-| Formato de pesos | `.fitq` (FITQ 1.0, fichero unico de 14,82 GiB); no se publican safetensors ni GGUF |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal imagen-texto, según etiquetas del repo; detalles internos no disponibles |
+| Parametros totales | 26B (según nombre del modelo) |
+| Parametros activos | A4B (aproximadamente 4B activos por token, según nombre) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FITQ 1.0 trellis quantization, 4,5 bpw promedio en el tronco; encoder de visión en int8 |
+| Idiomas soportados | Inglés (en), coreano (ko), chino (zh), japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | FITQ 1.0 (`.fitq`), binario único `model.fitq` de 15.911.903.360 bytes; además `config.json`, `chat_template.jinja`, `fitq_stats.json` y `SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo `gemma-4-26B-A4B-it` de Google, un transformer de mezcla de expertos con 26B parametros totales y 4B activos, con capacidad de entrada de imagen y texto. El checkpoint no se ha entrenado desde cero: es una conversion cuantizada del derivado sin censura `TrevorJS/gemma-4-26B-A4B-it-uncensored`, que a su vez parte del instructivo oficial. No se dispone de informacion en la model card sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en ninguna de las etapas.
+El modelo hereda la arquitectura del Gemma 4 26B-A4B-it de Google: un transformer con mezcla de expertos (MoE) en el que 26.000 millones de parámetros totales residen en memoria pero solo alrededor de 4.000 millones se activan por token, lo que reduce el coste de cómputo por inferencia a costa de mantener el estado completo en VRAM. El pipeline declarado (`image-text-to-text`) confirma la presencia de un encoder de visión, aquí cuantizado a int8 por separado del tronco.
 
-La innovacion tecnica del artefacto es el empaquetado FITQ 1.0: cuantizacion trellis con receta exacta `fitq quantize --model TrevorJS/gemma-4-26B-A4B-it-uncensored --bpw 4.5 --quality max --vision int8`, ejecutada con `fitq v1.0.2`. El fichero declara 12 625 tensores, cabecera con metadatos de 4 claves y una carga util de 15 905 525 068 bytes, con verificacion de integridad mediante SHA-256 (`7a5bc1127c34746a44e76ffba534bd550b2a5b4e5ec399916c9b2f4d6825db4c`) y `python -m fitq.verify` en estado PASS. El formato es determinista y neutral respecto al hardware, de modo que el mismo `model.fitq` funciona en CUDA `sm_70`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100` y `sm_120`, y en Apple Metal, a traves de CUDAXceed. No hay informacion sobre tecnicas de decodificacion especulativa ni sobre atencion lineal.
+El checkpoint no se ha entrenado desde cero: es una cuantización del ajuste `TrevorJS/gemma-4-26B-A4B-it-uncensored` realizada con FITQ v1.0.2 usando el comando `fitq quantize --model TrevorJS/gemma-4-26B-A4B-it-uncensored --bpw 4.5 --quality max --vision int8`. La innovación técnica principal es el formato FITQ 1.0: un esquema de compresión trellis con un número reducido de instrucciones de decodificación, determinista y portable entre runtimes CUDA (Volta `sm_70`, Ampere `sm_80/86`, Ada `sm_89`, Hopper `sm_90`, Blackwell `sm_100/120`) y Apple Metal, ejecutado a través del ecosistema CUDAXceed. La integridad del payload está verificada con SHA-256 y `python -m fitq.verify` reporta estado PASS. No hay información sobre el dataset de entrenamiento, número de tokens, composición ni etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct (`-it`), con plantilla de chat propia (`chat_template.jinja`).
-- Comprension de imagenes y texto combinados: el pipeline declarado es `image-text-to-text`, por lo que admite entradas de vision junto con instrucciones textuales.
-- Razonamiento y generacion de codigo y matematicas: no disponible informacion especifica en la model card; las capacidades se heredan del modelo base pero no se documentan.
-- Soporte multilingue declarado para ingles, coreano, chino simplificado y japones.
-- Variante sin censura: el finetuning upstream elimina parte de las restricciones de rechazo del modelo instructivo oficial; la model card no detalla las modificaciones aplicadas.
-- Tool calling y function calling: no disponible.
-- Uso como agente o razonamiento multi-paso: no disponible.
-- Modo de razonamiento extendido (thinking mode): no disponible.
+- Generación de texto conversacional e instruccional a partir del modelo base instruct (`-it`).
+- Procesamiento multimodal imagen-texto: entrada de imágenes junto con texto y salida de texto descriptivo o razonado sobre ellas.
+- Razonamiento multilingüe limitado a inglés, coreano, chino simplificado y japonés.
+- Modo "uncensored": el ajuste del autor base está diseñado para no aplicar negativas automáticas, lo que amplía el rango de respuestas pero traslada la responsabilidad de moderación al operador.
+- Soporte de tool calling / function calling y de razonamiento multi-paso: no disponible explícitamente en la información proporcionada; al heredar del modelo instruct es probable, pero no consta documentado.
+- Capacidades de agente, thinking mode, audio o salida estructurada: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados con preguntas en lenguaje natural: el modelo combina el codificador de vision en int8 con el tronco MoE de 4B parametros activos, de modo que puede transcribir y razonar sobre facturas, informes o capturas dentro de un rango de VRAM propio de una GPU de consumo.
-- Atencion al cliente multilingue en Asia-Pacifico: al cubrir ingles, coreano, chino y japones en un unico checkpoint, permite un mismo despliegue para cuatro mercados sin modelos separados; la longitud de contexto debe consultarse en la configuracion del modelo base porque no se publica en la tarjeta.
-- Despliegue en estaciones de trabajo Apple Silicon: el fichero `.fitq` es hardware-neutral y se ejecuta en Metal via CUDAXceed sin reconversion, lo que simplifica un flujo de desarrollo en macOS y produccion en Linux CUDA con el mismo artefacto.
-- Investigacion sobre cuantizacion trellis: con `fitq_stats.json` (1,75 MiB de estadisticas de conversion) y `--quality max` como referencia, sirve para evaluar objetivamente la perdida de calidad de FDQ a 4,5 bpw frente a cuantizaciones GGUF de bits similares.
-- Despliegue en nodos con varias GPU heterogeneas: al no requerir recompilacion por arquitectura (sm_70 a sm_120), el mismo fichero sirve en una flota que mezcle V100, A100, H100 y RTX 40/50.
-- Generacion de contenido creativo o de investigacion sin filtros de rechazo: la variante sin censura reduce las interrupciones por politicas al redactar textos sensibles o discutir temas controvertidos, algo relevante para analisis de contenido y redaccion editorial.
-- Inferencia de bajo coste en servidor de un solo nodo: con 4B parametros activos por token y 14,82 GiB de pesos, la huella en memoria permite alojo en una A100 40 GB o H100 80 GB con margen para KV cache, o en RTX 4090/5090 en configuraciones ajustadas.
+- Atención al cliente y asistentes conversacionales en inglés, coreano, chino y japonés: al ser un MoE de 26B con 4B activos, puede atender turnos multi-turno con latencia y coste cercanos a un 4B denso, siempre que la ventana de contexto (no documentada) sea suficiente para el histórico.
+- Análisis de documentación técnica con capturas o diagramas: el pipeline `image-text-to-text` permite subir esquemas, capturas de errores o diagramas de arquitectura y pedir explicaciones o pasos de resolución.
+- Apoyo al desarrollo de código asistido por visión: describir interfaces, errores en pantalla o diagramas UML y obtener sugerencias técnicas, útil en entornos de revisión de código donde se adjuntan capturas.
+- Investigación sin restricciones temáticas: el ajuste "uncensored" está pensado para trabajos de red teaming, evaluación de seguridad y estudios lingüísticos sobre respuestas no filtradas en entornos controlados.
+- Ejecución en portátiles Apple Silicon o estaciones CUDA antiguas: al ser FITQ portable a Metal y a `sm_70` (V100) o `sm_75` (T4), permite desplegar un MoE de 26B en hardware que normalmente queda fuera de las cuantizaciones orientadas a Ampere+.
+- Evaluación de cuantización en pipelines de investigación: el repo incluye hashes y `fitq_stats.json`, lo que facilita reproducir comparativas entre 4,5 bpw y otros niveles de bpw en tareas concretas.
+- Procesamiento por lotes de imágenes con texto asociado (catálogos, etiquetado multilingüe) en servidores con una única GPU de 24-48 GB a bordo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card informa unicamente de verificaciones de integridad del formato (SHA-256, `python -m fitq.verify` en estado PASS y salida de `vx inspect`), sin metricas de MMLU, HumanEval, GSM8K ni comparaciones de calidad con otros formatos cuantizados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 15,91 GB solo para los pesos (`model.fitq` ocupa 14,82 GiB); con KV cache y overhead de ejecucion, el rango practico es de 18 a 20 GB para contextos moderados y crece con la longitud de contexto, que no se publica.
-- GPUs recomendadas: NVIDIA A100 40 GB, H100 80 GB o H200 para despliegue server-side con contexto amplio y batch; no hay datos de rendimiento especificos para estas GPU.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 5090 (32 GB) con cuantizacion completa y margen limitado para KV cache; en tarjetas de 16 GB no cabe, salvo desabastecimiento por memoria en CPU, opcion no documentada.
-- Apple Silicon: soportado nativamente en Metal via CUDAXceed, aunque no se especifican chips concretos ni memoria unificada minima; se asume un impacto equivalente al de la VRAM (unos 16 GB o mas).
-- Opciones de despliegue: el README documenta unicamente el runtime FITQ/CUDAXceed (`vx serve ./model.fitq`, inspeccion con `vx inspect`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no publicarse GGUF ni safetensors, esos motores no son aplicables sin conversion adicional.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: el payload cuantizado ocupa 15,91 GB (14,82 GiB); con KV cache y overhead del runtime, apunta a aproximadamente 17-20 GB en contexto moderado. El encoder de visión en int8 añade algo de memoria adicional.
+- Cabe en GPUs de consumo con 24 GB (RTX 3090, RTX 4090, RTX 5090) y en GPUs profesionales de 24-48 GB. En tarjetas de 16 GB (RTX 4080, RTX 5080) es ajustado y depende de la longitud de contexto y del tamaño del batch.
+- GPU recomendadas: H100/H200, A100 80 GB o L40S para producción con concurrencia; RTX 4090/5090 o RTX 6000 Ada para un solo usuario.
+- Compatibilidad declarada por el autor: NVIDIA `sm_61` a `sm_121a` vía CUDAXceed (Volta, Turing, Ampere, Ada, Hopper y Blackwell con binarios específicos) y Apple Metal.
+- Opciones de despliegue: el runtime propio CUDAXceed y sus forks (AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed, TuringXceed, VoltaXceed). No se anuncia soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parameters | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw` | 26B totales, 4B activos | no disponible | sin benchmarks publicados | Apache 2.0 | HF, formato `.fitq` unico |
-| `TrevorJS/gemma-4-26B-A4B-it-uncensored` | 26B totales, 4B activos | no disponible | sin benchmarks publicados | Apache 2.0 | HF, safetensors sin cuantizar (preciso) |
-| `google/gemma-4-26B-A4B-it` | 26B totales, 4B activos | no disponible | sin datos en la informacion disponible | licencia Gemma (no verificada aqui) | HF, modelo oficial con filtros |
-| Cuantizaciones GGUF de 4,5 bpw del mismo modelo | 26B totales, 4B activos | no disponible | sin datos en la informacion disponible | Apache 2.0 heredada | no disponible en esta ficha |
+| karwin7664/gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw | 26B MoE (A4B) | No disponible | Apache 2.0 | `.fitq` (4,5 bpw) | Cuantización portable; encoder visión int8; requiere CUDAXceed |
+| TrevorJS/gemma-4-26B-A4B-it-uncensored | 26B MoE (A4B) | No disponible | No disponible | Probablemente safetensors (no confirmado) | Modelo base sin cuantizar; mayor VRAM (~50-60 GB en bf16) |
+| google/gemma-4-26B-A4B-it | 26B MoE (A4B) | No disponible | Términos de Gemma | No disponible | Versión oficial con filtros de seguridad de Google |
 
-La comparacion principal es entre el modelo original de TrevorJS y la version FITQ: la diferencia es el formato y la portabilidad hardware, no la arquitectura. No se dispone de datos para comparar el FITQ 4,5 bpw con cuantizaciones GGUF o AWQ equivalentes en perplejidad ni en exactitud de tareas.
+No se dispone de datos de rendimiento comparativo ni de otros modelos de 26B cuantizados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se ha documentado evaluacion sobre hallucinations, y la variante sin censura puede responder con mayor confianza en dominios sensibles, lo que aumenta el riesgo de afirmaciones no contrastadas.
-- Sesgos conocidos: la model card no menciona evaluaciones de sesgo o toxicidad; al partir de un modelo sin censura, se deben asumir controles externos de moderacion en produccion.
-- Idioma: solo se declara soporte para ingles, coreano, chino y japones; no hay soporte declarado para castellano, y la calidad en otros idiomas no esta evaluada.
-- Contexto: la longitud de contexto no se documenta en la tarjeta, dato imprescindible para dimensionar KV cache y para aplicaciones de documento largo.
-- Licencia: se hereda Apache 2.0 del modelo upstream, lo que permite uso comercial, pero el modelo base original de Google lleva su propia licencia (Gemma) que no se verifica en esta tarjeta; conviene revisar el modelo raiz antes de distribuir.
-- Dependencia de libreria: la inferencia requiere el runtime `fitq` (version `v1.0.2` o compatible) y `vx`; no hay pesos en safetensors ni GGUF, lo que limita el uso en herramientas estandar del ecosistema (vLLM, llama.cpp, TGI, Ollama).
-- Formato nuevo y poco probado: FITQ 1.0 es un formato emergente; el repositorio tiene 0 descargas y 0 likes, sin evaluaciones independientes de calidad, estabilidad ni throughput.
-- Uso en produccion: la ausencia de benchmarks, de datos de contexto y de soporte para motores de alto rendimiento es una caveat importante; no recomendable para entornos regulados sin validacion previa.
+- La variante "uncensored" elimina o relaja los mecanismos de rechazo del modelo original; en producción sanitaria, educativa o empresarial exige filtros externos y auditoría de salida.
+- Riesgo de alucinación inherente a modelos de lenguaje de 26B con 4B activos; no se han publicado evaluaciones de fidelidad.
+- Cobertura lingüística restringida a inglés, coreano, chino y japonés; el castellano no aparece como idioma soportado, por lo que la calidad en español no está garantizada.
+- La longitud de contexto no está documentada, lo que complica planificar casos de uso que requieran ventanas largas.
+- Licencia Apache 2.0 en la tarjeta, aunque el modelo base proviene de Gemma 4: conviene verificar si los términos originales de Google imponen restricciones adicionales al uso comercial de derivados.
+- El despliegue depende de un ecosistema propio (CUDAXceed y la herramienta fitq) con adopción muy baja (50 descargas, 0 likes en el momento de la consulta); no hay integración confirmada con stacks estándar como vLLM u Ollama.
+- El formato `.fitq` es específico y no es leído por librerías comunes; la portabilidad declarada se limita a los runtimes del ecosistema Xceed.
+- La verificación de integridad por SHA-256 cubre el payload, pero el ajuste "uncensored" no está auditado por terceros.
+- El modelo tiene una vocación experimental y la fecha de creación (25 de diciembre de 2026) indica una publicación muy reciente, sin evidencia de corrida en producción.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/karwin7664/gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw
-- Modelo base sin cuantizar: https://huggingface.co/TrevorJS/gemma-4-26B-A4B-it-uncensored
-- Modelo original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Paper o repositorio de FITQ: no disponible en la informacion proporcionada
-- Demo o espacio interactivo: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/karwin7664/gemma-4-26B-A4B-it-uncensored-FITQ-4.5bpw
+- Modelo base: https://huggingface.co/TrevorJS/gemma-4-26B-A4B-it-uncensored
+- Modelo original: https://huggingface.co/google/gemma-4-26B-A4B-it
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuración de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Forks: https://github.com/wjsghk7664/AmpereXceed, https://github.com/wjsghk7664/AdaXceed, https://github.com/wjsghk7664/HopperXceed, https://github.com/wjsghk7664/TuringXceed, https://github.com/wjsghk7664/VoltaXceed, https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta de cuantización FITQ: https://github.com/wjsghk7664/fitq-Volta
+- X del proyecto: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

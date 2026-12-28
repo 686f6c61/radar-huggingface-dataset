@@ -2,105 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-omp-adapted-GGUF es la version cuantizada en formato GGUF de Qwen4-35B-A3B, un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen, con cuantizaciones publicadas por el usuario netprojects y adaptado mediante el omp adapter de Harness Hub. El objetivo de la adaptacion es convertir el modelo base en el motor de razonamiento del agente de programacion oh-my-pi (`omp`), manteniendo su funcionamiento en los niveles de esfuerzo de razonamiento low, high y xhigh. El paquete permite ejecutar el modelo en llama.cpp y aplicaciones derivadas sin necesidad de aplicar un adaptador por separado, ya que los pesos ajustados estan fusionados en los archivos de cuantizacion.
+Qwen4-35B-A3B-omp-adapted-GGUF es una colección de cuantizaciones GGUF publicada por netprojects (usuario de Hugging Face) el 25 de diciembre de 2026, orientada a su uso con llama.cpp y las aplicaciones construidas sobre él. El modelo de partida es harness-hub/Qwen4-35B-A3B-omp-adapted, una adaptación del Qwen4-35B-A3B original de Qwen en la que el adaptador omp del proyecto Harness Hub está ya fusionado (merged) en los pesos, de modo que no hace falta cargar un adaptador aparte.
 
-El modelo es relevante porque combina una arquitectura MoE de 35B de parametros totales con imagenes como entrada (pipeline image-text-to-text) y una ventana de contexto de hasta 131072 tokens segun los ejemplos de arranque, lo que lo hace apto para tareas de agentes con historial largo y uso de herramientas. Al estar disponible en GGUF con cuantizaciones desde Q2_K (25,2 GB) hasta Q8_0 (60,0 GB), puede ejecutarse en equipos tipo Mac con 24-64 GB de memoria unificada y modelos de GPU de consumo de gran capacidad, algo especialmente util para entornos locales de desarrollo, agentes de codigo y despliegue sin dependencia de APIs propietarias.
+Se trata de un modelo con arquitectura MoE (Mixture of Experts) de tipo transformer, con 56.376.690.560 parámetros totales según los metadatos del Hub y con el etiquetado "35B-A3B" para los parámetros activos. El adaptador omp afina el modelo para que funcione como el backend detrás del agente de programación oh-my-pi (`omp`), con esfuerzo de razonamiento configurable entre los niveles `low`, `high` y `xhigh`. El repositorio ofrece ocho archivos GGUF, desde 25,2 GB (Q2_K) hasta 60,0 GB (Q8_0), además de un archivo de proyección multimodal `mmproj-Qwen4-35B-A3B-BF16.gguf` de 0,9 GB que habilita entrada de imagen.
+
+Su relevancia actual está en que combina tres piezas: un modelo MoE de gran tamaño con cuantizaciones diseñadas específicamente para encajar en memoria unificada de Mac de 24, 32, 48 y 64 GB, un esquema de memoria "lazy" para la tabla de n-gramas, y una adaptación orientada a agentes de programación que reduce el número de tokens de salida en cada intento resuelto. En la fecha de creación acumula 10.198 descargas y 0 "likes".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo Mixture-of-Experts (MoE), multimodal (texto e imagen); base Qwen4-35B-A3B con el omp adapter de Harness Hub fusionado |
-| Parametros totales | 56.376.690.560 en los metadatos del Hub (modelo base etiquetado como 35B; discrepancia no aclarada en la model card) |
-| Parametros activos | Aproximadamente 3B, segun la denominacion A3B del modelo base; el valor exacto no esta confirmado en la model card |
-| Longitud de contexto | 131072 tokens en el ejemplo de servidor para omp; la prueba de memoria se realizo con 16K de contexto |
-| Tipos de cuantizacion | Q2_K, Q2_K_XL, LayerFit-Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K y Q8_0; proyector de vision mmproj en BF16 |
-| Idiomas soportados | No disponible (no se especifican en la model card ni en los metadatos) |
+| Arquitectura | Transformer MoE (Mixture of Experts), según el tag `moe` del repositorio |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
+| Parametros activos | Alrededor de 3B (por el nombre A3B); cifra exacta no disponible |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa `-c 32768` (32.768 tokens) y las pruebas de memoria se hicieron con 16K de contexto |
+| Tipos de cuantizacion | Q2_K, LayerFit-Q2_K_XL, LayerFit-Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | No disponible; las pruebas de KL se hicieron con texto en cinco idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, compatible con llama.cpp; proyector de vision en un archivo mmproj GGUF separado |
+| Formato de pesos | GGUF (para llama.cpp); archivo de proyección visual `mmproj` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE de Qwen (Qwen4) con un codificador de vision para entradas de imagen; la model card no detalla el numero de capas, cabezas ni expertos, solo la denominacion 35B-A3B, que indica aproximadamente 35B de parametros con unos 3B activos por token. La cuantizacion se ha realizado con imatrix, segun las etiquetas del repositorio, y las variantes Q2_K_XL y LayerFit-Q3_K_XL siguen metodos mixtos o por capas. El modelo incorpora una tabla de n-gramas que puede mantenerse en SSD con `--lazy-mode on`, lo que reduce la memoria RAM necesaria frente al tamano del archivo. El razonamiento se controla por peticion con `reasoning_effort` (low, high, xhigh) y admite etiquetas think en la plantilla de chat.
+El modelo base es harness-hub/Qwen4-35B-A3B-omp-adapted, que a su vez parte de Qwen/Qwen4-35B-A3B. Los pesos son un modelo MoE fusionado con el adaptador omp de Harness Hub: el adaptador se ha integrado en los pesos del modelo, de manera que las cuantizaciones GGUF resultantes funcionan sin necesidad de cargar un archivo de adaptador adicional. La model card indica que la parte de visión no fue modificada por el adaptador, y que el archivo `mmproj-Qwen4-35B-A3B-BF16.gguf` es el mismo que el del repositorio netprojects/Qwen4-35B-A3B-GGUF, elaborado a partir de los pesos de visión originales de Qwen.
 
-El entrenamiento del adaptador lo realizo Harness Hub sobre el modelo base Qwen4-35B-A3B con datos de trazas del agente oh-my-pi; la model card no indica numero de tokens, composicion del dataset ni si se usaron tecnicas de RLHF o DPO especificas para el adaptador. Harness Hub reporta, medidos en el modelo sin cuantizar bajo omp 19.3.0, reducciones del 21 al 42 % en tokens de salida por intento resuelto en las 51 tareas mas dificiles de SWE-bench Pro, y del 39 % (low) y 49 % (high) en Terminal-Bench 2.1. La cuantizacion, segun el autor, verifico cada archivo con un servidor llama.cpp (b12974): respuesta normal, llamada a herramienta con ida y vuelta de resultado, respuestas en esfuerzo low y high y tres preguntas de prueba con imagen.
+No hay información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre el proceso de adaptación (tipo de adapter, datos usados, hiperparámetros). Sí se indica que la adaptación está orientada a que el modelo actúe como backend del agente oh-my-pi en los tres niveles de esfuerzo de razonamiento. La model card menciona asimismo que el modelo emplea una tabla de n-gramas que permanece en SSD con `--lazy-mode on`, lo que reduce la memoria residente respecto al tamaño del archivo.
+
+Las cuantizaciones con prefijo "LayerFit" (LayerFit-Q2_K_XL y LayerFit-Q3_K_XL) se presentan como alternativas con menor divergencia KL respecto al BF16 fusionado que la Q2_K convencional: 0,152 y 0,093 frente a 1,282 en el conjunto de prueba de ocho dominios en cinco idiomas (49 ventanas de 512 tokens).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con niveles de esfuerzo configurables (low, high, xhigh) mediante `reasoning_effort`.
-- Llamada a herramientas (tool calling) con plantilla Jinja (`--jinja`), verificada en las pruebas de subida.
-- Uso como agente de programacion multi-paso mediante oh-my-pi (`omp`), con herramientas read, bash, edit, write, grep y glob evaluadas.
-- Entrada de imagenes (image-text-to-text) con el archivo mmproj BF16 y la opcion `--mmproj` de llama-server.
-- Repeticion del contenido de razonamiento entre turnos (`replayReasoningContent: true`) segun el flujo recomendado para omp.
-- Compatibilidad con endpoints estilo OpenAI (`/v1`) provistos por llama-server.
-- Capacidades multilingues: no disponibles en la documentacion proporcionada.
+- Generación de texto conversacional (pipeline declarado: image-text-to-text) y razonamiento con tres niveles de esfuerzo configurables (`low`, `high`, `xhigh`) mediante `chat_template_kwargs`.
+- Comprensión de imágenes mediante el archivo `mmproj` y el flag `--mmproj` de llama-server; la model card indica que la entrada de imagen añade aproximadamente 1 GB de memoria.
+- Llamadas a herramientas: la model card menciona que cada archivo pasó una comprobación de llama-server que incluye una llamada a herramienta con el resultado devuelto.
+- Ejecución dentro de un agente de programación (oh-my-pi / `omp`): la adaptación está entrenada para este escenario.
+- Reducción del uso de tokens de salida en tareas agenticas: según Harness Hub, entre un 21 y un 42 % menos de tokens por intento resuelto en SWE-bench Pro.
+- Capacidades multilingües: no descritas en la información disponible; las pruebas de KL usaron texto de cinco idiomas.
+- Etiquetas de razonamiento: la model card del autor no menciona etiquetas think.
 
 ## Casos de uso
 
-- Agente de programacion local con oh-my-pi: el modelo se sirve con llama-server y se registra como proveedor en `~/.omp/agent/models.yml`; la adaptacion reduce tokens de salida sin perder precision apreciable en cuatro de los seis ajustes evaluados.
-- Asistentes de codigo con integracion de herramientas: al soportar tool calling y `--jinja`, puede ejecutar tareas de lectura, edicion y creacion de archivos en un bucle de agente con contexto de hasta 131K tokens.
-- Analisis de capturas o diagramas de interfaz: el proyector de vision de 0,9 GB permite enviar imagenes junto con texto para generar codigo o explicaciones a partir de pantallas.
-- Desarrollo en portatiles Apple Silicon: las variantes Q2_K (15 GB en prueba con 16K de contexto) y Q2_K_XL (17 GB) caben en Mac de 24 y 32 GB respectivamente, lo que permite trabajar sin GPU dedicada.
-- Procesos de refactorizacion por lotes: en Terminal-Bench 2.1 el adaptador reduce un 39 % los tokens en esfuerzo low y un 49 % en high, lo que abarata ejecuciones largas de agentes sobre repositorios.
-- Servicios de asistencia tecnica en local: llama-server expone una API compatible con OpenAI, de modo que se puede integrar como backend en aplicaciones existentes con contexto ampliado a 32K o mas.
-- Evaluacion e investigacion de cuantizaciones: al existir ocho formatos desde Q2_K hasta Q8_0 con proyector de vision, es util para comparar calidad frente a memoria en un mismo modelo.
+- Agente de programación en local: servir el modelo con llama-server y apuntar el agente oh-my-pi (`omp`) contra él, configurando el nivel de esfuerzo por petición. La adaptación omp está específicamente afinada para que el modelo reduzca tokens de salida en tareas de resolución de incidencias y de terminal, lo que abarata cada bucle del agente.
+- Revisión y edición de código en máquinas de desarrollador con 24 o 32 GB de memoria: usar Q2_K (15 GB de memoria en las pruebas con 16K de contexto) o LayerFit-Q2_K_XL (18 GB) permite ejecutar un MoE de 56.000 millones de parámetros totales en un Mac de 24 o 32 GB sin depender de la nube.
+- Automatización de terminal y tareas de línea de comandos: los datos de Harness Hub sobre Terminal-Bench 2.1 indican que el adaptador reduce los tokens de salida un 39 % en `low` y un 49 % en `high`, lo que resulta útil en bucles agenticos con muchas llamadas a herramientas.
+- Atención a desarrolladores con capturas de pantalla: la combinación de archivo `mmproj` y entrada de imagen permite pasar diagramas, capturas de error o tablas de documentación como entrada además del texto del repositorio.
+- Evaluación de cuantizaciones para un despliegue propio: el repositorio publica la divergencia KL de cada archivo PPE respecto al BF16 y una prueba de 50 preguntas de GSM8K (Q4_K_M: 47 de 50), lo que permite elegir el compromiso entre tamaño en disco (25,2 a 60,0 GB) y fidelidad al modelo original.
+- Uso en macOS con memoria unificada: la tabla de la model card indica encaje para Mac de 24 GB (Q2_K), 32 GB (LayerFit-Q2_K_XL y LayerFit-Q3_K_XL), 48 GB (Q4_K_M, Q4_K_XL, Q6_K y Q5_K_M) y 64 GB (Q8_0), con `--lazy-mode on` para dejar la tabla de n-gramas en SSD.
+- Despliegue con API compatible con endpoints: el repositorio está etiquetado como `endpoints_compatible`, por lo que puede servirse con llama-server y exponerse a un cliente compatible con la API de chat completions.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de los archivos GGUF en la informacion disponible. Harness Hub publica las siguientes cifras para el modelo sin cuantizar bajo omp 19.3.0, que el autor cita como referencia, no como medicion de estas cuantizaciones:
+Los resultados siguientes provienen de Harness Hub sobre el modelo sin cuantizar con omp 19.3.0, y no son mediciones de los archivos GGUF de este repositorio. La model card lo advierte de forma explícita.
 
-| Evaluacion | Diferencia frente al modelo base | Observaciones |
+| Metrica | Adaptador omp frente al modelo base | Detalle |
 |---|---|---|
-| SWE-bench Pro (51 tareas mas dificiles) | 21-42 % menos tokens de salida por intento resuelto; -5,2 puntos de precision en esfuerzo xhigh (intervalo 95 %: -11,1 a 0,0) | En el resto de esfuerzos la precision esta dentro de 3 puntos |
-| Terminal-Bench 2.1 | 39 % menos tokens en low, 49 % menos en high, aproximadamente igual en xhigh; -5,7 puntos de precision en high (intervalo 95 %: -11,0 a -0,2) | Precision dentro de 3 puntos en los otros ajustes |
+| SWE-bench Pro (51 tareas mas dificiles) | 21-42 % menos tokens de salida por intento resuelto | Adaptador frente al base |
+| Terminal-Bench 2.1 | 39 % menos tokens de salida en `low`; 49 % menos en `high`; aproximadamente igual en `xhigh` | Adaptador frente al base |
+| Terminal-Bench 2.1 (`high`) | -5,7 puntos respecto al base | Intervalo de confianza del 95 %: -11,0 a -0,2 |
+| SWE-bench Pro (`xhigh`) | -5,2 puntos respecto al base | Intervalo de confianza del 95 %: -11,1 a 0,0 |
+| Otras cuatro configuraciones | Dentro de 3 puntos del modelo base | — |
+
+Cuantizaciones (llama.cpp b12974; KL media respecto al BF16 fusionado en 49 ventanas de 512 tokens de texto de ocho dominios y cinco idiomas; aritmética = aciertos sobre 50 preguntas de GSM8K):
+
+| Archivo | Tamano | KL | GSM8K (/50) | Memoria en las pruebas | Encaje |
+|---|---|---|---|---|---|
+| Q2_K | 25,2 GB | 1,282 | no disponible | 15 GB | Mac de 24 GB |
+| LayerFit-Q2_K_XL | 28,0 GB | 0,152 | no disponible | 18 GB | Mac de 32 GB |
+| LayerFit-Q3_K_XL | 30,9 GB | 0,093 | no disponible | 20 GB | Mac de 32 GB |
+| Q4_K_M | 35,2 GB | 0,060 | 47 | 24 GB | Mac de 48 GB |
+| Q4_K_XL | 38,8 GB | 0,053 | no disponible | 25 GB | Mac de 48 GB (recomendado) |
+| Q5_K_M | 41,0 GB | 0,061 | no disponible | 26 GB | Mac de 48 GB |
+| Q6_K | 51,3 GB | 0,042 | no disponible | 27 GB | Mac de 48 GB |
+| Q8_0 | 60,0 GB | 0,029 | no disponible | 38 GB | Mac de 64 GB |
+
+La memoria indicada es el pico medido con 16K de contexto. El tamaño total del repositorio es de 375,0 GB.
 
 ## Requisitos de hardware
 
-- Memoria para Q2_K: archivo de 25,2 GB y pico de 15 GB en la prueba del autor con contexto de 16K, apto para Mac de 24 GB.
-- Q2_K_XL: 27,7 GB de archivo, 17 GB de pico, apto para Mac de 32 GB.
-- LayerFit-Q3_K_XL: 30,9 GB de archivo, 20 GB de pico, Mac de 32 GB.
-- Q4_K_M: 36,0 GB de archivo, 23 GB de pico, Mac de 48 GB.
-- Q4_K_XL: 38,8 GB de archivo, 25 GB de pico, Mac de 48 GB; es la variante recomendada por el autor.
-- Q5_K_M: 41,0 GB de archivo, 26 GB de pico, Mac de 48 GB.
-- Q6_K: 51,3 GB de archivo, 27 GB de pico, Mac de 48 GB.
-- Q8_0: 60,0 GB de archivo, 38 GB de pico, Mac de 64 GB.
-- Proyector de vision: `mmproj-Qwen4-35B-A3B-BF16.gguf` de 0,9 GB, con unos 1 GB adicionales de memoria al activarlo con `--mmproj`.
-- Despliegue: llama-server y llama.cpp (compilacion con soporte de Qwen4, probada en b12974); las opciones `--lazy-mode on` y `-ngl 99` se usan en los ejemplos del autor.
-- Latencia y throughput: no disponibles; la model card solo indica que la tabla de n-gramas permanece en SSD con `--lazy-mode on`.
-- GPU dedicadas recomendadas: no disponibles como lista especifica en la documentacion; las cifras proporcionadas son de pruebas en Mac con memoria unificada.
+- Memoria mínima en las pruebas del autor: 15 GB (Q2_K) y 18 GB (LayerFit-Q2_K_XL) con 16K de contexto; la opción recomendada (Q4_K_XL) ronda los 25 GB.
+- Mac de memoria unificada: 24 GB (Q2_K), 32 GB (LayerFit-Q2_K_XL, LayerFit-Q3_K_XL), 48 GB (Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K) y 64 GB (Q8_0). El autor recomienda LayerFit-Q2_K_XL sobre Q2_K si la memoria del Mac lo permite, porque Q2_K es claramente menos preciso.
+- El archivo de proyección visual añade aproximadamente 1 GB de memoria si se carga con `--mmproj`.
+- El modelo puede reducir su memoria residente si se ejecuta con `--lazy-mode on`, que mantiene la tabla de n-gramas en el SSD.
+- GPU: la model card no da recomendaciones de GPU discretas; cita Mac de 24 a 64 GB y el uso de `-ngl 99` en llama-server.
+- Opciones de despliegue documentadas: llama.cpp y llama-server (build con soporte de Qwen4, probado con b12974), con `--jinja --lazy-mode on -ngl 99 -c 32768`. Los archivos están etiquetados como compatibles con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | ~35B totales, ~3B activos | No disponible | Pesos originales de Qwen | Apache 2.0 (no confirmado en la model card) | Sin adaptacion al agente omp; el adaptador reduce tokens de salida un 21-49 % |
-| Qwen4-35B-A3B-omp-adapted (Harness Hub) | ~35B totales, ~3B activos | No disponible | Merged Q8_0 (60,0 GB) | Apache 2.0 | Repositorio original del adaptador, con la misma variante Q8_0 |
-| Qwen4-35B-A3B-GGUF (netprojects) | ~35B totales, ~3B activos | No disponible | GGUF | Apache 2.0 | Sin adaptador omp; comparte el mmproj de vision BF16 |
+| netprojects/Qwen4-35B-A3B-omp-adapted-GGUF | 56.376.690.560 totales; ~3B activos (según el nombre) | No disponible; ejemplo con 32.768 tokens | Apache 2.0 | GGUF en Hugging Face; 10.198 descargas | KL y GSM8K por archivo; métricas del adaptador publicadas por Harness Hub |
+| harness-hub/Qwen4-35B-A3B-omp-adapted (modelo base fusionado, repo GGUF propio) | Los mismos pesos sin cuantizar | No disponible | Apache 2.0 (según este repositorio) | Hugging Face; Q8_0 de 60,0 GB | Resultados de SWE-bench Pro y Terminal-Bench 2.1 del adaptador |
+| netprojects/Qwen4-35B-A3B-GGUF (sin adaptador omp) | Mismos pesos base | No disponible | No disponible en la información | Hugging Face | No disponible; comparte el archivo `mmproj` |
+| Qwen/Qwen4-35B-A3B (modelo original) | ~35B (A3B) | No disponible | No disponible | Hugging Face | Referencia frente a la que se mide el adaptador |
 
-Existen tambien variantes Q3 y Q5 adicionales del mismo modelo base en el repositorio de netprojects; no se han incluido en la comparativa al no aportar un caso de uso distinto.
+No se dispone de datos en la información proporcionada para comparar con modelos de otra familia o proveedor.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion no cuantificado en la model card; como cualquier modelo de codigo y agentes, requiere verificacion de resultados en entornos reales.
-- La cuantizacion Q2_K tiene, segun el autor, claramente menos precision que Q2_K_XL; esta ultima deberia preferirse siempre que la memoria lo permita.
-- La adaptacion empeora la precision frente al modelo base en dos de seis ajustes: Terminal-Bench 2.1 en high (-5,7 puntos) y SWE-bench Pro en xhigh (-5,2 puntos), con intervalos amplios que incluyen el cero.
-- Las cifras de benchmarks provienen del modelo sin cuantizar y de una version concreta de omp (19.3.0); no estan verificadas para estos archivos GGUF.
-- El proyector de vision no ha sido adaptado; usa los pesos originales de Qwen, por lo que el efecto del adaptador sobre tareas visuales no se ha medido.
-- La model card no especifica los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
-- El repositorio ocupa 311,8 GB en total por contener ocho cuantizaciones; conviene descargar solo el archivo necesario.
-- Se requiere una compilacion reciente de llama.cpp con soporte de Qwen4 (probada en b12974); versiones antiguas pueden fallar.
-- El contexto de 131K es el configurado en el ejemplo de servidor; las mediciones de memoria se hicieron con 16K y no hay datos de consumo a 131K.
-- El uso de `--lazy-mode on` mantiene la tabla de n-gramas en SSD; el rendimiento y la latencia con esta opcion no se detallan.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base Qwen y del adaptador antes de uso comercial.
+- El adaptador está afinado para un agente concreto (oh-my-pi / `omp`) y unos mensajes de sistema y de herramientas determinados; fuera de ese entorno su comportamiento puede degradarse respecto al modelo base.
+- El propio autor reporta caídas de precisión en dos de las seis configuraciones medidas: -5,7 puntos en Terminal-Bench 2.1 en `high` (-11,0 a -0,2) y -5,2 puntos en SWE-bench Pro en `xhigh` (-11,1 a 0,0).
+- Los resultados de rendimiento publicados corresponden al modelo sin cuantizar, no a estos archivos GGUF.
+- Q2_K pierde bastante fidelidad respecto al BF16 (KL de 1,282 frente a 0,152 en LayerFit-Q2_K_XL); solo se recomienda cuando la memoria es de 24 GB.
+- La prueba de GSM8K (50 preguntas) es demasiado pequeña para extraer conclusiones de uno o dos puntos de diferencia.
+- Riesgo de alucinación: no disponible en la información proporcionada; cabe aplicar las precauciones habituales de un modelo de 56.000 millones totales consultado sobre bases de código.
+- Sesgos: no se documentan en la model card.
+- Idiomas soportados y su calidad: no disponibles; las pruebas de KL solo cubren cinco idiomas sin especificarlos.
+- Licencia Apache 2.0, sin restricciones adicionales descritas en la información proporcionada. La licencia del modelo Qwen original no se detalla en este repositorio.
+- Tamaño del repositorio: 375,0 GB; el archivo recomendado ocupa 38,8 GB y el más grande 60,0 GB.
+- Se requiere una versión de llama.cpp con soporte de Qwen4 (el autor usó la b12974); versiones anteriores probablmente no cargarán los archivos.
+- La parte de visión no ha sido adaptada: los beneficios de la adaptación omp no se aplican a la entrada de imagen.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-omp-adapted-GGUF
-- Modelo base con adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted
-- Resultados del adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted#results
-- Repositorio GGUF del adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted-GGUF
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio GGUF de Qwen4 de netprojects: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
+- Repositorio HF: https://huggingface.co/netprojects/Qwen4-35B-A3B-omp-adapted-GGUF
+- Modelo base (adaptador fusionado): https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted
+- Resultados de Harness Hub: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted#results
+- Repositorio GGUF de Harness Hub: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Agente oh-my-pi: https://github.com/can1357/oh-my-pi
-- Archivos: https://huggingface.co/netprojects/Qwen4-35B-A3B-omp-adapted-GGUF/blob/main/Qwen4-35B-A3B-omp-adapted-Q4_K_XL.gguf
-- Proyector de vision: https://huggingface.co/netprojects/Qwen4-35B-A3B-omp-adapted-GGUF/blob/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+- Repositorio GGUF sin adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
+- Archivos antiguos: https://huggingface.co/netprojects/Qwen4-35B-A3B-omp-adapted-GGUF/tree/older-files

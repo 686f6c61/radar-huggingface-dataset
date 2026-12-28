@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "Luni/Muse-Glimmer-1.5-30B-Redline-NVFP4",
+  "slug": "luni-muse-glimmer-1-5-30b-redline-nvfp4",
+  "author": "Luni",
+  "url": "https://huggingface.co/Luni/Muse-Glimmer-1.5-30B-Redline-NVFP4",
+  "created_at": "2026-12-28T03:30:13.000Z",
+  "updated_at": "2026-12-28T05:09:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "muse_glimmer",
+    "image-text-to-text",
+    "muse-glimmer",
+    "nvfp4",
+    "fp4",
+    "gptq",
+    "multimodal",
+    "vision",
+    "chat",
+    "coding",
+    "agentic",
+    "security",
+    "reverse-engineering",
+    "uncensored",
+    "roleplay",
+    "vllm",
+    "conversational",
+    "en",
+    "de",
+    "base_model:Luni/Muse-Glimmer-1.5-30B-Redline",
+    "base_model:quantized:Luni/Muse-Glimmer-1.5-30B-Redline",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": 29776626688,
+  "parameters_human": "29.78B",
+  "storage_bytes": 17430639969,
+  "storage_human": "17.4 GB",
+  "context_length": null,
+  "base_model": "Luni/Muse-Glimmer-1.5-30B-Redline",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lunii | Conteuses et livres audio pour 0-14 ans",
+      "url": "https://lunii.com/fr-fr",
+      "snippet": "Avec les conteuses Ma 1ère Lunii, Ma Fabrique à Histoires & FLAM, Lunii réveille l'imaginaire et développe la créativité des enfants …"
+    },
+    {
+      "title": "Boutique Officielle | Lunii",
+      "url": "https://lunii.com/fr-fr/boutique",
+      "snippet": "Explorez l'univers de Lunii et découvrez Ma Fabrique à Histoires, FLAM, leurs accessoires et plus de 500 livres audio spécialement …"
+    },
+    {
+      "title": "Mon compte – Lunii",
+      "url": "https://support.lunii.com/hc/fr/categories/360000273657-Mon-compte",
+      "snippet": "Mon compte 📜 Retrouvez ici toutes les informations pour créer votre compte et le paramétrer"
+    },
+    {
+      "title": "Lunii",
+      "url": "https://support.lunii.com/hc/fr",
+      "snippet": "FLAM 🔥 Retrouvez ici toutes les réponses pour l'utiliser, transférer vos histoires et vous dépanner à domicile Ma Fabrique à Histoires …"
+    },
+    {
+      "title": "Lunii : tous les produits de la marque Lunii (Enfant, Jouet ... - Fnac",
+      "url": "https://www.fnac.com/Lunii/m367853/w-4",
+      "snippet": "Retrouvez tous les produits Lunii au meilleur prix à la FNAC. En quelques clics, achetez en ligne ou commandez dans un magasin …"
+    }
+  ]
+}

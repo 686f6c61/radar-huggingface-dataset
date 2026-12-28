@@ -5,7 +5,7 @@
   "author": "tred7",
   "url": "https://huggingface.co/tred7/whisper-hinglish-preview-gguf",
   "created_at": "2026-12-27T19:33:41.000Z",
-  "updated_at": "2026-12-27T19:34:15.000Z",
+  "updated_at": "2026-12-27T22:12:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 990,
   "trending_score": 0,
   "parameters": 1543517968,
   "parameters_human": "1.54B",

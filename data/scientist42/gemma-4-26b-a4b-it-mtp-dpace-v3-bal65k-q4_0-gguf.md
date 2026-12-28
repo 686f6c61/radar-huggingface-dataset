@@ -2,120 +2,120 @@
 
 ## Resumen
 
-Este repositorio contiene un drafter MTP (Multi-Token Prediction) de 4 capas y 277 MiB para `gemma-4-26B-A4B-it-qat`, pensado para decodificación especulativa sin pérdida (`lossless`, `TVD = 0`) en `llama.cpp` con el modo `--spec-type draft-mtp`. Lo publica el usuario Scientist42 (organización/alias no verificada) sobre la base de los modelos de Google, y su función no es generar respuestas finales por sí mismo: acelera la inferencia del target `gemma-4-26B-A4B-it-qat` proponiendo tokens que luego se verifican de forma exacta contra el modelo objetivo.
+`Scientist42/gemma-4-26B-A4B-it-mtp-dpace-v3-bal65k-Q4_0-GGUF` no es un modelo generativo completo, sino un borrador (drafter) de Multi-Token Prediction (MTP) de 4 capas y 277 MiB en formato GGUF Q4_0, diseñado para acelerar la decodificacion especulativa de `gemma-4-26B-A4B-it-qat` en `llama.cpp`. Su aportacion principal es una tabla de mapeo `d2t` (draft-to-target) balanceada de 65.536 filas que cubre ingles, aleman, codigo, matematicas, JSON y tokens STEM, reduciendo la tasa de tokens fuera de vocabulario (OOV) en prosa alemana del 15,23 % al 2,73 % sin incrementar el uso de VRAM ni los FLOPs.
 
-La aportación técnica concreta de esta v3 es una tabla `d2t` equilibrada de 65.536 filas que sustituye el auto-slicing ascendente por defecto de llama.cpp sobre el vocabulario de 262.144 tokens de Gemma-4. Según el autor, eso reduce la tasa de fuera de vocabulario en prosa alemana del 15,23 % al 2,73 % sin aumentar el consumo de VRAM respecto al corte automático de 65K, y mantiene planas las métricas en código, matemáticas y JSON.
+El artefacto se apoya en el modelo base `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized` y en la version GGUF de Unsloth, y se distribuye bajo licencia Apache 2.0. Al emplear muestreo de rechazo exacto, la distribucion de salida es matematicamente identica a la del modelo objetivo (TVD = 0), por lo que la aceleracion es "lossless": no altera la calidad de las respuestas.
 
-Es relevante ahora porque el QAT de Gemma 4 en Q4_0 y los drafters MTP específicos para arquitecturas no estándar son la vía práctica para llevar un MoE de ~26B con 4B activos a latencias interactivas y throughput de 284-503 tok/s en una única RTX 3090 con 24 GB, sin recurrir a cuantizaciones agresivas de mayor pérdida. No obstante, las cifras publicadas corresponden a un fork propio de llama.cpp y no a la versión upstream.
+Es relevante ahora porque permite obtener ganancias de rendimiento medibles (entre 1,37x y 1,49x frente a decodificacion plana en contextos de 128 a 57,3K tokens, y hasta +10,12 % en prosa alemana frente al borrador ascendente por defecto) en hardware de consumo como una RTX 3090 de 24 GB, sin necesidad de reentrenar ni modificar los pesos del modelo objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MTP (multi-token prediction) de 4 capas como drafter de decodificación especulativa para `gemma-4-26B-A4B-it-qat` |
-| Parametros totales | no disponible (tamaño del artefacto: 277 MiB el drafter principal; 37 MiB el sidecar opcional `d2t`) |
-| Parametros activos | no disponible para el drafter; el modelo objetivo base es A4B (no se detalla el número) |
-| Longitud de contexto | 131.072 tokens declarados en la cabecera GGUF del drafter (verificado en vivo hasta 57,3K) |
-| Tipos de cuantizacion | Q4_0 (drafter y sidecar) |
-| Idiomas soportados | en, de (tags); capacidades multilingües del modelo base, no detalladas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); `mtp-gemma-4-26B-dpace-v3-d2t-bal65k-Q4_0.gguf` y `g4_26b_dpace_v3_d2t_bal65k_sidecar.gguf` |
+| Arquitectura | Borrador MTP de 4 capas para decodificacion especulativa (integrable en llama.cpp) |
+| Parametros totales | 66.649.600 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (segun metadatos del GGUF del drafter) |
+| Tipos de cuantizacion | Q4_0 (drafter); KV cache Q8_0 recomendada en la configuracion de ejemplo |
+| Idiomas soportados | Aleman e ingles (tags `de`, `en`); cobertura adicional de codigo, matematicas, JSON y STEM en la tabla `d2t` |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (libreria `gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es una red de 4 capas acoplada a las capas KV del modelo objetivo mediante la ruta `gemma4-assistant`, con horizonte de borrador recomendado `K = 3` (`--spec-draft-n-max 3 --spec-draft-p-min 0`). Su innovación principal es la tabla `d2t` (token del drafter a token del target) de 65.536 filas construida con un reparto equilibrado entre dominios (inglés, alemán, código, matemáticas, JSON y STEM), denominada "balanced 65K". Sin esa tabla, llama.cpp recorta el vocabulario de 262.144 tokens de Gemma 4 a los primeros 65.536 IDs ascendentes (tid <= 94.298), lo que deja fuera subpalabras de alto ID y produce un 15,23 % de OOV en prosa alemana; con la tabla equilibrada baja al 2,73 % sin coste extra de VRAM.
+El artefacto es un borrador MTP de 4 capas que propone K tokens candidatos (K = 3 recomendado) que el modelo objetivo `gemma-4-26B-A4B-it-qat` verifica en una sola pasada forward batcheada. La verificacion emplea muestreo de rechazo exacto, lo que garantiza distancia de variacion total nula (TVD = 0) respecto a ejecutar el modelo objetivo en solitario: los pesos del target no cambian y la distribucion de salida es identica.
 
-La verificación es exacta: los pesos del modelo objetivo no se modifican y el rechazo se aplica según la distribución del target, de modo que la distribución de salida se preserva (TVD = 0). Los datos de entrenamiento o calibración del drafter, el número de tokens utilizados y el procedimiento de RLHF/DPO no están disponibles en la información proporcionada. El autor advierte que las cifras de throughput se midieron en su fork de llama.cpp `orion/wave95-stream-push`, con FlashAttention en Q8_0, `GPU-WHILE` y ventanas de KV solo para el drafter.
+La innovacion tecnica clave es la tabla `d2t` balanceada de 65.536 filas. Con un vocabulario objetivo de V = 262.144 tokens y anchura oculta d = 2.816, la cabeza de salida completa en Q4_0 ocupa aproximadamente 396 MiB por paso de draft (unos 1,19 GiB para K = 3), mientras que la cabeza compacta de 65.536 filas ocupa unos 99 MiB por paso (4x menos trafico). El auto-slicing por defecto de `llama.cpp` conserva solo los IDs Latin-1 mas bajos (token_id <= 94.298), lo que provoca un 15,23 % de OOV en prosa alemana; la tabla `d2t` balanceada mantiene las mismas dimensiones (65.536 x 2.816) con +0 MiB de VRAM y 0 FLOPs extra, y baja el OOV aleman al 2,73 %. No se dispone de detalles sobre el dataset de entrenamiento del drafter ni sobre el proceso de ajuste (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Decodificación especulativa sin pérdida (`TVD = 0`) para `gemma-4-26B-A4B-it-qat`, con factor de aceleración medido de 1,25x a 1,49x frente a decodificación plana.
-- Sincronización de vocabulario mediante tabla `d2t` equilibrada de 65.536 filas, con especial atención a inglés, alemán, código, matemáticas, JSON y STEM.
-- Modo de decodificación greedy y muestreo oficial (`T = 1.0, k = 64, p = 0.95`) soportados en las pruebas publicadas.
-- Uso en contexto largo: aceptación estable (`E[tau] = 3.05 .. 3.28`) hasta 57,3K tokens con `K = 3`.
-- Ejecución en `llama-server` con flags estándar (`--jinja`, kv cache cuantizada `q8_0`, `-fa on`).
-- No genera respuestas por sí solo ni incluye capacidades de visión, audio o tool calling: heredadas únicamente del modelo objetivo, no del drafter.
-- Multilingüe: etiquetas `de` y `en`; el resto de idiomas no está documentado.
+- Aceleracion de decodificacion especulativa sin perdida de calidad (TVD = 0) sobre `gemma-4-26B-A4B-it-qat` en `llama.cpp`.
+- Cobertura multilingue del vocabulario de draft: aleman e ingles, con soporte adicional para codigo, matematicas, JSON y tokens STEM mediante la tabla `d2t` balanceada.
+- Mantenimiento de la aceptacion del draft en contextos largos: 3,05 a 3,28 tokens por ronda con K = 3, sin degradacion hasta 57,3K tokens.
+- Compatibilidad con modos de muestreo greedy (temp = 0) y por defecto (T = 1.0, k = 64, p = 0.95).
+- Integracion directa con `llama-server` mediante `--spec-type draft-mtp`, con `--spec-draft-n-max 3` y `--spec-draft-p-min 0`.
+- Artefacto opcional sidecar `d2t` de 37 MiB para configuraciones que lo requieran.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento propias del drafter (dependen del modelo objetivo).
 
 ## Casos de uso
 
-- Servidor de inferencia interactivo en una RTX 3090 24 GB: montar `llama-server` con el target `gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf` y el drafter MTP con `K = 3` para pasar de ~256 tok/s a ~323 tok/s en contexto de 32,8K y de ~326 tok/s a ~487 tok/s en contexto corto, sin tocar los pesos del target.
-- Despliegue europeo con requisitos de calidad en alemán: la tabla `d2t` equilibrada baja el OOV en prosa alemana del 15,23 % al 2,73 %, lo que permite ofrecer inferencia acelerada en alemán sin degradar la aceptación ni la distribución de salida.
-- Asistentes de código y generación de JSON estructurado: el autor reporta cero regresión en el suite `EN_CODE` (503,61 tok/s frente a 504,08 tok/s de auto-65K), así que el drafter es seguro para pipelines con salida estructurada donde no se tolera cambio de distribución.
-- Atención a documentos largos en local: con ventanas de KV solo para el drafter y `K = 3`, se mantiene 1,25x de aceleración a 57,3K tokens, adecuado para resúmenes y análisis de contratos o expedientes extensos en hardware de un solo GPU.
-- Evaluación comparativa de drafters: contexto de experimento reproducible (6 pares AB/BA contrabalanceados, `p_perm = 0.0312`, hashes SHA-256 publicados) para jueces técnicos que necesiten validar ganancias de decodificación especulativa en arquitecturas Gemma 4.
-- Integración en herramientas de desarrollo con llama.cpp: usar el sidecar opcional `g4_26b_dpace_v3_d2t_bal65k_sidecar.gguf` (37 MiB) para sustituir la tabla `d2t` sin reinstalar el drafter completo en entornos ya desplegados.
-- Benchmarking de cuantización QAT: al ser un artefacto Q4_0 alineado con el QAT del target, sirve para medir el impacto real de la cuantización en tareas multilingües comparando frente al vocabulario completo de 262K.
+- Servicio de inferencia en produccion con `llama-server`: desplegar el drafter junto al modelo objetivo con `--spec-type draft-mtp` para obtener entre 1,37x y 1,49x de speedup en decodificacion plana con contextos de 128 a 57,3K tokens, sin cambiar la distribucion de salida.
+- Aplicaciones en aleman con presupuesto de latencia ajustado: la reduccion del OOV del 15,23 % al 2,73 % y la mejora de +10,12 % en throughput en prosa alemana (351,17 frente a 318,90 tok/s) lo hacen adecuado para asistentes y generacion de contenido en aleman.
+- Generacion de codigo y JSON en pipelines automatizados: el rendimiento en suites `EN_CODE` se mantiene plano (-0,09 % frente al borrador ascendente y +4,10 % frente a la cabeza completa de 262K), por lo que no penaliza cargas tecnicas.
+- Despliegue en hardware de consumo: con 277 MiB de drafter y KV cache Q8_0 cabe en una RTX 3090 de 24 GB con `VmSwap = 0 kB`, lo que permite acelerar modelos de 26B en estaciones de trabajo de gama alta.
+- Procesamiento de documentos largos: la aceptacion estable hasta 57,3K tokens con K = 3 (3,28 tokens/ronda) lo hace util para resumen y analisis de textos extensos con ventanas de contexto amplias.
+- Evaluacion comparativa de estrategias de decodificacion especulativa: sirve como referencia reproducible (checksums SHA-256 y protocolo AB/BA de 6 pares) para medir el impacto de tablas `d2t` balanceadas frente al slicing ascendente por defecto.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de pruebas del autor en una RTX 3090 24 GB (`VmSwap = 0 kB`, `TVD = 0`), sin dejar de lado que se midieron en un fork de llama.cpp.
+Resultados de verificacion publicados por el autor en una unica NVIDIA RTX 3090 de 24 GB con KV Q8_0 y `VmSwap = 0 kB`.
 
-Vocabulario retenido y aceptación (N = 2.048 tokens):
+Vocabulario retenido y aceptacion lockstep (N = 2.048 tokens):
 
-| Metrica | Auto-65K | Bal-65K (v3) | Referencia 262K |
-| :--- | ---: | ---: | ---: |
+| Metrica | Ascending 65K | Balanced 65K (este artefacto) | Full 262K |
+|---|---:|---:|---:|
 | OOV en prosa alemana | 15,23 % | 2,73 % | 0,00 % |
-| Acierto top-1 (k=1) en aleman | 61,52 % | 70,12 % (+8,59 pp) | 71,68 % |
-| E[tau_4] en aleman | 2,284 | 2,641 (+15,65 %) | 2,728 |
-| Delta no-DE (codigo/matas/JSON) | 0,00 pp | -0,39 a +0,39 pp | 0,00 pp |
+| Precision Top-1 k=1 en prosa alemana | 61,52 % | 70,12 % (+8,59 pp) | 71,68 % |
+| E[tau_4] en prosa alemana | 2,284 | 2,641 (+15,65 %) | 2,728 |
+| Delta no aleman (codigo/mates/JSON) | 0,00 pp | -0,39 a +0,39 pp | 0,00 pp |
 
-Gate AB/BA contrabalanceado (6 pares, p_perm = 0,0312 en los suites alemanes):
+Gate AB/BA contrabalanceado de 6 pares (Balanced 65K gana 6/6, p = 0,0312 en todas las suites alemanas):
 
-| Suite | Modo | Auto-65K | Bal-65K (v3) | 262K completo | Ganancia vs Auto-65K |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| DE_PURE | Greedy | 318,90 tok/s | 351,17 tok/s | 339,22 tok/s | +10,12 % (6/6) |
-| DE_MIX | Greedy | 344,20 tok/s | 364,83 tok/s | 352,36 tok/s | +5,99 % (6/6) |
-| EN_CODE | Greedy | 504,08 tok/s | 503,61 tok/s | 483,79 tok/s | -0,09 % (plano) |
-| DE_PURE | Muestreo oficial (T=1,0, k=64, p=0,95) | 351,19 tok/s | 380,02 tok/s | n/a | +8,22 % (6/6) |
-| DE_MIX | Muestreo oficial | 323,53 tok/s | 340,34 tok/s | n/a | +5,20 % (6/6) |
-| EN_CODE | Muestreo oficial | 460,86 tok/s | 461,18 tok/s | n/a | +0,08 % (plano) |
+| Suite | Modo de muestreo | Ascending 65K | Balanced 65K | Full 262K | Speedup vs. Ascending 65K |
+|---|---|---:|---:|---:|---:|
+| Prosa alemana (DE_PURE) | Greedy (temp=0) | 318,90 tok/s | 351,17 tok/s | 339,22 tok/s | +10,12 % |
+| Mixto aleman/ingles (DE_MIX) | Greedy (temp=0) | 344,20 tok/s | 364,83 tok/s | 352,36 tok/s | +5,99 % |
+| Ingles y codigo (EN_CODE) | Greedy (temp=0) | 504,08 tok/s | 503,61 tok/s | 483,79 tok/s | -0,09 % (plano; +4,10 % vs. 262K) |
+| Prosa alemana (DE_PURE) | Default (T=1.0, k=64, p=0.95) | 351,19 tok/s | 380,02 tok/s | n/a | +8,22 % |
+| Mixto aleman/ingles (DE_MIX) | Default (T=1.0, k=64, p=0.95) | 323,53 tok/s | 340,34 tok/s | n/a | +5,20 % |
+| Ingles y codigo (EN_CODE) | Default (T=1.0, k=64, p=0.95) | 460,86 tok/s | 461,18 tok/s | n/a | +0,08 % (plano) |
 
-Verificación en contexto largo (K = 3, greedy, paridad bit-exacta):
+Aceptacion y throughput en contexto largo (K = 3, greedy):
 
-| Longitud de contexto | Decodificacion plana | Bal-65K K=3 | Aceleracion | E[tau] |
-| ---: | ---: | ---: | ---: | ---: |
-| 128 | 326,28 tok/s | 487,17 tok/s | 1,49x | 3,20 |
-| 16,4K | 277,77 tok/s | 380,77 tok/s | 1,37x | 3,28 |
-| 32,8K | 256,52 tok/s | 322,61 tok/s | 1,26x | 3,05 |
-| 57,3K | 227,60 tok/s | 284,83 tok/s | 1,25x | 3,28 |
-
-No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible; todas las métricas son de aceptación y throughput del mecanismo especulativo.
+| Longitud de contexto | Decode plano (tok/s) | Balanced 65K K=3 (tok/s) | Speedup vs. plano | E[tau] medido |
+|---:|---:|---:|---:|---:|
+| 128 | 326,28 | 487,17 | 1,49x | 3,20 |
+| 16,4K | 277,77 | 380,77 | 1,37x | 3,28 |
+| 32,8K | 256,52 | no disponible (dato truncado en la informacion) | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 277 MiB para el GGUF principal y 37 MiB para el sidecar opcional, más el KV del drafter cuantizado en `q8_0` cuando se activa `-ctkd q8_0 -ctvd q8_0`.
-- VRAM total: dominada por el target `gemma-4-26B-A4B-it-qat` en Q4_K_XL (tamaño exacto no disponible en la información proporcionada); las pruebas se hicieron en una RTX 3090 de 24 GB con `VmSwap = 0 kB`.
-- GPU recomendadas: RTX 3090 24 GB como configuración validada; GPUs de 24 GB o más (RTX 4090, A5000, A6000) son candidatas razonables, no verificadas. No se han publicado pruebas con A100, H100 ni otros aceleradores.
-- Opciones de despliegue: `llama-server` de llama.cpp con `--spec-type draft-mtp`, `-ngl 99 -ngld 99`, `-fa on`, KV en `q8_0` y `-c 32768`. vLLM, TGI y Ollama no aparecen soportados ni documentados.
-- Latencia y throughput: 284,83-503,61 tok/s según contexto y suite con `K = 3` en el fork del autor; la versión stock de llama.cpp obtiene la misma aceptación exacta pero menor tasa absoluta (cifra no publicada).
+- VRAM del drafter: 277 MiB en Q4_0; la tabla `d2t` balanceada anade +0 MiB respecto al borrador ascendente.
+- VRAM total: medido en una NVIDIA RTX 3090 de 24 GB con KV cache Q8_0 y sin swap (`VmSwap = 0 kB`), en configuracion `-ngl 99 -ngld 99` con offload completo de ambas redes.
+- GPU recomendadas: RTX 3090 (24 GB) como referencia validada; no se documentan pruebas en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, en el rango de 24 GB junto al modelo objetivo de 26B cuantizado en Q4_K_XL; no se documenta en GPU de 16 GB o inferiores.
+- Opciones de despliegue: `llama.cpp` / `llama-server` con `--spec-type draft-mtp`; no se documenta soporte en vLLM, TGI ni Ollama.
+- Latencia y throughput: 487,17 tok/s a 128 tokens de contexto y 380,77 tok/s a 16,4K tokens con K = 3 en la RTX 3090 de referencia.
+- Configuracion recomendada: `--spec-draft-n-max 3 --spec-draft-p-min 0`, `-fa on`, KV cache `q8_0` (contexto, valor y drafter), `-c 32768`, `--jinja`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol | Tamano | Contexto | Licencia | Disponibilidad |
-| :--- | :--- | ---: | ---: | :--- | :--- |
-| Drafter MTP D-PACE v3 Bal-65K (este) | Drafter especulativo | 277 MiB | 131.072 | Apache 2.0 | GGUF en HF |
-| Drafter D-PACE auto-65K (baseline del autor) | Drafter especulativo | no disponible | 131.072 (compartido) | no disponible | citado en la model card |
-| Referencia de vocabulario completo 262K | Configuración de drafter | no disponible | 131.072 (compartido) | no disponible | citado en la model card |
-| Target `gemma-4-26B-A4B-it-qat` | Modelo final | MoE 26B / 4B activos | no disponible | Apache 2.0 (según tags) | `unsloth/gemma-4-26B-A4B-it-qat-GGUF` |
+| Aspecto | Balanced 65K (este artefacto) | Ascending 65K (slicing por defecto de llama.cpp) | Full 262K (cabeza completa) |
+|---|---|---|---|
+| Tamano del drafter | 277 MiB | no disponible | no disponible |
+| Filas de la cabeza de salida | 65.536 | 65.536 | 262.144 |
+| Trafico de cabeza por paso (Q4_0) | ~99 MiB | ~99 MiB | ~396 MiB |
+| OOV en prosa alemana | 2,73 % | 15,23 % | 0,00 % |
+| Throughput DE_PURE greedy | 351,17 tok/s | 318,90 tok/s | 339,22 tok/s |
+| Throughput EN_CODE greedy | 503,61 tok/s | 504,08 tok/s | 483,79 tok/s |
+| VRAM extra | +0 MiB | +0 MiB | mayor (cabeza 4x) |
+| Licencia | apache-2.0 | no disponible | no disponible |
 
-No hay datos suficientes en la información proporcionada para comparar este drafter con props de terceros (por ejemplo, drafters MTP de otras familias) en parámetros, contexto y rendimiento.
+No se dispone de datos de otros drafters MTP comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un componente auxiliar: no sustituye al modelo objetivo y solo aporta valor emparejado con `gemma-4-26B-A4B-it-qat`.
-- Las cifras de throughput publicadas se obtuvieron en un fork de llama.cpp (`orion/wave95-stream-push`) con FlashAttention en Q8_0, `GPU-WHILE` y ventanas de KV solo para el drafter. En llama.cpp stock la aceptación exacta se mantiene, pero el tok/s absoluto es menor.
-- Caveat de contexto largo en llama.cpp stock: sin ventanas de KV solo para el drafter, cada ronda lee toda la caché KV del contexto K veces y el modo especulativo cae por debajo de la decodificación plana a partir de ~28K tokens con `K = 6`. Para contexto > 28K, usar `K = 3` y ventanas de KV del drafter.
-- El autor recomienda explícitamente `K = 3` para contexto largo; `K = 6` no es adecuado en upstream.
-- La cabecera GGUF declara 131.072 tokens de contexto, pero la verificación en vivo publicada llega solo hasta 57,3K.
-- Los beneficios en alemán están medidos; la mejora real frente al auto-slicing en otros idiomas no europeos no está documentada y debe validarse antes de usarlo en esos entornos.
-- Riesgo de alucinación del modelo objetivo intacto: la decodificación sin pérdida preserva la distribución del target, no la mejora.
-- Estado del repositorio: 0 descargas y 0 likes, creado y actualizado el mismo día; publicador no verificado y modelo joven, por lo que conviene auditar los hashes SHA-256 publicados antes de desplegar.
-- No se detalla la composición del conjunto de calibración de la tabla `d2t`, lo que limita la reproducibilidad independiente del reparto "balanced 65K".
-- Licencia Apache 2.0 según los metadatos; el texto de atribución de la model card aparece truncado, así que conviene revisar la licencia del modelo base de Google antes de uso comercial.
+- No es un modelo autonomo: requiere el modelo objetivo `gemma-4-26B-A4B-it-qat` (recomendado `unsloth/gemma-4-26B-A4B-it-qat-GGUF`, variante `UD-Q4_K_XL`) y `llama.cpp` con soporte de `draft-mtp`.
+- La aceleracion depende de la aceptacion del draft; en entradas fuera de los dominios cubiertos por la tabla `d2t` (ingles, aleman, codigo, matematicas, JSON, STEM) la tasa de OOV podria aumentar.
+- El OOV en prosa alemana sigue siendo del 2,73 % frente al 0,00 % de la cabeza completa de 262K; no es equivalente a esta ultima en todos los dominios.
+- Los datos de rendimiento provienen de una unica configuracion (RTX 3090, KV Q8_0, K = 3); no se han validado en otras GPU ni con otros valores de K.
+- Los resultados de contexto largo estan documentados hasta 57,3K tokens en el texto, pero la tabla de benchmarks esta truncada en 32,8K en la informacion disponible.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento del drafter en idiomas distintos del aleman y el ingles.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base de Google antes de desplegar en produccion.
+- El repositorio tiene 407 descargas y 0 likes; el ecosistema de validacion por terceros es limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Scientist42/gemma-4-26B-A4B-it-mtp-dpace-v3-bal65k-Q4_0-GGUF
-- Modelo base (QAT Q4_0 sin cuantizar): https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
-- Target GGUF usado en las pruebas: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF
+- Hugging Face: https://huggingface.co/Scientist42/gemma-4-26B-A4B-it-mtp-dpace-v3-bal65k-Q4_0-GGUF
+- Modelo base (unquantized): https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF

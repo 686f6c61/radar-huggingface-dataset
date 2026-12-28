@@ -2,92 +2,86 @@
 
 ## Resumen
 
-OptimAI-Text-Edge es un modelo de texto de 0,8B parámetros derivado por fine-tuning de Qwen/Qwen3.5-0.8B y publicado por optimainetwork (OptimAI). Su función es acotada y específica: convertir una idea breve y tosca en un prompt o brief estructurado para modelos de imagen, retrato y vídeo, así como reescribir instrucciones de edición de vídeo de forma que el resto de elementos permanezca inalterado. No es un modelo conversacional: no responde preguntas ni mantiene diálogos.
+OptimAI Text Edge es un modelo de generacion de texto de 0,8B parametros desarrollado por OptimAI, obtenido mediante fine-tuning del modelo base Qwen/Qwen3.5-0.8B. Su proposito es muy especifico: convertir una idea breve y tosca del usuario en un prompt detallado o en un brief de produccion, orientado a modelos de generacion de imagen, retrato, video o edicion de video. No es un modelo conversacional: no responde preguntas ni mantiene dialogos multi-turno.
 
-El modelo está empaquetado para ejecución íntegra en navegador mediante MLC-LLM y WebLLM sobre WebGPU, con un tamaño de repositorio de 0,4 GB (la model card cita 422 MB para los artefactos de inferencia). Soporta 17 idiomas de entrada y salida, lo que permite escribir la idea en la lengua del usuario y recibir el prompt en inglés u otro idioma seleccionado.
+El modelo esta empaquetado para ejecutarse integramente en el navegador del usuario mediante WebGPU, empleando la libreria MLC-LLM y WebLLM, con un tamano de descarga de 422 MB y sin necesidad de servidor. Soporta 17 idiomas segun su model card (en, vi, es, pt, fr, de, it, id, tr, ru, ar, hi, th, ja, ko, zh y zht), con la particularidad de que el usuario puede escribir en su idioma y solicitar la respuesta en ingles u otra lengua.
 
-Su relevancia actual radica en el despliegue edge: inferencia local en el dispositivo del usuario sin servidor, con ventana de 1.024 tokens compartida entre idea y respuesta, lo que encaja en aplicaciones de creación de contenido que necesitan privacidad, funcionamiento offline y latencia baja en hardware de consumo.
+Su relevancia actual reside en el nicho de modelos de borde (edge) orientados a tareas concretas: al ejecutarse en el dispositivo del usuario, mantiene las peticiones en local, funciona sin conexion y reduce los costes de inferencia en servidor para una operacion de procesamiento de prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen/Qwen3.5-0.8B, fine-tuning); detalles de capas y atención no disponibles |
-| Parametros totales | 0,8B (según el modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens compartidos entre idea y respuesta (según la model card, aproximadamente 700 palabras en inglés y menos en otros sistemas de escritura) |
-| Tipos de cuantizacion | Pesos cuantizados para MLC-LLM/WebGPU; no se detallan los esquemas concretos (p. ej. q4f16) en la información disponible |
-| Idiomas soportados | 17: en, vi, es, pt, fr, de, it, id, tr, ru, ar, hi, th, ja, ko, zh y zht (chino tradicional en el parámetro `reply`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Artefactos MLC-LLM para WebGPU/WebLLM (`text-edge.wasm` compilado para WebLLM 0.2.85); no disponible si se publican safetensors o GGUF |
+| Arquitectura | no disponible (modelo derivado de Qwen/Qwen3.5-0.8B, libreria mlc-llm) |
+| Parametros totales | 0,8B (segun el identificador del modelo base Qwen3.5-0.8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (empaquetado precompilado para MLC/WebGPU de 422 MB) |
+| Idiomas soportados | en, vi, es, pt, fr, de, it, id, tr, ru, ar, hi, th, ja, ko, zh, zht (17 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | pesos precompilados para MLC-LLM / WebLLM (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,8B parámetros, y se somete a un fine-tuning orientado a una tarea concreta: la mejora de prompts. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO; estos datos no están disponibles.
+No se proporciona informacion detallada sobre la arquitectura interna del modelo mas alla de su base: Qwen/Qwen3.5-0.8B, un modelo de 0,8B parametros. El modelo se distribuye en formato precompilado para MLC-LLM y se ejecuta en el navegador a traves de WebLLM con WebGPU y shaders de 16 bits.
 
-La innovación práctica no reside en la arquitectura, sino en el pipeline de despliegue y en el formato de instrucción. El modelo espera una línea de cabecera generada por el wrapper `text-edge.js` con el esquema `Improve my text · <kind> · <segundos> · [0-4s] · [4-8s] · reply in <idioma>`, donde `kind` admite `picture`, `portrait`, `video`, `video edit` y `brief`. El wrapper también elimina una línea inicial `keep:` que el modelo a veces antepone y reinicia la generación hasta tres veces si el modelo entra en bucle o deriva a otro sistema de escritura. Los artefactos se compilan para WebLLM 0.2.85 y requieren WebGPU con shaders de 16 bits (probado en Chrome).
+El proceso de entrenamiento es un fine-tuning (base_model_relation: finetune) sobre Qwen3.5-0.8B orientado a "prompt enhancement". La model card describe el comportamiento esperado: recibe una idea breve precedida por una linea de control con metadatos (tipo de salida, duracion del video, idioma de respuesta) y devuelve un prompt estructurado. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. La model card menciona que la libreria `text-edge.js` aplica correcciones heuristicas posteriores (eliminar lineas iniciadas por `keep:`, restaurar nombres con @, reintentar hasta tres veces en caso de derivas de idioma o bucles), lo que sugiere que el fine-tuning no garantiza por si solo la robustez de formato.
 
 ## Capacidades
 
-- Generación de prompts detallados para modelos de imagen y retrato, con descripción de composición, iluminación, óptica y encuadre.
-- Generación de prompts de vídeo con desglose temporal por segmentos (por ejemplo `[0-3s]`, `[3-7s]`, `[7-10s]`), duración configurable entre 4 y 15 segundos y opción de vídeo a partir de una imagen.
-- Edición de vídeo instruccional: reescribe una modificación puntual preservando explícitamente movimiento, encuadre, timing, personas y objetos del clip original.
-- Redacción de briefs breves de vídeo a partir de una frase.
-- Traducción implícita: entrada en cualquiera de los 17 idiomas y salida en el idioma indicado por el parámetro `reply` (incluido inglés).
-- Control de variabilidad mediante semilla (`seed`).
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio.
-- No es un modelo de chat: no responde preguntas ni mantiene conversaciones multi-turno.
+- Generacion de prompts detallados para modelos de imagen, retrato y video a partir de una idea breve.
+- Generacion de briefs de produccion a partir de una frase.
+- Edicion de prompts de video: expresar un unico cambio manteniendo el resto de elementos inalterados.
+- Traduccion implicita: el usuario escribe en su idioma y solicita la respuesta en ingles u otro idioma soportado.
+- Soporte de salida temporal segmentada para videos (por ejemplo, fragmentos [0-4s] y [4-8s]).
+- Control de duracion de video (4 a 15 segundos) y de si parte de una imagen.
+- Control de semilla para obtener variantes distintas de un mismo prompt.
+- Generacion de salida en 17 idiomas con control explicito del idioma de respuesta.
+- Ejecucion en navegador con WebGPU mediante WebLLM, sin servidor.
+- NO soporta conversacion multi-turno, respuesta a preguntas ni seguimiento de instrucciones generales.
 
 ## Casos de uso
 
-- Generación de prompts para modelos de imagen en aplicaciones de creación: el usuario escribe una idea de una línea y el modelo devuelve un prompt fotorrealista con lente, apertura, iluminación y profundidad de campo, listo para enviar a un generador de imágenes.
-- Prompts de vídeo con estructura temporal: para clips de 4 a 15 segundos, el modelo produce un guion por segmentos con indicaciones de cámara y sonido, adecuado para modelos texto-a-vídeo que aceptan descripciones temporales.
-- Edición de vídeo asistida: reescribir instrucciones del tipo "mueve las cortinas" añadiendo la cláusula de preservación de todo lo demás, lo que reduce derivas no deseadas en modelos de edición de vídeo.
-- Herramientas de navegador con privacidad: al ejecutarse vía WebLLM/WebGPU, las ideas del usuario nunca salen del dispositivo, lo que resulta adecuado para apps de creación con requisitos de confidencialidad o funcionamiento offline.
-- Creación de contenido multilingüe: un creador escribe en turco, vietnamita o español y obtiene el prompt en inglés para alimentar modelos que rinden mejor en ese idioma, sin pasar por un servicio de traducción externo.
-- Redacción de briefs para producción audiovisual: a partir de una frase se obtiene un brief estructurado que sirve como punto de partida para equipos o para encadenar con otras herramientas.
-- Integración en editores web y extensiones: el wrapper `text-edge.js` expone una API simple (`openTextEdge` y `model.improve`) que facilita incrustar la mejora de prompts en interfaces existentes sin backend.
+- Generacion de prompts para modelos de imagen: el usuario escribe una idea corta (por ejemplo, "pila de libros viejos y un gato durmiendo encima") y el modelo devuelve un prompt con encuadre, iluminacion, lente y estilo; es adecuado porque el fine-tuning esta especializado en estructurar ese tipo de descripciones.
+- Edicion de prompts de video: el modelo reformula un cambio unico ("mueve las cortinas feas a un lado") preservando explicitamente el resto de elementos de la escena; util para pipelines donde la consistencia del plano es critica.
+- Traduccion de prompts para creadores no angloparlantes: un usuario que escribe en turco o vietnamita obtiene el prompt final en ingles, que suele ser el idioma nativo de los modelos generativos.
+- Aplicaciones web offline: la ejecucion en WebGPU permite incrustar la mejora de prompts en una pagina sin servidor, manteniendo las peticiones en el dispositivo por privacidad o por requisitos de conectividad.
+- Herramientas de creadores de contenido: generacion de briefs de video a partir de una frase, con duracion especificada (4-15 s) y segmentacion temporal.
+- Prototipado y demos interactivas: el modelo de 422 MB se descarga y ejecuta en el navegador, por lo que es viable para demos que no requieran backend ni cuentas de API.
+- Integracion en productos de borde: aplicaciones que capturan ideas en movil o escritorio y necesitan expandirlas sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye cinco ejemplos cualitativos de 30 solicitudes seleccionadas por el autor, cada una generada en un primer intento en navegador, sin métricas cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye cinco ejemplos cualitativos de 30 peticiones, pero no cifras de MMLU, HumanEval, GSM8K ni metricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,4 GB y la model card cita 422 MB para los artefactos de inferencia; el consumo real de memoria depende de la cuantización compilada para WebGPU, no detallada.
-- GPU recomendadas: no se especifican modelos concretos; el requisito declarado es un navegador con WebGPU y shaders de 16 bits (el autor usó Chrome).
-- GPU de consumo: por tamaño (0,8B y menos de 0,5 GB de artefactos) es viable en GPU integradas y dedicadas de gama media con soporte WebGPU; no hay lista oficial de dispositivos validados.
-- Opciones de despliegue: WebLLM 0.2.85 en navegador (vía `text-edge.js` y `text-edge.wasm`); no se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, y no hay pesos GGUF ni safetensors publicados en la información disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que los ejemplos se generaron en el navegador y que el wrapper reintenta hasta tres veces en caso de bucle o deriva de escritura, lo que afecta al tiempo total en esos casos.
+- Inferencia en navegador con WebGPU y shaders de 16 bits; el autor indica que uso Chrome.
+- Tamano del repo/distribucion: 0,4 GB (422 MB segun la model card); cabe en cualquier GPU consumer moderna con WebGPU.
+- VRAM estimada: no disponible de forma explicita; 422 MB de pesos en 16 bits apunta a una huella muy baja, compatible con GPUs integradas y graficas de portatil con WebGPU.
+- GPU dedicadas recomendadas: no aplica de forma especifica; no hay datos de rendimiento en A100, H100 ni RTX 4090.
+- Opciones de despliegue: WebLLM (via MLC-LLM) en navegador. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Importante: la funcionalidad de robustez de `text-edge.js` aplica hasta tres reintentos en caso de derivas, lo que puede multiplicar el tiempo de respuesta en casos problematicos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| OptimAI-Text-Edge | 0,8B | 1.024 tokens | Mejora de prompts y briefs (5 modos) | Apache-2.0 | Navegador vía WebLLM/WebGPU |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible en la información proporcionada | Modelo generalista de texto | No disponible en la información proporcionada | Múltiple (no detallado aquí) |
-| Alternativas especializadas en mejora de prompts de tamaño similar | No disponible | No disponible | Mejora de prompts | No disponible | No disponible |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada; la comparación se limita al modelo base declarado y a la categoría funcional.
+No disponible. No se dispone de datos de benchmarks ni de detalles de modelos comparables en la informacion proporcionada. Se puede indicar como referencia que el modelo base Qwen/Qwen3.5-0.8B pertenece a la familia Qwen3.5, pero no hay datos comparativos publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de propósito único: no responde preguntas ni mantiene conversación; usarlo como chat produce resultados fuera de su dominio.
-- Ventana efectiva de 1.024 tokens compartida entre idea y respuesta, lo que limita la longitud de las ideas de entrada y de los prompts de salida (menos palabras en escrituras no latinas).
-- Riesgo de alucinación en detalles técnicos del prompt (lentes, aperturas, iluminación) que el usuario no haya solicitado; conviene revisar la salida antes de enviarla a un generador.
-- El propio wrapper documenta derivas a otros sistemas de escritura y bucles de generación, mitigados con hasta tres reintentos, lo que puede aumentar la latencia en esos casos.
-- Dependencia de WebLLM 0.2.85: otra versión de WebLLM puede no ser compatible con el `text-edge.wasm` incluido.
-- Requisito de WebGPU con shaders de 16 bits: descarta navegadores y dispositivos sin soporte, incluidos muchos entornos móviles y de escritorio antiguos.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; no se declaran restricciones adicionales, pero deben respetarse las condiciones de la licencia del modelo base.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
-- El parámetro `reply` admite `zht` (chino tradicional), aunque la lista de idiomas del repositorio solo enumera `zh`.
+- Es un modelo de tarea unica: no es un chat y no responde preguntas ni sigue conversaciones generales.
+- La model card reconoce que el modelo puede escribir lineas autoiniciadas con `keep:`, derivar a otro alfabeto en respuestas no latinas, entrar en bucles o perder nombres con @; por ello la libreria `text-edge.js` reintenta hasta tres veces, lo que introduce latencia y variabilidad.
+- Los ejemplos publicados son "cinco de 30 peticiones, elegidas por el autor", por lo que no son una muestra representativa ni una evaluacion sistematica.
+- No hay benchmarks publicados; el rendimiento real en produccion no esta cuantificado.
+- No se especifica la longitud de contexto soportada, lo que limita la previsibilidad para entradas largas o salidas extensas.
+- No se detalla el dataset de fine-tuning; no se puede evaluar el sesgo ni la cobertura real de los 17 idiomas declarados.
+- Uso comercial permitido por la licencia Apache 2.0 del repo, pero se recomienda verificar la licencia heredada del modelo base Qwen/Qwen3.5-0.8B.
+- La ejecucion requiere WebGPU con shaders de 16 bits; no funciona en navegadores o dispositivos sin ese soporte.
+- El repo tiene 54 descargas y 0 likes; es un modelo recien creado (25-26 de diciembre de 2026) sin validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/optimainetwork/OptimAI-Text-Edge
+- Hugging Face: https://huggingface.co/optimainetwork/OptimAI-Text-Edge
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- OptimAI (sitio del autor): https://optimai.studio
 - WebLLM: https://github.com/mlc-ai/web-llm
-- Paquete WebLLM en esm.run: https://esm.run/@mlc-ai/web-llm@0.2.85
-- Repositorio MLC-LLM: https://github.com/mlc-ai/mlc-llm
-- Demo local tras descarga: http://localhost:8000/example.html?here=1
+- OptimAI: https://optimai.studio

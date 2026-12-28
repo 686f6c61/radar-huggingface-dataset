@@ -1,0 +1,133 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-fa-itc",
+  "slug": "helsinki-nlp-opus-mt-tc-big-fa-itc",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-fa-itc",
+  "created_at": "2022-08-12T17:02:21.000Z",
+  "updated_at": "2026-12-28T18:08:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "fa",
+    "fr",
+    "pt",
+    "ro"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "fa",
+    "fr",
+    "pt",
+    "ro",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": 238583076,
+  "parameters_human": "238.6M",
+  "storage_bytes": 3124374320,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation fas-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 28.9
+    },
+    {
+      "task": "Translation fas-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.55883
+    },
+    {
+      "task": "Translation fas-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 19.7
+    },
+    {
+      "task": "Translation fas-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.49512
+    },
+    {
+      "task": "Translation fas-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 27.6
+    },
+    {
+      "task": "Translation fas-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54829
+    },
+    {
+      "task": "Translation fas-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 19.7
+    },
+    {
+      "task": "Translation fas-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.48821
+    },
+    {
+      "task": "Translation fas-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 19.4
+    },
+    {
+      "task": "Translation fas-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.47722
+    },
+    {
+      "task": "Translation fas-fra",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "BLEU",
+      "value": 37.5
+    },
+    {
+      "task": "Translation fas-fra",
+      "dataset": "tatoeba-test-v2021-08-07",
+      "metric": "chr-F",
+      "value": 0.57949
+    }
+  ],
+  "sources": []
+}

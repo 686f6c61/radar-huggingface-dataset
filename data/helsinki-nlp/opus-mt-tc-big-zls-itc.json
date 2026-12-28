@@ -1,0 +1,375 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/opus-mt-tc-big-zls-itc",
+  "slug": "helsinki-nlp-opus-mt-tc-big-zls-itc",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zls-itc",
+  "created_at": "2022-08-12T10:57:54.000Z",
+  "updated_at": "2026-12-28T18:07:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "bg",
+    "es",
+    "fr",
+    "hr",
+    "it",
+    "mk",
+    "pt",
+    "ro",
+    "sh",
+    "sl",
+    "sr"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "tf",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "opus-mt-tc",
+    "bg",
+    "es",
+    "fr",
+    "hr",
+    "it",
+    "mk",
+    "pt",
+    "ro",
+    "sh",
+    "sl",
+    "sr",
+    "license:apache-2.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 57,
+  "trending_score": 0,
+  "parameters": 237255701,
+  "parameters_human": "237.3M",
+  "storage_bytes": 3110462035,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation bul-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 34.4
+    },
+    {
+      "task": "Translation bul-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.6064
+    },
+    {
+      "task": "Translation bul-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 24
+    },
+    {
+      "task": "Translation bul-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54135
+    },
+    {
+      "task": "Translation bul-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 32.4
+    },
+    {
+      "task": "Translation bul-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.59322
+    },
+    {
+      "task": "Translation bul-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 27.1
+    },
+    {
+      "task": "Translation bul-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.55558
+    },
+    {
+      "task": "Translation bul-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.4
+    },
+    {
+      "task": "Translation bul-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.50962
+    },
+    {
+      "task": "Translation hrv-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 33.1
+    },
+    {
+      "task": "Translation hrv-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.59349
+    },
+    {
+      "task": "Translation hrv-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23.5
+    },
+    {
+      "task": "Translation hrv-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.5298
+    },
+    {
+      "task": "Translation hrv-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 30.2
+    },
+    {
+      "task": "Translation hrv-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.57402
+    },
+    {
+      "task": "Translation hrv-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 25.9
+    },
+    {
+      "task": "Translation hrv-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.5365
+    },
+    {
+      "task": "Translation hrv-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 21.5
+    },
+    {
+      "task": "Translation hrv-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.50161
+    },
+    {
+      "task": "Translation mkd-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 35.2
+    },
+    {
+      "task": "Translation mkd-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.60801
+    },
+    {
+      "task": "Translation mkd-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23.9
+    },
+    {
+      "task": "Translation mkd-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.53543
+    },
+    {
+      "task": "Translation mkd-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 33.9
+    },
+    {
+      "task": "Translation mkd-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.59648
+    },
+    {
+      "task": "Translation mkd-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 28
+    },
+    {
+      "task": "Translation mkd-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54998
+    },
+    {
+      "task": "Translation mkd-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.8
+    },
+    {
+      "task": "Translation mkd-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.51079
+    },
+    {
+      "task": "Translation slv-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 31.5
+    },
+    {
+      "task": "Translation slv-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.58233
+    },
+    {
+      "task": "Translation slv-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.4
+    },
+    {
+      "task": "Translation slv-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.5239
+    },
+    {
+      "task": "Translation slv-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 29
+    },
+    {
+      "task": "Translation slv-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.56436
+    },
+    {
+      "task": "Translation slv-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 25
+    },
+    {
+      "task": "Translation slv-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.53116
+    },
+    {
+      "task": "Translation slv-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 21.1
+    },
+    {
+      "task": "Translation slv-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.49621
+    },
+    {
+      "task": "Translation srp_Cyrl-fra",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 36
+    },
+    {
+      "task": "Translation srp_Cyrl-fra",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.6211
+    },
+    {
+      "task": "Translation srp_Cyrl-ita",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 23.9
+    },
+    {
+      "task": "Translation srp_Cyrl-ita",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.54083
+    },
+    {
+      "task": "Translation srp_Cyrl-por",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 34.9
+    },
+    {
+      "task": "Translation srp_Cyrl-por",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.61248
+    },
+    {
+      "task": "Translation srp_Cyrl-ron",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 28.8
+    },
+    {
+      "task": "Translation srp_Cyrl-ron",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.56235
+    },
+    {
+      "task": "Translation srp_Cyrl-spa",
+      "dataset": "flores101-devtest",
+      "metric": "BLEU",
+      "value": 22.8
+    },
+    {
+      "task": "Translation srp_Cyrl-spa",
+      "dataset": "flores101-devtest",
+      "metric": "chr-F",
+      "value": 0.51698
+    }
+  ],
+  "sources": []
+}

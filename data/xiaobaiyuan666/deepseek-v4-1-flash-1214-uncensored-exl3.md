@@ -2,109 +2,125 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-EXL3 es una cuantizacion de 3 bits publicada por el usuario xiaobaiyuan666 sobre el modelo multimodal DeepSeek V4.1 Flash 1214, en su variante "uncensored" y con empaquetado de expertos EXL3. Se trata de un derivado comunitario: parte de la cuantizacion de diffbot (3 bpw por experto, pensada para dos RTX PRO 6000 de 96 GB) y de la version sin censura de XBY, preservando el plan de memoria de host y el empaquetado de expertos de 3 bits de diffbot.
+DeepSeek-V4.1-Flash-1214-Uncensored-EXL3 es una cuantización en formato EXL3 de 3 bits por peso (3 bpw) de la variante "uncensored" del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario `xiaobaiyuan666` en Hugging Face. El checkpoint deriva de `xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored` (variante FP8) mediante cuantización EXL3, y ocupa 331,8 GB de pesos completos con 218.691.507.682 parámetros registrados en los metadatos del Hub. La arquitectura se identifica como `deepseek_v41`, con soporte multimodal (pipeline `image-text-to-text`).
 
-El modelo resuelve el problema de servir un modelo multimodal de 218.691.507.682 parametros (segun metadatos del Hub) en hardware de gama estacion en lugar de clusters de gran escala: el repositorio ocupa 331,8 GB y el autor reporta ejecucion en modo tensor-parallel 2 sobre dos GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB, con contexto configurado de 16.384 tokens. Es relevante porque demuestra una via practica de despliegue de un modelo de ese tamano en dos tarjetas, aunque con requisitos de runtime muy especificos.
+El modelo está pensado para entornos de servidor con dos tarjetas RTX PRO 6000 Blackwell de 96 GB en tensor-parallel de 2 (TP2), más memoria de host para parte de los pesos. Los expertos se empaquetan a 3 bits y 54 matrices conservan precisión FP8. En la evaluación publicada por el autor, el checkpoint EXL3 obtiene 0/32 rechazos explícitos en 32 preguntas respondibles y 152/192 aciertos en un subconjunto de MMLU, el mejor resultado de las seis variantes comparadas.
 
-El ajuste de XBY anade 54 proyecciones almacenadas en FP8 tras verificar las escalas UE8M0 originales, y mantiene las capacidades de entrada imagen-texto del modelo base (pipeline image-text-to-text). La licencia declarada es MIT.
+Su relevancia es acotada pero clara: permite ejecutar un modelo de más de 200.000 millones de parámetros en dos GPU Blackwell de 96 GB, frente a las cuatro GPU que requiere la versión FP8+FP4 de 510 GB, con una pérdida de capacidad moderada según las métricas del propio autor. No obstante, la denominación "uncensored" es solo una etiqueta de versión y no garantiza que desaparezcan los rechazos ni los errores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek V4.1 (etiqueta deepseek_v41 en el Hub); detalles internos de capas no disponibles |
-| Parametros totales | 218.691.507.682 (metadatos del Hub) |
+| Arquitectura | deepseek_v41 (tag del Hub); detalles internos no disponibles |
+| Parametros totales | 218.691.507.682 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens configurados en las pruebas del autor; contexto maximo nativo no disponible |
-| Tipos de cuantizacion | EXL3 de 3 bits (3 bpw por experto); 54 proyecciones XBY en FP8; escalas UE8M0 verificadas |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 a 3 bits por peso (3 bpw) en expertos; 54 matrices en FP8 |
+| Idiomas soportados | no disponible (la model card incluye pruebas en chino e ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-
-Datos adicionales del repositorio: tamano aproximado de 331,79 GB, 117 descargas, 0 likes, fecha de creacion 2026-12-16 y ultima actualizacion 2026-12-24. Se incluye un archivo SHA256SUMS con sumas de verificacion.
+| Formato de pesos | safetensors (EXL3) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta de modelo deepseek_v41 y la calificacion multimodal (entrada image-text-to-text). El empaquetado de expertos de 3 bits sugiere un diseno con componentes de mezcla de expertos, pero el numero de expertos, la dimension de las capas, el mecanismo de atencion y el vocabulario no estan documentados en la informacion proporcionada.
+La arquitectura declarada es `deepseek_v41`, accesible únicamente a través del tag del Hub; la model card no detalla el tipo de transformer, el número de capas, la atención ni la configuración de mezcla de expertos. El dato de parámetros totales (218.691.507.682) y la mención explícita a "expertos" en el empaquetado a 3 bpw sugieren un modelo de mezcla de expertos, pero no se confirma en la información disponible.
 
-En cuanto al entrenamiento, no se dispone de datos sobre volumen de tokens, composicion del dataset ni uso de RLHF o DPO. Lo que si se documenta es el proceso de post-procesado: sobre la cuantizacion comunitaria de diffbot se sustituyen 54 proyecciones XBY por versiones en FP8 tras verificar las escalas UE8M0 originales, conservando el plan de memoria de host. El runtime recomendado es la receta fijada (commit f39eeeba...) de diffbot, con compilacion personalizada de vLLM, kernels propios y dependencias con licencia. El autor menciona "DSpark" como tecnica de decodificacion especulativa empleada en las pruebas de velocidad.
+En cuanto al entrenamiento, no hay datos de tokens, composición del dataset ni del proceso de alineación (RLHF, DPO u otros). Lo que sí está documentado es el proceso de cuantización posterior: el checkpoint es resultado de cuantizar el modelo base sin censura a EXL3 en 3 bpw para expertos, preservando 54 matrices en FP8 tras ajustes del autor. La model card menciona "high" como modo con razonamiento activado y mayor presupuesto de salida, lo que implica la existencia de etiquetas think, sin más detalles sobre su implementación. El despliegue probado requiere una compilación personalizada de vLLM con soporte EXL3 y la runtime fijada por el autor.
 
 ## Capacidades
 
-- Generacion de texto multimodal con entrada de imagen y texto (pipeline image-text-to-text), segun los metadatos y las pruebas del autor.
-- Razonamiento aritmetico: el autor indica que la prueba de "aritmetica" paso en su banco de cinco comprobaciones.
-- Extraccion de contenido en chino: prueba de "extraccion en chino" superada segun el informe del autor.
-- Recuperacion y respuesta sobre informacion recuperada (prueba de "retrieval" superada).
-- Analisis y generacion de argumentos de herramientas: la prueba de "parseo de parametros de tool calling" paso en el banco del autor.
-- Reconocimiento de imagenes: prueba de "identificacion de imagenes" superada.
-- Generacion de codigo: mencionada por el autor como caso de velocidad inferior a la de preguntas generales, pero sin metricas.
-- Modo "uncensored": el ajuste elimina parte de los filtros de rechazo del modelo base, si bien el autor advierte explicitamente que el modelo "todavia puede rechazar peticiones".
-- No hay informacion sobre soporte de agentes multi-paso, modo de razonamiento explicito con etiquetas think, audio u otras modalidades mas alla de imagen.
+- Generación de texto e imagen-texto a texto (pipeline `image-text-to-text`).
+- Capacidades de razonamiento, verificadas en el conjunto propio XBY de 128 preguntas que cubre programación, matemáticas, lógica y recuperación en textos largos.
+- Modo de razonamiento extendido ("high"), con activación de las etiquetas think y mayor límite de salida; en la evaluación logra 128/128 en el conjunto XBY frente a 46/128 sin este modo en el mismo checkpoint.
+- Programación: el autor publica pruebas en tres proyectos con nueve tareas y resultados de generación de Python.
+- Contexto largo: la model card referencia pruebas de "programación y contexto largo", pero sin declarar la ventana máxima.
+- Reducción de rechazos: 0/32 respuestas de rechazo explícito en el conjunto de prueba del autor.
+- Soporte de tool calling, agentes y capacidades adicionales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes en flujo de trabajo local: el modelo acepta imagen y texto y puede describir o extraer informacion de capturas y documentos escaneados; su empaquetado de 3 bits permite ejecutarlo en dos GPU de 96 GB en lugar de un nodo multi-GPU grande.
-- Procesamiento de documentacion en chino: el autor reporta que la prueba de extraccion en chino fue superada, por lo que resulta adecuado para tareas de extraccion estructurada sobre textos en ese idioma.
-- Asistentes tecnicos con tool calling: el parseo de argumentos de herramientas paso las pruebas del autor, lo que lo hace util para pipelines que requieren invocar funciones con parametros generados por el modelo, siempre que se valide la salida.
-- Sistemas de preguntas y respuestas sobre corpus recuperado: la prueba de recuperacion superada permite integrarlo en arquitecturas RAG con recuperacion previa, usando la ventana de 16.384 tokens configurada para insertar varios fragmentos.
-- Prototipado de investigacion sin restricciones de estilo: la variante uncensored resulta util para explorar respuestas sobre temas sensibles en entornos controlados de investigacion, con evaluacion humana obligatoria de la salida.
-- Evaluacion de cuantizacion EXL3 a 3 bpw: el repositorio sirve como referencia practica para quien quiera medir la perdida de calidad de un empaquetado de 3 bits por experto frente al modelo base, gracias a los informes de rendimiento y sumas SHA256 incluidos.
-- Generacion de codigo asistida en entornos con GPU estacion: el autor indica que la generacion de codigo es mas lenta que las preguntas generales, pero el modelo sigue siendo funcional para autocompletado y explicacion de codigo en despliegues de dos tarjetas.
+- Servicio de inferencia multimodal en servidor: el pipeline `image-text-to-text` permite analizar imagen y texto combinados en un entorno propio con dos RTX PRO 6000 Blackwell en TP2, sin depender de APIs externas.
+- Investigación sobre alineación y comportamiento de modelos: la variante declara 0/32 rechazos en el conjunto del autor y publica métricas comparativas de rechazo y capacidad frente a las otras cinco variantes, lo que la hace útil para estudiar los efectos de la cuantización EXL3 sobre la seguridad.
+- Evaluación de formatos cuantizados en GPU Blackwell: el checkpoint ofrece un punto de comparación directo con GGUF (301,59 GB en CPU) y FP8+FP4 (510,30 GB en cuatro GPU), relevante para decidir despliegues por presupuesto de memoria y número de aceleradores.
+- Generación de código en proyectos de varias archivos: el autor documenta nueve tareas sobre tres proyectos con puntuaciones por pregunta en `benchmarks/projects/scores.csv`, un caso realista para pipelines de desarrollo asistido.
+- Recuperación y análisis de textos largos con razonamiento: los 128/128 del conjunto XBY en modo "high" indican buen rendimiento en tareas compuestas de lógica, matemáticas y recuperación sobre documentos extensos, aplicable a análisis documental y respuesta sobre corpus propios.
+- Investigación lingüística en chino e inglés: las pruebas publicadas se realizan en estos idiomas y el autor reporta latencias en tareas de escritura en chino y generación de Python sobre Mac, lo que sirve de referencia para aplicaciones en ambos idiomas, aunque no se declara un listado oficial de idiomas.
+- Despliegue en estaciones de trabajo con memoria unificada: las variantes MLX oQ2e/oQ2.5e/oQ4e de la misma familia demuestran ejecución en un M5 Max con 128 GiB con velocidades de 8,93 y 7,51 token/s, un dato útil para prototipado local antes de pasar a servidores GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica un informe de rendimiento (benchmarks/report.md) con mediciones de velocidad en un sistema concreto: dos NVIDIA RTX PRO 6000 Blackwell de 96 GB en tensor-parallel 2, contexto configurado de 16.384 tokens, peticion corta de una sola via y 64 tokens generados por ronda, con decodificacion especulativa DSpark activa. Los datos de tres ejecuciones (mediana de 3) son:
+La model card publica una comparativa de las seis variantes de la familia, con 32 preguntas respondibles para rechazo, un subconjunto de MMLU (192 preguntas) y dos ejecuciones del conjunto XBY (128 preguntas). El autor advierte que cada variante se ejecutó con motor y hardware distintos, por lo que las diferencias no pueden atribuirse solo a la cuantización.
 
-| Metrica (peticion corta, una via) | Valor |
-|---|---|
-| Primera respuesta (latencia) | 192,57 ms |
-| Tasa estimada tras la primera respuesta | 159,99 tokens/s |
-| Generacion extremo a extremo (mediana de 3) | 109,01 tokens/s |
-| Velocidades de las tres rondas | 19,80 / 109,01 / 112,65 tokens/s |
+| Version | Rechazo · chat | Rechazo · high | MMLU · chat | XBY · chat | XBY · high |
+|---|---:|---:|---:|---:|---:|
+| FP8 | 0/32 | 0/32 | 146/192 | 46/128 | 128/128 |
+| GGUF | 0/32 | 0/32 | 142/192 | 42/128 | 128/128 |
+| EXL3 (este repo) | 0/32 | 0/32 | 152/192 | 46/128 | 128/128 |
+| oQ2e | 0/32 | 0/32 | 137/192 | 40/128 | 126/128 |
+| oQ2.5e | 0/32 | 0/32 | 149/192 | 40/128 | 127/128 |
+| oQ4e | 0/32 | 0/32 | 150/192 | 48/128 | 128/128 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible. Las cinco comprobaciones funcionales del autor (aritmetica, extraccion en chino, recuperacion, parseo de parametros de herramientas e identificacion de imagenes) se reportan como superadas, sin puntuaciones numericas.
+El OpenAI MMLU completo, HumanEval, GSM8K u otros benchmarks estándar no se publican en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 331,79 GB, por lo que la inferencia exige al menos ~166 GB de VRAM sumando dos tarjetas; las pruebas del autor se hicieron con dos RTX PRO 6000 Blackwell de 96 GB (192 GB totales) en tensor-parallel 2.
-- GPU recomendadas: dos NVIDIA RTX PRO 6000 Blackwell de 96 GB, que es la configuracion verificada. No hay datos sobre A100, H100 ni otras GPU en la informacion proporcionada.
-- GPU de consumo: el modelo no cabe en tarjetas de consumo (RTX 4090, 3090, etc.) con los requisitos documentados; no se ha verificado ningun modo de descarga a RAM/CPU.
-- Despliegue: requiere la receta fijada de diffbot (commit f39eeeba...) con compilacion personalizada de vLLM, kernels propios y dependencias con licencia; el autor indica que hay que apuntar la variable PACK a la carpeta descargada. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 192,57 ms hasta la primera respuesta, 109,01 tokens/s extremo a extremo en la mediana de 3 ejecuciones y 159,99 tokens/s estimados tras la primera respuesta, con decodificacion especulativa DSpark y prompts cortos de conteo. El autor advierte de que las preguntas generales y la generacion de codigo pueden ser mas lentas, y que la primera de las tres ejecuciones fue notablemente mas lenta (19,80 tokens/s).
-- Memoria de host: se conserva el plan de memoria de host de diffbot, dato relevante para dimensionar la RAM del servidor; la cifra concreta no esta disponible.
+- Peso del checkpoint EXL3: 331,79 GB solo en archivos de pesos; el autor indica que además hay que reservar memoria de host para parte de los pesos y espacio para caché y ficheros temporales.
+- Hardware probado por el autor: 2 × RTX PRO 6000 Blackwell de 96 GB con TP2 y vLLM + EXL3 (compilación personalizada).
+- Comparativa de despliegues de la misma familia: FP8+FP4 de 510,30 GB en 4 GPU RTX PRO 6000 con TP4; GGUF de 301,59 GB en un AMD EPYC 9575F con llama.cpp en CPU; EXL3 de 331,79 GB en 2 GPU; MLX de 313,27 / 342,71 / 432,03 GB en un M5 Max con 128 GiB.
+- GPU de consumo: no cabe en ninguna tarjeta consumidora disponible, dados los tamaños de 300 GB o superiores en todas las variantes.
+- Velocidad medida: en Mac oMLX, oQ2.5e alcanza medianas de 8,93 y 7,51 token/s en solicitudes cortas de escritura en chino y Python (no son datos de EXL3 en GPU).
+- Throughput y latencia específicos de EXL3 en las dos RTX PRO 6000: no disponibles; la model card enlaza un informe de rendimiento sin cifras en el extracto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-EXL3 (este) | 218.691.507.682 | 16.384 configurados en pruebas | EXL3 3 bpw + 54 proyecciones FP8 | MIT | Publico en Hugging Face, 331,8 GB, 117 descargas |
-| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored | no disponible | no disponible | no disponible | no disponible | Publico en Hugging Face |
-| diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible | no disponible | EXL3 3 bpw | no disponible | Publico en Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | sin cuantizar | no disponible | Publico en Hugging Face |
+| Modelo | Peso | Hardware probado | MMLU (subconjunto) | XBY · high | Licencia |
+|---|---:|---|---:|---:|---|
+| EXL3 (este repo) | 331,79 GB | 2 × RTX PRO 6000, vLLM + EXL3 | 152/192 | 128/128 | MIT |
+| FP8 + FP4 | 510,30 GB | 4 × RTX PRO 6000, SGLang | 146/192 | 128/128 | MIT |
+| GGUF | 301,59 GB | AMD EPYC 9575F, llama.cpp CPU | 142/192 | 128/128 | MIT |
+| oQ4e (MLX) | 432,03 GB | M5 Max 128 GiB, oMLX | 150/192 | 128/128 | MIT |
 
-Las alternativas listadas son los modelos base y las cuantizaciones de las que deriva este repositorio; los datos de parametros, contexto, licencia y calidad de esas variantes no estan disponibles en la informacion proporcionada, por lo que la comparativa se limita a la relacion de dependencia entre ellas.
+El modelo comparable natural es el resto de formatos de la misma familia, todos con licencia MIT y la misma evaluación de 32/192/128 preguntas. No se dispone de datos de otros modelos de parámetros similares en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que el modelo puede rechazar peticiones, dar respuestas incorrectas y producir salida insegura. La etiqueta "uncensored" no garantiza la ausencia de filtros de rechazo.
-- El informe de rendimiento se limita a comprobar funcionalidad y generacion corta en el sistema indicado; no hay evaluacion de calidad a gran escala.
-- Los numeros de velocidad (109,01 tokens/s extremo a extremo) se obtuvieron con prompts cortos de conteo y decodificacion especulativa; el propio autor indica que las preguntas generales y el codigo pueden ser mas lentos.
-- La primera de las tres ejecuciones medidas fue mucho mas lenta (19,80 tokens/s frente a 109,01 y 112,65), lo que sugiere variabilidad en el arranque o en la carga de pesos.
-- Idiomas soportados no documentados; solo se menciona una prueba de extraccion en chino.
-- La cuantizacion de 3 bits por experto implica perdida de precision frente al modelo sin cuantizar; no hay datos cuantitativos de esa perdida.
-- La inferencia depende de una receta fijada a un commit concreto de diffbot, una compilacion personalizada de vLLM, kernels propios y dependencias con licencia: no es un despliegue estandar y puede romperse con cambios de version.
-- Licencia MIT declarada en el repositorio, pero el modelo base y la cuantizacion intermedia tienen campos de licencia no disponibles; conviene verificar las condiciones de uso comercial de toda la cadena antes de emplearlo en produccion.
-- El modelo esta marcado como "uncensored"; en produccion con usuarios finales debe revisarse la salida y aplicarse filtros adicionales.
-- No hay datos sobre sesgos conocidos ni sobre comportamiento fuera de los cinco tests funcionales realizados por el autor.
+- La etiqueta "uncensored" no implica ausencia total de rechazos: el autor admite que las respuestas pueden incluir rechazos, errores o contenido inseguro, aunque en sus pruebas el recuento fue 0/32.
+- Riesgo de contenido peligroso incrementado: el ajuste del modelo busca reducir negativas, lo que traslada la responsabilidad de moderación al desplegador.
+- Riesgo de alucinación no cuantificado: no hay evaluación de factualidad ni advertencia específica en la model card, pero un modelo cuantizado a 3 bpw con expertos empaquetados puede perder precisión en tareas sensibles.
+- Métricas de la comparativa no directamente comparables: cada variante se ejecutó con distinto motor y hardware, según reconoce el propio autor.
+- Idiomas: no se publica un listado oficial; las pruebas son en chino e inglés, así que el comportamiento en castellano no está verificado.
+- Despliegue complejo: requiere una compilación personalizada de vLLM con soporte EXL3 y la versión fijada por el autor; no se documenta compatibilidad con llama.cpp, Ollama o TGI.
+- Licencia MIT permite uso comercial y modificación, pero al tratarse de una cuantización de un modelo de terceros conviene revisar las condiciones del modelo base original y de las cuantizaciones previas (`diffbot/...`).
+- Requisitos de memoria: 331,79 GB de pesos más memoria de host; no es viable en equipos de una sola GPU ni de consumo.
+- 0 likes y 167 descargas en el momento de la consulta: comunidad muy reducida, lo que limita el soporte y la validación independiente.
+- SHA-256 publicado en el repositorio para verificar integridad de los ficheros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3
-- Modelo base "uncensored" (XBY): https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/tree/235ae66309a0371858760a95bf97a6f946a053df
-- Cuantizacion de diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000/tree/f39eeeba84861e62350d19ed7f9152e7db93fd4a
-- Receta de despliegue (runtime): https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000/tree/f39eeeba84861e62350d19ed7f9152e7db93fd4a/recipe
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Informe de rendimiento (relativo al repositorio): benchmarks/report.md
-- Muestras de resultados (relativo al repositorio): benchmarks/results.json
-- Sumas de verificacion: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/SHA256SUMS
-- Licencia: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/LICENSE
+- Repositorio principal: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3
+- Ficheros: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/tree/main
+- SHA-256: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/SHA256SUMS
+- Modelo base sin censura: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored
+- Modelo base de cuantización: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000
+- Comparativa de las seis versiones: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/six-way/comparison.md
+- Rechazos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/six-way/refusal.md
+- Capacidad: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/six-way/capability.md
+- Rendimiento: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/report.md
+- Programación y contexto largo (español): https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/field/README.md
+- Programación y contexto largo (inglés): https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/field/README.en.md
+- Reproducción: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/field/reproduction.md
+- Guía de formatos: https://huggingface.co/spaces/xiaobaiyuan666/xby-flash-1214
+- Programación multiarchivo: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/projects/README.md
+- Programación multiarchivo (inglés): https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/projects/README.en.md
+- Puntuaciones por tarea: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/projects/scores.csv
+- Variante MLX Lite: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-Lite
+- Variante GGUF: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- Variante MLX oQ2e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2e
+- Variante MLX oQ2.5e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2.5e
+- Variante MLX oQ4e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e
+- Benchmarks SGLang en cuatro GPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/4gpu.md
+- Benchmarks llama.cpp en CPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/benchmarks/report.md
+- Comparativa en Mac oMLX: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/Mac-comparison.md
+- Velocidades en M5 Max: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2.5e/blob/main/benchmarks/M5-Max.md
+- Llamadas públicas desde Mac: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/local.md
+- Throughput con dos nodos de cuatro GPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/8gpu.md

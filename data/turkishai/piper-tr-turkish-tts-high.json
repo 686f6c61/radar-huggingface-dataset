@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/piper-tr-turkish-tts-high",
   "created_at": "2026-12-24T12:40:49.000Z",
-  "updated_at": "2026-12-24T12:40:51.000Z",
+  "updated_at": "2026-12-27T23:13:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 285,
+  "downloads_30d": 315,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

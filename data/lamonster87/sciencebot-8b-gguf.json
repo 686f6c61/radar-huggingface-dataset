@@ -55,6 +55,18 @@
   "renamed_at": null,
   "benchmarks": [
     {
+      "task": "Real-Catalog Scientific Execution",
+      "dataset": "30-Test Real-Catalog & Lateral Capability Gate (18 Catalogs + LIGO + Kerr)",
+      "metric": "End-to-End Pass Rate (25/30)",
+      "value": 83.3
+    },
+    {
+      "task": "Real-Catalog Scientific Execution",
+      "dataset": "30-Test Real-Catalog & Lateral Capability Gate (18 Catalogs + LIGO + Kerr)",
+      "metric": "AST Syntax Clean (30/30)",
+      "value": 100
+    },
+    {
       "task": "Science & STEM Reasoning",
       "dataset": "ARC-Challenge (50-item test slice)",
       "metric": "Accuracy (50 test)",

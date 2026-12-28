@@ -1,93 +1,100 @@
 # Xylolabs/INTELLECT-4-MLX-4bit
 
 ## Resumen
-INTELLECT-4-MLX-4bit es una cuantización de 4 bits para Apple Silicon (MLX) del modelo INTELLECT-4 de PrimeIntellect, un Mixture-of-Experts con 284.000 millones de parámetros totales y 13.000 millones activos. El checkpoint se publica en 44 shards que suman 164,07 GB y se carga con el modelo `deepseek_v4` de `mlx-vlm` 0.8.5 o superior. Está pensado para ejecutarse en Macs con 256 GB o más de memoria unificada, una opción relevante para desarrolladores que quieren probar modelos de gran escala en hardware local de Apple sin depender de servidores remotos.
+INTELLECT-4-MLX-4bit es una cuantizacion en 4 bits del modelo de mezcla de expertos INTELLECT-4 de Prime Intellect, publicada por Xylolabs para su ejecucion con la libreria MLX de Apple (mediante `mlx-vlm`). El modelo original, con 284 000 millones de parametros totales y 13 000 millones activos, deriva de DeepSeek-V4-Flash-Base y se entrenó de forma nativa como modelo de lenguaje recursivo (RLM) orientado a trabajo agéntico de largo horizonte. Esta variante reduce el espacio de pesos de 296,30 GB (MXFP8) a 164,07 GB.
 
-El modelo base resuelve el problema del trabajo agéntico de larga duración: se ha entrenado de forma nativa como recursive language model (RLM), de modo que razona escribiendo Python en un kernel persistente, invoca herramientas desde código, compacta su propio contexto para superar la ventana y delega subtareas en subagentes. Con 1M de tokens de contexto, esfuerzos de razonamiento `low`, `high` y `max`, y licencia MIT, es una alternativa abierta a los modelos comerciales de agentes.
-
-La cuantización de Xylolabs mantiene los expertos enrutados en 4 bits (group size 64) y conserva en MXFP8 la atención y los expertos compartidos; embeddings, `lm_head` y proyecciones `wo_a` quedan en 8 bits. Frente al checkpoint MXFP8 de referencia, alcanza una KL media de 0,030862 y un Top-1 medio del 94,09% en WikiText-2, chat y texto held-out.
+La cuantizacion emplea el formato 4-bit propio de Xylolabs (Tensix BFP-GPTQ) sobre los pesos originales, con una fidelidad medida frente al upstream MXFP8 de 0,0309 de divergencia KL media y un 94,1 % de coincidencia top-1. Es relevante para desarrolladores en Apple silicon con memoria unificada elevada (al menos 256 GB) que necesiten ejecutar localmente un modelo de razonamiento agéntico sin recurrir a hardware NVIDIA.
 
 ## Especificaciones tecnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (familia DeepSeek-V4-Flash, implementación `deepseek_v4` en MLX) |
-| Parametros totales | 284B (modelo base INTELLECT-4) |
-| Parametros activos | 13B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 4 bits en expertos enrutados (group size 64), MXFP8 en atención y expertos compartidos, 8 bits en embeddings, `lm_head` y `wo_a` |
+| Arquitectura | Mixture-of-Experts (base DeepSeek-V4-Flash, tag `deepseek_v4`) |
+| Parametros totales | 284B (dato del modelo base INTELLECT-4) |
+| Parametros activos | 13B (dato del modelo base INTELLECT-4) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX, safetensors); el mismo modelo se ofrece tambien en GGUF y NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (misma que el upstream; `NOTICE` lista los cambios) |
-| Formato de pesos | MLX safetensors, 44 shards, 164,07 GB |
+| Licencia | MIT |
+| Formato de pesos | safetensors (libreria `mlx`, repo de 164,1 GB) |
 
 ## Arquitectura y entrenamiento
-INTELLECT-4 parte de DeepSeek-V4-Flash-Base y se ha post-entrenado en PrimeIntellect para trabajo agéntico de horizonte largo: es un Mixture-of-Experts con 284B de parámetros totales y 13B activos, multimodalidad solo de texto, precisión MXFP8 en el checkpoint original y ventana de 1M de tokens. Soporta tres niveles de esfuerzo de razonamiento (`low`, `high`, `max`) y se recomienda operarlo en el harness Prime Agent, que implementa el paradigma RLM: el modelo actúa escribiendo Python en un kernel persistente, llama a herramientas desde código, compacta su contexto y delega subtareas en subagentes. Usa un renderer propio del repositorio `renderers`, sin plantilla de chat Jinja.
+La arquitectura es una mezcla de expertos derivada de DeepSeek-V4-Flash, con 284B parametros totales y 13B activos por token. El modelo base INTELLECT-4 se obtuvo mediante post-entrenamiento sobre DeepSeek-V4-Flash-Base con el framework `prime-rl` y `verifiers`, con el objetivo especifico de trabajo agéntico prolongado (long-horizon agentic work).
 
-El proceso de entrenamiento se apoya en los proyectos `prime-rl` (post-entrenamiento con RL) y `verifiers` (verificación de recompensas). La cuantización de esta ficha la firma Xylolabs sobre el commit `443d0b7be99c` de INTELLECT-4: los expertos enrutados se reducen a 4 bits con group size 64 mientras que atención, expertos compartidos y la mayoría de proyecciones conservan los pesos MXFP8 originales, lo que limita la pérdida de calidad. No se han detallado el número de tokens de entrenamiento ni la composición del dataset en la información disponible.
+La innovacion destacable es el entrenamiento nativo como RLM: el modelo actua escribiendo Python en un kernel persistente, invoca herramientas desde codigo, compacta su propio contexto para operar mas alla de la ventana nominal y delega subtareas a sub-agentes. Ademas, expone niveles de esfuerzo de razonamiento (`low`, `high`, `max`) que controlan la longitud del bloque de raciocinio previo a la respuesta. Sobre esta base, Xylolabs aplico una cuantizacion 4-bit BFP-GPTQ evaluada con divergencia KL y acuerdo top-1 frente al modelo MXFP8 de referencia.
 
 ## Capacidades
-- Generación de texto y razonamiento con tres niveles de esfuerzo configurables (`low`, `high`, `max`).
-- Escritura y ejecución de código Python como mecanismo de acción: las llamadas a herramientas se formulan desde código dentro de un kernel persistente.
-- Soporte nativo de tool calling y function calling integrado en el paradigma RLM.
-- Comportamiento agéntico de horizonte largo: compactación autónoma del contexto para superar el límite de ventana y delegación de subtareas a subagentes.
-- Contexto de hasta 1M de tokens, adecuado para repositorios, transcripciones y documentos extensos.
-- Capacidad multilingüe: no disponible (no se documentan los idiomas soportados).
-- Capacidades multimodales (visión o audio): no disponibles; el modelo es solo de texto.
+- Generacion de texto y razonamiento con modo de pensamiento configurable (`low`, `high`, `max`).
+- Escritura y ejecucion de codigo Python en un kernel persistente como mecanismo de actuacion.
+- Llamada a herramientas desde codigo (tool calling en entorno de ejecucion).
+- Gestion autonoma de contexto mediante compactacion, para tareas que superan la ventana nominal.
+- Delegacion de subtareas a sub-agentes (orquestacion multi-agente).
+- Razonamiento multi-paso y flujos agenticos de larga duracion.
+- Formato de prompt propio, tomado de `chat_template.jinja` (necesario para la correccion de tokens; sin el, `mlx-vlm` aplicaria el prompt de DeepSeek-V4, incorrecto para este modelo).
+- Salida completa de turno: primero el bloque de razonamiento y luego la respuesta entre delimitadores content.
 
 ## Casos de uso
-- Agentes de programación autónomos: con Python como lenguaje de acción y 1M de contexto, el modelo puede navegar repositorios grandes, editar varios ficheros y encadenar ejecuciones de tests en una sola sesión sin perder el hilo.
-- Automatización de tareas de conocimiento largas (investigación documental, extracción estructurada): la compactación de contexto propia del RLM permite procesar corpus que superan ampliamente la ventana de cualquier modelo convencional.
-- Orquestación de subagentes: el modelo puede descomponer una tarea y delegar subtareas acotadas, útil en pipelines que requieren paralelización de trabajo agéntico.
-- Evaluación local en Apple Silicon: desarrolladores que quieren probar un MoE de 284B en un Mac con 256 GB o más de memoria unificada, sin depender de servidores remotos, mediante `mlx-vlm`.
-- Prototipado de herramientas de código abierto: la licencia MIT facilita integrar el modelo en productos internos y en herramientas de desarrollo propietarias sin restricciones de uso comercial.
-- Pipelines de CI/CD con agentes de revisión: el modelo puede invocarse en un Mac de desarrollo de alto rendimiento para revisar cambios de código y ejecutar validaciones antes de subir a la rama principal.
+- Agentes de programacion autonomos en local: el modelo escribe y ejecuta Python en un kernel persistente, lo que permite tareas de refactorizacion, depuracion o scripting que requieren estado entre pasos, en un Mac con 256 GB de memoria unificada.
+- Pipelines de investigacion de largo plazo: la compactacion propia de contexto y la delegacion a sub-agentes permiten procesar corpus extensos o tareas que exceden la ventana de contexto sin intervencion manual.
+- Orquestacion multi-agente: uso como controlador que descompone un objetivo y reparte subtareas entre sub-agentes, aprovechando el entrenamiento RLM.
+- Analisis de codigo en entornos sin GPU NVIDIA: despliegue en Apple silicon (macOS con MLX) para revision, generacion de parches y explicacion de repositorios.
+- Automatizacion de tareas tecnicas con tool calling: integracion en scripts que invocan APIs y herramientas externas desde codigo generado por el modelo.
+- Prototipado e investigacion en RL y agentes: al ser un modelo abierto (MIT) con niveles de esfuerzo de razonamiento, sirve para experimentar con politicas de razonamiento variable y entornos agenticos reproducibles con `prime-rl` y `verifiers`.
 
 ## Benchmarks y rendimiento
-| Métrica | Xylolabs MLX 4-bit (164,07 GB) |
-|---|---:|
-| Wiki KL | 0,060628 |
-| Chat KL | 0,013632 |
-| Held-out KL | 0,018327 |
-| Mean KL | 0,030862 |
-| Mean Top-1 (%) | 94,09 |
+No hay resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible para esta cuantizacion. La model card del repositorio indica que el modelo base INTELLECT-4 obtiene una puntuacion media de 54,3 % en un conjunto de seis benchmarks (43,2 % en programacion y 62,0 % en trabajo de conocimiento), pero no se detallan los benchmarks individuales.
 
-Las métricas comparan la cuantización MLX de 4 bits frente al checkpoint MXFP8 original sobre WikiText-2, chat y texto held-out, con 8.176 tokens predichos por split. La documentación de los benchmarks agénticos del modelo base queda cortada en la información disponible; no se facilita la tabla completa de puntuaciones (por ejemplo, los valores totales de 54,3% global, 43,2% en código y 62,0% en trabajo de conocimiento aparecen como descripción de una figura del modelo base, sin el resto de la tabla).
+Metricas de fidelidad de la cuantizacion frente al MXFP8 upstream:
+
+| Metrica | Xylolabs MLX 4-bit (164,07 GB) |
+|---|---|
+| WikiText-2 KL | 0,0606 |
+| Chat KL | 0,0136 |
+| Held-out KL | 0,0183 |
+| Mean KL | 0,0309 |
+| Mean Top-1 | 94,1 % |
 
 ## Requisitos de hardware
-- VRAM/memoria unificada: los pesos ocupan 164,07 GB; el propio autor recomienda un Mac con 256 GB o más de memoria unificada para cargarlos con margen de caché de contexto.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (configuraciones de 256 GB o superiores). No es ejecutable en GPUs NVIDIA con esta librería (los expertos enrutados en 4 bits son específicos de MLX); para NVIDIA existe la versión NVFP4 y la versión GGUF de Xylolabs.
-- Compatibilidad con GPUs de consumo: no cabe en tarjetas de consumo tipo RTX 4090 (24 GB) ni en configuraciones de 48 GB; requiere un entorno con al menos 192 GB de memoria para el checkpoint de 4 bits.
-- Opciones de despliegue: `mlx-vlm` 0.8.5 o superior (comando `mlx_vlm.generate`); también hay formatos GGUF, NVFP4 y Strata publicados por Xylolabs. El harness recomendado para uso agéntico es Prime Agent.
+- Memoria unificada recomendada: al menos 256 GB en Apple silicon (requisito explicito de la model card).
+- Tamano de pesos en 4-bit: 164,07 GB, frente a 296,30 GB en MXFP8.
+- No cabe en GPUs de consumo convencionales (24 GB) ni en Macs con memoria unificada estandar (16-128 GB); requiere configuraciones Apple de gama alta (ultra) con 256 GB o mas.
+- Despliegue: libreria MLX mediante `mlx-vlm` 0.8.6 o superior (comando `mlx_vlm.generate`). No se indica soporte para vLLM, llama.cpp u Ollama para esta variante concreta con `deepseek_v4`.
 - Latencia y throughput: no disponibles.
+- Se ofrecen versiones alternativas del mismo modelo en GGUF y NVFP4 para otros entornos.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| INTELLECT-4-MLX-4bit (esta ficha) | 284B totales / 13B activos | 1M | MIT | Hugging Face, MLX | Cuantización 4-bit específica para Apple Silicon |
-| PrimeIntellect/INTELLECT-4 (MXFP8/BF16) | 284B totales / 13B activos | 1M | MIT | Hugging Face | Checkpoint upstream de referencia, más grande en VRAM |
-| DeepSeek-V4-Flash-Base | no especificado | 1M | consultar repositorio upstream | Hugging Face, deepseek-ai | Base del post-entrenamiento; sin el entrenamiento agéntico de INTELLECT |
-| Xylolabs/INTELLECT-4-GGUF | 284B totales / 13B activos | 1M | MIT | Hugging Face | Mismo modelo en formato GGUF, para otras plataformas |
+| INTELLECT-4-MLX-4bit (este) | 284B totales / 13B activos | no disponible | 54,3 % medio segun modelo base; KL 0,0309 frente a MXFP8 | MIT | Hugging Face, MLX |
+| PrimeIntellect/INTELLECT-4 (MXFP8) | 284B / 13B | no disponible | referencia de calidad (pesos 296,30 GB) | MIT | Hugging Face |
+| INTELLECT-4-GGUF (Xylolabs) | 284B / 13B | no disponible | no disponible | MIT (heredada) | Hugging Face |
+| INTELLECT-4-NVFP4 (Xylolabs) | 284B / 13B | no disponible | no disponible | MIT (heredada) | Hugging Face |
+
+Nota: no se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Solo texto: no admite entrada de imágenes, audio ni vídeo.
-- El checkpoint es una cuantización de 4 bits; la KL media de 0,030862 supone cierta deriva frente al MXFP8 original, aunque el Top-1 del 94,09% es alto.
-- Requiere un Mac con al menos 256 GB de memoria unificada; no es viable en estaciones de trabajo con GPU de consumo ni en servidores sin Apple Silicon.
-- Depende de `mlx-vlm` 0.8.5 o superior y de la implementación `deepseek_v4`; el modelo base usa un renderer propio sin plantilla Jinja, por lo que integraciones que esperen plantillas estándar requerirán adaptación.
-- Los idiomas soportados no están documentados; no asumir cobertura multilingüe sin evaluarla.
-- Licencia MIT: permite uso comercial sin restricciones más allá de conservar avisos; el archivo `NOTICE` documenta los cambios de la cuantización.
-- No hay benchmarks propios de la cuantización sobre las métricas agénticas del modelo base, solo métricas de fidelidad frente al MXFP8.
+- Requiere al menos 256 GB de memoria unificada en Apple silicon; no es viable en equipos de consumo convencionales.
+- Es imprescindible descargar `chat_template.jinja` junto con los pesos: sin el, `mlx-vlm` generaria prompts de DeepSeek-V4, incorrectos para este modelo (advertencia del 27-12-2026).
+- El formato de prompt es propio; el soporte se limita a `mlx-vlm` 0.8.6 o superior, y la coincidencia de tokens con el renderer oficial de Prime Intellect se probo en 117 de 120 conversaciones, con posibles discrepancias en el resto.
+- La fidelidad de la cuantizacion no es total: divergencia KL media de 0,0309 y coincidencia top-1 del 94,1 % frente al upstream.
+- Riesgo de alucinacion propio de un modelo de lenguaje generativo; no se documentan sesgos en la informacion disponible.
+- Longitud de contexto e idiomas soportados no disponibles; no se puede verificar el multilingue.
+- La licencia MIT cubre derechos de cuantizacion y evaluacion de Jiyong Youn (hletrd) y Xylolabs Inc., con avisos en LICENSE y NOTICE.
+- No hay informacion sobre latencia, throughput ni soporte fuera del ecosistema MLX/Apple.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/INTELLECT-4-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/INTELLECT-4-MLX-4bit
 - Modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4
-- Versión GGUF: https://huggingface.co/Xylolabs/INTELLECT-4-GGUF
-- Versión NVFP4: https://huggingface.co/Xylolabs/INTELLECT-4-NVFP4
-- Versión Strata: https://huggingface.co/Xylolabs/INTELLECT-4-Strata-tt-model
-- Checkpoint BF16 o MXFP8 del base: https://huggingface.co/PrimeIntellect/INTELLECT-4-BF16
-- DeepSeek-V4-Flash-Base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Base
-- Informe técnico: https://www.primeintellect.ai/papers/intellect-4.pdf
+- Variante MXFP8 del modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4
+- Base DeepSeek-V4-Flash-Base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Base
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/intellect-4-mlx-4bit/
+- `mlx-vlm`: https://github.com/Neywa-Labs/mlx-vlm
+- Variante GGUF: https://huggingface.co/Xylolabs/INTELLECT-4-GGUF
+- Variante NVFP4: https://huggingface.co/Xylolabs/INTELLECT-4-NVFP4
+- Repositorio Tensix BFP-GPTQ de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Informe tecnico de INTELLECT-4: https://www.primeintellect.ai/papers/intellect-4.pdf
 - Blog de INTELLECT-4: https://www.primeintellect.ai/blog/intellect-4
-- Repositorio prime-rl: https://github.com/PrimeIntellect-ai/prime-rl
-- Repositorio verifiers: https://github.com/PrimeIntellect-ai/verifiers
-- Repositorio prime-agent: https://github.com/PrimeIntellect-ai/prime-agent
-- Repositorio de renderers: https://github.com/PrimeIntellect-ai/renderers
-- Repositorio de cuantizaciones Tensix: https://github.com/XylolabsInc/tensix-bfp-gptq
+- `prime-rl`: https://github.com/PrimeIntellect-ai/prime-rl
+- `verifiers`: https://github.com/PrimeIntellect-ai/verifiers
+- Renderers de Prime Intellect: https://github.com/PrimeIntellect-ai/renderers
+- Prime Agent: https://github.com/PrimeIntellect-ai/prime-agent
+- Metodologia y textos de evaluacion: https://huggingface.co/Xylolabs/INTELLECT-4-MLX-4bit/blob/main/BENCHMARKS.md

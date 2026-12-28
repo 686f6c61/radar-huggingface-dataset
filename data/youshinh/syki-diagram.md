@@ -1,110 +1,111 @@
 # youshinh/syki-diagram
 
 ## Resumen
-syki-diagram es un modelo de lenguaje especializado en la conversion de documentos en japones (informes, especificaciones, postmortems, actas de reunion y documentos financieros) en diagramas y tablas estructuradas. Lo desarrolla youshinh como parte del proyecto de codigo abierto syki, y se distribuye como un fine-tune de Qwen/Qwen3.5-0.8B publicado en formato GGUF cuantizado en Q4_K_M.
 
-El modelo no genera Mermaid directamente, sino una notacion intermedia ultracompacta denominada syki-dsl v1, que un compilador determinista (syki_dsl_compiler.js / syki_dsl_compiler.py) transforma en diagramas Mermaid sintacticamente validos y tablas Markdown. Esta separacion entre generacion estructural y renderizado elimina los errores de sintaxis tipicos de los LLM al producir Mermaid y reduce el numero de tokens de salida en un factor de 3 a 4.
+`youshinh/syki-diagram` es un ajuste fino de dominio completo de `Qwen/Qwen3.5-0.8B` (752 millones de pesos totales) especializado en convertir documentos en japones (informes tecnicos, especificaciones, postmortems, actas de reunion y documentos financieros) en diagramas Mermaid y tablas Markdown. En lugar de generar sintaxis Mermaid verbosa, el modelo emite una notacion intermedia ultracompacta denominada `syki-dsl v1`, que despues se compila de forma determinista con `syki_dsl_compiler.js` o `syki_dsl_compiler.py` a Mermaid y Markdown validos.
 
-Su relevancia practica reside en el despliegue local: con 752 millones de parametros y solo 509,93 MiB en Q4_K_M, funciona en CPU sin GPU, de forma offline y con inferencia en torno a 37 tok/s sobre 4 hilos, lo que lo hace apto para entornos con requisitos de privacidad estrictos o hardware modesto.
+La relevancia practica esta en el binomio peso/rendimiento: con cuantizacion `Q4_K_M` ocupa 509,93 MiB y genera a unos 37,5 tok/s en CPU de 4 hilos, lo que permite ejecutar la tarea de forma 100 % local y sin llamadas a API en un portatil. El autor declara una tasa de exito del 100 % (88/88) en `mermaid.parse()` sobre el conjunto de evaluacion congelado.
+
+Se distribuye bajo licencia Apache 2.0, con soporte declarado de japones e ingles, y esta pensado como componente de la herramienta `syki` del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Gated DeltaNet, 24 capas (base Qwen3.5-0.8B, modo no-thinking) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (5,57 BPW); pesos base en BF16 |
-| Idiomas soportados | japones (ja), ingles (en) |
+| Arquitectura | Transformer hibrido Gated DeltaNet de 24 capas (base Qwen3.5-0.8B, modo no-thinking) |
+| Parametros totales | 752.393.024 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | `Q4_K_M` (5,57 BPW, 509,93 MiB) |
+| Idiomas soportados | Japones (`ja`), ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); fine-tune completo en BF16 |
-| Tamano del repositorio | 0,5 GB |
-| Archivo principal | syki-diagram-v2-qwen35-0.8b-Q4_K_M.gguf (509,93 MiB) |
+| Formato de pesos | GGUF (libreria `gguf`, compatible con `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3.5-0.8B, un transformer hibrido con 24 capas que combina capas de atencion con Gated DeltaNet, operando en modo no-thinking. Sobre esa base se realizo un fine-tune de parametros completos en BF16, con la torre de vision congelada y funcion de perdida restringida a los tokens de completado (completion-only loss), de modo que el modelo aprende exclusivamente a emitir la notacion DSL y no a reproducir la entrada.
 
-El conjunto de entrenamiento consta de 475 informes japoneses curados, que producen 1.244 bloques repartidos entre los 9 tipos de salida soportados (8 tipos de diagrama Mermaid mas tablas Markdown). El autor reporta ausencia de fuga entre entrenamiento y evaluacion (0 solapamiento de 15-gramas, 0 casi-duplicados) y verificacion de 987 de 987 salidas mediante mermaid.parse(). La innovacion central es el diseno de syki-dsl v1: el modelo emite simbolos estructurales minimos que el compilador determinista expande a sintaxis Mermaid completa, con restablecimiento instantaneo de direccion, tema, motor de layout y curvatura de aristas sin volver a ejecutar el modelo.
+El modelo parte de `Qwen/Qwen3.5-0.8B`, un modelo hibrido de 24 capas con atencion Gated DeltaNet en modo no-thinking. Sobre esa base se realizo un ajuste fino de parametros completos en BF16, con la torre de vision congelada y funcion de perdida limitada a los tokens de completado (completion-only loss). El conjunto de entrenamiento consta de 475 informes japoneses curados, con 1.244 bloques repartidos entre las 9 clases de diagrama y tabla soportadas; el autor indica ausencia de fuga de 15-gramas entre entrenamiento y evaluacion, ausencia de cuasi-duplicados y verificacion de 987/987 salidas con `mermaid.parse()`.
+
+La innovacion tecnica no esta tanto en la arquitectura como en la interfaz de salida: el modelo emite codigos de bloque (`@F` flowchart, `@S` sequenceDiagram, `@T` stateDiagram-v2, `@C` classDiagram, `@Q` quadrantChart, `@E` erDiagram, `@M` mindmap, `@G` gantt, `@B` tabla Markdown) con simbolos estructurales minimos, y un compilador determinista en JavaScript o Python cierra subgrafos, ramas `alt`/`else` y nodos de decision. Esto reduce el numero de tokens de salida entre 3 y 4 veces respecto a generar Mermaid directamente y traslada la validez sintactica al compilador. El reestilizado posterior (direccion del diagrama, tema de color, motor de maquetacion `dagre`/`elk`, tipo de curva) se hace en codigo sin volver a ejecutar el modelo.
 
 ## Capacidades
-- Generacion de diagramas de flujo (flowchart) con subgrafos de hasta 4 grupos, nodos de decision y aristas etiquetadas o punteadas.
-- Diagramas de secuencia con flechas solidas y punteadas y ramas alt/else de hasta 3 niveles.
-- Diagramas de estado (stateDiagram-v2) con estados inicial y final.
-- Diagramas de clases con campos, metodos y relaciones de herencia, composicion y dependencia.
-- Diagramas entidad-relacion con cardinalidades 1-N, 1-1 y N-M.
-- Cuadrantes estrategicos 2x2 con coordenadas acotadas y etiquetas saneadas.
-- Mapas mentales jerarquicos por indentacion.
-- Diagramas de Gantt con secciones, tareas secuenciales o con fechas y duraciones.
-- Tablas Markdown de comparacion o resumen con formato de barras verticales.
-- Salida estructurada determinista: el DSL emitido se compila a Mermaid con validacion sintactica garantizada.
-- Procesamiento de documentos en japones e ingles.
-- No dispone de tool calling, function calling, modo agente ni capacidades de vision en la inferencia publicada (la torre de vision quedo congelada durante el fine-tune).
+
+- Generacion de diagramas Mermaid de 8 tipos: `flowchart` (subgrafos de hasta 4 grupos, decisiones y aristas etiquetadas o punteadas), `sequenceDiagram` (flechas solidas y punteadas, ramas `alt`/`else` de hasta 3), `stateDiagram-v2`, `classDiagram`, `quadrantChart`, `erDiagram` con cardinalidades `1-N`, `1-1` y `N-M`, `mindmap` jerarquico por indentacion y `gantt` con secciones y tareas.
+- Generacion de tablas Markdown comparativas y de resumen (`@B`).
+- Extraccion estructurada a partir de documentos japoneses de tipo informe, especificacion, postmortem, actas y textos financieros o de negocio.
+- Salida en `syki-dsl v1`, pensada para compilacion determinista, no para lectura humana directa.
+- Ejecucion 100 % local y offline en CPU, sin dependencia de API en la nube.
+- Soporte de japones e ingles segun la model card; la especializacion descrita es para documentos en japones.
+- No se documenta soporte de tool calling, function calling, modo agente, vision operativa (torre congelada en el ajuste) ni modo thinking.
 
 ## Casos de uso
-- Documentacion tecnica automatizada: a partir de un informe de incidencia en japones, el modelo genera en una sola pasada diagramas de flujo y de secuencia que ilustran la causa raiz y la secuencia de acciones correctivas, con salida Mermaid lista para insertar en un README o wiki.
-- Postmortems de produccion: convierte el texto de una revision post-incidente en un diagrama de estados del servicio y una tabla de acciones con responsables, manteniendo todo el procesamiento en local para no exponer datos internos.
-- Actas de reunion: transforma notas de reunion en japones en un mapa mental jerarquico de temas y decisiones, mas una tabla de tareas pendientes, sin llamadas a API en la nube.
-- Especificaciones funcionales: extrae entidades y relaciones de un documento de requisitos y emite un diagrama entidad-relacion y un diagrama de clases que sirven como punto de partida para el diseno de datos.
-- Planificacion de proyectos: genera diagramas de Gantt con secciones y dependencias a partir de documentos de planificacion, utiles para revisiones internas o para alimentar herramientas que consuman Mermaid.
-- Analisis estrategico: produce matrices de cuadrante 2x2 a partir de informes de negocio o financieros, por ejemplo para comparar lineas de producto segun dos ejes definidos en el documento.
-- Herramientas de escritorio offline: al ejecutarse en CPU con llama.cpp y un binario de 510 MiB, puede integrarse en aplicaciones de escritorio o intranets aisladas donde no se permite salida a Internet.
-- Generacion de documentacion bilingue: el soporte de japones e ingles permite procesar documentos en ambos idiomas y producir diagramas con etiquetas en el idioma de origen.
+
+- Documentacion tecnica a partir de especificaciones: el modelo lee un documento de requisitos y emite diagramas de flujo y diagramas de estados que el compilador convierte en Mermaid valido, util para mantener la documentacion de arquitectura sincronizada con el texto fuente.
+- Postmortems de incidentes: a partir de un informe de incidente se generan diagramas de secuencia con ramas `alt`/`else` y una linea temporal tipo `gantt` de acciones y plazos, todo en local, lo que evita sacar informacion sensible de la organizacion.
+- Actas de reunion: extraccion de acuerdos, responsables y dependencias en tablas Markdown (`@B`) y mapas mentales (`@M`) sin enviar el contenido a servicios externos.
+- Documentacion financiera y de negocio: matrices de cuadrantes (`@Q`) para priorizacion estrategica y tablas comparativas de cifras a partir de informes en japones, con coordenadas acotadas y etiquetas saneadas por el compilador.
+- Modelado de datos: generacion de `erDiagram` con entidades, atributos y cardinalidades a partir de descripciones textuales, como primer borrador para revision por un equipo de datos.
+- Integracion en pipelines de documentacion: el pequeno tamano (509,93 MiB) permite incluirlo en contenedores de CI para regenerar diagramas al cambiar los documentos fuente, sin GPU ni coste de API.
+- Aplicaciones de escritorio o edicion de documentos en japonés: generacion de diagramas en cliente con CPU y 4 hilos, con capacidad de cambiar tema y direccion en tiempo de ejecucion sin nueva inferencia.
 
 ## Benchmarks y rendimiento
-Evaluacion sobre un conjunto de validacion congelado de 45 informes japoneses no vistos:
 
-| Metrica | Iter 1 (BF16) | Iter 2 (BF16) | Iter 2 (Q4_K_M, 510 MiB) |
+Conjunto de evaluacion congelado de 45 informes japoneses no vistos:
+
+| Metrica | Iter 1 (BF16) | Iter 2 (BF16) | Iter 2 (`Q4_K_M`, 510 MiB) |
+|---|---:|---:|---:|
+| Compila al menos 1 diagrama o tabla | 44/45 (97,8 %) | 45/45 (100,0 %) | 45/45 (100,0 %) |
+| Cumplimiento estricto sin avisos | 31/45 (68,9 %) | 39/45 (86,7 %) | 40/45 (88,9 %) |
+| Tasa de exito real en `mermaid.parse()` | 53/53 (100,0 %) | 87/87 (100,0 %) | 88/88 (100,0 %) |
+| Tablas Markdown (`@B`) emitidas | 26 | 18 | 17 |
+| Cobertura de clases de referencia (9 clases) | 59,1 % (8/9) | 97,2 % (9/9) | 94,1 % (9/9) |
+
+Rendimiento en CPU con `llama-completion -ngl 0 -t 4`:
+
+| Documento de entrada | Evaluacion del prompt (4 hilos) | Generacion DSL (4 hilos) | Tiempo total |
 |---|---|---|---|
-| Al menos 1 diagrama o tabla generado | 44/45 (97,8%) | 45/45 (100,0%) | 45/45 (100,0%) |
-| Cumplimiento estricto sin avisos | 31/45 (68,9%) | 39/45 (86,7%) | 40/45 (88,9%) |
-| Tasa de exito en mermaid.parse() real | 53/53 (100,0%) | 87/87 (100,0%) | 88/88 (100,0%) |
-| Tablas Markdown (@B) emitidas | 26 | 18 | 17 |
-| Cobertura de tipos de referencia (9 tipos) | 59,1% (8/9) | 97,2% (9/9) | 94,1% (9/9) |
+| Informe japones de incidente/acciones de 993 caracteres (692 tokens de prompt → 437 tokens de DSL) | 2,86 s (241,91 tok/s) | 11,71 s (37,31 tok/s) | 14,95 s |
+| Informe japones de negocio/sistema de 928 caracteres (653 tokens de prompt → 436 tokens de DSL) | 2,68 s (243,65 tok/s) | 11,58 s (37,66 tok/s) | 14,63 s |
 
-Rendimiento de inferencia en CPU con llama-completion -ngl 0 -t 4:
-
-| Documento de entrada | Evaluacion de prompt | Generacion DSL | Tiempo total |
-|---|---|---|---|
-| Informe de incidencia en japones de 993 caracteres (692 tok a 437 tok DSL) | 2,86 s (241,91 tok/s) | 11,71 s (37,31 tok/s) | 14,95 s |
-| Informe de negocio/sistema en japones de 928 caracteres (653 tok a 436 tok DSL) | 2,68 s (243,65 tok/s) | 11,58 s (37,66 tok/s) | 14,63 s |
-
-No se han publicado resultados en benchmarks generales como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se publican resultados en benchmarks generales como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM: no requiere GPU; el archivo Q4_K_M ocupa 509,93 MiB y la inferencia de referencia se ejecuto con -ngl 0 (sin capas en GPU).
-- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU compatible con llama.cpp puede acelerar la inferencia, pero no se han publicado cifras.
-- Cabe en cualquier CPU de consumo moderna; el benchmark usa 4 hilos y obtiene unos 37 tok/s de generacion.
-- Opciones de despliegue: llama.cpp (llama-completion, llama-server), y cualquier runtime compatible con GGUF; el proyecto incluye compiladores del DSL en JavaScript y Python para el post-procesado.
-- Latencia: aproximadamente 15 segundos para producir 3 o 4 diagramas a partir de un informe de unos 1.000 caracteres en 4 hilos de CPU.
-- Throughput: 241,91 tok/s en evaluacion de prompt y 37,31 tok/s en generacion con 4 hilos.
+
+- VRAM: con `Q4_K_M` el archivo pesa 509,93 MiB; la inferencia puede ejecutarse completamente en CPU con `-ngl 0`, por lo que no requiere VRAM.
+- GPU recomendadas: no se especifican; el escenario objetivo es CPU de escritorio y portatil. Cualquier GPU consumer con 2 GB o mas de VRAM puede alojar el modelo en `Q4_K_M`, aunque no se han publicado mediciones con aceleracion GPU.
+- Cabe en GPU consumer y ejecucion integrada: si, el tamano de 0,51 GiB queda muy por debajo de cualquier GPU consumer actual.
+- Opciones de despliegue: formato GGUF para `llama.cpp` (el autor usa `llama-completion` y `llama-server`); otros motores GGUF son compatibles de forma general, aunque no se han validado en la ficha.
+- Latencia y throughput medidos: 37,31 a 37,66 tok/s de generacion y 241,91 a 243,65 tok/s de evaluacion de prompt con 4 hilos de CPU; unos 15 segundos para producir de 3 a 4 diagramas a partir de un informe japonés de unos 1.000 caracteres.
+- Memoria del sistema: no se indica cifra concreta; por el tamano del modelo se espera del orden de 1 GB o menos en modo CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| syki-diagram (este modelo) | 752 M | no disponible | Documento japones a diagramas Mermaid y tablas via DSL | Apache 2.0 | GGUF Q4_K_M |
-| Qwen3.5-0.8B (base) | 800 M aprox. | no disponible | LLM generalista | Apache 2.0 | safetensors, GGUF |
-| Modelos generalistas de 7B o superiores | 7.000 M o mas | variable | Generacion de Mermaid directa con errores frecuentes de sintaxis | variable | variable |
+| `youshinh/syki-diagram` | 752 M | No disponible | Diagramas Mermaid y tablas desde japones via DSL propia | Apache 2.0 | GGUF (`Q4_K_M`) |
+| `Qwen/Qwen3.5-0.8B` (base) | 752 M | No disponible | Modelo generalista en el que se basa | Apache 2.0 | No disponible en la informacion |
+| Otros modelos especializados en generacion de diagramas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion con modelos mayores es cualitativa: un modelo generalista puede generar Mermaid directamente, pero sin la garantia de validacion sintactica del compilador DSL y con un coste de inferencia muy superior. No se dispone de datos de benchmarks comparativos directos con alternativas especializadas en generacion de diagramas.
+La comparativa con alternativas de la misma categoria no puede completarse porque la informacion proporcionada no incluye otros modelos especializados en generacion de diagramas. No se dispone de datos de benchmarks comparativos frente a la base Qwen3.5-0.8B.
 
 ## Limitaciones y advertencias
-- El modelo esta especializado exclusivamente en la tarea documento-a-diagrama; no es adecuado como LLM generalista ni para conversacion abierta.
-- El soporte linguistico se limita a japones e ingles; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- La calidad depende del compilador DSL: aunque la tasa de mermaid.parse() es del 100% en la validacion, un 11,1% de las salidas presento avisos en la comprobacion estricta.
-- La cobertura de tipos de diagrama cae al 94,1% en Q4_K_M frente al 97,2% en BF16, por lo que la cuantizacion introduce una perdida menor de fidelidad estructural.
-- Riesgo de alucinacion estructural: el modelo puede inventar nodos, relaciones o secciones que no aparecen en el documento de entrada; se recomienda revision humana en contextos criticos.
-- No dispone de tool calling ni de capacidades de agente; el flujo de trabajo debe orquestarse externamente.
-- La longitud de contexto no esta publicada; documentos muy largos pueden requerir troceado previo.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, sin restricciones adicionales conocidas.
-- El modelo se creo y actualizo en diciembre de 2026 y cuenta con cero descargas en el momento de la consulta, por lo que su validacion por parte de la comunidad es practicamente inexistente.
+
+- El modelo emite `syki-dsl v1`, no Mermaid ni Markdown directamente; su uso requiere el compilador `syki_dsl_compiler.js` o `syki_dsl_compiler.py`. Sin el, la salida no es consumible como diagrama.
+- La especializacion documentada es para documentos en japones; el soporte de ingles existe en la configuracion, pero las metricas de evaluacion se refieren solo a informes japoneses.
+- La tasa de cumplimiento estricto sin avisos del compilador es del 88,9 % en `Q4_K_M` (40/45), inferior al 100 % de compilacion: existen casos con avisos que requieren revision humana.
+- La cobertura de las 9 clases de diagrama baja del 97,2 % en BF16 al 94,1 % tras la cuantizacion `Q4_K_M`.
+- No hay datos sobre sesgos, riesgos de alucinacion en contenido de dominio factico (cifras financieras, nombres de sistemas) ni evaluaciones de robustez; por el tamano del modelo debe tratarse como generador de borradores verificables.
+- La licencia Apache 2.0 permite uso comercial y modificacion con atribucion, pero el usuario debe asumir la verificacion de exactitud de los diagramas generados.
+- No se documenta soporte de tool calling, agentes o vision operativa; no conviene usarlo en escenarios que exijan razonamiento multimodal o llamadas a herramientas.
+- No hay informacion sobre la longitud de contexto real ni sobre degradacion en documentos largos.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/youshinh/syki-diagram
-- Archivo GGUF principal: https://huggingface.co/youshinh/syki-diagram/resolve/main/syki-diagram-v2-qwen35-0.8b-Q4_K_M.gguf
-- Repositorio del proyecto syki: https://github.com/youshinh/syki
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Video de presentacion (ingles): https://youtu.be/EKQ3n2gvK8s
-- Video de presentacion (japones): https://youtu.be/Oflt-sd5Lps
+- Pesos `Q4_K_M`: https://huggingface.co/youshinh/syki-diagram/resolve/main/syki-diagram-v2-qwen35-0.8b-Q4_K_M.gguf
 - README en japones: https://huggingface.co/youshinh/syki-diagram/blob/main/README.ja.md
+- Compilador `syki_dsl_compiler.js`: https://huggingface.co/youshinh/syki-diagram/blob/main/syki_dsl_compiler.js
+- Repositorio del proyecto: https://github.com/youshinh/syki
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Video de presentacion (EN): https://youtu.be/EKQ3n2gvK8s
+- Video de presentacion (JA): https://youtu.be/Oflt-sd5Lps

@@ -71,7 +71,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 82,
   "trending_score": 0,
   "parameters": 140642306,
   "parameters_human": "140.6M",
@@ -93,35 +93,63 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "External Public Multilingual AI-Text Detection (Zero-Touch OOD)",
-      "dataset": "External Multilingual OOD Pair (SemEval-2024 Task 8 ML Test + Human_vs_AI_Portuguese, n=3,400)",
-      "metric": "External Multilingual 2-Suite OOD Mean ROC-AUC",
-      "value": 0.9178
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "SemEval-2024 ML ROC-AUC (n=2,400, FPR@0.50=2.1%)",
+      "value": 0.976
     },
     {
-      "task": "External Public Multilingual AI-Text Detection (Zero-Touch OOD)",
-      "dataset": "External Multilingual OOD Pair (SemEval-2024 Task 8 ML Test + Human_vs_AI_Portuguese, n=3,400)",
-      "metric": "External Multilingual 2-Suite OOD Mean F1@0.50",
-      "value": 0.7885
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "SemEval-2024 ML F1 (@0.50)",
+      "value": 0.9292
     },
     {
-      "task": "External English OOD-6 AI-Text Forensics & ESL Human FPR",
-      "dataset": "English 6-Suite OOD Mean (RAID Unseen Models/Domains/Attacks/Long + dmitva + Phi-4 EN Humanizer)",
-      "metric": "English OOD-6 Mean ROC-AUC",
-      "value": 0.9752
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "Portuguese Human vs AI ROC-AUC (F1@0.50=0.6946)",
+      "value": 0.7703
     },
     {
-      "task": "External English OOD-6 AI-Text Forensics & ESL Human FPR",
-      "dataset": "English 6-Suite OOD Mean (RAID Unseen Models/Domains/Attacks/Long + dmitva + Phi-4 EN Humanizer)",
-      "metric": "IELTS ESL Non-Native Human FPR@0.50 (lower is better)",
-      "value": 0.1
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "EN RAID Unseen Models ROC-AUC",
+      "value": 0.9931
+    },
+    {
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "EN RAID Unseen Domains ROC-AUC",
+      "value": 0.9275
+    },
+    {
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "EN Humanizer 2026 ROC-AUC",
+      "value": 0.9995
+    },
+    {
+      "task": "Multilingual AI-Generated Text Detection (v2.1)",
+      "dataset": "SemEval-2024 ML + Portuguese OOD + RAID Unseen + Frontier/Humanizer 2026 + IELTS ESL",
+      "metric": "OOD IELTS ESL Human FPR (@0.50)",
+      "value": 0.0792
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Tamarillo",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -129,19 +157,9 @@
       "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
       "title": "Tamarillo : culture et entretien de l'arbre à tomates",
       "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
       "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
     }
   ]
 }

@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt",
+  "slug": "kw4356-qwen3-8-flash-next-abliterated-ud-iq4_xs-basalt",
+  "author": "kw4356",
+  "url": "https://huggingface.co/kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt",
+  "created_at": "2026-12-28T14:04:35.000Z",
+  "updated_at": "2026-12-28T14:04:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Heat Exchangers - Conflux Technology",
+      "url": "https://www.confluxtechnology.com/products/",
+      "snippet": "Conflux heat exchangers are tailored for advanced thermal applications across space, next gen aviation, automotive & motorsport, …"
+    }
+  ]
+}

@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Sakhiya Laya Bilingual es un modelo de síntesis de voz (text-to-speech) compacto y bilingüe para nepalí (`ne`) e inglés (`en`), desarrollado por Nikit Hamal. Emplea una arquitectura de codificador-decodificador neuronal propietaria denominada Sakhiya Laya, combinada con un sintetizador fuente-filtro ligero llamado `LayaSF`, que convierte fonemas y parámetros prosódicos en audio a 24 kHz en mono.
+Sakhiya Laya Bilingual (`ne` + `en`) es un modelo compacto de texto a voz (TTS) desarrollado por Nikit Hamal que sintetiza voz en nepalí, inglés y combinaciones de cambio de código (code-switching) entre ambos idiomas. Con solo 4,5 millones de parámetros, el modelo ocupa 5,20 MB en formato ONNX INT8 y 4,85 MB en GGUF Q8_0, lo que lo hace apto para inferencia en CPU sin GPU dedicada.
 
-El modelo destaca por su tamaño extremadamente reducido: 4,5 millones de parámetros, con pesos cuantizados a 4,95 MB en ONNX INT8 y 4,62 MB en GGUF Q8_0. Esta compacidad permite ejecutar inferencia en CPU con fines de despliegue en dispositivos con recursos limitados, algo poco habitual en TTS neuronal. Además, soporta conmutación de código (code-switching) nepalí-inglés, un caso frecuente en hablantes bilingües de Nepal.
+El modelo se construye sobre la arquitectura Sakhiya Laya, un codificador-decodificador neuronal acoplado a un sintetizador fuente-filtro ligero denominado `LayaSF`, que genera audio mono a 24 kHz. Deriva de `tiny-voca` de Muhammed Nazeem y continúa el trabajo de Sakhiya Laya v2 y Laya EN, con pesos ajustados mediante entrenamiento adicional sobre voz generada por un modelo maestro propio de Sakhiya.
 
-Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva con atribución para aplicaciones de accesibilidad yatención al cliente en nepalí, un idioma con escasa cobertura en el ecosistema TTS open source. La versión publicada en el Hub es de tipo "preview" y el modelo se encuentra en estado inicial de publicación (19 descargas, 0 valoraciones positivas).
+Su relevancia radica en cubrir un hueco poco atendido: TTS bilingüe nepalí-inglés con cambio de código natural y un tamaño extremadamente reducido, publicable en entornos con recursos muy limitados. La licencia, no obstante, restringe el uso a fines no comerciales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Codificador-decodificador neuronal + sintetizador fuente-filtro `LayaSF` |
-| Parámetros totales | 4.555.181 (4,5 M) |
-| Parámetros activos | No disponible (no es un modelo MoE) |
+| Parametros totales | 4.555.181 (4,5 M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 (ONNX) y Q8_0 (GGUF) |
-| Idiomas soportados | Nepalí (`ne`) e inglés (`en`), con conmutación de código |
-| Licencia | Sakhiya Preview Model License v1.0 (uso personal, educativo, investigación y comercial con atribución) |
-| Formato de pesos | ONNX (INT8) y GGUF (Q8_0) |
+| Tipos de cuantizacion | INT8 (ONNX) y Q8_0 (GGUF) |
+| Idiomas soportados | Nepalí (`ne`) e inglés (`en`), incluido code-switching |
+| Licencia | Sakhiya Preview Model License v2.0 (solo uso no comercial) |
+| Formato de pesos | ONNX (`laya_enc.int8.onnx`, `laya_dec.int8.onnx`) y GGUF (`model.q8_0.gguf`) |
+
+Datos adicionales de la model card:
+
+| Parametro | Valor |
+|---|---|
+| Frecuencia de muestreo | 24.000 Hz (mono) |
+| Tamano ONNX INT8 | 5,20 MB (2,04 MB codificador + 3,15 MB decodificador) |
+| Tamano GGUF Q8_0 | 4,85 MB |
+| Libreria | ONNX Runtime (o runtime nativo para GGUF) |
+| Archivo de configuracion | `config.json` (tabla de fonemas y parametros DSP de LayaSF) |
 
 ## Arquitectura y entrenamiento
 
-Sakhiya Laya Bilingual se compone de dos módulos principales. En primer lugar, un codificador de fonemas y prosodia bilingüe que procesa la entrada textual mediante una tabla de símbolos fonéticos definida en `config.json`. En segundo lugar, un decodificador de parámetros acústicos que transforma la representación del codificador en parámetros de control para el sintetizador `LayaSF`, un generador fuente-filtro de procesamiento digital de señal que sintetiza la forma de onda final a 24.000 Hz en mono.
+El modelo emplea un codificador-decodificador neuronal: el codificador `laya_enc` convierte la secuencia de fonemas y prosodia en una representacion intermedia, y el decodificador `laya_dec` produce parametros acusticos. La sintesis final la realiza `LayaSF`, un sintetizador fuente-filtro (DSP) ligero cuyos parametros residen en `config.json`, junto con la tabla de simbolos foneticos bilingue. La combinacion de una red neuronal pequena con un sintetizador fuente-filtro es lo que permite un tamano de apenas 4,5 M de parametros y una huella de pocos megabytes.
 
-El modelo está separado en dos archivos ONNX (codificador de 1,95 MB y decodificador de 3,01 MB, ambos INT8) y un paquete GGUF nativo cuantizado a Q8_0 de 4,62 MB. No se proporcionan en la model card datos sobre el volumen de tokens de entrenamiento, la composición del corpus, la existencia de refuerzo con retroalimentación humana o ajuste por preferencias directo, ni si se ha aplicado alguna técnica de destilación o compresión más allá de la cuantización a 8 bits.
+El entrenamiento parte de los pesos de `tiny-voca` (Muhammed Nazeem, Apache 2.0) y se continua en Sakhiya Laya v2 y Laya EN, cuyos pesos se modificaron mediante entrenamiento adicional sobre voz generada por el modelo maestro de Sakhiya (teacher-generated speech). La model card no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos estan marcados como no disponibles.
 
 ## Capacidades
 
-- Síntesis de voz en nepalí (`ne`) e inglés (`en`), incluidas frases mezcladas con conmutación de código nepalí-inglés.
-- Generación de audio a 24 kHz en mono con parámetros de síntesis fuente-filtro.
-- Procesamiento de texto a audio mediante tabla de fonemas y parámetros DSP configurables.
-- Ejecución en CPU gracias a su tamaño reducido (4,5 M de parámetros).
-- Distribución en dos formatos: ONNX (INT8) para ONNX Runtime y GGUF (Q8_0) para el runtime nativo del proyecto.
-- No se documentan capacidades de control de emociones, clonación de voz, soporte de SSML ni estilos prosódicos avanzados.
+- Sintesis de voz (text-to-speech) en nepalí, inglés y cambio de código nepalí-inglés.
+- Generacion de audio mono a 24.000 Hz a partir de fonemas y prosodia.
+- Codificacion y decodificacion de parametros acusticos mediante dos modulos ONNX independientes.
+- Soporte de cuantizacion nativa: INT8 en ONNX y Q8_0 en GGUF para ejecucion en CPU.
+- Inferencia en CPU sin requerir GPU, gracias a la combinacion de red pequena y sintetizador DSP fuente-filtro.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; no aplican a un modelo TTS de este tipo.
 
 ## Casos de uso
 
-- Atención al cliente en nepalí: el modelo permite generar respuestas habladas en nepalí desde un sistema IVR o chatbot, con la ventaja de ejecutarse en CPU y no requerir GPU, lo que abarata el despliegue en centros de llamadas con recursos limitados.
-- Lectura de textos para accesibilidad: aplicaciones de lectura de pantalla para usuarios invidentes en nepalí pueden integrar el modelo como motor TTS local, aprovechando sus 4,62 MB para incluirlo en la propia aplicación sin descargas adicionales.
-- Contenido educativo bilingüe: generación de audiolibros o materiales didácticos donde aparecen frases en nepalí mezcladas con términos técnicos en inglés, gracias al soporte de conmutación de código.
-- Asistentes de voz en dispositivos embebidos: su tamaño en INT8 ONNX permite desplegar TTS en placas como Raspberry Pi u otros sistemas ARM de bajo consumo, integrando el modelo en un asistente local.
-- Prototipado de interfaces de voz en investigación: investigadores en procesado de habla pueden usar el modelo como línea base ligera bilingüe o como componente de argumento en estudios sobre síntesis fuente-filtro.
-- Generación de avisos y notificaciones habladas: anuncios automáticos en transporte público, hospitales o comercios locales que alternan mensajes en nepalí e inglés, con inferencia local y sin coste por petición.
-- Herramientas de doblaje o locución de bajo coste: generación de borradores narrativos en inglés o nepalí para vídeos explicativos antes de una locución humana definitiva.
+- Asistentes de voz embebidos en dispositivos: el modelo (5,20 MB INT8) cabe en memoria de microcontroladores y CPU de gama baja, por lo que puede integrarse en dispositivos con recursos limitados para locuciones bilingües sin GPU.
+- Sistemas de navegacion y avisos en nepalí e inglés: la ventana de code-switching permite leer toponimos y consignas en ambos idiomas dentro de una misma frase, algo comun en Nepal.
+- Lectura de contenido accesible: una red de 4,5 M de parametros permite sintetizar noticias o articulos en lote en servidores CPU, reduciendo el coste frente a modelos TTS grandes.
+- Integracion en aplicaciones educativas o de aprendizaje de idiomas: el soporte de nepalí e inglés en un unico modelo simplifica la generacion de material bilingüe de practica.
+- Prototipado de interfaces conversacionales por voz con ONNX Runtime: los dos ficheros ONNX mas `config.json` permiten integrarse con el runtime estandar sin infraestructura pesada, segun el documento `INTEGRATION.md`.
+- Distribucion offline mediante GGUF Q8_0 y runtime nativo: aplicaciones de escritorio o moviles podrian ejecutar el modelo sin conexion con un archivo de 4,85 MB.
+- Investigacion en TTS de bajo recurso: el modelo sirve de base de partida para experimentacion academica en sintesis bilingüe nepalí-inglés, dado su uso permitido en investigacion y su tamaño manejable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquiera de los formatos. El modelo pesa 4,95 MB en ONNX INT8 y 4,62 MB en GGUF Q8_0, por lo que el consumo reside principalmente en buffers de cómputo y en la síntesis de audio.
-- GPU recomendadas: no son necesarias. El modelo está pensado para ejecutarse en CPU. Si se usa GPU, cualquier tarjeta consumer moderna (RTX 3060 o superior) es más que suficiente.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU de consumo e incluso en GPUs integradas y CPU. El propio autor indica que el modelo es utilizable en CPU.
-- Opciones de despliegue: ONNX Runtime (para los archivos `laya_enc.int8.onnx` y `laya_dec.int8.onnx`), o el runtime nativo del proyecto para `model.q8_0.gguf`. La integración se documenta en `INTEGRATION.md` del repositorio GitHub. No se documenta soporte para vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La síntesis fuente-filtro a 24 kHz y con 4,5 M de parámetros sugiere baja latencia en CPU, pero no se aportan medidas.
+- VRAM estimada para inferencia: aproximadamente 5-6 MB en pesos (5,20 MB ONNX INT8 o 4,85 MB GGUF Q8_0); la memoria adicional la determinan los buffers de ONNX Runtime y el sintetizador DSP, cantidades no publicadas.
+- GPU recomendadas: no aplica; el modelo esta disenado para ejecucion en CPU.
+- Cabe en cualquier equipo: al tratarse de un modelo de 4,5 M de parametros en pocos megabytes, funciona incluso en microcontroladores y CPU de gama baja.
+- Opciones de despliegue: ONNX Runtime para los ficheros `laya_enc.int8.onnx` y `laya_dec.int8.onnx`, o runtime nativo para `model.q8_0.gguf`. La model card remite al documento `INTEGRATION.md` del repositorio `NikitHamal/Sakhiya` para la integracion de referencia.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sakhiya Laya Bilingual | 4,5 M | No disponible | ne, en | Sakhiya Preview Model License 1.0 | Hub de Hugging Face y GitHub |
-| Piper (proyecto similar de TTS en CPU) | ~15-65 M por voz | No aplica | Multiidioma | MIT | GitHub y Hugging Face |
-| Coqui XTTS-v2 | ~470 M | No disponible | 17 idiomas (nepalí no confirmado) | Coqui Public Model License | Hugging Face y GitHub |
-| MMS-TTS (Meta) | ~36 M | No disponible | Más de 1.000 idiomas (nepalí disponible) | CC-BY-NC 4.0 | Hugging Face |
+| Aspecto | Sakhiya Laya Bilingual | tiny-voca | Modelos TTS neuronales grandes (p. ej. XTTS, Bark) |
+|---|---|---|---|
+| Parametros | 4,5 M | No disponible en la informacion | Cientos de millones (orden de magnitud habitual) |
+| Contexto / recursos | ~5 MB en disco (INT8/Q8_0) | No disponible en la informacion | Cientos de MB a varios GB |
+| Idiomas | Nepalí e inglés + code-switching | No disponible en la informacion | Multilingue (castellano y otros) |
+| Licencia | Sakhiya Preview Model License v2.0, solo no comercial | Apache 2.0 | Variadas, algunas permiten uso comercial |
+| Despliegue | CPU via ONNX Runtime o GGUF | No disponible en la informacion | Requiere GPU en la practica |
 
-La comparativa muestra que Sakhiya Laya Bilingual es el modelo más pequeño de la tabla, lo que le da una ventaja clara en despliegue en CPU y dispositivos embebidos. Su limitación principal es la escasa documentación pública sobre benchmarks y la ausencia de datos de habilidades fuera del bilingüismo nepalí-inglés. Piper y MMS-TTS ofrecen más idiomas y mayor comunidad, mientras que XTTS-v2 apuesta por clonación de voz y mayor sofisticación prosódica a cambio de mayor tamaño y una licencia más restrictiva.
+La comparacion se limita a `tiny-voca`, su antecesor reconocido en la model card, y a la categoria general de TTS neuronales grandes; no hay datos de rendimiento en la informacion disponible para cuantificar la diferencia. La ventaja de Sakhiya Laya es el tamano extremo y el soporte nativo de nepalí e inglés con code-switching; la desventaja es la licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Modelo en estado preview: la model card lo etiqueta explícitamente como vista previa, por lo que la calidad y la estabilidad no están garantizadas para producción.
-- Sin benchmarks publicados: no hay evaluación objetiva de inteligibilidad, naturalidad (MOS) ni rendimiento frente a modelos de referencia.
-- Cobertura lingüística limitada: solo nepalí e inglés. No se documenta comportamiento en otros idiomas ni en dialectos regionales del nepalí.
-- Riesgo de alucinación y errores de pronunciación: al ser un modelo TTS pequeño, es probable que cometa errores en nombres propios, siglas y terminología técnica en inglés o nepalí, aunque no se documenta hasta qué punto.
-- Licencia con restricciones: la Sakhiya Preview Model License v1.0 permite uso comercial con atribución obligatoria ("Voice by Sakhiya" más enlace a https://github.com/NikitHamal/Sakhiya), pero prohíbe redistribuir pesos modificados, entrenar otros modelos de voz con las salidas o con los pesos, y suplantar identidades. Cualquier uso comercial debe revisar el texto íntegro de la licencia en el repositorio.
-- Atribución obligatoria: cualquier producto derivado debe mostrar la atribución indicada, lo que puede afectar a la integración en aplicaciones cerradas o interfaces sin espacio para créditos.
-- Dependencia de documentación del repositorio: la tabla de fonemas y los parámetros DSP residen en `config.json`, y la guía de integración está en GitHub; sin ellos el modelo no es funcional por sí solo desde el Hub.
-- Sin datos sobre sesgos: no se informa de sesgos de voz, género o acento en los datos de entrenamiento.
-- Riesgo de mantenimiento: el proyecto tiene pocas descargas y ningún "me gusta" en el Hub, y depende de un único autor, con el riesgo de mantenimiento que ello implica.
+- Licencia: los pesos estan bajo la Sakhiya Preview Model License v2.0, que permite su uso solo para fines no comerciales (personal, educativo y de investigacion) y exige atribucion ("Voice by Sakhiya" y enlace a https://github.com/NikitHamal/Sakhiya); se prohiben la redistribucion de pesos modificados, el entrenamiento de otros modelos de voz a partir de los outputs o pesos y la suplantacion de identidad.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no aplica en el sentido habitual de texto generado, pero pueden aparecer artefactos de sintesis o errores de pronunciacion no documentados.
+- Limitaciones de idioma: solo nepalí e inglés; no se documenta soporte de otros idiomas ni de dialectos.
+- Restricciones de produccion: la licencia no comercial impide usos de pago o comerciales; el proyecto lleva la etiqueta "Preview", y el repositorio aparece con tamano 0.0 GB en el Hub, lo que sugiere que los pesos puede que no están efectivamente alojados en el espacio del repositorio y dependen del runtime o integracion referenciados en el GitHub.
+- Datos de entrenamiento no documentados: no se conoce el volumen de tokens, la composicion del dataset ni el proceso de evaluacion.
+- No hay benchmarks ni cifras de latencia o throughput publicadas, por lo que el rendimiento real debe medirse en cada despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NikitHamal/sakhiya-laya-bi
-- Repositorio GitHub: https://github.com/NikitHamal/Sakhiya
-- Guía de integración: https://github.com/NikitHamal/Sakhiya/blob/main/INTEGRATION.md
+- Repositorio en GitHub: https://github.com/NikitHamal/Sakhiya
+- Guia de integracion: https://github.com/NikitHamal/Sakhiya/blob/main/INTEGRATION.md
 - Licencia de modelos: https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md
 - Demo en vivo: https://nikithamal.github.io/Sakhiya/
+- tiny-voca (proyecto base): https://github.com/n4ze3m/tiny-voca

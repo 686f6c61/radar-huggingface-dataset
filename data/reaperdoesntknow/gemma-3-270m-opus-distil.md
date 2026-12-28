@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Gemma-3-270m-Opus-Distil es un checkpoint experimental publicado por el usuario reaperdoesntknow, derivado mediante fine-tuning de google/gemma-3-270m. Se ha entrenado sobre ejemplos en ingles de estilo razonamiento del dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, aplicando una estrategia de adaptacion dispersa (sparse fine-tuning) y el optimizador personalizado CIxOpt, originalmente concebido para modelos Liquid Foundation.
+Gemma-3-270m-Opus-Distil es un checkpoint experimental derivado de google/gemma-3-270m, publicado por el usuario reaperdoesntknow en Hugging Face. Se trata de un ajuste fino (SFT) sobre un modelo base de 270 millones de parametros de la familia Gemma 3, entrenado sobre ejemplos en ingles de razonamiento del dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k. El objetivo declarado es evaluar si un backbone compacto puede orientarse hacia generacion de texto con estilo de razonamiento mediante participacion selectiva de parametros en lugar de un ajuste completo del modelo.
 
-El objetivo declarado del autor no es construir un asistente generalista, sino probar si un backbone compacto de 270 millones de parametros puede orientarse hacia generacion de texto con estilo de razonamiento mediante participacion selectiva de parametros, en lugar de una modificacion completa del modelo. El checkpoint se distribuye en formato safetensors con pesos en bf16 y se integra en el ecosistema Transformers.
+La relevancia tecnica del checkpoint reside en su metodo de entrenamiento: utiliza el framework CIxOpt, un optimizador heterogeneo con enrutamiento por tipo de parametro (updates estilo AdamW, momentum de signo estilo Lion, AdaMax, centralizacion de gradientes y filtrado de cautela), combinado con una estrategia de ajuste fino disperso (sparse fine-tuning) que congela o limita el movimiento de la estructura representacional de bajo nivel. El modelo tiene 268.098.176 parametros en pesos, un tamano de repositorio de 0,6 GB en bf16, y esta orientado al ingles.
 
-Su relevancia actual es metodologica: permite comparar el efecto de un optimizador heterogeneo con enrutado por tipo de parametro frente a un ajuste AdamW uniforme sobre un modelo pequeno, y sirve como base para experimentos de ablacion y fine-tuning posterior. Con 2131 descargas y un unico like en el Hub, su adopcion es marginal y debe considerarse un artefacto de investigacion.
+No es un asistente de proposito general ni un modelo evaluado en benchmarks: el propio autor lo describe como un artefacto de investigacion para experimentos con optimizadores, pruebas locales de generacion de texto y ajuste fino posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (familia Gemma 3, `gemma3_text`) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer causal (gemma3_text), derivado de google/gemma-3-270m |
+| Parametros totales | 268.098.176 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenado en bf16; no se publican variantes GGUF cuantizadas) |
+| Idiomas soportados | Ingles (fine-tuning enfocado en en) |
 | Licencia | Gemma license |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-La base es google/gemma-3-270m, un transformer causal de 268 millones de parametros perteneciente a la familia Gemma 3. El fine-tuning emplea una configuracion de adaptacion dispersa: se congela o se reduce el movimiento de las capas de menor nivel representacional y se actualizan superficies selectivas de alto nivel, con el fin de preservar la estructura linguistica preentrenada y moldear el comportamiento de respuesta.
+El modelo hereda la arquitectura del backbone text de Gemma 3 en su variante de 270 millones de parametros, un transformer causal decoder-only. El ajuste fino se realizo con una estrategia de adaptacion dispersa: en lugar de actualizar todos los parametros, se congela o reduce el movimiento de las capas inferiores y se entrenan superficies de adaptacion de nivel superior, preservando en lo posible la estructura lingüistica base. Los datos de entrenamiento son ejemplos de estilo razonamiento en ingles del dataset angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, procesados como ejemplos de generacion de texto/chat, con filtrado previo de muestras vacias o malformadas y etiquetas de modelado causal con padding enmascarado con -100.
 
-El entrenamiento se realizo sobre angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k, procesado en ejemplos de chat/generacion de texto tras filtrar muestras vacias o malformadas, con etiquetas de modelado de lenguaje causal y relleno enmascarado con -100. El optimizador CIxOpt aplica enrutado por nombre de parametro: actualizaciones tipo AdamW adaptativas en parametros sensibles, normalizacion de momentum por signo (estilo Lion) en matrices de proyeccion grandes y enrutado adaptativo conservador en embeddings y lm-head. Incorpora centralizacion de gradiente, decaimiento de peso desacoplado, filtrado de cautela consciente de discrepancia para actualizaciones por signo, estado del optimizador en fp32 para seguridad con bf16/fp16, y opciones de promediado ASGD y momentum proyectado de bajo rango. No se documenta RLHF ni DPO.
+La innovacion principal es CIxOpt, un optimizador heterogeneo con enrutamiento consciente de la arquitectura: las matrices de proyeccion grandes reciben normalizacion de momentum de signo estilo Lion, los parametros sensibles usan actualizaciones estilo AdamW, y las superficies de embedding y lm-head usan un enrutamiento adaptativo conservador. Soporta estado del optimizador en fp32 para seguridad en bf16/fp16, centralizacion de gradientes, decaimiento de peso desacoplado y filtrado de cautela en actualizaciones de signo. No consta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con estilo de razonamiento y explicacion tecnica.
-- Ajuste de formato de respuesta y seguimiento basico de instrucciones tras el SFT.
-- Prompts de tipo chat y generacion de prompt-respuesta para prototipado local.
-- Experimentos de razonamiento ligero, sin garantia de correccion logica.
-- Base para ablaciones, evaluacion de optimizadores y fine-tuning adicional.
-- Capacidad multilingue: limitada al ingles segun los metadatos del modelo.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la informacion publicada.
-- Capacidades de vision, audio o modo thinking explicito: no disponible; el modelo es de texto y no documenta etiquetas think.
+- Generacion de texto en ingles con estilo de razonamiento.
+- Respuestas de tipo instruccion/chat, segun el formato de prompt.
+- Explicaciones tecnicas y generacion de estilo prompt-respuesta.
+- Prototipado local y pruebas de generacion de texto de bajo coste.
+- Capacidad de base para ajuste fino posterior y pruebas de ablacion.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues.
+- No se documenta modo de razonamiento explicito con etiquetas think mas alla del estilo de los datos de entrenamiento.
 
 ## Casos de uso
 
-- Investigacion sobre fine-tuning eficiente: comparar el efecto de CIxOpt y la adaptacion dispersa frente a un ajuste completo o AdamW estandar sobre gemma-3-270m, usando el checkpoint como brazo experimental.
-- Ablaciones de optimizador: ejecutar el mismo conjunto de prompts con este checkpoint y con el modelo base para medir deriva de comportamiento atribuible al enrutado por tipo de parametro.
-- Prototipado local de texto: generar explicaciones tecnicas y respuestas de chat en una estacion de trabajo sin GPU de gran capacidad, gracias a los 268 millones de parametros.
-- Estudio del formato de estilo razonamiento: analizar si el SFT sobre 8.700 ejemplos de razonamiento induce sobreproduccion de cadenas internas o deriva en generaciones largas.
-- Backbone para pruebas de agentes ligeros: integrar el modelo en arneses de evaluacion de agentes para medir su comportamiento como componente de bajo coste antes de escalar a modelos mayores.
-- Fine-tuning continuado con datos propios: partir del checkpoint como inicializacion generica de estilo de respuesta y continuar el entrenamiento en dominios concretos con la misma receta esparsa.
-- Analisis educativo de comportamiento de modelos pequenos: estudiar limites de conocimiento del mundo y de profundidad de razonamiento en un modelo de 270M parametros con ajuste de instrucciones.
+- Investigacion sobre ajuste fino de Gemma compacto: sirve como punto de partida para comparar una adaptacion dispersa frente al base google/gemma-3-270m.
+- Experimentos con el optimizador CIxOpt: el checkpoint documenta el enrutamiento por tipo de parametro y permite reproducir o variar configuraciones.
+- Pruebas locales de generacion de texto: con 0,6 GB en bf16 puede ejecutarse en entornos de desarrollo modestos sin infraestructura GPU de alta gama.
+- Prototipado de respuestas con estilo de razonamiento: util para evaluar formatos de prompt y estudiar si un modelo pequeno imita el estilo de datos de razonamiento.
+- Backbone ligero para experimentos con agentes: el autor lo cita como candidato para pruebas de base de agente a pequena escala.
+- Analisis educativo del comportamiento de modelos: permite estudiar como el ajuste fino selectivo modifica algunas conductas y deja otras proximas al modelo base.
+- Pruebas de ablacion y continuacion del ajuste fino: utilidad directa como checkpoint intermedio antes de nuevos entrenamientos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el checkpoint no ha sido evaluado a fondo en factibilidad, seguridad, matematicas, codigo ni seguimiento de instrucciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 0,6 GB de pesos, mas overhead de activaciones y cache KV; cabe holgadamente en cualquier GPU con 4 GB o mas.
-- VRAM estimada cuantizado: no disponible porque no se publican variantes GGUF ni cuantizaciones del checkpoint; en teoria, cuantizaciones a 8 o 4 bits lo situarian por debajo de 0,4 GB.
-- GPU recomendadas: cualquier GPU consumer actual (RTX 3060, RTX 4060, RTX 4090) e incluso CPU para inferencia ocasional; para entrenamiento de adaptaciones dispersas, una RTX 3090 o A100 simplifica las pruebas.
-- Despliegue: Transformers con `AutoModelForCausalLM` y `torch_dtype=torch.bfloat16`, `device_map="auto"`; el tag `text-generation-inference` y `endpoints_compatible` indica compatibilidad nominal con TGI y endpoints. No se documenta soporte GGUF, Ollama ni vLLM especifico para este checkpoint.
-- Latencia y throughput: no disponible en la informacion publicada.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en bf16; con cuantizacion a 8 bits o 4 bits (no publicada) cabria en menos memoria.
+- GPU recomendadas: el tamano permite ejecucion en GPU consumer de gama media y baja; no requiere A100 ni H100 para inferencia.
+- Cabe en GPU consumer: si, practicamente cualquier GPU con al menos 1-2 GB de VRAM en bf16, y tambien en CPU para pruebas.
+- Opciones de despliegue: transformers (biblioteca declarada), text-generation-inference (tag del Hub), endpoints compatible; no se publican variantes GGUF para llama.cpp/Ollama ni configuracion para vLLM.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 270M el coste por token debe ser bajo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-3-270m-Opus-Distil | 268,1 M | No disponible | No disponible | Gemma license | Hub de Hugging Face |
-| google/gemma-3-270m (base) | 268 M aprox. | No disponible | No disponible | Gemma license | Hub de Hugging Face |
-| google/gemma-3-270m-it (instruct) | 268 M aprox. | No disponible | No disponible | Gemma license | Hub de Hugging Face |
-| Otros modelos de 270M comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Gemma-3-270m-Opus-Distil | 268M | no disponible | SFT disperso con CIxOpt sobre datos de razonamiento | Gemma license | Hugging Face |
+| google/gemma-3-270m (base) | ~270M | no disponible | Base causal LM | Gemma license | Hugging Face |
+| Gemma-3-270m-it | ~270M | no disponible | Instruction-tuned oficial | Gemma license | Hugging Face |
+| Otros modelos pequenos de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa directa solo puede establecerse frente al base google/gemma-3-270m y su variante instruct oficial, ya que no se han publicado datos comparativos de rendimiento del checkpoint.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion en hechos, fechas, citas y detalles tecnicos; el autor lo advierte de forma explicita.
-- Tamano de 268 millones de parametros: conocimiento del mundo, profundidad de razonamiento y robustez muy limitados.
-- Entrenado solo en ingles; el uso en castellano u otros idiomas no esta soportado ni evaluado.
-- Sensibilidad al formato del prompt y posible sobreproduccion de texto de estilo razonamiento.
-- Riesgo de repeticion y deriva en generaciones largas.
-- La adaptacion dispersa puede modificar comportamientos de forma desigual, dejando otras areas proximas al modelo base.
-- No es apto para despliegues autonomos de alto riesgo: diagnostico medico, decisiones legales, financieras, respuesta a emergencias, automatizacion ofensiva, cribado de personal, vigilancia o infraestructura critica.
-- No se han realizado evaluaciones de sesgo, toxicidad, comportamiento de rechazo ni sensibilidad a inyeccion de prompts; antes de cualquier uso publico se recomienda validacion independiente, guardarrailes y revision humana.
-- Licencia Gemma: su uso comercial y su redistribucion estan sujetos a los terminos de la Gemma license, que deben revisarse antes de integrar el modelo en productos.
-- Artefacto experimental sin benchmarks publicados; su idoneidad en produccion no esta respaldada por datos.
+- Checkpoint experimental: el autor indica explicitamente que no es un asistente de proposito general ni ha sido evaluado en factuality, seguridad, matematicas, codigo o seguimiento de instrucciones.
+- Riesgo de alucinacion: puede inventar hechos, fechas, citas o detalles tecnicos.
+- Herencia de limitaciones del base Gemma 3 270M: conocimiento del mundo, profundidad de razonamiento y robustez restringidos por el tamano.
+- Puede sobreproducir salidas con estilo de razonamiento y ser sensible al formato de prompt.
+- Puede repetir o derivar en generaciones largas.
+- El ajuste sobre datos de razonamiento no garantiza razonamiento correcto.
+- El ajuste disperso puede modificar conductas de forma desigual, dejando otras proximas al modelo base.
+- Solo entrenado en ingles; rendimiento en otros idiomas no disponible.
+- Licencia Gemma: revisar terminos de uso comercial y obligaciones antes de cualquier despliegue.
+- Uso fuera de alcance declarado: diagnostico medico, juicios legales, decisiones financieras, respuesta a emergencias, automatizacion ofensiva, cribado de personal, vigilancia o infraestructura critica.
+- Antes de produccion se recomienda evaluar alucinaciones, sesgos, toxicidad, conductas de rechazo, sensibilidad a prompt injection y comparacion lado a lado con el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/Gemma-3-270m-Opus-Distil
-- Modelo base: https://huggingface.co/google/gemma-3-270m
-- Dataset de entrenamiento: https://huggingface.co/datasets/angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k
+- https://huggingface.co/reaperdoesntknow/Gemma-3-270m-Opus-Distil
+- https://huggingface.co/google/gemma-3-270m
+- https://huggingface.co/datasets/angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k

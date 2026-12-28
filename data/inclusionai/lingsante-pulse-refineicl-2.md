@@ -2,102 +2,104 @@
 
 ## Resumen
 
-LingSante-Pulse-RefineICL-2 es un modelo fundacional para datos tabulares desarrollado por inclusionAI, orientado tanto a clasificacion como a regresion sobre tablas. A diferencia de los LLM, no genera texto: recibe un conjunto de filas etiquetadas como contexto y predice etiquetas o valores continuos para filas nuevas mediante in-context learning, sin reentrenar los pesos.
+LingSante-Pulse-RefineICL-2 es un modelo fundacional para datos tabulares desarrollado por inclusionAI, orientado tanto a clasificación como a regresión mediante aprendizaje en contexto (in-context learning). El modelo recibe una tabla de ejemplos etiquetados y predice probabilidades de clase o valores continuos para nuevas filas, sin necesidad de reentrenamiento.
 
-El modelo introduce un "Thinking System" que adapta caracteristicas y combina predicciones usando los datos de entrenamiento, junto con un "Modelo nativo" que reutiliza el mismo checkpoint congelado con `thinking=False`. Segun la model card, la variante Thinking alcanza el puesto 2 de 128 en TabArena full (clasificacion, 594 splits, Elo 1999,5) y el puesto 3 de 125 en regresion (222 splits, Elo 2449,4).
+La propuesta técnica central es el llamado Thinking System, que adapta características y combina predicciones usando los datos de entrenamiento, mientras que el modelo nativo utiliza el mismo checkpoint congelado con `thinking=False`. Según la model card, el sistema Thinking redujo el error medio en 137 de 193 conjuntos de datos comparado con los mismos checkpoints congelados.
 
-Es relevante por su enfoque de dos espacios ("Thinking in Two Spaces") aplicado a AutoML tabular: compite con frameworks como AutoGluon o TabPFN en leaderboards estandarizados (TabArena y BeyondArena) manteniendo un unico checkpoint congelado de 1,3 GB en el repositorio.
+Su relevancia actual radica en que compite en benchmarks tabulares establecidos (TabArena y BeyondArena) alcanzando la primera posición en TabArena Lite de clasificación con Elo 2107.04 (1/124) en modo Thinking, lo que lo sitúa como una alternativa open source a otros modelos fundacionales tabulares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo fundacional tabular con sistema de "thinking" en dos espacios (backbone congelado + adaptacion de caracteristicas y combinacion de predicciones); detalles internos no disponibles |
-| Parametros totales | No disponible (tamano del repo: 1,3 GB en safetensors) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (el contexto son filas etiquetadas de la tabla) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (los datos tabulares requieren codificacion previa de texto y timestamps) |
-| Licencia | MITNC-1.0 (identificador `other`, con archivo LICENSE en el repo) |
-| Formato de pesos | Safetensors (PyTorch) |
+| Arquitectura | Modelo fundacional tabular con sistema Thinking sobre backbone congelado (detalle arquitectonico no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | mitnc-1.0 (licencia personalizada, etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-RefineICL-2 se presenta como un modelo fundacional tabular de proposito general para clasificacion y regresion. Su diseno separa dos modos sobre el mismo checkpoint congelado: el Thinking System, activado por defecto, que adapta las caracteristicas de entrada y combina las predicciones de multiples estimadores internos (ocho segun los ejemplos de la model card) utilizando los datos de entrenamiento como contexto; y el modelo nativo (`thinking=False`), que realiza la prediccion directamente con el backbone congelado. El paquete de inferencia se distribuye como libreria `refineicl`.
+El modelo se compone de dos modos que comparten el mismo checkpoint congelado: un modelo nativo que se invoca con `thinking=False` y un Thinking System activado por defecto. El Thinking System realiza una búsqueda sobre los datos de entrenamiento, calibración y predicción, eligiendo correcciones sobre filas de entrenamiento reservadas respetando los límites de grupo y el orden temporal. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
-No se detallan en la informacion disponible el numero de tokens o filas de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco habituales en modelos tabulares). La model card menciona que con `thinking=False` los estimadores conservan el contexto ajustado tras la serializacion, y que las categorias no vistas se tratan como valores faltantes. La innovacion destacable es el esquema de "pensar en dos espacios", que mejora el Elo de forma consistente frente al modo nativo en todos los benchmarks reportados.
+En cuanto a la innovación técnica, el sistema utiliza una política de clasificación y una política de regresión únicas para ambos benchmarks, y combina ocho estimadores internos con el checkpoint suministrado en el modelo nativo. La librería de inferencia es `refineicl` (Python 3.12), con soporte para DataFrames de pandas o arrays numéricos bidimensionales.
 
 ## Capacidades
 
-- Clasificacion tabular: prediccion de probabilidades por clase con `predict_proba` y etiquetas con `predict`.
-- Regresion tabular: prediccion de valores continuos con `predict`.
-- In-context learning: aprende de las filas etiquetadas proporcionadas en `fit`, sin reentrenar pesos.
-- Modo dual: Thinking System (por defecto) y modelo nativo con `thinking=False`.
-- Entrada mediante `pandas.DataFrame` o arrays numericos bidimensionales; requiere codificar texto y timestamps previamente.
-- Evaluacion reproducible en TabArena y BeyondArena con scripts incluidos (clasificacion/regresion, modos Thinking/Native, splits Lite y full/core2k).
-- Serializacion del contexto ajustado en modo nativo.
-- No disponible: soporte de tool calling, agentes, vision, audio o generacion de texto (no es un LLM).
+- Clasificación tabular con predicción de probabilidades por clase.
+- Regresión tabular con predicción de valores continuos.
+- Aprendizaje en contexto: no requiere reentrenamiento para nuevas tareas, basta con suministrar ejemplos etiquetados.
+- Modo Thinking System con búsqueda, calibración y predicción sobre datos de entrenamiento.
+- Modo nativo (`thinking=False`) con estimadores basados en el backbone congelado.
+- Serialización del contexto ajustado para reutilización en inferencia.
+- Tratamiento de categorías no vistas como valores faltantes.
+- Soporte de datos tabulares mixtos tras codificación previa de texto y timestamps.
+- No se mencionan capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Scoring de riesgo crediticio: el modelo puede ajustarse con un historial de solicitudes etiquetadas (impagos/sin impago) y predecir probabilidades para solicitudes nuevas, beneficiandose del modo Thinking para adaptar caracteristicas y mejorar el ranking frente a baselines tabulares clasicos.
-- Prediccion de churn en SaaS: con un DataFrame de clientes con features de uso y etiqueta de baja, se obtienen probabilidades de abandono; el contexto de filas etiquetadas permite reajustes rapidos sin reentrenar el checkpoint.
-- Mantenimiento predictivo industrial: regresion sobre sensores (temperatura, vibracion, horas de uso) para estimar vida util restante; el modo Thinking reporta Elo 2449,4 en TabArena full regression (puesto 3/125).
-- Estimacion de precios inmobiliarios: regresion sobre features estructuradas (superficie, ubicacion codificada, antiguedad) usando `RefineICLRegressor`, util en entornos donde no se quiere entrenar modelos desde cero.
-- Evaluacion automatizada de modelos tabulares en investigacion: los scripts de TabArena y BeyondArena permiten reproducir los resultados reportados (por ejemplo, `bash benchmarks/tabarena/evaluate.sh tcs lite "$ta"`) y comparar contra los 127-128 metodos de referencia.
-- Clasificacion de tickets o incidencias: tras codificar texto como categorias numericas, el modelo puede asignar categorias a incidencias nuevas; las categorias no vistas se manejan como valores faltantes, lo que exige una codificacion cuidadosa.
-- Priorizacion de leads comerciales: clasificacion binaria con probabilidades ordenables para priorizar contactos, aprovechando la ventana de contexto de filas etiquetadas para incorporar ejemplos recientes de la campana.
+- Predicción de riesgo crediticio: el modelo puede ajustarse con un histórico etiquetado de solicitudes y estimar la probabilidad de impago de nuevos clientes usando el modo Thinking para calibrar sobre filas reservadas.
+- Detección de fraude en transacciones: mediante aprendizaje en contexto, se puede introducir un lote de transacciones etiquetadas y obtener probabilidades para nuevas operaciones sin reentrenar.
+- Modelado de precios inmobiliarios (regresión): el regresor permite estimar el valor de inmuebles nuevos a partir de un conjunto de comparables etiquetados, con soporte para variables categóricas codificadas.
+- Pronóstico de demanda y series temporales tabulares: el respeto al orden temporal en la selección de correcciones del Thinking System lo hace adecuado para datos con estructura temporal.
+- Evaluación comparativa en investigación tabular: el registro `RefineICL2-thinking` en TabArena y BeyondArena permite reproducir resultados y comparar contra otros modelos fundacionales tabulares.
+- Sistemas de scoring en procesos industriales: puede aplicarse a la clasificación de piezas o lotes a partir de variables de sensores, usando el modo nativo cuando no se dispone de datos de validación suficientes.
+- Pipelines de analítica en producción: el modelo admite serialización del contexto ajustado, lo que facilita desplegar clasificadores o regresores entrenados in-context con recarga del checkpoint desde `model_dir`.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (Elo y ranking sobre el pool de referencias de TabArena b43f499 y BeyondArena):
+Resultados publicados en la model card (modelo congelado, comparación Native frente a Thinking):
 
-| Benchmark | Tarea | Splits | Native Elo | Native rank | Thinking Elo | Thinking rank |
+| Benchmark | Tarea | Splits | Native Elo (rank) | Thinking Elo (rank) | Ganancia | Datasets mejorados |
 |---|---|---:|---:|---:|---:|---:|
-| TabArena full | Clasificacion | 594 | 1942,1 | 6/128 | 1999,5 | 2/128 |
-| TabArena full | Regresion | 222 | 2329,6 | 7/125 | 2449,4 | 3/125 |
-| BeyondArena core2k | Clasificacion | 1446 | 1420,3 | 5/55 | 1471,6 | 4/55 |
-| BeyondArena core2k | Regresion | 554 | 1440,5 | 6/54 | 1556,7 | 4/54 |
-| TabArena Lite | Clasificacion | 38 | 2021,6 | 3/128 | 2058,6 | 2/128 |
-| TabArena Lite | Regresion | 13 | 2446,1 | 9/125 | 2584,5 | 7/125 |
-| BeyondArena Lite | Clasificacion | 98 | 1439,6 | 5/55 | 1530,0 | 4/55 |
-| BeyondArena Lite | Regresion | 44 | 1468,7 | 6/54 | 1543,4 | 5/54 |
+| TabArena | Clasificación | 594 | 1954.71 (6/123) | 1996.21 (2/123) | +41.50 | 27/38 |
+| TabArena | Regresión | 222 | 2357.89 (7/117) | 2477.62 (5/117) | +119.72 | 13/13 |
+| BeyondArena | Clasificación | 1.446 | 1420.26 (5/55) | 1437.84 (4/55) | +17.58 | 63/98 |
+| BeyondArena | Regresión | 554 | 1440.47 (6/54) | 1513.61 (5/54) | +73.14 | 34/44 |
+| TabArena Lite | Clasificación | 51 | 2025.01 (4/124) | 2107.04 (1/124) | no disponible | no disponible |
+| TabArena Lite | Regresión | 51 | 2480.50 (10/118) | 2626.71 (7/118) | no disponible | no disponible |
 
-La model card indica ademas que la release candidate Thinking obtiene 2012,69 Elo frente a las 122 referencias del informe y 1999,5 frente a las 127 referencias de la revision b43f499, ocupando el segundo puesto en ambos casos en los 594 splits de clasificacion de TabArena full. BeyondArena Lite usa el primer split de cada dataset de las ejecuciones core2k.
+En conjunto, el Thinking System mejora el error medio en 137 de 193 datasets frente a los mismos checkpoints congelados.
 
 ## Requisitos de hardware
 
-- Tamano de pesos: 1,3 GB en safetensors en el repositorio, lo que sugiere una huella de memoria moderada apta para GPU de consumo, aunque no se publican cifras exactas de VRAM.
-- Entorno de referencia de los scripts de evaluacion: Linux, Python 3.12, `uv`, driver compatible con CUDA 12.8 y acceso a los datos oficiales de los benchmarks; permite fijar `CUDA_VISIBLE_DEVICES` y `CPUSET` para asignar GPU y CPU.
-- GPU recomendadas: no disponibles en la informacion proporcionada; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: no confirmado explicitamente; el tamano de 1,3 GB hace plausible su ejecucion en GPUs con 8-16 GB, pero la documentacion no lo garantiza.
-- Opciones de despliegue: paquete Python `refineicl` (instalacion editable con `requirements.txt`), scripts de evaluacion de TabArena y BeyondArena, y evaluacion paralela distribuida en varias GPUs segun la guia de BeyondArena. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no procede para un modelo tabular).
-- Latencia y throughput: no disponibles; la model card advierte sobre necesidades de almacenamiento temporal en la regresion de BeyondArena, lo que sugiere ejecuciones intensivas en los splits completos.
+- Tamano del repositorio: 1,3 GB, lo que sugiere que el checkpoint puede cargarse en GPU de consumo con memoria suficiente, aunque la VRAM exacta no se detalla en la informacion disponible.
+- No se especifican GPU recomendadas ni modelos concretos (A100, H100, RTX 4090).
+- Opciones de despliegue: uso directo en Python mediante la libreria `refineicl` con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- El modo Thinking System implica un coste adicional de búsqueda y calibracion sobre datos de entrenamiento, superior al del modo nativo, aunque no se publican cifras.
+- El modelo nativo permite `cache_context=False` para reducir el almacenamiento del modelo ajustado, a cambio de recalcular el soporte en la prediccion.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas directas frente a modelos tabulares concretos como TabPFN, AutoGluon o XGBoost. Los rankings de TabArena (posicion 2/128 en Thinking clasificacion) y BeyondArena (4/55) indican que el modelo se evalua frente a esos pools de referencia, pero los nombres y puntuaciones individuales no se detallan en la model card. Datos no disponibles para comparar parametros, contexto o licencia con alternativas especificas.
+No se dispone en la informacion proporcionada de datos concretos sobre modelos comparables (parametros, contexto o licencia) para construir una comparativa cuantitativa. Los rankings Elo publicados (por ejemplo, 1/124 en TabArena Lite de clasificacion) indican el rendimiento relativo frente a una referencia de modelos, pero los nombres y especificaciones de esos competidores no se detallan.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LingSante-Pulse-RefineICL-2 | no disponible | no disponible | Elo 2107.04 (1/124) en TabArena Lite clasificacion | mitnc-1.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere codificar texto y timestamps antes de la inferencia; las categorias no vistas se tratan como valores faltantes, lo que puede degradar predicciones si la codificacion no es estable.
-- Es obligatorio mantener las mismas columnas en el mismo orden entre `fit` y `predict`.
-- Modelo especializado en tablas: no es un LLM y no ofrece generacion de texto, razonamiento libre ni tool calling.
-- Idioma: solo ingles como entrada declarada; texto en otros idiomas debe codificarse previamente.
-- Licencia MITNC-1.0 (etiquetada como `other`): conviene revisar el archivo LICENSE antes de uso comercial, ya que las condiciones exactas no se detallan en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la calidad de las predicciones depende de la representatividad y el tamano de los ejemplos etiquetados; con contextos pequenos o desbalanceados el rendimiento puede caer.
-- Los resultados de benchmarks son autoinformados por inclusionAI; conviene reproducirlos con los scripts incluidos antes de tomar decisiones de produccion.
-- El modo Thinking es mas costoso computacionalmente que el nativo (combina ocho estimadores internos), por lo que en entornos de baja latencia puede ser preferible `thinking=False`.
-- El repositorio figura con 0 descargas en el momento de la ficha: comunidad ecosistema aun muy incipiente, con menos soporte externo que alternativas establecidas.
+- El modelo solo declara soporte para el idioma ingles; el tratamiento de texto en otros idiomas requiere codificacion previa.
+- Las categorias no vistas se tratan como valores faltantes, lo que puede degradar la prediccion en dominios con alta rotacion de categorias.
+- Las columnas deben mantenerse en el mismo orden entre entrenamiento y prediccion; cualquier cambio invalida el contexto ajustado.
+- Los modelos ajustados con contexto en cache contienen datos de entrenamiento: la model card recomienda mantenerlos privados por motivos de confidencialidad.
+- La licencia es personalizada (mitnc-1.0) y no es MIT estandar; es necesario revisar el archivo LICENSE antes de un uso comercial.
+- No se documentan tecnicas de mitigacion de sesgos ni evaluaciones de riesgo de alucinacion (concepto menos aplicable a modelos tabulares, pero relevante para la calibracion de probabilidades).
+- Los resultados principales de la seccion 5 del informe tecnico usan politicas especificas por benchmark, distintas de la politica unica de la Appendix N, lo que puede afectar a la reproducibilidad de las cifras.
+- El proyecto se encuentra en fase temprana: 0 descargas y 28 likes en Hugging Face en el momento de la consulta, sin ecosistema amplio de integraciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inclusionAI/LingSante-Pulse-RefineICL-2
-- Informe tecnico (referenciado en la model card): `refineicl-2-technical-report.pdf` dentro del repositorio
-- Resultados de benchmarks (CSV): `benchmarks/results.csv` en el repositorio
-- Guia de evaluacion TabArena: `benchmarks/tabarena/README.md`
-- Guia de evaluacion BeyondArena: `benchmarks/beyondarena/README.md`
-- Integracion upstream para TabArena: `integrations/tabarena/README.md`
-- TabArena (revision b43f499): https://github.com/autogluon/tabarena/tree/b43f4990856110825842ad238f8f0274f456ef21
-- Ejemplos de codigo: `examples/native_classification.py`, `examples/native_regression.py`, `examples/classification.py`, `examples/regression.py`
-- Notas de evaluacion y protocolos: `benchmarks/README.md`
+- Informe tecnico (PDF): refineicl-2-technical-report.pdf (enlazado desde la model card)
+- Guia de instalacion y evaluacion en TabArena: integrations/tabarena/README.md
+- Resultados completos: integrations/tabarena/full.csv
+- Resultados TabArena Lite: integrations/tabarena/lite.csv
+- Guia del metodo Thinking: integrations/thinking/README.md
+- Resultados de la version anterior: benchmarks/results.csv
+- Ejemplos de codigo: examples/native_classification.py, examples/native_regression.py, examples/classification.py, examples/regression.py

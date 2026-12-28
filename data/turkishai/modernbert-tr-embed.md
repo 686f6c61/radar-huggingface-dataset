@@ -2,122 +2,121 @@
 
 ## Resumen
 
-modernbert-tr-embed es un modelo de embeddings de frases en turco desarrollado por turkishai, derivado del modelo base ytu-ce-cosmos/modernbert-tr-base. Utiliza una arquitectura ModernBERT (encoder transformer con atención eficiente) con 148,7 millones de parámetros, diseñado para tareas de similitud de frases y extracción de características semánticas en turco.
+`modernbert-tr-embed` es un modelo de embeddings de frases en turco desarrollado por el usuario turkishai y derivado del modelo base `ytu-ce-cosmos/modernbert-tr-base`. Emplea la arquitectura ModernBERT, un transformer tipo encoder con mejoras de eficiencia (atención de ventana deslizante, rotary positional embeddings y kernels optimizados) orientada a modelos de la familia BERT. El modelo tiene 148,7 millones de parámetros y se publica como sentence-transformer para tareas de similitud semántica y extracción de características.
 
-El modelo resuelve problemas de búsqueda semántica, recuperación de información y clasificación de texto en turco mediante la generación de vectores densos que capturan el significado de las frases. Su relevancia actual radica en la escasez de modelos de embeddings específicos para turco de calidad, y en su integración con el ecosistema moderno (sentence-transformers, ONNX, text-embeddings-inference), lo que facilita su despliegue en infraestructuras de producción.
+Su relevancia radica en cubrir específicamente el turco, un idioma con menos recursos que el inglés en el ecosistema de modelos de embeddings, y en hacerlo con una licencia permisiva Apache 2.0 y compatibilidad con el ecosistema MTEB (Turkish MTEB, referenciado en los tags como `mteb` y en los benchmarks con datasets `trmteb/*`). Además, se ofrece en formatos `safetensors` y `onnx`, con soporte declarado para Text Embeddings Inference (TEI) y encoderfile, lo que facilita su despliegue en servidores de embeddings.
 
-Se distribuye bajo licencia Apache 2.0, es compatible con endpoints de inferencia y está optimizado para su uso con la librería sentence-transformers y MTEB (Massive Text Embedding Benchmark) en su variante turca.
+El modelo está orientado a recuperación (retrieval), clasificación por pares, clustering y clasificación de sentimiento, tal y como reflejan los resultados oficiales declarados por el autor en el índice `model-index`. No es un modelo generativo: no produce texto, sino representaciones vectoriales que se usan para comparar y ordenar documentos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer con atención eficiente) |
-| Parámetros totales | 148.737.792 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | ModernBERT (encoder transformer con atención de ventana deslizante y RoPE; basado en `ytu-ce-cosmos/modernbert-tr-base`) |
+| Parametros totales | 148.737.792 (≈148,7 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base ModernBERT está diseñado para contexto largo, pero no se especifica el valor exacto aquí) |
+| Tipos de cuantizacion | no disponible explícitamente; el tag `base_model:quantized:ytu-ce-cosmos/modernbert-tr-base` indica una variante cuantizada del base |
+| Idiomas soportados | turco (`tr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | `safetensors` y `onnx`; repo de 1,6 GB |
+
+Otros metadatos del Hub: pipeline `sentence-similarity`, librería `sentence-transformers`, etiquetas `feature-extraction`, `text-embeddings-inference` y `endpoints_compatible`. Fecha de creación: 2026-12-24; última actualización: 2026-12-27.
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura ModernBERT, una evolución del transformer encoder estándar que incorpora atención lineal/eficiente (atención rotativa y mecanismos de atención optimizados) para manejar secuencias más largas con menor coste computacional. Con 148,7 millones de parámetros, se sitúa en la categoría de modelos base de tamaño medio, adecuado para tareas de embeddings y recuperación de información.
+El modelo se basa en ModernBERT, un encoder transformer que reformula la arquitectura BERT clásica para contextos más largos y mayor eficiencia en GPU. ModernBERT combina attention con ventana deslizante para las capas intermedias, alternándola con attention global, además de rotary positional embeddings (RoPE) y normalización Post-LayerNorm. El resultado es un encoder con 148,7 millones de parámetros, pensado para extraer representaciones densas de frases y documentos.
 
-El modelo ha sido fine-tuneado desde el checkpoint ytu-ce-cosmos/modernbert-tr-base para tareas de similitud de frases y extracción de características. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La inclusión de tags como mteb y la evaluación en el benchmark MTEB turco sugieren un proceso de ajuste orientado específicamente a tareas de embeddings. Se mencionan referencias a papers (arXiv:2412.19048, arXiv:1807.03748, arXiv:2004.11362) en los tags, lo que indica el uso de métodos estándar de entrenamiento de embeddings como contrastive learning y enfoques de sentence-transformers.
+No se han proporcionado en la información disponible los detalles del dataset de entrenamiento (número de tokens, composición, técnica de pérdida como contrastiva o MultipleNegativesRankingLoss), ni si hubo destilación o fine-tuning sobre el base turco. El único dato disponible es que el modelo deriva de `ytu-ce-cosmos/modernbert-tr-base` y que fue adaptado en el contexto del Turkish MTEB (referencia al paper arXiv:2412.19048). Tampoco consta información sobre RLHF/DPO, ya que no es un modelo generativo.
 
 ## Capacidades
 
-- Generación de embeddings densos de frases y párrafos en turco.
-- Similitud semántica entre textos (sentence similarity).
-- Extracción de características para clasificación de texto.
-- Recuperación de información (retrieval) y búsqueda semántica.
-- Clasificación de pares de frases (pair classification).
-- Clustering de textos (clustering).
-- Clasificación de textos en categorías (news, sentimiento, ironía, lenguaje ofensivo).
-- Compatible con el pipeline de sentence-transformers y text-embeddings-inference.
-- Exportación a ONNX para despliegue eficiente.
-- Soporte para integración con MTEB en su variante turca.
+- Generación de embeddings de frases y documentos en turco, optimizados para similitud semántica.
+- Recuperación de información (retrieval) sobre corpus turcos con métricas nDCG@10 reportadas en MTEB-TR.
+- Clasificación por pares (pair classification) tipo MNLI/SNLI y detección de inferencia textual en turco.
+- Clustering de documentos turcos (abstracts, columnas de opinión) con v_measure reportado.
+- Clasificación por embeddings lineales: sentimiento, categoría de noticias, ironía, lenguaje ofensivo.
+- Soporte de `sentence-transformers` (SentenceTransformer, encode de texto a vector).
+- Exportación a ONNX y compatibilidad con Text Embeddings Inference (TEI) y encoderfile para despliegue en servidor.
+- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso (no es un modelo generativo).
 
 ## Casos de uso
 
-- **Búsqueda semántica en documentación turca**: indexar documentos y recuperar los más relevantes ante consultas en turco mediante similitud coseno de embeddings, aprovechando su buen rendimiento en tareas de retrieval como TQuadRetrieval (87,14 nDCG@10).
-
-- **Sistemas de recomendación de contenido**: calcular similitud entre noticias o artículos turcos para sugerir contenido relacionado, usando las capacidades de clustering y similitud del modelo.
-
-- **Moderación de contenido**: clasificar textos turcos como ofensivos o no ofensivos, con soporte para detección de lenguaje ofensivo (Offenseval) e ironía (IronyClassification).
-
-- **Análisis de sentimiento en reseñas**: clasificar reseñas de películas u opiniones en turco, con resultados de 89,34% de accuracy en TurkishMovieSentimentClassification.
-
-- **Agrupación de documentos por temática**: clustering de artículos de noticias, columnas de opinión o resúmenes académicos en turco, con métricas V-measure superiores al 62% en los datasets evaluados.
-
-- **Deduplicación de textos**: identificar frases o documentos duplicados o casi duplicados mediante similitud semántica, útil en pipelines de limpieza de datos.
-
-- **Motor de preguntas y respuestas con recuperación**: combinar el modelo con un sistema RAG para recuperar pasajes relevantes de un corpus turco antes de generar respuestas con un LLM.
+- Busqueda semantica en turco: indexar documentos con `sentence-transformers` y consultar por similitud coseno; el modelo ha sido evaluado en retrieval turco (MSMarcoTR, FiQA-TR, TQuad) con nDCG@10 entre 46 y 87.
+- Atención al cliente con FAQ: embeber preguntas y respuestas frecuentes y usar búsqueda vectorial para redirigir la consulta del usuario a la respuesta más similar en turco.
+- Moderacion de contenido: clasificar reseñas y comentarios como sentimiento positivo/negativo (8
+- 9,34% de accuracy en TurkishMovieSentiment) o detectar lenguaje ofensivo mediante clasificadores lineales sobre los embeddings.
+- Clustering de noticias y articulos: agrupar documentos por temática usando el embedding y un algoritmo de clustering; se han reportado v_measure de 62–64 en corpus de abstracts y columnas de opinión.
+- Deduplicacion de corpus en pipeline de datos para entrenamiento de LLMs en turco, comparando embeddings entre documentos.
+- Filtrado de pares en datasets NLI: usar la salida del encoder para implementar el componente de pair classification (MNLI-TR max_AP 65,92; SNLI-TR 67,29).
+- Recuperacion de documentos legales o científicos en turco (SCIDOCS-TR, NFCorpus-TR) para sistemas RAG.
+- Deteccion de duplicados y recomendacion de articulos relacionados en portales de noticias.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados han sido declarados por el autor del modelo en la model card (no verificados):
+Resultados declarados por el autor en el `model-index` (no verificados, `verified: false`). Todos sobre el dataset indicado en su task:
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
 | Retrieval | ArguAnaTR | nDCG@10 | 50,01 |
 | Retrieval | CQADupstackGamingRetrievalTR | nDCG@10 | 56,37 |
 | Retrieval | FiQA2018TR | nDCG@10 | 46,20 |
 | Retrieval | MSMarcoTRRetrieval | nDCG@10 | 57,87 |
-| PairClassification | MnliTr | max_AP | 65,92 |
 | Retrieval | NFCorpusTR | nDCG@10 | 9,47 |
 | Retrieval | QuoraRetrievalTR | nDCG@10 | 95,18 |
 | Retrieval | SCIDOCSTR | nDCG@10 | 3,37 |
-| STS | STSbTR | cosine_spearman | 77,62 |
 | Retrieval | SciFactTR | nDCG@10 | 77,06 |
-| PairClassification | SnliTr | max_AP | 67,29 |
 | Retrieval | SquadTRRetrieval | nDCG@10 | 75,93 |
-| Classification | THYSentimentClassification | accuracy | 68,14 |
 | Retrieval | TQuadRetrieval | nDCG@10 | 87,14 |
+| PairClassification | MnliTr | max_ap | 65,92 |
+| PairClassification | SnliTr | max_ap | 67,29 |
+| STS | STSbTR | cosine_spearman | 77,62 |
+| Classification | THYSentimentClassification | accuracy | 68,14 |
 | Classification | TSTimelineNewsCategoryClassification | accuracy | 67,91 |
 | Classification | Turkish75NewsClassification | accuracy | 93,33 |
-| Clustering | TurkishAbstractCorpusClustering | v_measure | 62,22 |
-| Clustering | TurkishColumnWritingClustering | v_measure | 64,42 |
 | Classification | TurkishIronyClassification | accuracy | 57,67 |
 | Classification | TurkishMovieSentimentClassification | accuracy | 89,34 |
 | Classification | TurkishNewsCategoryClassification | accuracy | 93,64 |
+| Clustering | TurkishAbstractCorpusClustering | v_measure | 62,22 |
+| Clustering | TurkishColumnWritingClustering | v_measure | 64,42 |
 
-No se han proporcionado resultados comparativos con otros modelos en la información disponible.
+No se han publicado en la información disponible más resultados (por ejemplo MMLU, HumanEval o GSM8K, que por otro lado no aplican a un modelo de embeddings).
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 148,7 millones de parámetros en precisión completa (fp32) se requieren aproximadamente 0,6 GB de VRAM; en fp16/bfloat16 alrededor de 0,3 GB; en int8 aproximadamente 0,15 GB. La memoria total dependerá del tamaño del batch y de la longitud de las secuencias.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente para inference en batch pequeño. Para alto throughput en producción se recomiendan GPUs como NVIDIA T4, L4, A10G o superiores.
-- **Compatibilidad con consumer GPU**: sí, cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, etc.) e incluso en CPU con tiempos de inferencia razonables para batches pequeños.
-- **Opciones de despliegue**: sentence-transformers (nativo), text-embeddings-inference (TEI), ONNX Runtime, y potencialmente servidores compatibles con endpoints de inferencia. El tag encoderfile indica soporte para formatos de empaquetado de encoders.
-- **Latencia y throughput estimados**: no disponible en la información proporcionada. Dado el tamaño del modelo (148M parámetros) y la arquitectura ModernBERT optimizada, se espera una latencia baja en GPU para batches estándar, pero no se han publicado mediciones concretas.
+- Inferencia en CPU: viable; con 148,7 M de parámetros, un encoder de este tamaño funciona en CPU con throughput suficiente para indexar corpus medianos.
+- VRAM estimada para inferencia en GPU: no disponible en la información proporcionada; por tamaño, un modelo de 148,7 M en `fp32` ronda 0,6 GB de pesos y en `fp16`/`bf16` alrededor de 0,3 GB, aunque estos cálculos no constan en la model card.
+- GPU recomendadas: no especificadas por el autor. Cualquier GPU de consumo (por ejemplo RTX 3090/4090) o profesional (A10, A100, H100) puede ejecutarlo con margen.
+- Opciones de despliegue: `sentence-transformers` (Python), `Text Embeddings Inference` (TEI, tag oficial `text-embeddings-inference`), `encoderfile` (tag `encoderfile`), `onnx` y endpoints de Hugging Face (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento en turco |
-|---|---|---|---|---|---|
-| modernbert-tr-embed | 148,7M | no disponible | tr | Apache 2.0 | Resultados MTEB turco disponibles (ver tabla) |
-| ytu-ce-cosmos/modernbert-tr-base | no disponible | no disponible | tr | no disponible | Modelo base sin fine-tuning para embeddings |
-| Alternativas multilingües (p. ej. paraphrase-multilingual-MiniLM) | ~118M | 128 tokens | multilingüe | Apache 2.0 | No disponible comparativa directa en la información |
+No se han proporcionado datos de modelos comparables en la información disponible. Se enumeran las alternativas habituales de la categoría (embeddings multilingües o en turco) sin datos verificados en esta ficha:
 
-No se dispone de datos comparativos directos con otros modelos de embeddings turcos en la información proporcionada. El principal punto de comparación es el modelo base ytu-ce-cosmos/modernbert-tr-base, del que este modelo deriva mediante fine-tuning para tareas de similitud y retrieval.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `turkishai/modernbert-tr-embed` | 148,7 M | no disponible | Apache 2.0 | Hub, ONNX, TEI |
+| Alternativas multilingües tipo `paraphrase-multilingual-MiniLM` | no disponible aquí | no disponible | no disponible | no disponible |
+| Alternativas turcas de la familia `ytu-ce-cosmos` | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Idioma**: el modelo está entrenado exclusivamente para turco (código `tr`). Su rendimiento en otros idiomas no está garantizado y probablemente sea deficiente.
-- **Sesgos**: no se han publicado análisis de sesgos en la información disponible. Como todo modelo entrenado con datos web y corpora turcos, puede heredar sesgos presentes en esos datos.
-- **Riesgo de alucinación**: al ser un modelo de embeddings y no generativo, no produce texto ni alucina en el sentido tradicional; sin embargo, puede generar representaciones semánticas inexactas para dominios muy especializados o textos fuera de distribución.
-- **Limitaciones de contexto**: no se ha especificado la longitud máxima de contexto. Los modelos ModernBERT suelen soportar contextos largos (hasta 8192 tokens en algunas variantes), pero este dato no está confirmado para esta versión.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con las obligaciones de atribución correspondientes. No obstante, el modelo base ytu-ce-cosmos/modernbert-tr-base podría tener condiciones adicionales que no se detallan en la información disponible.
-- **Caveats para producción**: los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`). Se recomienda validar el rendimiento en el dominio específico de aplicación antes de desplegar en producción. Además, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un modelo reciente o poco adoptado, sin validación comunitaria extensa.
+- Los resultados de MTEB son declarados por el autor y están marcados como `verified: false`; no han sido validados por un tercero.
+- El modelo solo admite turco (`tr`); el uso en otros idiomas producirá embeddings de baja calidad.
+- En tareas de retrieval específicas como SCIDOCSTR (nDCG@10 = 3,37) y NFCorpusTR (9,47), los resultados son bajos, lo que sugiere dificultades con dominios muy especializados o documentos largos.
+- No es un modelo generativo: no debe usarse para responder preguntas ni para tareas de razonamiento directo, solo para representaciones.
+- Al ser un encoder, la longitud máxima de contexto no está documentada aquí; textos muy largos deberán trocearse manualmente.
+- Alucinación no aplicable (no genera texto); el riesgo está en la recuperación: un embedding mal calibrado puede devolver documentos irrelevantes.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (`ytu-ce-cosmos/modernbert-tr-base`) antes de producción.
+- El tag `base_model:quantized:ytu-ce-cosmos/modernbert-tr-base` indica cuantización del base, sin documentar el esquema concreto; verificar el comportamiento numérico antes de usar en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/turkishai/modernbert-tr-embed
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- Paper ModernBERT: https://arxiv.org/abs/2412.19048
-- Paper sentence-transformers: https://arxiv.org/abs/1807.03748
-- Paper relacionado: https://arxiv.org/abs/2004.11362
-- MTEB turco (referencia en tags): https://huggingface.co/trmteb
+- Paper ModernBERT (referenciado en tags): https://arxiv.org/abs/2412.19048
+- Paper Sentence-BERT (referenciado en tags): https://arxiv.org/abs/1807.03748
+- Paper SimCSE (referenciado en tags): https://arxiv.org/abs/2004.11362
+- Turkish MTEB: no disponible en la información proporcionada (los datasets referenciados están en el namespace `trmteb/*` del Hub, por ejemplo https://huggingface.co/datasets/trmteb/msmarco-tr)

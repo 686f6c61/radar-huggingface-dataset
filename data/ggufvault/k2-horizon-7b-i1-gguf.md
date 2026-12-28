@@ -2,92 +2,99 @@
 
 ## Resumen
 
-K2-Horizon-7B-i1-GGUF es la edición cuantizada con iMatrix de K2-Horizon-7B, un modelo denso de generación de texto desarrollado por IFM (Instituto de Fundación Modelos, según la nomenclatura de sus datasets) y empaquetado en formato GGUF por ggufvault para su despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. Aunque la etiqueta comercial indica "7B", los metadatos del Hub registran 8.999.178.240 parámetros (~9,00B), una discrepancia habitual en nombres de modelo que conviene tener en cuenta al dimensionar hardware.
+K2-Horizon-7B-i1-GGUF es la edicion cuantizada en formato GGUF del modelo denso IFM/K2-Horizon-7B, publicada por ggufvault el 15 de diciembre de 2026 y actualizada el 28 de diciembre de 2026. Se trata de un modelo de generacion de texto conversacional con arquitectura propia `K2HorizonForCausalLM` (identificador `k2_horizon`), 8.999.178.240 parametros segun los metadatos del Hub (etiquetado como 9.00B y 7B en el nombre) y una ventana de contexto maxima de 524.288 tokens.
 
-Su rasgo más distintivo es la ventana de contexto de 524.288 tokens (512K), inusualmente grande para un modelo denso de esta escala, junto con un template de chat en Jinja2 con soporte explícito de tool calling en tres formatos (json, xml, xml_typed) y presentación de herramientas configurable (json, xml, markdown). La cuantización i1 utiliza protección de tensores de salida y embeddings en Q8_0 y un corpus de calibración híbrido (chat, tool calling, código y razonamiento), lo que la hace relevante para quien quiera ejecutar tareas de agente y contexto largo en GPUs de consumo sin recurrir a modelos MoE de mayor huella.
+El repositorio no contiene pesos originales, sino cuantizaciones no lineales del tipo `IQ4_NL`, `IQ4_XS` e `IQ3_M` generadas con llama.cpp e iMatrix (metodo "i1"), con proteccion de los tensores de embedding y salida en `Q8_0`. El objetivo es permitir el despliegue local del modelo base en Ollama, llama.cpp, LM Studio, Jan y Open WebUI con requisitos de memoria sensiblemente menores que los pesos en precision completa.
 
-La licencia Apache 2.0 permite uso comercial sin las restricciones de modelos de peso abierto con licencias personalizadas, y el repo publicado (17,4 GB, 2.989 descargas en diez días) incluye las variantes IQ4_NL, IQ4_XS e IQ3_M.
+Su relevancia ahora es doble: el modelo base declara una ventana de 512K tokens, un tamano poco frecuente en la categoria de 7-9B densos, y esta edicion ofrece cuantizaciones compactas con corpus de calibracion estratificado (chat multi-turno, tool calling, razonamiento y codigo) bajo licencia Apache 2.0. El repositorio acumula 4.379 descargas y 0 likes en el momento de la consulta. El modelo base es IFM/K2-Horizon-7B y solo declara ingles como idioma soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | K2HorizonForCausalLM (`k2_horizon`), transformer denso |
-| Parametros totales | 8.999.178.240 (~9,00B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (edición i1 con iMatrix); los K-quants estáticos Q8_0, Q6_K, Q5_K_M y Q4_K_M se publican en el repo ggufvault/K2-Horizon-7B-GGUF |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (el modelo base IFM/K2-Horizon-7B está en safetensors/transformers) |
+| Arquitectura | K2HorizonForCausalLM (`k2_horizon`), transformer denso con `custom_code` |
+| Parametros totales | 8.999.178.240 (etiquetado como 9.00B; nombre comercial 7B) |
+| Parametros activos | No aplica: modelo denso |
+| Longitud de contexto | 524.288 tokens (512K) |
+| Tipos de cuantizacion | `IQ4_NL`, `IQ4_XS`, `IQ3_M` (edicion i1, iMatrix); tensor de embedding/salida protegido en `Q8_0`; exponente K-quant estandar `Q8_0`/`Q6_K`/`Q5_K_M`/`Q4_K_M` en el repo hermano ggufvault/K2-Horizon-7B-GGUF |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); `tokenizer.chat_template` Jinja2 embebido (52.156 caracteres, listo para `--jinja`) |
+
+Datos adicionales del repositorio: tamano 17,4 GB, 4.379 descargas, 0 likes, pipeline `text-generation`, creado el 2026-12-15 y actualizado el 2026-12-28. Token EOS: `<|ifm|endoftext|>`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso identificado internamente como `K2HorizonForCausalLM` (clase `k2_horizon`), con código personalizado (`custom_code`) en su implementación original. No se ha publicado en la información disponible ni el número de capas, ni la dimensión oculta, ni si emplea atención lineal, decodificación especulativa u otras innovaciones de eficiencia; tampoco se especifica el régimen de entrenamiento (RLHF, DPO o únicamente supervisado).
+El modelo base es un transformer denso de tipo causal LM (`K2HorizonForCausalLM`, tag `k2_horizon`) con `custom_code`, es decir, requiere codigo personalizado para cargarse en transformers. Cuenta con 8.999.178.240 parametros y una ventana de contexto declarada de 524.288 tokens. La model card no detalla la configuracion de capas, dimensiones ocultas, tipo de atencion ni si existe alguna tecnica de atencion lineal o decodificacion especulativa, por lo que esos extremos quedan como no disponibles.
 
-Los datos de entrenamiento citados son los datasets IFM/K2-Horizon-Pretrain-Data e IFM/K2-Horizon-Midtrain-Data, en una única etapa de preentrenamiento y otra de midtraining, sin que se detallen el volumen en tokens ni la composición del corpus. Lo que sí documenta la ficha es el proceso de cuantización: se aplicó iMatrix con el corpus de calibración `bartowski_v6` (GGUFVault v6 Hybrid), combinando `calibration_datav5.txt` de bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (~20.480 tokens de calibración) y protección de tensores de salida y embeddings en Q8_0 mediante el perfil `sota_protect`.
+En cuanto a datos, la model card referencia dos conjuntos de IFM: `IFM/K2-Horizon-Pretrain-Data` (preentrenamiento) y `IFM/K2-Horizon-Midtrain-Data` (entrenamiento intermedio). No se publican en la informacion disponible ni el numero de tokens, ni la composicion del dataset, ni si hubo fases de RLHF o DPO. La ficha tambien incluye un `tokenizer.chat_template` Jinja2 muy elaborado que soporta presentacion de herramientas en `json`, `xml` o `markdown`, y formato de llamada a herramientas en `json`, `xml` o `xml_typed`, con validacion y expansion de `$ref` para esquemas de herramientas; este es el elemento tecnico mas destacado del tokenizer.
+
+La edicion i1-GGUF se ha generado con llama.cpp mediante cuantizacion iMatrix no lineal. La calibracion usa el corpus "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con los parametros `--chunks 40`, `--chunk 512` (aproximadamente 20.480 tokens de calibracion) y un perfil `sota_protect` en `bartowski_v6`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en inglés, con plantilla Jinja2 embebida en el GGUF lista para `--jinja`.
-- Tool calling / function calling con dos ejes configurables: presentación de herramientas (`tool_presentation_format`: json, xml, markdown) y formato de llamada (`tool_call_format`: json, xml, xml_typed).
-- Soporte de JSON Schema en las definiciones de herramientas, incluyendo inlining de `$defs`, expansión de `$ref` con fusión de anotaciones del sitio de uso y detección de referencias circulares.
-- Descendencia de conversaciones multi-turno con ventana de hasta 524.288 tokens.
-- Capacidad de razonamiento matemático y generación de código inferida de la composición del corpus de calibración (GSM8K, Python code instructions), no documentada como capacidad oficial del modelo base.
-- Compatibilidad de endpoints (`endpoints_compatible`) en el Hub, apta para despliegues gestionados.
-- No se documentan capacidades de visión, audio, thinking mode ni multilingüismo más allá del inglés.
+- Generacion de texto conversacional en ingles con plantilla de chat Jinja2 embebida (listo para `--jinja`).
+- Tool calling y function calling nativos mediante el chat template, con tres formatos de llamada (`json`, `xml`, `xml_typed`) y tres formatos de presentacion de herramientas (`json`, `xml`, `markdown`), incluyendo resolucion de `$ref` en esquemas JSON.
+- Soporte de agentes y conversaciones multi-turno, con contexto de hasta 524.288 tokens.
+- Generacion y razonamiento sobre codigo (el corpus de calibracion incluye instrucciones de codigo Python de `iamtarun/python_code_instructions_18k_alpaca`; la model card no confirma evaluaciones especificas).
+- Razonamiento matematico de tipo chain-of-thought (la calibracion incluye `openai/gsm8k`; no hay resultados de evaluacion publicados).
+- Capacidades multilingues: solo ingles declarado (`language: en`).
+- Capacidad especial: el tag `custom_code` indica la necesidad de codigo personalizado para la carga en transformers; no se declara soporte de vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: gestiona hilos multi-turno de larga duración gracias a una ventana de 524.288 tokens, lo que permite arrastrar historiales completos y documentación de producto sin truncar el contexto.
-- Agentes con herramientas en local: el template Jinja2 nativo para tool calling en json/xml/xml_typed permite construir agentes que llaman APIs, ejecutan búsquedas o consultan bases de datos sin adaptadores externos.
-- Análisis de documentos extensos: resumen, extracción de entidades y preguntas sobre informes o contratos que superan con holgura los 100.000 tokens, en una sola pasada y con infraestructura de consumo.
-- Asistente de programación offline: dado el corpus de calibración con instrucciones de código Python, puede usarse para autocompletado, explicación de código y generación de tests integrado en IDE mediante LM Studio u Ollama.
-- Razonamiento matemático paso a paso: útil para resolución de problemas y verificación de cálculos dentro de pipelines de evaluación o tutorización automatizada.
-- Despliegue en entornos con requisitos de privacidad: al ser GGUF y ejecutarse con llama.cpp sobre hardware local, encaja en escenarios donde los datos no pueden salir de la red interna y la licencia Apache 2.0 no impone restricciones adicionales.
-- Prototipado de agentes multi-paso: la combinación de contexto largo y tool calling permite implementar bucles de planificación-ejecución-revisión sobre repositorios o bases de conocimiento completas antes de migrar a modelos mayores.
+- Atencion al cliente automatizada en ingles: la ventana de 524.288 tokens permite mantener conversaciones muy largas y recuperar informacion de hilos extensos sin truncar; el chat template Jinja2 gestiona multi-turno de forma nativa.
+- Agentes con herramientas: el soporte integrado de `tool_call_format` (`json`, `xml`, `xml_typed`) permite emitir llamadas estructuradas a APIs y parsear resultados sin prompts adicionales hechos a mano.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede integrarse como paso de revision o generacion con llama.cpp/Ollama, y su corpus de calibracion incluye instrucciones de codigo Python, lo que favorece la fidelidad de las cuantizaciones IQ en tareas de codigo.
+- Asistente de razonamiento matematico o resolucion de problemas paso a paso: la calibracion con `openai/gsm8k` busca preservar el trazado de razonamiento en cuantizaciones de baja precision.
+- Automatizacion documental sobre corpus extensos: con 512K de contexto se pueden procesar manuales, expedientes o bases de conocimiento largas en una sola pasada en local, sin depender de la nube.
+- Despliegue local en portatiles y estaciones de trabajo: las variantes IQ3_M e IQ4_XS reducen el peso lo suficiente para ejecutarse en LM Studio, Jan, Ollama u Open WebUI sin GPU de gran formato, con proteccion de embedding/salida en `Q8_0` para limitar la perdida de calidad.
+- Bots conversacionales de bajo coste en edge: el formato GGUF es compatible con llama.cpp y Ollama, lo que facilita la portabilidad entre CPU y GPU en entornos aislados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha del modelo únicamente documenta la metodología y los parámetros de calibración (`bartowski_v6`, 40 chunks de 512 tokens, perfil `sota_protect`), sin métricas de MMLU, HumanEval, GSM8K ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo documenta la metodologia de calibracion (corpus, `--chunks 40`, `--chunk 512`, ~20.480 tokens) y no incluye metricas comparativas de MMLU, HumanEval, GSM8K ni perplejidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo completo ocupa 17,4 GB, por lo que las variantes IQ4_NL e IQ4_XS se sitúan en el entorno de 5-6 GB de pesos para ~9B parámetros, e IQ3_M por debajo de 5 GB; el peso total dependerá de la longitud de contexto activa por el KV cache.
-- GPU recomendadas: para contexto de 512K completos se necesita una GPU de centro de datos (A100 80 GB, H100 80 GB o similares) salvo cuantizaciones agresivas del KV cache. Para uso práctico con contextos de 8K-32K, una RTX 4090 (24 GB) ejecuta las variantes IQ4 cómodamente con margen para el KV cache.
-- Cabida en GPU de consumo: sí. Una RTX 3060 de 12 GB o una RTX 4070 de 12 GB pueden cargar IQ4_XS o IQ3_M con contextos moderados; GPUs de 8 GB quedan justas y requerirían offloading parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (todos citados en la ficha); el modelo base en safetensors admite vLLM y TGI, aunque la ficha no lo confirma para K2HorizonForCausalLM.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni latencias de primera petición.
+- VRAM estimada para inferencia: no se publican cifras en la model card. Como referencia orientativa a partir del tamano del repo (17,4 GB para el conjunto de cuantizaciones) y de los 8.999.178.240 parametros: las variantes IQ4 (IQ4_XS / IQ4_NL) rondan los 5-6 GB de pesos y las IQ3_M los 4-5 GB; a eso hay que sumar la cache KV, que crece proporcionalmente a la longitud de contexto y puede ser determinante al aprovechar los 524.288 tokens.
+- GPU recomendadas: no disponible en la informacion proporcionada. No se especifican modelos objetivo (A100, H100, RTX 4090, etc.).
+- Encaje en GPU de consumo: no confirmado por el autor; en terminos de tamano de pesos, las cuantizaciones IQ3_M e IQ4 encajan en el rango de 8-12 GB de VRAM, pero esto es una inferencia basada en el tamano, no un dato publicado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (mencionados explicitamente); los tags incluyen `endpoints_compatible`. La plantilla de chat requiere `--jinja`.
+- Latencia y throughput: no disponibles. No hay datos publicados de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible resultados de benchmarks que permitan una comparativa numérica fiable con modelos de ~9B como Llama 3.1 8B, Qwen2.5 7B o Mistral 7B. A modo de contraste de especificaciones declaradas:
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|
+| ggufvault/K2-Horizon-7B-i1-GGUF (esta ficha) | 8.999.178.240 (9.00B) | 524.288 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizacion iMatrix de IFM/K2-Horizon-7B, solo ingles |
+| ggufvault/K2-Horizon-7B-GGUF | Mismo modelo base (9.00B) | 524.288 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | K-quants estandar; misma base, distinto equilibrio precision/tamano |
+| IFM/K2-Horizon-7B (base) | 8.999.178.240 | 524.288 | Apache 2.0 | Pesos originales (transformers, `custom_code`) | Requiere codigo personalizado; no apto para llama.cpp sin cuantizar |
+| Alternativas de la misma categoria (7-9B densos) | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables en la informacion disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| K2-Horizon-7B-i1-GGUF | ~9,00B | 524.288 | apache-2.0 | GGUF |
-| Llama 3.1 8B | ~8B | 128.000 | Llama Community License (restricciones) | GGUF, safetensors |
-| Qwen2.5 7B | ~7,6B | 131.072 | Apache 2.0 (según variante) | GGUF, safetensors |
-| Mistral 7B v0.3 | ~7,2B | 32.000 | Apache 2.0 | GGUF, safetensors |
-
-El contexto de 524.288 tokens es el elemento diferenciador frente a sus rivales de escala, aunque los datos de rendimiento no permiten validar cuánta capacidad efectiva conserva el modelo en ventanas extremas.
+No hay datos de rendimiento comparados (benchmarks) para ninguna de las filas, por lo que la comparativa se limita a parametros, contexto, licencia y formatos.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto declarada de 524.288 tokens sin documentación de las pruebas de "aguja en el pajar" o de degradación en contextos largos; la capacidad efectiva puede ser inferior.
-- Solo inglés: la ficha declara `language: en` y no hay evidencia de multilingüismo, por lo que el uso en castellano degradaría la calidad.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación, ni detalles del postentrenamiento que permitan acotarlo.
-- Discrepancia entre la etiqueta "7B" del nombre y los ~9,00B de parámetros reales: los cálculos de VRAM y throughput deben hacerse sobre los 9B.
-- K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) no se incluyen en este repo: si se requiere compatibilidad máxima o menor pérdida de calidad, hay que acudir a ggufvault/K2-Horizon-7B-GGUF.
-- Licencia Apache 2.0: permite uso comercial, pero la arquitectura `K2HorizonForCausalLM` marcada como `custom_code` exige verificar la disponibilidad de implementaciones compatibles en el runtime elegido (llama.cpp y derivados, no vLLM ni TGI a la fecha).
-- El template de chat contiene macros complejas (expansión de `$ref`, inlining de `$defs`): requiere un runtime con soporte de Jinja2 completo (`--jinja`) para que el tool calling funcione como se documenta.
-- No se especifican sesgos conocidos, composición del dataset de preentrenamiento ni filtros de seguridad aplicados.
+- Solo ingles: el campo `language` declara unicamente `en`; no hay soporte multilingue verificado.
+- Las cuantizaciones IQ3_M e IQ4 introducen perdida de calidad frente a los pesos originales; la model card no cuantifica esa degradacion ni aporta perplejidad comparativa.
+- La cuantizacion i1 se calibro con solo ~20.480 tokens (`--chunks 40`, `--chunk 512`), una muestra limitada; el comportamiento en dominios fuera de chat, herramientas, codigo y matematicas puede degradarse mas.
+- Riesgo de alucinacion: no se documentan tasas de alucinacion ni evaluaciones de robustez; al ser un modelo conversacional sin datos de benchmarks, debe validarse en el caso de uso concreto antes de produccion.
+- El modelo base usa `custom_code` en transformers: cargarlo con librerias estandar puede requerir `trust_remote_code` y revision del codigo.
+- El chat template Jinja2 lanza excepciones con argumentos no soportados (`tool_presentation`, `tool_calling_format`, `tool_format`) y exige usar `tool_presentation_format` y `tool_call_format`; en runtimes que no apliquen la plantilla Jinja (`--jinja`) se perderan las capacidades de tool calling.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base IFM/K2-Horizon-7B y de los datasets de calibracion (OpenHermes-2.5, GSM8K, Python Code Instructions) por si imponen requisitos adicionales.
+- La ventana nominal de 524.288 tokens no garantiza calidad en longitudes extremas; no se publican evaluaciones tipo "needle in a haystack" ni de contexto largo.
+- El nombre del repositorio ("7B") no coincide con los parametros reales (8.999.178.240, ~9.00B), lo que puede distorsionar estimaciones de memoria si se toman decisiones solo por el nombre.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/ggufvault/K2-Horizon-7B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/K2-Horizon-7B-i1-GGUF
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
-- Repo de K-quants estándar: https://huggingface.co/ggufvault/K2-Horizon-7B-GGUF
-- Organización cuantizadora: https://huggingface.co/ggufvault
-- Datasets de entrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data y https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
+- Repositorio de K-quants estandar: https://huggingface.co/ggufvault/K2-Horizon-7B-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Dataset de preentrenamiento: https://huggingface.co/datasets/IFM/K2-Horizon-Pretrain-Data
+- Dataset de mid-training: https://huggingface.co/datasets/IFM/K2-Horizon-Midtrain-Data
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Activos de marca de ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

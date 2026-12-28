@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "cstr/stt-uz-fastconformer-hybrid-ctc-large-GGUF",
+  "slug": "cstr-stt-uz-fastconformer-hybrid-ctc-large-gguf",
+  "author": "cstr",
+  "url": "https://huggingface.co/cstr/stt-uz-fastconformer-hybrid-ctc-large-GGUF",
+  "created_at": "2026-07-04T17:46:17.000Z",
+  "updated_at": "2026-12-28T15:50:56.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "nemo",
+    "gguf",
+    "automatic-speech-recognition",
+    "forced-alignment",
+    "crispasr",
+    "fastconformer",
+    "ctc",
+    "uz",
+    "base_model:nvidia/stt_uz_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_uz_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 646,
+  "trending_score": 0,
+  "parameters": 109326305,
+  "parameters_human": "109.3M",
+  "storage_bytes": 688352800,
+  "storage_human": "688 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_uz_fastconformer_hybrid_large_pc",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

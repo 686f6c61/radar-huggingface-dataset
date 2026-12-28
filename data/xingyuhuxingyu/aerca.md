@@ -2,91 +2,97 @@
 
 ## Resumen
 
-AERCA es un conjunto de checkpoints de políticas de aprendizaje por refuerzo para el entorno ScienceWorld, publicado por el usuario xingyuHuxingyu en Hugging Face. El repositorio incluye tres variantes entrenadas hasta el paso 100 (AERCA, GiGPO con memoria compartida y MiGPO con memoria compartida), junto con sus tokenizadores, librerías de experiencia emparejadas y una evaluación de ejemplo sobre las mismas 259 instancias de ScienceWorld. El tamaño del repositorio es de 91,7 GB.
+AERCA es un método de aprendizaje por refuerzo para agentes de texto que combina recuperación adaptativa de experiencias con asignación de crédito consciente de la memoria. El repositorio `xingyuHuxingyu/AERCA`, publicado por el autor xingyuHuxingyu, proporciona políticas entrenadas para el entorno ScienceWorld junto con sus tokenizadores y las librerías de experiencias utilizadas durante la evaluacion.
 
-El modelo se presenta como un checkpoint de tipo `AutoModelForCausalLM` cargable con Transformers y orientado a tareas de razonamiento secuencial y toma de decisiones en entornos simulados de ciencia. La variante AERCA obtiene una tasa de éxito del 46,72% (121/259) y una puntuación media de tarea de 30,24 en la evaluación de ejemplo, por encima de GiGPO (42,08%, 23,13) y MiGPO (42,08%, 25,66) en esa misma muestra.
+El autor aclara que los pesos originales del articulo no se conservaron, por lo que cada metodo se volvio a entrenar y se guardo el checkpoint del paso 100. Con esos archivos se pueden ejecutar los agentes y reproducir las evaluaciones publicadas sobre las mismas 259 instancias de ScienceWorld.
 
-Es relevante ahora porque documenta un protocolo reproducible de evaluación con memoria de recuperación (`memory_state.json`) y estado de entorno (`evaluation_state.json`), aunque la información pública disponible sobre arquitectura, número de parámetros y datos de entrenamiento es muy limitada.
+El repositorio pesa 122,1 GB e incluye cuatro variantes entrenadas (AERCA, GRPO, GiGPO y MiGPO, estas tres ultimas con memoria compartida), lo que lo convierte en un material de comparacion experimental entre metodos de RL para agentes, mas que en un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (cargable como `AutoModelForCausalLM`) |
+| Arquitectura | no disponible (la model card solo indica `AutoModelForCausalLM` de Transformers; no se detalla la arquitectura interna) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
+| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (checkpoint de Transformers; el repo tambien incluye tokenizadores y librerias de experiencias en JSON) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Se indica únicamente que los checkpoints se cargan mediante `AutoModelForCausalLM` y `AutoTokenizer` de Transformers, y que el entrenamiento se basa en aprendizaje por refuerzo (reinforcement learning) sobre ScienceWorld. El repositorio etiqueta el pipeline como `reinforcement-learning` y los tags incluyen `scienceworld` y `reinforcement-learning`.
+La model card no describe la arquitectura del modelo base: solo indica que las politicas se cargan con `AutoModelForCausalLM` y `AutoTokenizer` de Transformers y que el pipeline declarado es `reinforcement-learning`. No se especifican numero de parametros, tipo de transformer, datos de preentrenamiento ni composicion del dataset.
 
-Cada directorio contiene una política del paso 100, su tokenizador, librerías de experiencia emparejadas y una evaluación de ejemplo sobre 259 instancias de ScienceWorld. Se incluye un historial de entrenamiento con evaluaciones de AERCA en los pasos 20, 40, 60 y 80 en `aerca/training_history/`. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento reportado es de aprendizaje por refuerzo sobre ScienceWorld, un entorno de tareas cientificas en texto. El metodo propuesto, AERCA, combina recuperacion adaptativa de experiencias con asignacion de credito consciente de la memoria; se compara contra GRPO, GiGPO y MiGPO con memoria compartida. Cada metodo se reentreno y se guardo el checkpoint del paso 100, junto con su libreria de experiencias (`memory_state.json`) y el estado de evaluacion (`evaluation_state.json`). El repositorio tambien conserva evaluaciones intermedias de AERCA en los pasos 20, 40, 60 y 80 dentro de `aerca/training_history/`, y registros historicos de experimentos en ScienceWorld y WebShop.
 
 ## Capacidades
 
-- Generación de texto y toma de decisiones secuenciales en el entorno ScienceWorld.
-- Razonamiento multi-paso orientado a tareas científicas simuladas.
-- Integración con un controlador de recuperación de memoria mediante `memory_state.json`.
-- Evaluación reproducible sobre 259 instancias de ScienceWorld con `evaluation_state.json`.
-- Carga directa con Transformers (`AutoModelForCausalLM`, `AutoTokenizer`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión o audio: no disponibles.
+- Control de politica para tareas de agentes en entornos textuales (ScienceWorld), con acciones y observaciones en lenguaje natural.
+- Recuperacion adaptativa de experiencias previas mediante un controlador de recuperacion y su fichero `memory_state.json`.
+- Asignacion de credito consciente de la memoria durante el entrenamiento por refuerzo.
+- Evaluacion reproducible sobre un conjunto fijo de 259 instancias de ScienceWorld.
+- Comparacion entre metodos de RL (AERCA, GRPO, GiGPO, MiGPO) usando los checkpoints incluidos.
+- Carga estandar con Transformers (`AutoModelForCausalLM`, `AutoTokenizer`) y compatible con endpoints.
+- No se documentan capacidades de tool calling, agentes multi-paso fuera del entorno, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Evaluación de políticas de RL en ScienceWorld: usar los checkpoints como línea base para comparar algoritmos de refuerzo (AERCA, GiGPO, MiGPO) sobre las mismas 259 instancias y medir tasa de éxito y puntuación de tarea.
-- Investigación en memoria externa para agentes: restaurar `memory_state.json` en el controlador de recuperación para estudiar cómo la memoria compartida afecta al rendimiento en tareas secuenciales.
-- Reproducción de experimentos: cargar el checkpoint de paso 100 con Transformers y ejecutar la evaluación de ejemplo para verificar los resultados publicados (46,72% de éxito en AERCA).
-- Análisis de curvas de aprendizaje: emplear `aerca/training_history/` con evaluaciones en los pasos 20, 40, 60 y 80 para estudiar la evolución del rendimiento durante el entrenamiento.
-- Desarrollo de agentes para entornos científicos simulados: integrar la política como módulo de decisión en pipelines de agentes que interactúan con ScienceWorld.
-- Benchmarking de algoritmos de RL: comparar AERCA frente a GiGPO y MiGPO con memoria compartida bajo el mismo protocolo de evaluación y las mismas instancias.
+- Reproduccion de resultados de investigacion: descargar `aerca/checkpoint-100` y ejecutar la evaluacion sobre las 259 instancias de ScienceWorld para verificar la tasa de exito del 46,72% y la puntuacion media de 30,24.
+- Comparativa de metodos de RL para agentes: ejecutar los cuatro checkpoints (AERCA, GRPO, GiGPO, MiGPO) bajo el mismo protocolo y comparar tasas de exito y puntuaciones medias.
+- Estudio de curvas de aprendizaje: analizar las evaluaciones de AERCA en los pasos 20, 40, 60 y 80 almacenadas en `aerca/training_history/` para medir la evolucion durante el entrenamiento.
+- Analisis de recuperacion de memoria: inspeccionar `memory_state.json` y las librerias de experiencias para estudiar como la recuperacion adaptativa afecta al comportamiento del agente.
+- Reutilizacion como politica base en entornos textuales similares: cargar el checkpoint con Transformers e integrarlo como politica en un bucle de agente propio.
+- Verificacion de protocolos de evaluacion: usar `evaluation_state.json` y los registros historicos de ScienceWorld y WebShop para auditar el entorno, la instantanea y el protocolo de evaluacion.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Éxitos de ejemplo | Tasa de éxito | Puntuación media de tarea | Evaluación |
-|---|---:|---:|---:|---|
-| AERCA | 121/259 | 46,72% | 30,24 | `aerca/checkpoint-100/evaluation/summary.json` |
-| GiGPO con memoria compartida | 109/259 | 42,08% | 23,13 | `gigpo/checkpoint-100/evaluation/summary.json` |
-| MiGPO con memoria compartida | 109/259 | 42,08% | 25,66 | `migpo/checkpoint-100/evaluation/summary.json` |
+Resultados publicados en la model card para el checkpoint del paso 100 sobre las mismas 259 instancias de ScienceWorld:
 
-Nota de la model card: cada fila describe el ejemplo único en el `evaluation/step_0000100.jsonl` de su checkpoint. El resumen identifica la repetición de origen. Estos ejemplos usan índices de repetición distintos y no deben usarse para estimar el rendimiento medio entre ejecuciones.
+| Checkpoint | Exitos de ejemplo | Tasa de exito | Puntuacion media de tarea |
+|---|---:|---:|---:|
+| AERCA | 121/259 | 46,72% | 30,24 |
+| GiGPO con memoria compartida | 111/259 | 42,86% | 27,91 |
+| MiGPO con memoria compartida | 107/259 | 41,31% | 24,36 |
+| GRPO con memoria compartida | 96/259 | 37,07% | 21,28 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es de 91,7 GB, pero no se especifica el número de parámetros ni el tamaño por checkpoint).
+- VRAM estimada: no disponible; la model card no indica numero de parametros ni precision, y el repositorio completo pesa 122,1 GB por incluir cuatro checkpoints y librerias de experiencias.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM`, `AutoModelForCausalLM.from_pretrained` con `device_map="auto"` y `torch_dtype="auto"`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue: carga mediante Transformers (`AutoModelForCausalLM.from_pretrained` con `torch_dtype="auto"` y `device_map="auto"`); el modelo esta marcado como compatible con endpoints. No hay instrucciones para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (ScienceWorld, 259 instancias) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AERCA | no disponible | no disponible | 46,72% éxito, 30,24 puntuación | no disponible | Hugging Face (xingyuHuxingyu/AERCA) |
-| GiGPO con memoria compartida | no disponible | no disponible | 42,08% éxito, 23,13 puntuación | no disponible | Incluido en el mismo repositorio |
-| MiGPO con memoria compartida | no disponible | no disponible | 42,08% éxito, 25,66 puntuación | no disponible | Incluido en el mismo repositorio |
+Dentro del propio repositorio se comparan metodos de RL sobre ScienceWorld en el paso 100:
+
+| Metodo | Exitos | Tasa de exito | Puntuacion media | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| AERCA | 121/259 | 46,72% | 30,24 | no disponible | incluido en el repo |
+| GiGPO con memoria compartida | 111/259 | 42,86% | 27,91 | no disponible | incluido en el repo |
+| MiGPO con memoria compartida | 107/259 | 41,31% | 24,36 | no disponible | incluido en el repo |
+| GRPO con memoria compartida | 96/259 | 37,07% | 21,28 | no disponible | incluido en el repo |
+
+No se dispone de comparaciones con modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
-- Idiomas soportados no disponibles.
-- Los resultados de evaluación corresponden a un único ejemplo por checkpoint con índices de repetición distintos; la propia model card advierte que no deben usarse para estimar el rendimiento medio entre ejecuciones.
-- El tamaño del repositorio (91,7 GB) es elevado y puede dificultar la descarga y el almacenamiento.
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto.
-- Para evaluar correctamente es necesario restaurar `memory_state.json` en el controlador de recuperación del agente y mantener las librerías en modo solo lectura durante la evaluación.
-- Transformers carga únicamente la política y el tokenizador; el entorno ScienceWorld y el controlador de memoria deben gestionarse por separado.
+- Licencia no disponible: no se especifica si se permite uso comercial, por lo que debe consultarse al autor antes de cualquier despliegue productivo.
+- Los pesos corresponden a una nueva ejecucion del entrenamiento (paso 100), no a los del articulo original, que no se conservaron; los resultados pueden diferir de los reportados en el paper.
+- El alcance es un entorno de investigacion concreto (ScienceWorld) y no se documentan capacidades generales de generacion, razonamiento ni codigo.
+- No se proporcionan datos sobre sesgos, idiomas ni riesgo de alucinacion.
+- Para replicar la evaluacion es necesario restaurar el `memory_state.json` correcto en el controlador de recuperacion y mantener las librerias de experiencias en modo solo lectura; de lo contrario, los resultados no sera comparables.
+- El checkpoint `evaluation_state.json` identifica el entorno y la instantanea usados; Transformers solo carga la politica y el tokenizador.
+- El tamano del repositorio (122,1 GB) obliga a descargar selectivamente un unico checkpoint con el patron `--include`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xingyuHuxingyu/AERCA
-- Evaluación AERCA: `aerca/checkpoint-100/evaluation/summary.json`
-- Evaluación GiGPO: `gigpo/checkpoint-100/evaluation/summary.json`
-- Evaluación MiGPO: `migpo/checkpoint-100/evaluation/summary.json`
-- Historial de entrenamiento AERCA: `aerca/training_history/`
+- Registros y verificacion de ScienceWorld: https://huggingface.co/xingyuHuxingyu/AERCA/blob/main/historical-logs/scienceworld/README.md
+- Contextos de entrenamiento y librerias de experiencias de ScienceWorld: https://huggingface.co/xingyuHuxingyu/AERCA/tree/main/historical_records/scienceworld
+- Resultados de WebShop y protocolo de evaluacion: https://huggingface.co/xingyuHuxingyu/AERCA/blob/main/historical-logs/webshop/README.md

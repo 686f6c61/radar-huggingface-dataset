@@ -1,106 +1,89 @@
 # litert-community/MiniCPM-OCR-1.0
 
 ## Resumen
-MiniCPM-OCR-1.0 es un modelo de vision-lenguaje de 1.3B parámetros especializado en OCR y parseo de documentos, desarrollado por OpenBMB. Se entrena sobre MiniCPM-V 4.6 y combina un codificador visual de 27 capas con un decodificador de texto híbrido estilo Qwen3.5 (18 capas GatedDeltaNet y 6 capas de atención). Es capaz de reconocer texto impreso y manuscrito, tablas, fórmulas matemáticas, sellos y gráficos, además de extraer campos con nombre. Esta versión, publicada por litert-community, son conversiones a formato LiteRT-LM (`.litertlm`) pensadas para inferencia on-device en smartphones, Mac y otros dispositivos con CPU/GPU.
 
-La relevancia de esta publicación reside en llevar OCR de calidad documental a dispositivos de borde: el modelo cuantizado en int8 ocupa entre 1.55 y 2.00 GB, ejecuta sobre LiteRT-LM 0.18.1, 0.19.0 y 0.20, y en un Galaxy S26 procesa una región de 448×448 en aproximadamente 10 s por petición. El modelo base se publicó el 21 de octubre de 2026 bajo licencia Apache 2.0 y esta conversión el 29 de octubre de 2026.
+MiniCPM-OCR-1.0 es un modelo de vision-lenguaje especializado en OCR y analisis de documentos, desarrollado originalmente por OpenBMB (publicado el 21 de octubre de 2026) y distribuido aqui por la comunidad litert-community como una conversion al formato LiteRT-LM (`.litertlm`) de Google para ejecucion on-device en moviles, Macs y equipos de escritorio. El modelo base tiene 1,3B parametros y se entrena sobre MiniCPM-V 4.6, combinando un codificador de vision de 27 capas con un decodificador de texto hibrido de estilo Qwen3.5 (18 capas GatedDeltaNet y 6 capas de atencion).
 
-## Especificaciones técnicas
+El modelo resuelve la extraccion de texto, tablas, formulas, sellos y graficos a partir de imagenes, asi como la extraccion de campos con nombre. Una imagen de 448x448 se convierte en 256 tokens de imagen; las imagenes mayores se dividen en una vista general mas hasta 9 recortes. Es relevante ahora porque ofrece OCR de calidad en dispositivo sin depender de la nube: en un Galaxy S26 lee una region de texto de 448x448 en unos 10 segundos por peticion en CPU y una pagina A4 en 25-26 segundos, con un uso maximo de 2,9 GB de memoria.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje: codificador visual de 27 capas + decodificador de texto híbrido GatedDeltaNet/atención (18 capas GatedDeltaNet + 6 de atención) |
-| Parámetros totales | 1.3B (modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-lenguaje: codificador de vision de 27 capas + decodificador de texto hibrido (18 capas GatedDeltaNet + 6 capas de atencion, estilo Qwen3.5) |
+| Parametros totales | 1,3B (modelo base) |
+| Parametros activos | No es MoE (no disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | int8 (decodificador con cuantización dinámica por canal; embedding int8; adaptador fp16; codificador visual en fp16 o int8 dinámico) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | int8 dinamico por canal (decodificador y tabla de embeddings), int8 dinamico (codificador de vision en la variante `int8vis`), fp16 (codificador de vision y adaptador en la variante `int8`), fp32 declarado para activaciones en GPU |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | LiteRT-LM (`.litertlm`) |
-| Tamaño de cada fichero | 1.55–2.00 GB según variante |
-| Tokenización de imagen | 448×448 → 256 image tokens; páginas grandes → vista general + hasta 9 recortes |
-| Runtime | LiteRT-LM 0.18.1, 0.19.0 y 0.20 (variantes `gpu_composite_v0200`) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un vision-lenguaje de 1.3B parámetros con un codificador de visión de 27 capas acoplado a un decodificador de texto híbrido: 18 capas GatedDeltaNet (atención lineal recurrente) y 6 capas de atención estándar, un diseño similar al de la familia Qwen3.5. El procesador de imagen convierte una imagen de 448×448 en 256 tokens visuales; para páginas grandes genera una vista general más hasta 9 recortes adicionales.
 
-No se han facilitado en la información disponible datos sobre el volumen de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO. La versión aquí documentada es una conversión a LiteRT-LM de openbmb/MiniCPM-OCR-1.0 realizada con la herramienta `hf-to-litertlm`, con cuantización int8 del decodificador (dejando en fp32 las proyecciones de compuerta y decaimiento de las 36 GatedDeltaNet), tabla de embeddings int8 y adaptador fp16. Las variantes `gpu_composite_v0200` reexportan el decodificador con operaciones compuestas para GPU en LiteRT-LM 0.20.
+El modelo base `openbmb/MiniCPM-OCR-1.0` se construye sobre MiniCPM-V 4.6. El componente de vision es un codificador de 27 capas; el decodificador de texto es un transformer hibrido con 18 capas GatedDeltaNet (mecanismo de atencion lineal/state-space) y 6 capas de atencion clasica, siguiendo el diseno de Qwen3.5. Cada imagen de 448x448 se tokeniza en 256 tokens de imagen; las imagenes de mayor tamano se procesan como una vista general con relleno a cuadrado blanco mas hasta 9 recortes (maximo 10 imagenes).
+
+La conversion a LiteRT-LM aplica cuantizacion int8 dinamica por canal al decodificador (las 36 proyecciones de decaimiento/gate de GatedDeltaNet permanecen en float), tabla de embeddings en int8, codificador de vision en fp16 o int8 segun variante, y adaptador de vision en fp16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
-- Reconocimiento de texto en documentos, recibos y regiones de imagen.
-- Reconocimiento de tablas, fórmulas matemáticas en LaTeX, sellos y gráficos.
-- Extracción de campos con nombre (named fields) a partir de documentos.
-- Generación de salida en LaTeX para fórmulas (con posible espaciado no exacto en la variante int8 del codificador visual).
-- Procesamiento multilingüe limitado a inglés y chino.
-- Inferencia on-device en formato LiteRT-LM sin necesidad de GPU de servidor.
-- Segmentación automática de páginas grandes en vista general más hasta 9 recortes.
-- Pipeline image-text-to-text (entrada de imagen y texto, salida de texto).
+
+- Reconocimiento de texto (OCR) en imagenes y documentos.
+- Reconocimiento de tablas, formulas matematicas (salida en LaTeX) y sellos.
+- Interpretacion de graficos y extraccion de campos con nombre.
+- Procesamiento de imagenes en dos regimenes: region (linea, parrafo, tabla, formula, recibo) y pagina completa (vista general mas hasta 9 recortes).
+- Capacidades multilingues limitadas a ingles y chino.
+- Ejecucion on-device en CPU y GPU mediante LiteRT-LM.
+- No se menciona soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
-- Digitalización de recibos y facturas en móvil: capturar una región o página, enviar al modelo on-device con LiteRT-LM y extraer campos con nombre y tablas sin salir del dispositivo; es adecuado por su tamaño de 1.55–2.00 GB y su ejecución en CPU.
-- Parseo de documentos escaneados en Mac: usar la variante `MiniCPM-OCR-1.0-VL_int8.litertlm` con el codificador visual en GPU, con unos 20 s por página A4 en pruebas del autor.
-- Extracción de fórmulas científicas: procesar recortes de ecuaciones y obtener LaTeX; útil en flujos de digitalización de apuntes o literatura técnica.
-- Reconocimiento de tablas en informes: dividir la página en recortes de 448×448 y reconstruir la tabla a partir de la salida del modelo.
-- Aplicaciones Android de accesibilidad: integrar LiteRT-LM en una app que lea carteles, etiquetas o menús en inglés o chino sin conexión.
-- Pipeline de archivo documental con verificación humana: el modelo on-device realiza el primer parseo y un sistema posterior valida los campos extraídos.
-- Detección de sellos y gráficos en certificados: procesar imágenes de documentos oficiales para localizar y transcribir sellos y diagramas.
-- Integración en flujos de escritorio multiplataforma con LiteRT-LM como runtime ligero frente a servidores de inferencia.
+
+- Digitalizacion de documentos en movil: el modelo procesa paginas A4 en 25-26 segundos en un Galaxy S26 con 2,9 GB de memoria maxima, adecuado para escanear facturas o formularios sin conexion.
+- Extraccion de campos de recibos y formularios: la capacidad de extraer campos con nombre permite poblar bases de datos estructuradas a partir de fotos de documentos.
+- Conversion de formulas matematicas a LaTeX: util para digitalizar apuntes cientificos o libros tecnicos, con la salvedad de que algunas formulas pueden devolver espacios extra en el LaTeX.
+- Reconocimiento de tablas en documentos: permite convertir tablas impresas o en pantalla en datos estructurados para hojas de calculo.
+- Lectura de sellos y graficos: aplicable a verificacion documental y extraccion de informacion de graficos en informes.
+- OCR offline en entornos sin conectividad: al ejecutarse integramente en dispositivo con LiteRT-LM, es adecuado para escenarios con requisitos de privacidad o sin red.
+- Procesamiento por regiones en Mac: para lineas o parrafos sueltos, la variante `VL_int8vis` en CPU tarda 12,9 segundos frente a 14,7 segundos de `VL_int8`.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-Datos de rendimiento de la conversión proporcionados por el autor:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento proporcionados son mediciones de latencia y memoria:
 
-| Escenario | Dispositivo | Configuración | Tiempo |
+| Escenario | Dispositivo | Tiempo | Notas |
 |---|---|---|---|
-| Región 448×448 | Galaxy S26 | `VL_int8vis` en CPU | ~10 s por petición |
-| Región 448×448 | Galaxy S26 | `VL_int8vis` (segundo mejor) | ~11 s |
-| Página A4 | Galaxy S26 | `VL_int8vis` | 25–26 s (siguiente mejor: 34 s) |
-| Región 448×448 | Mac | `VL_int8vis` en CPU | 12.9 s (frente a 14.7 s de `VL_int8`) |
-| Página A4 | Mac | `VL_int8` con visión en GPU | 20.0 s (frente a 22.2 s) |
+| Region 448x448 (CPU) | Galaxy S26 | 10 s por peticion | Incluye creacion del motor; maximo 2,9 GB |
+| Pagina A4 (CPU) | Galaxy S26 | 25-26 s | Alternativas mas rapidas: 11 s y 34 s |
+| Region (CPU) | Mac | 12,9 s (`VL_int8vis`) vs 14,7 s (`VL_int8`) | — |
+| Pagina (GPU vision encoder) | Mac | 20,0 s (`VL_int8`) vs 22,2 s (`VL_int8vis`) | — |
 
-En el Galaxy S26 el modelo usa como máximo 2.9 GB de memoria. En las pruebas del autor (2026-10-29), el modelo leyó las diez regiones de prueba con respuesta conocida sin errores.
+En el Galaxy S26 el modelo leyo correctamente las diez regiones de prueba con respuesta conocida, salvo una formula que devolvio espacios extra (`\frac{n (n + 1) (2 n + 1)}{6}`, mismo LaTeX).
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: entre 1.55 GB y 2.00 GB de pesos cuantizados, más memoria de runtime; el autor reporta un pico de 2.9 GB en Galaxy S26 con `VL_int8vis` en CPU.
-- GPU recomendadas: no se especifican modelos concretos de escritorio; se mencionan GPU de Mac y GPU de Pixel 11 Pro con LiteRT-LM 0.20.2 (build Android).
-- Compatibilidad con GPU de consumidor: el despliegue es on-device (smartphones Android, Mac), no orientado a GPU de escritorio tipo RTX.
-- Opciones de despliegue: LiteRT-LM (obligatorio, versión 0.18.1, 0.19.0 o 0.20.1+ según variante). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 10 s por región 448×448 en Galaxy S26; 25–26 s por página A4; en Mac 12.9 s por región y 20.0 s por página en las configuraciones indicadas.
-- Selección de fichero por dispositivo:
-  - Mac con GPU: `MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm` (1.95 GB).
-  - Pixel 11 Pro con GPU: `MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm` (1.55 GB).
-  - Otras CPU de móvil o de ordenador: `MiniCPM-OCR-1.0-VL_int8vis.litertlm` (1.59 GB).
-  - `VL_int8` (2.00 GB) preferible si el codificador visual va en GPU o si se requiere LaTeX con el espaciado original exacto.
+
+- VRAM/memoria estimada: entre 1,55 GB y 2,00 GB segun el archivo `.litertlm` elegido; en Galaxy S26 el uso maximo es de 2,9 GB.
+- GPU recomendadas: GPU de Mac, GPU de Pixel 11 Pro (con LiteRT-LM v0.20.2 en Android) y GPU de Pixel 8a (configuracion de menor memoria con el codificador de vision en GPU).
+- Cabe en GPU consumer: si, en telefonos moviles y Macs; no se proporcionan datos para GPUs de escritorio dedicadas.
+- Opciones de despliegue: LiteRT-LM (runtime de Google); los archivos `v0200` requieren LiteRT-LM 0.20.1 o posterior, y los `VL_int8`/`VL_int8vis` basicos se generaron para LiteRT-LM 0.18.1 y 0.19.0 con la herramienta `hf-to-litertlm`.
+- Latencia y throughput: 10 s por region y 25-26 s por pagina A4 en Galaxy S26 (CPU); 12,9-14,7 s por region en Mac (CPU); 20,0-22,2 s por pagina en Mac con codificador de vision en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| litert-community/MiniCPM-OCR-1.0 | 1.3B | no disponible | LiteRT-LM int8 (1.55–2.00 GB) | Apache 2.0 | Conversión on-device para móvil/Mac |
-| openbmb/MiniCPM-OCR-1.0 | 1.3B | no disponible | pesos del modelo base | Apache 2.0 | Modelo original; misma arquitectura |
-| MiniCPM-V 4.6 | no disponible | no disponible | no disponible | no disponible | Base sobre la que se entrena MiniCPM-OCR-1.0 |
-
-No se dispone de datos de rendimiento comparativos con otras alternativas OCR en la información proporcionada.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
-- El runtime redimensiona cada imagen a 448×448 sin mantener la relación de aspecto y sin aplicar la orientación EXIF: es obligatorio preparar las imágenes (región centrada en un cuadrado blanco o página fragmentada según la rejilla del procesador del modelo).
-- Una fórmula de prueba sale con espacios adicionales en LaTeX (`\frac{n (n + 1) (2 n + 1)}{6}`); el LaTeX es equivalente, pero no idéntico al original.
-- En la GPU de Mac con directorio de caché, el codificador visual de `VL_int8vis` respondió `[Non-Text]`; el autor recomienda mantener ese codificador en CPU.
-- `VL_int8vis` y `VL_int8vis_gpu_composite_v0200` comparten codificador visual, por lo que la limitación anterior aplica también a la variante GPU con visión int8.
-- Idiomas soportados limitados a inglés y chino; no se documenta cobertura de otros idiomas.
-- No se han publicado métricas de sesgo, tasa de alucinación ni benchmarks estándar.
-- La latencia de 10 s por región y 25–26 s por página puede ser insuficiente para aplicaciones de tiempo real.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan restricciones adicionales del autor; conviene revisar la card del modelo base por si añade condiciones.
-- Las variantes `v0200` requieren LiteRT-LM 0.20.1 o superior; las demás están hechas para 0.18.1 y 0.19.0.
-- No se dispone de información sobre códigos de error o comportamiento ante entradas corruptas más allá del caso `[Non-Text]` documentado.
+
+- Idiomas limitados a ingles y chino; no se garantiza el rendimiento en otros idiomas.
+- El runtime redimensiona cada imagen a 448x448 sin mantener la relacion de aspecto ni la orientacion EXIF, por lo que es necesario preparar las imagenes manualmente (region centrada en cuadrado blanco o pagina dividida en vista general mas recortes).
+- Algunas formulas devuelven espacios extra en el LaTeX de salida.
+- El codificador de vision de `VL_int8vis` debe mantenerse en CPU: en la GPU de Mac con directorio de cache devolvio `[Non-Text]`.
+- Los archivos `v0200` requieren LiteRT-LM 0.20.1 o posterior.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion proporcionada.
+- Licencia Apache-2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base OpenBMB.
+- El modelo esta especializado en OCR y analisis de documentos; no es un modelo de proposito general.
 
 ## Enlaces
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/MiniCPM-OCR-1.0
+
+- Repositorio Hugging Face: https://huggingface.co/litert-community/MiniCPM-OCR-1.0
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Ficheros de la conversión:
-  - `MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm`: https://huggingface.co/litert-community/MiniCPM-OCR-1.0/blob/main/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm
-  - `MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm`: https://huggingface.co/litert-community/MiniCPM-OCR-1.0/blob/main/MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm
-  - `MiniCPM-OCR-1.0-VL_int8vis.litertlm`: https://huggingface.co/litert-community/MiniCPM-OCR-1.0/blob/main/MiniCPM-OCR-1.0-VL_int8vis.litertlm
+- LiteRT-LM (Google): https://github.com/google-ai-edge/LiteRT-LM
+- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm

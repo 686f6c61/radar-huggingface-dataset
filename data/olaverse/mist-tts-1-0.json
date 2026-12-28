@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/MIST-TTS-1.0",
   "created_at": "2026-12-25T12:09:07.000Z",
-  "updated_at": "2026-12-26T02:30:52.000Z",
+  "updated_at": "2026-12-27T20:14:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -23,7 +23,6 @@
     "en"
   ],
   "tags": [
-    "pocket-tts",
     "safetensors",
     "mist-tts",
     "text-to-speech",

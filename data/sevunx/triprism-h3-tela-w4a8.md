@@ -2,48 +2,48 @@
 
 ## Resumen
 
-SEVUNX/triprism-h3-tela-w4a8 es una versión cuantizada en formato W4A8 (pesos de 4 bits con activaciones de 8 bits, etiquetado como int4) del modelo OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, perteneciente a la familia Minimax-H3. La cuantización se ha realizado con la herramienta `sfumato-ai/tela`, mediante el comando `tela quantize --format int4`, partiendo de una versión previa en `int8_convrot`.
+TriPRISM-TurboFusion (W4A8 INT4) es una cuantización en 4 bits de pesos y 8 bits de activaciones del modelo OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, publicada por el usuario SEVUNX el 25 de diciembre de 2026. Se trata de un derivado de la familia Minimax-H3, distribuido a través de la librería `minimax-h3` y generado con la herramienta de cuantización `sfumato-ai/tela` mediante el comando `tela quantize --format int4` partiendo de pesos en `int8_convrot`.
 
-El modelo se distribuye como un fine-tune de la familia Minimax-H3 con licencia comunitaria propia (`minimax-h3-community-license`) y ocupa 11,8 GB en el repositorio de Hugging Face. Es relevante porque permite ejecutar la variante TriPrism-TurboFusion con menor huella de memoria gracias a la cuantización int4, manteniendo activaciones en 8 bits, aunque la documentación publicada es mínima y no incluye ficha de prestaciones ni benchmarks.
+El objetivo de esta publicación es reducir el peso en disco del checkpoint base (el repositorio ocupa 11,8 GB) mediante cuantización W4A8, manteniendo el formato de inferencia de la familia y los ajustes de muestreo recomendados por el autor (`--quant dit=w4a8 --lora none --sampler euler --steps 8 --shift 12/3 --cfg 1.0`). La model card está orientada a la ejecución con el runtime `tela` y no documenta arquitectura, número de parámetros, contexto ni idiomas.
 
-La información disponible no detalla arquitectura interna, número de parámetros, longitud de contexto ni idiomas soportados. La model card únicamente aporta los parámetros recomendados de muestreo con la herramienta `tela`.
+Su relevancia es acotada: es una variante cuantizada de un modelo comunitario con 247 descargas y 0 likes en el momento de la consulta, con licencia `minimax-h3-community-license` (campo `license: other`), lo que obliga a revisar los términos de uso comercial antes de su adopción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (familia Minimax-H3, librería `minimax-h3`) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A8 (int4 en pesos, activaciones int8), derivado de `int8_convrot` |
-| Idiomas soportados | No disponibles |
-| Licencia | minimax-h3-community-license (`other`) |
-| Formato de pesos | No disponible (librería `minimax-h3`; repositorio de 11,8 GB) |
+| Arquitectura | no disponible (familia Minimax-H3; esquema de bloques no documentado en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A8 (pesos INT4, activaciones INT8); checkpoint base en `int8_convrot` |
+| Idiomas soportados | no disponible |
+| Licencia | `minimax-h3-community-license` (campo `license: other`) |
+| Formato de pesos | no disponible (librería `minimax-h3`, runtime `tela`; tamaño del repo 11,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura del modelo base Minimax-H3 ni sobre su proceso de entrenamiento (tokens consumidos, composición de los datos, uso de RLHF o DPO). La información proporcionada indica únicamente que este repositorio es un artefacto de cuantización generado a partir de OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, que a su vez partía de una representación `int8_convrot`.
+La model card no describe la arquitectura del modelo base: solo indica que se trata de una cuantización de `OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion`, un checkpoint de la familia Minimax-H3 en formato `int8_convrot`. No se especifican tipo de bloque (transformer, MoE, híbrido u otro), número de capas, dimensiones ocultas, mecanismo de atención ni datos de entrenamiento (tokens, composición del dataset, fases de RLHF/DPO).
 
-La aportación técnica de este repositorio concreto es el proceso de cuantización realizado con `sfumato-ai/tela` mediante `tela quantize --format int4`, con configuración recomendada `--quant dit=w4a8 --lora none --sampler euler --steps 8 --shift 12/3 --cfg 1.0`. No se documentan innovaciones adicionales como decodificación especulativa, atención lineal o esquemas híbridos.
+El proceso de cuantización sí está documentado a nivel de herramienta: se ejecutó `sfumato-ai/tela` con `tela quantize --format int4`, dando lugar a un esquema W4A8 (`dit=w4a8`). El autor recomienda inferir con `--lora none --sampler euler --steps 8 --shift 12/3 --cfg 1.0`. Los parámetros `sampler`, `steps`, `shift` y `cfg` apuntan a un pipeline de tipo difusión (o generación iterativa), pero no se detalla el pipeline ni el tipo de salida. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal ni recuperación de calidad tras cuantizar.
 
 ## Capacidades
 
-- Generación de texto: no disponible; la model card no describe capacidades concretas.
-- Razonamiento, código y matemáticas: no disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
-- Capacidad especial: cuantización W4A8 con parámetros recomendados de muestreo (`sampler euler`, `steps 8`, `shift 12/3`, `cfg 1.0`) para la herramienta `tela`.
+- Generación mediante el runtime `tela` con los parámetros recomendados por el autor (8 pasos, sampler Euler, CFG 1.0, shift 12/3).
+- Cuantización W4A8 con activaciones INT8, pensada para reducir la huella de memoria respecto al checkpoint `int8_convrot`.
+- Compatibilidad con el ecosistema `minimax-h3` (librería declarada en los metadatos del repo).
+- Cuantización realizada con `sfumato-ai/tela` y soporte de ejecución sin LoRA (`--lora none`).
+- No disponible: generación de código, matemáticas, tool calling, function calling, capacidades de agente, razonamiento multi-paso documentado, multilingüismo, visión, audio, modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Ejecución en entornos con memoria limitada: la cuantización int4/W4A8 reduce la huella de pesos respecto al modelo base en `int8_convrot`, lo que permite desplegar la variante en GPUs con menos VRAM que las necesarias para el modelo completo.
-- Fine-tunes personalizados para generación creativa: el nombre del modelo base (Sulphur3, Erosmax, SingularityV2, TriPrism-TurboFusion) sugiere una cadena de fine-tunes orientada a estilización; el artefacto sirve para reproducir esas variantes con un coste de inferencia menor.
-- Integración con pipelines basados en `tela`: la model card publica flags concretos (`--quant dit=w4a8 --lora none --sampler euler --steps 8 --shift 12/3 --cfg 1.0`), lo que permite invocar el modelo de forma reproducible dentro de esa herramienta.
-- Experimentación e investigación sobre cuantización: al derivarse de `int8_convrot` y aplicar `int4`, es útil como caso de estudio para comparar degradación de calidad entre esquemas de cuantización.
-- Prototipado rápido en local: el tamaño de 11,8 GB del repositorio permite descargar y probar el modelo en una estación de trabajo sin infraestructura de servidor.
-- Despliegue de servicio de inferencia con licencia comunitaria: al contar con una licencia específica `minimax-h3-community-license`, puede integrarse en productos siempre que se cumplan sus términos.
+- Evaluación de cuantización en local: ejecutar el checkpoint con `tela` y `dit=w4a8` en una máquina de gama alta de consumo para comparar el tamaño en disco (11,8 GB de repositorio) y la calidad percibida frente al base `int8_convrot`.
+- Investigación sobre cuantización W4A8: usar esta publicación como punto de partida para medir el impacto de INT4 en pesos e INT8 en activaciones sobre un derivado de la familia Minimax-H3.
+- Integración en el pipeline `minimax-h3`: sustituir el checkpoint base por esta variante cuantizada en un flujo ya existente que use `tela`, manteniendo los flags recomendados (`--steps 8 --cfg 1.0 --sampler euler`).
+- Despliegue en servidor único con memoria limitada: el tamaño de 11,8 GB permite almacenar el checkpoint completo en una GPU única de 24 GB o más, siempre que el runtime y los buffers auxiliares de `tela` lo permitan.
+- Prototipado rápido de inferencias en 8 pasos: los ajustes recomendados (8 steps, Euler, CFG 1.0) están orientados a generación de pocos pasos, útil para iterar sobre prompts en laboratorio.
+- Reproducibilidad de derivados comunitarios: servir como referencia documentada de la cadena `TriPrism-TurboFusion (int8_convrot)` → `tela quantize --format int4` → `W4A8`, útil para replicar el proceso en otros checkpoints.
+- Aviso importante: los casos anteriores se apoyan en los flags y el tamaño del repo; la model card no describe el dominio de aplicación del modelo, por lo que la idoneidad concreta para tareas de texto, imagen u otra modalidad no está verificada.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 11,8 GB, lo que da una cota inferior aproximada para cargar los pesos cuantizados, pero no se documenta el overhead de activaciones.
-- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible; no se indica si cabe en GPUs consumer.
-- Opciones de despliegue: la model card recomienda la herramienta `sfumato-ai/tela` con flags `--quant dit=w4a8 --lora none --sampler euler --steps 8 --shift 12/3 --cfg 1.0`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del repositorio: 11,8 GB (incluye el conjunto de pesos cuantizados W4A8; no se detalla cuánto ocupa cada archivo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia bruta, un checkpoint de ~12 GB requiere al menos 12 GB de memoria solo para los pesos, más los buffers de activación y el estado del sampler de `tela`, que no están cuantificados.
+- GPU recomendadas: no disponibles (el autor no indica ninguna); por capacidad de memoria, encajaría en GPUs de 24 GB o más (RTX 4090, RTX 3090, A6000, A100 40/80 GB, H100), condicionado a que el runtime `tela` soporte el dispositivo y el formato W4A8.
+- GPU de consumo: probablemente viable en tarjetas de 24 GB (RTX 4090, RTX 3090), sin garantía al no publicarse requisitos oficiales.
+- Opciones de despliegue: runtime `tela` (recomendado, con `dit=w4a8`, `--lora none`, `--sampler euler`, `--steps 8`, `--shift 12/3`, `--cfg 1.0`). No hay constancia de soporte en vLLM, llama.cpp, Ollama, TGI ni Transformers estándar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SEVUNX/triprism-h3-tela-w4a8 | No disponible | No disponible | No disponible | minimax-h3-community-license | Hugging Face (repo 11,8 GB) |
-| OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion | No disponible | No disponible | No disponible | No disponible | Referenciado como base_model |
-| Otros modelos Minimax-H3 cuantizados | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SEVUNX/triprism-h3-tela-w4a8 | no disponible | no disponible | W4A8 (INT4/INT8) | minimax-h3-community-license | Hugging Face, runtime `tela` |
+| OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion (base) | no disponible | no disponible | `int8_convrot` | no disponible en la informacion | Hugging Face |
+| Otros derivados de Minimax-H3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parámetros, contexto, rendimiento ni licencia de alternativas concretas para establecer una comparativa cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos.
-- Riesgo de alucinación: no documentado; al ser un modelo de lenguaje generativo es esperable, pero no hay evaluación publicada.
-- Limitaciones de contexto o idioma: no disponible; el campo de idiomas del repositorio está vacío.
-- Restricciones de licencia: `minimax-h3-community-license` (etiqueta `license: other`); los términos no están detallados en la información proporcionada, por lo que debe consultarse el texto completo antes de uso comercial.
-- Calidad tras cuantización: la degradación introducida por el paso de `int8_convrot` a `w4a8`/int4 no está evaluada en la información disponible.
-- Repositorio sin métricas de adopción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria pública.
-- Integración limitada: solo se documentan flags para la herramienta `tela`; no hay garantías de compatibilidad con otros runtimes populares.
+- Ausencia casi total de documentación técnica: no se publican arquitectura, parámetros, contexto, idiomas ni benchmarks, lo que impide evaluar su idoneidad antes de descargar los 11,8 GB.
+- Calidad tras cuantización no verificada: no existen evaluaciones publicadas del impacto de W4A8 respecto al checkpoint `int8_convrot` de origen.
+- Licencia restrictiva en potencia: `minimax-h3-community-license` con `license: other`; es obligatorio revisar las cláusulas de uso comercial, redistribución de derivados y atribución antes de emplearlo en producción.
+- Dependencia de un runtime específico: los flags recomendados (`tela`, `dit=w4a8`, `--lora none`, sampler `euler`) implican compatibilidad condicionada al ecosistema `minimax-h3`, sin soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- Advertencia del propio autor sobre el contenido: el nombre del checkpoint base incluye términos que sugieren un ajuste comunitario sin verificación de seguridad; no hay información sobre filtros de contenido, sesgos ni alucinaciones.
+- Riesgo de alucinación y sesgos: no disponible (no hay documentación al respecto).
+- Metadatos inconsistentes: la model card declara `license_name: minimax-h3-community-license` mientras el campo `license` es `other`; conviene confirmar la licencia efectiva antes de cualquier uso.
+- Popularidad mínima (247 descargas, 0 likes) y publicación reciente (25 de diciembre de 2026), sin validación independiente de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SEVUNX/triprism-h3-tela-w4a8
+- Modelo en Hugging Face: https://huggingface.co/SEVUNX/triprism-h3-tela-w4a8
 - Modelo base: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion
-- Herramienta de cuantización citada: `sfumato-ai/tela` (sin URL directa en la información proporcionada)
+- Herramienta de cuantización citada: `sfumato-ai/tela` (no se proporciona URL en la información disponible)
+- Ningún otro enlace (papers, blogs, repos, demos) aparece en la información suministrada.

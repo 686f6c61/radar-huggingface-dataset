@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Arete-27B-bf16-mlx-oQ8h es una cuantización mixta del modelo Arete-27B, publicada por el usuario pjain001 en Hugging Face. El checkpoint está empaquetado en formato MLX (Apple Silicon) y se ha generado con la herramienta oQ (oMLX v0.8.0), que aplica cuantización de precisión mixta en lugar de un esquema uniforme. El nombre comercial sugiere 27B, pero el recuento real de parámetros almacenados en los safetensors es de 9.477.680.368 (aproximadamente 9,48B), de los cuales 9.017B corresponden al modelo de lenguaje y 0.461B a un componente de visión.
+Arete-27B-bf16-mlx-oQ8h es un checkpoint cuantizado en formato MLX del modelo Qwen3.5 de 27B, publicado por el usuario pjain001. No se trata de un modelo entrenado desde cero, sino de una conversión y cuantización mixta del checkpoint original orientada a la ejecución en Apple Silicon mediante la librería MLX. El autor lo ha generado con oQ (oMLX v0.8.0), una herramienta de cuantización de precisión mixta, y lo ha redistribuido bajo licencia Apache 2.0.
 
-El modelo base declara arquitectura `qwen3_5` según los tags del repositorio, lo que lo sitúa en la familia Qwen 3.5, aunque no se dispone de información oficial sobre el modelo original, sus datos de entrenamiento ni sus capacidades completas. El interés de esta publicación es fundamentalmente práctico: ofrece un checkpoint ejecutable en hardware Apple Silicon con un peso efectivo medio de 24,265 bits por peso y un tamaño de repositorio de 28,8 GB, lo que permite probar un modelo multimodal de ~9,5B en un Mac con memoria unificada suficiente.
+El checkpoint incluye tanto el modelo de lenguaje (9.017B parámetros lógicos, 25.914 GiB) como un módulo de visión (0.461B parámetros lógicos, 0.858 GiB), lo que indica que el modelo base es multimodal. El repositorio ocupa 28.8 GB y se actualizó el 26 de diciembre de 2026; la model card advierte de una recuantización previa con oMLX v0.8.0 el 20 de noviembre de 2026.
 
-La relevancia es limitada pero concreta: se trata de una cuantización de terceros, sin métricas publicadas, sin licencia declarada y con cero descargas en el momento de la consulta. Resulta útil como artefacto para experimentación local en MLX, no como referencia para producción sin validación previa.
+Su relevancia ahora es acotada pero concreta: permite ejecutar un modelo Qwen3.5 de gran tamaño en equipos con memoria unificada de Apple, manteniendo una media efectiva de 24.265 bits por peso gracias a una mezcla de tensores en U32, BF16 y cuantización afín de 8 bits con grupo de 64. Las descargas son muy bajas (33) y el modelo no tiene likes, por lo que debe considerarse un artefacto de nicho.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `qwen3_5`); detalles no disponibles |
-| Parámetros totales | 9.477.680.368 (~9,48B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Cuantización mixta oQ (oMLX v0.8.0): affine 8-bit grupo 64, BF16 y U32; media efectiva 24,265 bits/peso |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (`mlx`, `oq`, `quantized`) |
-| Componentes | Lenguaje: 9.017B (25,914 GiB); visión: 0.461B (0.858 GiB) |
-| Tamaño del repositorio | 28,8 GB (26,773 GiB de pesos) |
-| Fecha de publicación | 2026-11-20 |
+| Arquitectura | Qwen3.5 (transformador multimodal con modulo de vision); detalles internos no disponibles |
+| Parametros totales | Alcance no verificado. El recuento logico del checkpoint cuantizado es de 9.478B (9.017B lenguaje + 0.461B vision); el autor no confirma el total del modelo original |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizacion mixta oQ (oMLX v0.8.0): U32 (32 bits), BF16 (16 bits) y afin de 8 bits con grupo 64; media efectiva de 24.265 bits por peso |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (safetensors); libreria mlx; tamano del repo 28.8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá del tag `qwen3_5`, que apunta a un transformer de la familia Qwen 3.5. El checkpoint incluye un módulo de visión de 0.461B parámetros, por lo que el modelo es multimodal (texto e imagen), aunque no se detalla el tipo de encoder visual ni cómo se integra con el decoder de lenguaje. Tampoco hay datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas del modelo original.
+El checkpoint deriva de Qwen3.5, una familia de modelos con soporte multimodal, segun se desprende de la presencia de un componente de vision de 0.461B parametros logicos en el desglose de almacenamiento. La arquitectura interna (numero de capas, cabezas de atencion, mecanismo de atencion, presencia de MoE o de estados selectivos) no se detalla en la informacion disponible.
 
-Lo que sí documenta la model card es el proceso de cuantización. La herramienta oQ (oMLX v0.8.0) asigna precisiones distintas por tensor en lugar de aplicar un único esquema: un 64,231% de los pesos lógicos (6.088B) se almacenan en U32 con 32 bits/peso efectivos, un 26,829% (2.543B) en affine 8-bit con grupo de 64 (8,50 bits/peso) y un 8,939% (0.847B) se mantienen en BF16 (16 bits/peso). El resultado es un checkpoint de 26,773 GiB con una media de 24,265 bits/peso, sustancialmente más pesado que una cuantización 8-bit uniforme pero con mayor fidelidad numérica en las capas que oQ considera sensibles. La model card indica que se re-cuantizó el 2026-11-20 con oMLX v0.8.0 y recomienda volver a descargar copias anteriores.
+No hay informacion sobre el proceso de entrenamiento del modelo base: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF, DPO o entrenamiento por refuerzo. La unica intervencion documentada es la cuantizacion: se aplico oQ de oMLX v0.8.0, que asigna precision distinta segun el tipo de tensor. El desglose indica que el 64.231% de los pesos logicos (6.088B) se almacena en U32 a 32 bits, el 26.829% (2.543B) en afin de 8 bits con grupo 64, y el 8.939% (0.847B) en BF16. Este esquema preserva en alta precision una parte sustancial del checkpoint, lo que explica el tamano elevado para un modelo de 9.478B pesos logicos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades inferidas del modelo base Qwen 3.5, sin verificación independiente en este checkpoint.
-- Procesamiento de imagen: el checkpoint incluye un módulo de visión de 0.461B parámetros, por lo que se espera soporte de entrada multimodal, aunque no se documentan tareas concretas (VQA, OCR, captioning).
-- Capacidades multilingües: no disponibles; el modelo base Qwen suele ser multilingüe, pero este repositorio no declara idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
-- Capacidades de código y matemáticas: no disponibles para este checkpoint concreto.
+- Generacion de texto y razonamiento, heredados de la familia Qwen3.5; el grado de rendimiento concreto no esta documentado.
+- Procesamiento de imagenes: el checkpoint incluye un modulo de vision de 0.461B parametros logicos, por lo que cabe esperar capacidad de entrada visual, aunque no se detallan tareas soportadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no se documentan en la model card; previsiblemente heredados del modelo base, pero no verificables con los datos dados.
+- Modo de pensamiento (etiquetas think): no se documenta en la model card.
+- Ejecucion en Apple Silicon: capacidad operativa del formato MLX, con decodificacion acelerada por Metal en chips Apple.
 
 ## Casos de uso
 
-- Experimentación local en Apple Silicon: el formato MLX y el tamaño de 26,773 GiB permiten cargar el modelo en un Mac con memoria unificada de 32 GB o superior, útil para prototipar sin GPU dedicada.
-- Evaluación de cuantización mixta: sirve para comparar la fidelidad de oQ frente a cuantizaciones uniformes (4-bit, 8-bit) sobre el mismo modelo base, midiendo perplejidad y calidad de generación.
-- Pruebas de pipelines multimodales en local: el módulo de visión permite validar flujos de imagen-texto en entornos de desarrollo antes de migrar a infraestructura con GPU.
-- Benchmarking de latencia en MLX: permite medir throughput y tiempo a primer token en chips M-series para dimensionar despliegues locales.
-- Docencia y demostraciones: un checkpoint de ~9,5B ejecutable en un portátil facilita talleres sobre cuantización y despliegue de LLM sin depender de la nube.
-- Base para fine-tuning con LoRA en MLX: al estar en safetensors y en formato nativo de MLX, puede servir como punto de partida para adaptaciones ligeras en hardware Apple.
+- Inferencia local en Mac Apple Silicon: cargar el checkpoint con la libreria MLX para ejecutar un modelo Qwen3.5 de gran tamano sin GPU dedicada, aprovechando la memoria unificada de los chips M-series. Es el caso de uso principal y la razon de existir de este formato.
+- Prototipado de aplicaciones multimodales en escritorio: usar el modulo de vision incluido para tareas de descripcion o问答 sobre imagenes en un entorno local, sin enviar datos a la nube.
+- Desarrollo de asistentes privados en equipo: desplegar el modelo en una estacion de trabajo Apple para tareas de redaccion, resumen o analisis de documentos donde la confidencialidad impide usar APIs externas.
+- Generacion de codigo en local: emplear el modelo como asistente de programacion en el editor mediante integraciones compatibles con MLX (por ejemplo, conectores locales de inferencia), con la advertencia de que no se ha verificado el rendimiento en tareas HumanEval o similares.
+- Evaluacion comparativa de cuantizaciones: usar este checkpoint como referencia para medir la perdida de calidad frente al original en BF16 y frente a cuantizaciones mas agresivas de 4 bits, dado que la model card documenta la distribucion exacta de precisiones.
+- Investigacion sobre esquemas de precision mixta: estudiar el efecto de la asignacion U32/BF16/8 bits por tensor en la estabilidad de la generacion, aprovechando que se publica el desglose completo de pesos logicos por formato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de MMLU, HumanEval, GSM8K ni de tareas multimodales, ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~26,8 GiB solo para pesos; con overhead de contexto y activaciones, se recomienda un mínimo de 32 GB de memoria unificada y 48-64 GB para contextos largos.
-- GPU recomendadas: no aplica GPU dedicada para el formato MLX; requiere Apple Silicon (M1 Pro/Max/Ultra, M2 Pro/Max/Ultra, M3 Pro/Max, M4 Pro/Max).
-- ¿Cabe en consumer GPU? No en el sentido habitual: el formato es MLX y no está pensado para CUDA. En Mac, cabe en equipos con 32 GB o más de memoria unificada.
-- Opciones de despliegue: MLX (`mlx-lm`, `mlx-vlm` para el componente visual). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el checkpoint no está en GGUF.
+- Almacenamiento: 28.8 GB en disco para el repositorio; 26.773 GiB de tensor storage efectivo segun la desglose del autor.
+- Memoria: el checkpoint requiere al menos ~27 GiB solo para los pesos; con overhead de contexto y buffers de inferencia, se recomienda memoria unificada de 32 GB o superior en Apple Silicon, preferiblemente 48 GB o 64 GB para ventanas de contexto amplias.
+- GPUs Apple recomendadas: chips M-series con 32 GB o mas de memoria unificada (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max en configuraciones altas).
+- GPUs NVIDIA compatibles: no aplica directamente, al estar en formato MLX; requeriria conversion a otro formato para vLLM, TGI o llama.cpp.
+- Cabe en GPU de consumidor: no en GPUs de 24 GB en este formato; en GPUs NVIDIA de 24 GB habria que recurrir a una cuantizacion de 4 bits distinta a este checkpoint.
+- Opciones de despliegue: MLX (libreria declarada), herramientas basadas en MLX como mlx_lm o mlx-vlm para el componente de vision; para otros runtimes haria falta reconvertir los pesos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formatos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arete-27B-bf16-mlx-oQ8h | 9,48B | no disponible | MLX safetensors (mixto) | no disponible | Cuantización de terceros, 0 descargas |
-| Modelo base Arete-27B (BF16) | no disponible | no disponible | no disponible | no disponible | Referencia original; no se dispone de enlace ni ficha |
-| Cuantizaciones MLX estándar de Qwen 3.5 (8-bit) | ~9,5B (si el base coincide) | no disponible | MLX safetensors | según modelo base | Esquema uniforme 8-bit, menor tamaño que este checkpoint mixto |
-| Cuantizaciones GGUF de la familia Qwen (Q4_K_M) | ~9,5B | no disponible | GGUF | según modelo base | Compatibles con llama.cpp/Ollama; no ejecutables en MLX sin conversión |
+| Arete-27B-bf16-mlx-oQ8h (este) | 9.478B logicos en el checkpoint cuantizado; total del base no verificado | No disponible | MLX (mixto: U32/BF16/8 bits) | Apache 2.0 | Hugging Face, 33 descargas |
+| Qwen3.5 original (BF16) | 27B segun el nombre; recuento no verificado | No disponible | safetensors (BF16) | Apache 2.0 | Repositorio oficial de Qwen (no verificado en esta busqueda) |
+| Cuantizaciones GGUF de Qwen3.5 | No disponible | No disponible | GGUF (Q4/Q8) | Apache 2.0 | Existentes en la comunidad (no verificado) |
+| Cuantizaciones MLX de Qwen3.5 (8 bits estandar) | No disponible | No disponible | MLX | Apache 2.0 | Existentes en la comunidad (no verificado) |
 
-No se dispone de datos suficientes para comparar rendimiento, contexto o licencia con alternativas concretas.
+La comparativa cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada; los datos de arriba solo pueden confirmarse para el propio checkpoint.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue.
-- Cuantización de terceros sin evaluación publicada: no hay benchmarks que cuantifiquen la pérdida de calidad frente al modelo BF16 original.
-- Discrepancia de nomenclatura: el nombre indica "27B" pero el recuento real es de ~9,48B; conviene no fiarse de la etiqueta para dimensionar infraestructura.
-- Riesgo de alucinación: inherente a los LLM y no mitigado ni documentado en este checkpoint.
-- Idiomas no declarados: no se puede garantizar calidad en castellano ni en otros idiomas sin pruebas.
-- Sesgos: no documentados; se heredan del modelo base y del dataset de entrenamiento, desconocido.
-- Formato limitado a MLX: no es directamente utilizable en CUDA, vLLM o llama.cpp; requiere conversión si se necesita otro runtime.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por la comunidad.
-- Fecha de creación futura (2026-11-20): conviene verificar la integridad y procedencia del checkpoint antes de usarlo en entornos sensibles.
+- El autor advierte que el checkpoint fue recuantizado con oMLX v0.8.0 el 20 de noviembre de 2026 y recomienda descargar de nuevo si se tenia una copia anterior; no se aclara que cambio entre versiones.
+- La cuantizacion mixta introduce una posible perdida de calidad frente al BF16 original, especialmente en los tensores que bajan a 8 bits y BF16; no hay evaluaciones publicadas que midan esa degradacion.
+- El recuento de parametros no esta verificado y el nombre "27B" no coincide con los 9.478B pesos logicos reportados; no se debe inferir tamano de pesos ni requisitos de VRAM a partir del nombre.
+- No se documentan sesgos conocidos, pero cualquier sesgo del modelo base Qwen3.5 se hereda integramente; la model card no los detalla.
+- Riesgo de alucinacion: no evaluado ni documentado.
+- Idiomas y contexto: no disponibles; no apto para tareas que dependan de capacidades multilingues o de ventana larga sin validacion previa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; el modelo base Qwen3.5 tambien es Apache 2.0, pero se recomienda verificar la licencia del repositorio oficial y de los archivos de configuracion.
+- En produccion: la baja popularidad (33 descargas, 0 likes) y la ausencia de benchmarks implican que el checkpoint no ha sido validado por la comunidad; conviene ejecutar evaluaciones propias antes de adoptarlo.
+- Dependencia de plataforma: el formato MLX limita la ejecucion a Apple Silicon; no es desplegable directamente con vLLM, TGI, llama.cpp u Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pjain001/Arete-27B-bf16-mlx-oQ8h
-- Repositorio de oQ / oMLX: https://github.com/jundot/omlx
+- Repositorio Hugging Face: https://huggingface.co/pjain001/Arete-27B-bf16-mlx-oQ8h
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

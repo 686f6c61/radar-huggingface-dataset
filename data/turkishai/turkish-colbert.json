@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/turkish-colbert",
   "created_at": "2026-12-24T05:45:13.000Z",
-  "updated_at": "2026-12-24T05:50:29.000Z",
+  "updated_at": "2026-12-27T23:13:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": 110813952,
   "parameters_human": "110.8M",

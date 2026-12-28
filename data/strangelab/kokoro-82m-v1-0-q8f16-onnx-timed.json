@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/kokoro-82m-v1.0-q8f16-onnx-timed",
   "created_at": "2026-11-26T01:49:48.000Z",
-  "updated_at": "2026-12-13T02:44:40.000Z",
+  "updated_at": "2026-12-27T20:16:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -97,13 +97,37 @@
       "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
       "metric": "Reference graph read-back errors over the same 880 words (count)",
       "value": 52
+    },
+    {
+      "task": null,
+      "dataset": "Two sentences, 26 English voices each, kokoro-onnx 0.6.1 on Apple M4 CPU, 24 kHz",
+      "metric": "Python INT8 outputs with sustained 9.6 kHz peak (of 52)",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "Two sentences, 26 English voices each, kokoro-onnx 0.6.1 on Apple M4 CPU, 24 kHz",
+      "metric": "Q8F16 outputs with sustained 9.6 kHz peak (of 52)",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "Two sentences, 26 English voices each, kokoro-onnx 0.6.1 on Apple M4 CPU, 24 kHz",
+      "metric": "FP32 outputs with sustained 9.6 kHz peak (of 52)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Two sentences, 26 English voices each, kokoro-onnx 0.6.1 on Apple M4 CPU, 24 kHz",
+      "metric": "Library sentence, voices meeting both criteria (of 26, required 20)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Two sentences, 26 English voices each, kokoro-onnx 0.6.1 on Apple M4 CPU, 24 kHz",
+      "metric": "Station sentence, voices meeting both criteria (of 26, required 20)",
+      "value": 14
     }
   ],
-  "sources": [
-    {
-      "title": "Plataforma de IA de DeepL: traducción de texto, voz y API",
-      "url": "https://www.deepl.com/es",
-      "snippet": "Explora nuestra suite de IA y haz más en menos tiempo: traduce voz, texto y contenido multimedia, o integra la API de DeepL."
-    }
-  ]
+  "sources": []
 }

@@ -2,55 +2,50 @@
 
 ## Resumen
 
-Ember-2 es un modelo publicado en Hugging Face por el usuario dihazkawsar bajo la URL dihazkawsar/Ember-2. La model card asociada al repositorio solo contiene el campo de licencia MIT y un aviso de terminos de uso de la propia plataforma; no incluye documentacion tecnica sobre el modelo. Por tanto, no hay informacion publicada sobre arquitectura, numero de parametros, datos de entrenamiento ni funcionalidades.
+Ember-2 es un modelo multimodal pequeno (vision-lenguaje) desarrollado por MD Hasnat Ibn Kawsar Dihaz, un autor individual con sede en Bangladesh. Parte de Ember-1, un modelo de lenguaje compacto de arquitectura MoE estilo DeepSeek-V4.1-Flash con un backbone de 438M de parametros y ventana de contexto de 256K tokens, al que anade comprension de imagenes mediante un codificador visual congelado de 32 capas y un alineador espacial 3x3. El checkpoint publicado en BF16 contiene 920,9M de parametros en total (lenguaje, vision y alineador) y un drafter especulativo DFlash2 de 44M de parametros y 15 tokens en el directorio `dflash2/`.
 
-El repositorio aparece con fecha de creacion y actualizacion del 25 de diciembre de 2026 y registra 0 descargas y 0 likes en el momento de la consulta. Aunque el fichero de configuracion YAML declara la licencia, no se ha publicado informacion sobre el tipo de tarea (pipeline), los idiomas soportados ni los pesos.
+El modelo resuelve el problema de disponer de un VLM con contexto largo (256K) y decodificacion especulativa acelerada para ejecucion local y entornos edge, con cuantizaciones GGUF de 1 a 16 bits disponibles en un repositorio separado. Es relevante ahora por su propuesta poco habitual: combinar un MoE pequeno con un codificador de vision congelado, un drafter especulativo DFlash2 integrado en `llama.cpp` y licencia MIT, lo que facilita su uso en prototipos y despliegues on-device.
 
-Se trata, por tanto, de un repositorio sin documentacion tecnica verificable en la fuente. Los campos que no constan se marcan como "no disponible" a lo largo de esta ficha para no inventar datos.
+Los datos de entrenamiento se apoyan en LLaVA-ReCap-558K, ChartQA y the_cauldron (subconjunto `ai2d`) para el alineamiento vision-lenguaje, y en el dataset propio `master-sft-15k-refined-v1` (14.964 sesiones) mas 1.500 filas de replay de imagenes para el ajuste supervisado. Todo ello dentro de un experimento de investigacion con un numero de descargas muy bajo (55) y sin benchmarks publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (estilo DeepSeek-V4.1-Flash) con codificador visual de 32 capas y alineador espacial 3x3; drafter especulativo DFlash2 aparte |
+| Parametros totales | 920.906.000 (checkpoint combinado: lenguaje + vision + alineador) |
+| Parametros activos | no disponible (el backbone de Ember-1 se describe como MoE de 438M) |
+| Longitud de contexto | 256K tokens (segun tags y descripcion de Ember-1) |
+| Tipos de cuantizacion | BF16 en este repo; GGUF de 1 bit a 16 bits en `dihazkawsar/Ember-2-GGUF` |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (BF16), `model.safetensors`; GGUF en repo separado; drafter en `dflash2/` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), un modelo hibrido o un modelo de espacio de estados (SSM).
+El modelo hereda de Ember-1 una arquitectura de mezcla de expertos (MoE) inspirada en DeepSeek-V4.1-Flash, con un backbone de lenguaje de 438M de parametros y soporte de contexto de 256K tokens. A esa base se le acopla un codificador visual DeepSeek-V4.1 de 32 capas que permanece congelado durante el entrenamiento, y se entrena exclusivamente un alineador espacial 3x3 sobre 10.000 pares imagen-texto procedentes de LLaVA-ReCap-558K, ChartQA y the_cauldron (`ai2d`). El checkpoint resultante suma 920.906.000 parametros en BF16, unificando lenguaje, vision y alineador en un unico `model.safetensors`.
 
-Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de ajuste fino (RLHF, DPO, SFT), ni innovaciones tecnicas como decodificacion especulativa, atencion linear o metodos de contexto extendido. Toda esta informacion esta marcada como no disponible.
+El ajuste posterior consiste en dos epocas sobre las 14.964 sesiones de `dihazkawsar/master-sft-15k-refined-v1`, reforzadas con 1.500 filas de replay de imagenes para mitigar el olvido de las capacidades visuales. La innovacion tecnica destacable es la sustitucion de la cabeza DSpark de 5 tokens de Ember-1 por un drafter DFlash2 de 3 capas y 44M de parametros que predice 15 tokens, pensado para acelerar la decodificacion especulativa dentro de `llama.cpp`. No se detalla en la informacion disponible el numero de tokens de entrenamiento del modelo base ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-No se dispone de informacion publicada sobre las capacidades del modelo. No consta ningun dato sobre:
-
-- Generacion de texto, razonamiento, generacion de codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales como modo de razonamiento (thinking), vision o audio.
-
-El repositorio no tiene asignado un pipeline en la ficha de Hugging Face, por lo que no se puede confirmar ni siquiera el tipo de tarea principal para el que fue disenado.
+- Generacion de texto conversacional en ingles, con plantillas de chat mediante `apply_chat_template`.
+- Comprension de imagenes: la tarea declarada en el pipeline es `image-text-to-text`, con entrada conjunta de imagen y texto.
+- Razonamiento visual sobre graficos, diagramas y contenidos de tipos presentes en ChartQA y the_cauldron (`ai2d`), como graficos y esquemas cientificos.
+- Contexto largo de hasta 256K tokens, adecuado para documentos extensos o conversaciones multi-turno prolongadas.
+- Decodificacion especulativa acelerada mediante el drafter DFlash2 de 15 tokens, con GGUFs de borrador publicados aparte.
+- Ejecucion local y en dispositivos edge gracias a su tamano reducido y a las cuantizaciones GGUF (1 a 16 bits).
+- No consta soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos y verificables porque no existe documentacion sobre la arquitectura, el tamano, el contexto ni las capacidades del modelo. Cualquier recomendacion de aplicacion practica seria especulativa y contraria a la rigor exigido en esta ficha.
-
-A modo de lista generica de escenarios que requieren informacion adicional para poder evaluarse, se identifican los siguientes como no evaluables:
-
-- Atencion al cliente automatizada: no evaluable (se desconoce la ventana de contexto).
-- Generacion de codigo en produccion: no evaluable (no consta soporte de tool calling ni benchmarks).
-- Analisis de documentos largos: no evaluable (se desconoce el contexto).
-- Despliegue en pipelines de CI/CD: no evaluable (no constan formatos de pesos ni opciones de cuantizacion).
-- Asistentes conversacionales multilingues: no evaluable (idiomas no disponibles).
-- Sistemas de agentes con razonamiento multi-paso: no evaluable (no consta soporte).
+- Asistente visual de escritorio o edge: el modelo cabe en GPUs de consumo con cuantizacion GGUF y se ejecuta en `llama.cpp`, permitiendo responder preguntas sobre capturas o imagenes locales sin salir del dispositivo.
+- Analisis de graficos y tablas en informes: el entrenamiento con ChartQA y the_cauldron (`ai2d`) le permite extraer tendencias y datos de figuras y diagramas en articulos tecnicos.
+- Busqueda y resumen sobre documentos largos con imagenes intercaladas: su contexto de 256K tokens permite ingerir manuales o articulos extensos y responder consultas que mezclan texto e imagenes.
+- Prototipado rapido de pipelines VLM: al disponer de safetensors BF16 con `trust_remote_code` y GGUF con `mmproj`, es util para validar arquitecturas multimodal en entornos de investigacion antes de escalar a modelos mayores.
+- Generacion de codigo asistida con contexto visual: en escenarios donde se aporta una captura de un error, un diagrama de arquitectura o una interfaz, el modelo puede proponer funciones o correcciones de codigo sencillas.
+- Demostraciones locales de decodificacion especulativa: el par modelo + drafter DFlash2 en GGUFs permite evaluar el impacto del drafter de 15 tokens en throughput dentro de `llama.cpp`.
+- Chat conversacional en ingles con historial largo: su ventana de 256K tokens admite seguimiento de conversaciones multi-turno extensas con contexto persistente.
 
 ## Benchmarks y rendimiento
 
@@ -58,31 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos para estimar requisitos de hardware, dado que se desconocen el numero de parametros, la arquitectura y el formato de los pesos.
-
-- VRAM estimada para inferencia: no disponible (requiere conocer parametros y cuantizacion).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- VRAM estimada: el checkpoint BF16 de 920,9M de parametros ocupa aproximadamente 1,9 GB de peso en disco, por lo que la inferencia BF16 necesita alrededor de 3 a 5 GB de VRAM, incluyendo margen para activaciones y el drafter DFlash2.
+- En cuantizaciones GGUF (de 1 a 16 bits) el consumo se reduce drasticamente; las variantes de 4 y 8 bits deberian caber holgadamente en GPUs de consumo, aunque no se aportan cifras concretas en la documentacion disponible.
+- GPUs recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 sera suficiente (RTX 3060, RTX 4060, GTX 1660 6 GB); en GPUs profesionales como A100 o H100 el modelo quedara ampliamente sobredimensionado en memoria y su rendimiento estara limitado por latencias de kernel.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` para BF16; `llama.cpp` para GGUF con `mmproj` y decodificacion especulativa DFlash2. No consta compatibilidad con vLLM, TGI u Ollama.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocer la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ember-2 | 920,9M totales (backbone 438M) | 256K | MoE multimodal (vision-lenguaje) | MIT | Hugging Face, GGUF en repo aparte |
+| Ember-1 | 438M (backbone) | 256K | MoE texto solo | MIT | Hugging Face |
+| SmolVLM-256M / 500M | 256M / 500M | no disponible | VLM standard | Apache-2.0 | Hugging Face |
+| Qwen2-VL-2B | 2,2B | no disponible | VLM standard | Apache-2.0 | Hugging Face |
+
+La comparativa se limita a modelos de la misma franja (VLM pequenos orientados a edge). Ember-2 destaca por su contexto declarado de 256K y el drafter especulativo especifico, mientras que SmolVLM y Qwen2-VL tienen mayor respaldo de benchmarks publicos. Los datos de los modelos alternativos se muestran solo como referencia general; no se dispone de comparativas de rendimiento medidas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay documentacion sobre arquitectura, datos de entrenamiento, capacidades ni riesgos.
-- Sin datos de benchmarks ni evaluaciones publicadas: no se puede valorar la calidad ni la seguridad del modelo.
-- Repositorio sin descargas ni likes registrados en el momento de la consulta: no hay evidencia de uso en la comunidad.
-- Riesgo de alucinacion: no evaluable al no disponer de informacion tecnica.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia MIT declarada en el fichero YAML de la model card: favorable para uso comercial, pero se recomienda verificar el fichero LICENSE real del repositorio y la autoria y procedencia de los pesos antes de cualquier uso en produccion.
-- Advertencia general: la licencia MIT cubre el codigo y la documentacion, pero la relicencia de un modelo entrenado con datos de terceros puede conllevar restricciones adicionales no documentadas. No se ha publicado informacion sobre datos de entrenamiento.
+- Es un experimento de investigacion: el propio autor indica que se comprueben hechos, matematicas y codigo antes de usarlo.
+- Riesgo de repeticion en decodificacion codiciosa: se recomienda muestreo con `temperature=0.6`, `top_p=0.95` y `repeat_penalty=1.1`.
+- Sesgos y alucinaciones: no hay evaluacion publicada de sesgos ni de tasas de alucinacion; el ajuste SFT con un dataset propio de 14.964 sesiones puede introducir sesgos del dataset.
+- Idioma: solo se declara ingles; no hay soporte verificado de castellano ni de otros idiomas.
+- Comprension visual limitada por el entrenamiento: el alineador se entrena con 10.000 pares y el ajuste SFT usa solo 1.500 filas de replay de imagenes, lo que puede degradar las capacidades visuales en casos fuera de dominio (graficos, OCR, documentos complejos).
+- Licencia MIT sin restricciones de uso comercial, pero asociada a un repo con muy poca adopcion (55 descargas, 0 likes) y sin validacion externa.
+- Requiere `trust_remote_code=True` en `transformers` para arquitectura personalizada (`custom_code`), lo que implica revisar el codigo remoto antes de desplegarlo en produccion.
+- No consta soporte de tool calling, agentes ni modos de razonamiento explicito, lo que limita su uso en pipelines complejos sin capas adicionales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dihazkawsar/Ember-2
-
-No consta ningun otro enlace (paper, blog, repositorio de codigo, demo) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/dihazkawsar/Ember-2
+- Cuantizaciones GGUF y drafters: https://huggingface.co/dihazkawsar/Ember-2-GGUF
+- Version texto previa (Ember-1): https://huggingface.co/dihazkawsar/Ember-1
+- Dataset SFT: dihazkawsar/master-sft-15k-refined-v1
+- Dataset LLaVA-ReCap-558K: https://huggingface.co/datasets/lmms-lab/LLaVA-ReCap-558K
+- Dataset ChartQA: https://huggingface.co/datasets/HuggingFaceM4/ChartQA
+- Dataset the_cauldron: https://huggingface.co/datasets/HuggingFaceM4/the_cauldron

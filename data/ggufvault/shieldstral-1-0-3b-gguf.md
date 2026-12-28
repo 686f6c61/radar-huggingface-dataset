@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Shieldstral-1.0-3B-GGUF es la version cuantizada en formato GGUF del modelo multimodal mistralai/Shieldstral-1.0-3B, publicada por el usuario ggufvault. Se trata de un modelo de vision-lenguaje (pipeline image-text-to-text) de aproximadamente 3,85 mil millones de parametros segun la model card (3.429.006.336 parametros de pesos completos en los metadatos del Hub), construido sobre la arquitectura Mistral3ForConditionalGeneration y con linaje en mistralai/Ministral-3-3B-Base-2512. Su proposito es ofrecer un modelo visual pequeno y desplegable en local que acepta imagenes y texto y devuelve texto en ocho idiomas.
+Shieldstral-1.0-3B-GGUF es la conversion cuantizada en formato GGUF del modelo multimodal mistralai/Shieldstral-1.0-3B, publicada por el usuario ggufvault el 21 de diciembre de 2026. El modelo base pertenece a la familia Mistral 3 y desciende de mistralai/Ministral-3-3B-Base-2512, con una arquitectura Mistral3ForConditionalGeneration de tipo imagen-texto que combina un backbone de lenguaje de aproximadamente 3,43 mil millones de parametros con un proyector visual (mmproj) para entrada de imagenes.
 
-La relevancia de esta publicacion reside en la disponibilidad de cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, junto con el proyector multimodal mmproj, lo que permite ejecutar un modelo de vision en hardware de consumo mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI, y tambien en servidores con vLLM. La licencia Apache 2.0 facilita el uso comercial sin las restricciones habituales de otros pesos abiertos.
+El repositorio ofrece cuantizaciones estaticas K-Quants (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. Ademas de los pesos cuantizados, incluye el proyector multimodal y una plantilla de chat Mistral con soporte para herramientas, lo que permite ejecutar un modelo de vision y lenguaje de 3,4B en hardware de consumo.
 
-El repositorio ocupa 11,9 GB e incluye todos los niveles de cuantizacion del mismo modelo, no un unico archivo de pesos. La plantilla de chat es la de Mistral, copiada del modelo base, con soporte para system prompt, herramientas y bloques de pensamiento e imagen.
+Su relevancia actual reside en que reduce drásticamente los requisitos de memoria de un modelo multimodal respecto a los pesos originales en safetensors (el repositorio cuantizado ocupa 11,9 GB en total, sumando todas las variantes), facilita la inferencia offline en GPU consumer y mantiene la licencia Apache 2.0 del modelo base, apta para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral3ForConditionalGeneration (multimodal vision-lenguaje, familia Mistral 3) |
-| Parametros totales | 3,85B segun la model card; 3.429.006.336 en metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Mistral3ForConditionalGeneration (transformer multimodal imagen-texto con proyector mmproj) |
+| Parametros totales | 3.429.006.336 (metadatos del Hub); la model card indica 3,85B |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M y Q4_K_M (K-Quants estaticos); variantes iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado ggufvault/Shieldstral-1.0-3B-i1-GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en repo separado i1-GGUF |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas archivo mmproj para el codificador visual) |
-
-Otros datos tecnicos: plantilla de chat Mistral de 13.222 caracteres embebida en el tokenizer del GGUF, compatible con `--jinja`; tokens de parada `[/INST]` y `</s>`; calibracion realizada con el corpus bartowski_v6 (mezcla de chat, herramientas, codigo y cadena de pensamiento: calibration_datav5 de Bartowski, OpenHermes-2.5, GSM8K y python_code_instructions_18k_alpaca).
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); mmproj incluido para vision |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Mistral3ForConditionalGeneration, el envoltorio multimodal de Mistral 3 para modelos que combinan un modelo de lenguaje con un codificador visual. No se dispone del detalle de dimensiones (capas, cabezas, dimension de atencion, ventana de contexto) ni de si emplea attention lineal o deslizante, porque la model card del repositorio cuantizado no lo documenta. El modelo deriva de la base Ministral-3-3B-Base-2512 y sobre ella mistralai aplico el alineamiento que da lugar a Shieldstral-1.0-3B; no se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de RLHF o DPO en este repositorio.
+El modelo sigue la arquitectura Mistral3ForConditionalGeneration, propia de la generacion Mistral 3, en la que un modelo de lenguaje transformer de aproximadamente 3,4B parametros se acopla a un codificador visual y a un proyector multimodal (mmproj) que transforma las imagenes en tokens que el LLM consume junto al texto. El pipeline declarado en el Hub es image-text-to-text, y el modelo base declarado es mistralai/Shieldstral-1.0-3B, a su vez derivado de mistralai/Ministral-3-3B-Base-2512.
 
-La contribucion de ggufvault es exclusivamente la conversion y cuantizacion: genera K-Quants estaticos con llama.cpp y publica una version i1 aparte con iQuants ponderados mediante iMatrix. El proceso de calibracion emplea un corpus estratificado multidominio para preservar capacidades de conversacion multiturno, function calling, matematicas con razonamiento paso a paso y generacion de codigo tras la cuantizacion. Adicionalmente, el formato de prompt admite un bloque `[THINK]` para contenido de razonamiento y marcas `[IMG]` para imagenes, tal como se refleja en la macro de la plantilla Jinja.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el entrenamiento del modelo base. Respecto a la cuantizacion, la model card indica un metodo de conversion K-Quant estatica mediante llama.cpp, calibrada con el corpus "bartowski_v6" en su variante GGUFVault v6 Hybrid (chat, tool calling, codigo y chain-of-thought), compuesta por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. Se incluye una plantilla de chat Mistral de 13.222 caracteres con soporte Jinja2, tokens de parada [/INST] y </s>, y una plantilla que gestiona mensajes de sistema, herramientas (AVAILABLE_TOOLS), llamadas a herramientas (TOOL_CALLS), bloques de imagen y bloques de razonamiento mediante etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con plantilla Mistral y system prompt.
-- Comprension de imagenes y texto (pipeline image-text-to-text) mediante el proyector mmproj: descripcion de imagenes, preguntas sobre contenido visual y extraccion de informacion.
-- Function calling y uso de herramientas mediante el bloque `[AVAILABLE_TOOLS]` y la respuesta `[TOOL_CALLS]` en JSON.
-- Modo de pensamiento opcional con etiquetas think (`[THINK]` / `[/THINK]`) para razonamiento explicito.
-- Soporte multilingue en ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino.
-- Compatibilidad con ecosistemas: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (tags mistral-common, mistral3).
-- Formato de pesos listo para ejecucion local en CPU y GPU.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto (image-text-to-text) mediante proyector mmproj.
+- Soporte de tool calling / function calling: la plantilla de chat incluye la seccion AVAILABLE_TOOLS y el formato de respuesta TOOL_CALLS con JSON de nombre y argumentos.
+- Soporte de chat multi-turno con mensajes de sistema, usuario y asistente.
+- Capacidad de razonamiento extenso opcional: la plantilla admite bloques de tipo "thinking" delimitados por etiquetas think.
+- Multilingue: ocho idiomas declarados (ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino).
+- Compatible con el ecosistema mistral-common para tokenizacion y plantillas.
+- Compatible con endpoints y con vLLM para despliegue en servidor, segun las etiquetas del repositorio.
+- No se declaran en la informacion disponible capacidades de audio ni de generacion de imagen.
 
 ## Casos de uso
 
-- Asistente visual en local para escritorio: un usuario arrastra una captura de pantalla a una interfaz Open WebUI o LM Studio y el modelo responde preguntas sobre su contenido, sin enviar datos a la nube gracias a la ejecucion local con llama.cpp.
-- Triaje de documentos escaneados: integrado en un pipeline que renderiza paginas de PDF a imagen y pide al modelo la extraccion de campos clave (fechas, importes, nombres) en espanol o ingles, con salida estructurada mediante tool calling.
-- Soporte al cliente multilingue: conversaciones multiturno en los ocho idiomas soportados, con adjunto de imagenes (fotos de producto, tickets, errores) para diagnosticar incidencias.
-- Agente automatizado con herramientas: al soportar el bloque `[AVAILABLE_TOOLS]` y respuestas `[TOOL_CALLS]` en JSON, puede encadenarse con funciones locales (busqueda, calculo, acceso a ficheros) en flujos de varios pasos.
-- Analisis de imagenes en dispositivos de borde: con cuantizaciones Q4_K_M o Q5_K_M cabe en GPUs de consumo, permitiendo clasificacion y descripcion de imagenes en equipos sin acceso a internet o con requisitos de privacidad.
-- Generacion asistida de codigo a partir de diagramas o capturas: el modelo puede recibir una imagen de pseudocodigo o diagrama de flujo y producir codigo o explicaciones, un escenario respaldado por la inclusion de python_code_instructions en el corpus de calibracion.
-- Evaluacion comparativa de cuantizaciones: los cuatro niveles K-Quant publicados permiten medir el impacto de la cuantizacion en calidad de respuesta visual y de function calling dentro de un mismo repositorio.
+- Atencion al cliente automatizada con imagenes: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas, fotos de productos o documentos, usando el proyector mmproj para describir e interpretar la imagen y responder en castellano u otros siete idiomas.
+- Extraccion de informacion de documentos escaneados: ejecutado en local con Ollama o llama.cpp, permite leer facturas, tickets o formularios a partir de imagenes y devolver campos estructurados en JSON, sin enviar datos a la nube.
+- Asistentes de accesibilidad: descripcion de imagenes y lectura de contenido visual para usuarios con discapacidad visual, integrable en aplicaciones de escritorio o moviles mediante llama.cpp con cuantizacion Q4_K_M en hardware de consumo.
+- Revision de codigo asistida por capturas: el modelo puede recibir imagenes de errores de compilacion o de interfaces de usuario y ayudar a diagnosticar problemas, dado que la calibracion de la cuantizacion incluye codigo Python y el formato de chat soporta tool calling para invocar herramientas de ejecucion.
+- Agentes locales con herramientas: con la plantilla AVAILABLE_TOOLS y TOOL_CALLS, se puede construir un agente 3,4B que consulte APIs o ejecute funciones en un entorno de escritorio, util cuando se necesita que los datos permanezcan en la maquina.
+- Documentacion tecnica y traduccion multilingue: soporta ocho idiomas y puede usar imagenes de diagramas como contexto para generar explicaciones o traducciones de documentacion tecnica.
+- Prototipado de investigacion en multimodalidad: por su tamano reducido y licencia Apache 2.0, es adecuado para experimentar con pipelines VLM en entornos academicos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita el corpus de calibracion (bartowski_v6, GSM8K, OpenHermes-2.5, python_code_instructions_18k_alpaca) pero no reporta metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni de evaluaciones de vision para el modelo cuantizado; unicamente documenta el corpus de calibracion y las variantes de cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 3,85B en GGUF, Q8_0 se situa en torno a 4-4,5 GB de pesos mas overhead (habitualmente 5-6 GB de VRAM totales); Q4_K_M en torno a 2,2-2,5 GB mas overhead (3-4 GB totales). Hay que sumar la memoria del proyector multimodal mmproj, que no se detalla en el repositorio.
-- GPU recomendadas: para Q8_0, GPU con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, L4, A10G). Para Q4_K_M, GPU con 6 GB (RTX 3060, RTX 3050 8 GB, RTX 2060 12 GB). En servidor, A100 y H100 lo ejecutan con holgura y permiten alto paralelismo, aunque no son necesarias.
-- Cabe en GPU de consumo: si, en todas las cuantizaciones publicadas con tarjetas de 6-8 GB; es viable incluso en CPU via llama.cpp para inferencia no interactiva.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos segun la model card) y vLLM con soporte mistral3/mistral-common; la plantilla es compatible con `--jinja`.
-- Latencia y throughput: no disponible. No se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa a partir del tamano de 3,43B parametros, las cuantizaciones Q4_K_M, Q5_K_M, Q6_K y Q8_0 se distribuyen en un rango de aproximadamente 2 GB a 3,7 GB de pesos, a lo que se suma el proyector mmproj y la cache KV; los ficheros concretos no detallan tamanos en la informacion disponible.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, modelos de 3-4B encajan habitualmente en GPU consumer; la model card no confirma cuáles.
+- GPU consumer: si cabe en GPU consumer en general, aunque la lista concreta de tarjetas no esta disponible.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; las etiquetas indican tambien compatibilidad con vLLM y endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Estado |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Shieldstral-1.0-3B-GGUF | 3,85B (3,43B en metadatos) | no disponible | Si (vision, mmproj) | Apache 2.0 | Disponible (438 descargas, 0 likes; creado 2026-12-21) |
-| mistralai/Shieldstral-1.0-3B (base) | 3,85B | no disponible | Si | Apache 2.0 | Disponible en Hugging Face; pesos sin cuantizar |
-| ggufvault/Shieldstral-1.0-3B-i1-GGUF | 3,85B | no disponible | Si | Apache 2.0 | Repositorio hermano con iQuants iMatrix (IQ4_NL, IQ4_XS, IQ3_M) |
-| mistralai/Ministral-3-3B-Base-2512 | aproximadamente 3B | no disponible | no disponible | no disponible en esta ficha | Modelo base del linaje |
+| ggufvault/Shieldstral-1.0-3B-GGUF | 3,43B (metadatos Hub) / 3,85B (model card) | no disponible | Si (image-text-to-text) | apache-2.0 | Cuantizaciones K-Quants; variants i1-GGUF separadas |
+| mistralai/Shieldstral-1.0-3B | no disponible | no disponible | Si (pipeline heredado) | apache-2.0 | Modelo base en safetensors |
+| mistralai/Ministral-3-3B-Base-2512 | no disponible | no disponible | no disponible | no disponible | Lineage upstream del modelo base |
+| ggufvault/Shieldstral-1.0-3B-i1-GGUF | 3,43B (metadatos Hub) | no disponible | Si | apache-2.0 | Variante con cuantizaciones ponderadas IQ4_NL, IQ4_XS, IQ3_M |
 
-No se dispone de datos de rendimiento para comparar en terminos de calidad; la comparativa se limita a parametros, licencia y disponibilidad de formatos.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card del repositorio cuantizado; al derivar de una base entrenada con datos web, son previsibles sesgos linguisticos y culturales, pero no hay evaluacion publicada.
-- Alucinacion: no hay mediciones de factualidad ni de tasas de alucinacion, especialmente en tareas sobre imagenes con texto pequeno o de baja resolucion.
-- Limitaciones de contexto e idioma: la longitud de contexto no se indica en la card, por lo que no puede asumirse un valor concreto; los idiomas soportados son ocho y no hay evaluacion por idioma del impacto de la cuantizacion.
-- Cuantizacion: las K-Quants pueden degradar sensiblemente el function calling y el razonamiento en tareas sensibles; conviene validar Q4_K_M frente a Q8_0 antes de produccion. El modelo no dispone de benchmark publicado de comparacion entre niveles.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base mistralai/Shieldstral-1.0-3B y, por linaje, de Ministral-3-3B-Base-2512, cuyos terminos no constan en esta ficha.
-- Reputacion del publicador: ggufvault es un publicador de cuantizaciones (438 descargas, 0 likes en este repositorio, creado el 2026-12-21 y actualizado el 2026-12-24), no el autor del modelo; la procedencia de los archivos conviene comprobarla frente al repositorio oficial.
-- El repositorio de 11,9 GB contiene todas las cuantizaciones; descargar solo el archivo necesario y su mmproj correspondiente.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al igual que otros modelos entrenados sobre datos web, puede heredar sesgos de su corpus de entrenamiento.
+- Riesgo de alucinacion: no se describe; la cuantizacion K-Quant puede introducir perdida adicional de precision frente a los pesos originales, especialmente en Q4_K_M.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta publicada en la informacion disponible; el soporte multilingue se declara para ocho idiomas, sin garantias de calidad especificas por idioma.
+- Restricciones de licencia: licencia apache-2.0, sin restricciones de uso comercial conocidas; debe verificarse igualmente la licencia del modelo base mistralai/Shieldstral-1.0-3B en su repositorio.
+- Caveats para produccion: es una cuantizacion de terceros (ggufvault) y no el modelo oficial; para despliegue en servidor conviene validar el comportamiento frente al modelo en safetensors. La discrepancia entre los parametros del Hub (3,43B) y la model card (3,85B) debe tenerse en cuenta al dimensionar recursos. El modelo no cuenta con descargas masivas ni likes (694 descargas, 0 likes en el momento de la consulta), lo que reduce la validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Shieldstral-1.0-3B-GGUF
-- Modelo base oficial: https://huggingface.co/mistralai/Shieldstral-1.0-3B
-- Linaje (modelo base de ministral): https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
-- Repositorio hermano con iQuants: https://huggingface.co/ggufvault/Shieldstral-1.0-3B-i1-GGUF
-- Perfil del publicador: https://huggingface.co/ggufvault
+- Modelo base: https://huggingface.co/mistralai/Shieldstral-1.0-3B
+- Lineage upstream: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
+- Variante iQuants: https://huggingface.co/ggufvault/Shieldstral-1.0-3B-i1-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

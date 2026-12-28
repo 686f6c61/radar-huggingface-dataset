@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "kat1002/embed-router-bge-small",
+  "slug": "kat1002-embed-router-bge-small",
+  "author": "kat1002",
+  "url": "https://huggingface.co/kat1002/embed-router-bge-small",
+  "created_at": "2026-12-28T12:46:17.000Z",
+  "updated_at": "2026-12-28T13:22:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "bge-small",
+    "setfit",
+    "routing",
+    "task-routing",
+    "text-classification",
+    "en",
+    "arxiv:2309.07597",
+    "base_model:BAAI/bge-small-en-v1.5",
+    "base_model:quantized:BAAI/bge-small-en-v1.5",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 133118508,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Task routing",
+      "dataset": "Private router task set (test split, n=150)",
+      "metric": "difficulty MAE",
+      "value": 0.5491
+    },
+    {
+      "task": "Task routing",
+      "dataset": "Private router task set (test split, n=150)",
+      "metric": "blast_radius MAE",
+      "value": 0.6075
+    },
+    {
+      "task": "Task routing",
+      "dataset": "Private router task set (test split, n=150)",
+      "metric": "is_mechanical accuracy",
+      "value": 0.8533
+    },
+    {
+      "task": "Task routing",
+      "dataset": "Private router task set (test split, n=150)",
+      "metric": "is_mechanical F1",
+      "value": 0.7442
+    }
+  ],
+  "sources": []
+}

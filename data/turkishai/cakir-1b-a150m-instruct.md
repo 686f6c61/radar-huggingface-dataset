@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Çakır-1B-A150M-Instruct es la variante afinada para instrucciones de Cakir-1B-A150M-Base, un modelo de lenguaje híbrido **tokenizer-free y byte-level** para turco desarrollado por DevHunterAI como proyecto de investigación independiente. Combina una familia arquitectónica que el autor describe como Byte Latent Transformer + híbrido Mamba2/GQA + MoE disperso con un bucle latente tipo Ponder, con ~1,13B de parámetros totales y ~153M activos por token (top-1 de 16 expertos).
+Çakır 1B A150M Instruct (CakirByteLM-Instruct) es un modelo de lenguaje híbrido para turco desarrollado por DevHunterAI, publicado en el espacio turkishai de Hugging Face. Se trata de la variante ajustada a instrucciones del modelo base Cakir-1B-A150M-Base, un modelo híbrido de arquitectura Byte Latent Transformer + Mamba2/GQA + MoE disperso con bucle latente de tipo Ponder, que opera sin tokenizador: procesa bytes UTF-8 en bruto y genera bytes UTF-8 en bruto.
 
-El modelo procesa UTF-8 crudo byte a byte, sin tokenizador, con una ventana de contexto de 3072 bytes (512 parches de 6 bytes). Fue preentrenado con ~3B tokens de texto turco y después afinado con ~59.000 diálogos nativos en turco, más packs sintéticos de identidad y memoria episódica. La propia model card lo posiciona explícitamente como un artefacto de investigación, no como un chatbot de producción: su interés está en la arquitectura que demuestra, no en una calidad conversacional competitiva en benchmarks.
+Con unos 1,13 mil millones de parámetros totales y aproximadamente 153 millones de parámetros activos por token (MoE disperso, top-1 de 16 expertos), el modelo está entrenado sobre unos 3 mil millones de tokens de texto turco y ajustado con aproximadamente 59.000 diálogos nativos turcos. Su relevancia radica en la arquitectura que demuestra: un modelo byte-level sin tokenizer, con atención híbrida SSM/transformer y capacidades de razonamiento latente, aplicado a un idioma morfológicamente rico y con caracteres propios del turco (ı, İ, ğ, ş, ç, ö, ü) donde los tokenizadores convencionales suelen fragmentar mal las palabras.
 
-La relevancia actual radica en su enfoque poco común: un modelo byte-level sin tokenizador, con estado espacio (Mamba2) y MoE disperso, aplicado a un idioma con morfología aglutinante como el turco, donde los tokenizadores subóptimos suelen penalizar el rendimiento. El repositorio en Hugging Face es un espejo comunitario (turcoshi/turkishai) del original de DevHunterAI, con licencia MIT.
+El autor lo posiciona explícitamente como un artefacto de investigación y no como un chatbot de producción. El valor está en la arquitectura y en la metodología de entrenamiento (mezcla de replay, filtrado conservador de datos SFT nativos), no en una calidad conversacional competitiva con modelos de su clase.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Byte Latent Transformer + híbrido Mamba2/GQA + MoE disperso + bucle latente tipo Ponder |
-| Parámetros totales | ~1,13B |
-| Parámetros activos | ~153M (top-1 de 16 expertos) |
-| Longitud de contexto | 3072 bytes (512 parches × 6 bytes) |
-| Tipos de cuantización | No disponible en la documentación del repositorio |
+| Arquitectura | Híbrida: Byte Latent Transformer + Mamba2/GQA + MoE disperso + bucle latente de tipo Ponder |
+| Parametros totales | ~1,13B |
+| Parametros activos | ~153M por token (MoE disperso, top-1 de 16 expertos) |
+| Longitud de contexto | 3072 bytes (512 patches × 6 bytes) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (blob con claves `config` y `model`); no se indica GGUF ni safetensors |
+| Formato de pesos | No disponible (tamaño de repo 4,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una combinación de componentes: tokenizador inexistente (entrada y salida de bytes UTF-8 crudos), codificador a nivel de parches de 6 bytes (el modelo trabaja sobre 512 parches en contexto), capas híbridas de Mamba2 con atención GQA (Grouped Query Attention), una mezcla de expertos dispersa con 16 expertos y selección top-1 (~153M parámetros activos de ~1,13B totales) y un bucle latente de estilo Ponder que permite iteración interna adicional por token. Esta combinación busca reducir el coste de inferencia por token frente a un transformer denso del mismo tamaño total, manteniendo la interfaz byte-level.
+El modelo combina varias familias en un diseño poco convencional: un Byte Latent Transformer que agrupa bytes en patches de 6 bytes (512 patches de contexto máximo), capas con atención de tipo Mamba2 y Grouped Query Attention (GQA), una capa MoE dispersa con 16 expertos y enrutamiento top-1, y un bucle latente inspirado en Ponder que permite pasos de cómputo adicionales sin emitir tokens. No hay tokenizador: la entrada y la salida son bytes UTF-8 sin procesar, lo que elimina el sesgo de tokenización sobre morfología turca y reduce el vocabulario necesario.
 
-El preentrenamiento usó aproximadamente 3B tokens (~12 GB) del corpus `hasankursun/turkish-corpus-100b`. El afinado (SFT v2) se realizó con solo datos nativos en turco, sin traducción automática: 4.440 diálogos filtrados de `serhatkagans/turkish-chat-sft-v3` y 54.561 de `MarulAI/Marul-SFT-TR` (con filtrado de diálogos con tool use y respuestas de más de ~1500 bytes), más ~940 diálogos sintéticos de identidad y smalltalk y ~940 diálogos de memoria episódica (373 plantillas únicas) con ejemplos negativos para evitar confabulación. El autor reporta dos técnicas clave: **replay mixing** (40 % de cada lote proveniente del corpus de preentrenamiento, no de los datos SFT) y una **deriva de pesos** mediana de ~2,1 % respecto al modelo base, frente al ~4,8 % destructivo de la versión SFT v1 con datos traducidos. Una pasada final de ~95 pasos con LR 2e-5 sobre el pack episódico con 40 % de replay de SFT completa el recetario.
+El preentrenamiento base consumió aproximadamente 3 mil millones de tokens (unos 12 GB) del conjunto hasankursun/turkish-corpus-100b. La fase SFT v2 se diseñó de forma conservadora tras un primer intento (SFT v1) con datos traducidos automáticamente que borró conocimiento del modelo base. El conjunto SFT final incluía 4.440 diálogos filtrados de serhatkagans/turkish-chat-sft-v3 y 54.561 diálogos filtrados de MarulAI/Marul-SFT-TR (se excluyeron trazas de razonamiento, diálogos de uso de herramientas y respuestas de más de ~1500 bytes), más unos 940 diálogos sintéticos de identidad y conversación cotidiana y unos 940 de memoria episódica con variantes de distractor y ejemplos negativos para evitar confabulación. La técnica clave fue la mezcla de replay: el 40 % de cada lote de entrenamiento provenía del corpus de preentrenamiento original, lo que preservó el conocimiento base. No se especifica si hubo RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto en turco con interfaz byte-level (sin tokenizador), incluyendo caracteres turcos como Ç, ğ, ı, İ, ö, ş, ü.
-- Respuestas conversacionales cortas en formato de chat con plantilla `### Kullanıcı: ...` / `### Çakır: ...`.
-- Identidad consistente como Çakır, desarrollado por DevHunterAI, y respuestas a preguntas frecuentes de smalltalk (estado, chistes, capacidades).
-- Recuerdo episódico dentro de la conversación de datos proporcionados por el usuario (nombre, ciudad, profesión, mascota, equipo, comida), con ejemplos negativos para responder "no me lo dijiste, no lo sé" en lugar de inventar.
-- Respuestas factuales simples heredadas del preentrenamiento cuando se aplica replay (por ejemplo, mencionar Ankara como capital de Turquía).
-- Inferencia con `best_of` (muestreo de varios candidatos y reselección por NLL del propio modelo) y parada por bytes (`stop_bytes`).
-- No se documentan capacidades de tool calling, agentes, visión, audio, matemáticas o código avanzado; los diálogos con tool use se filtraron del conjunto de entrenamiento.
+- Generación de texto en turco con interfaz byte-level, sin tokenizador.
+- Conversación multi-turno breve con ventana de 3072 bytes.
+- Transformaciones de texto sensibles a los caracteres turcos (mayúsculas a minúsculas con distinción entre i/İ e ı/I, preservación de ğ, ş, ç, ö, ü).
+- Recuerdo episódico dentro de la conversación de hechos aportados por el usuario (nombre, ciudad, trabajo, mascota, equipo, comida), incluyendo respuestas negativas del tipo "no me lo has dicho" para reducir confabulación.
+- Identidad definida como Çakır, desarrollado por DevHunterAI.
+- Razonamiento latente mediante bucle tipo Ponder (pasos computacionales adicionales sin emitir tokens).
+- Razonamiento de dominio golpeo con trazas filtradas en la información disponible.
+- No se documenta soporte de tool calling, function calling, agentes o capacidades multimodales en la información disponible.
 
 ## Casos de uso
 
-- Investigación de arquitecturas tokenizer-free: el modelo permite estudiar el comportamiento de un híbrido Mamba2 + MoE byte-level sobre un idioma aglutinante como el turco, comparando con transformers densos y tokenizadores BPE.
-- Prototipos de chat en turco de baja latencia: con ~153M parámetros activos, sirve para validar pipelines conversacionales cortos en entornos de investigación y docencia, siempre con la advertencia de que la calidad es limitada.
-- Experimentos de memoria episódica en contexto: las ~940 plantillas de memoria permiten evaluar si el modelo recuerda datos del usuario (nombre, ciudad, mascota) dentro de los 3072 bytes de contexto y si sabe admitir desconocimiento.
-- Evaluación de estrategias de decodificación byte-level: `best_of=4`, `temperature=0.4`, `top_k=20` y `no_repeat_ngram=10` están documentados por el autor como necesarios para evitar bucles degenerados, lo que lo convierte en una plataforma para investigar decodificación en modelos sin tokenizador.
-- Estudio de catástrofe de olvido y replay mixing: la comparación entre SFT v1 y v2 (con y sin replay del 40 %) ofrece un caso documentado para medir deriva de pesos y pérdida de conocimiento factual tras el afinado.
-- Base para demostraciones académicas de Mamba2 y MoE: su implementación en PyTorch (`CakirByteLM`, `CakirConfig`) y licencia MIT facilitan su uso en laboratorios y proyectos formativos sin restricciones comerciales.
+- Normalización de texto turco en pipelines de búsqueda o indexación: el modelo corregir mayúsculas a minúsculas respetando reglas turcas (IĞDIR → ığdır, İZMİR → izmir) gracias a su interfaz byte-level, que evita errores típicos de tokenizadores con la i turca.
+- Asistente conversacional de bajo coste en turco para dominios muy acotados: con 153M de parámetros activos y ventana de 3072 bytes, puede atender preguntas factuales cortas o saludos sin GPU de gama alta, siempre aceptando su calidad inconsistente.
+- Experimentación académica con modelos byte-level y state-space: es un punto de partida reproducible para estudiar las ventajas de Byte Latent Transformer + Mamba2 frente a transformers con tokenizer en idiomas aglutinantes como el turco.
+- Benchmarking de metodologías de SFT conservadoras: la receta con replay mixing del 40 % y filtrado selectivo de datos sirve como referencia para proyectos que quieren ajustar modelos pequeños sin olvido catastrófico.
+- Investigación sobre memoria en conversación: los datos sintéticos de memoria episódica permiten estudiar cómo los modelos pequeños gestionan el recuerdo de hechos aportados por el usuario y cómo responden con "no lo sé" en lugar de inventar.
+- Prototipado de correctores ortográficos turcos ligeros: el modelo puede integrarse en tuberías de preprocesado de texto en un servidor de CPU o GPU consumer para transformaciones de caja y manejo de caracteres especiales.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +53,45 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la documentación; por tamaño total (~1,13B parámetros en el blob `.pt`) y tamaño del repositorio (4,5 GB), el checkpoint completo cabe en GPUs de 8 GB o más en mitad de precisión; ~153M parámetros activos por token reducen el coste computacional de la decodificación.
-- GPU recomendadas: no aportadas por el autor. El ejemplo de uso carga en CPU (`map_location="cpu"`) y mueve el modelo a CUDA con `.cuda()`; cualquier GPU NVIDIA con soporte CUDA y al menos ~8 GB de VRAM es suficiente para el checkpoint completo.
-- Consumidor: cabe en una RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, etc.; también en placas de 8 GB si se usa precisión reducida o se cuantiza con herramientas PyTorch.
-- Despliegue: el autor proporciona un script Python con PyTorch nativo (`torch.load` + `model.load_state_dict`); no se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI, ni formatos GGUF o safetensors.
-- Latencia y throughput: no se publican cifras; el posicionamiento es "respuestas cortas" con `max_new_patches=24`, lo que implica ventanas de generación muy breves.
+- VRAM estimada: con ~1,13B de parámetros totales en pesos de 16 bits se requieren aproximadamente 2,5-3 GB de VRAM; en 8 bits, unos 1,5 GB; en 4 bits, alrededor de 1 GB. Los pesos se distribuyen en un repositorio de 4,5 GB, lo que podría sugerir artefactos adicionales incluidos (no confirmado).
+- Dado que solo se activan ~153M de parámetros por token, el cómputo por token es menor que el de un modelo denso de 1B, pero el almacenamiento sigue requiriendo los ~1,13B completos.
+- Cabe holgadamente en GPUs de consumo: cualquier GPU con 6 GB o más (RTX 3060, 4060, 3080, 4090) es suficiente; también en CPU con RAM de 8 GB o más usando cuantización.
+- Opciones de despliegue: no se documenta en la información disponible. La arquitectura híbrida Mamba2 + MoE + byte-level no es compatible con todos los motores estándar (vLLM, llama.cpp, Ollama, TGI); el autor no indica un runner de referencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks comparativos publicados por el autor. La comparación siguiente es estructural y no de rendimiento, con modelos representativos de la misma categoría (LLM pequeños para turco o byte-level):
-
-| Modelo | Parámetros totales | Contexto | Tokenizer | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Cakir-1B-A150M-Instruct | ~1,13B (~153M activos) | 3072 bytes | Byte-level, sin tokenizador | MIT | Hugging Face (espejo comunitario) |
-| Cakir-1B-A150M-Base | ~1,13B (~153M activos) | 3072 bytes | Byte-level, sin tokenizador | MIT | Hugging Face |
-| Modelos densos turcos de ~1B (referencia genérica) | No disponible | No disponible | BPE/sentencepiece | Variada | Variada |
-| BTC-Byte / modelos byte-level de辜 referencia | No disponible | No disponible | Byte-level | Variada | Variada |
+| Çakır 1B A150M Instruct | ~1,13B (153M activos) | 3072 bytes | MIT | Hugging Face | Byte-level, sin tokenizer, turco |
+| No disponible | - | - | - | - | No se conocen alternativas equivalentes en la información proporcionada |
+
+No se dispone de datos de modelos comparables en la información proporcionada (ni por arquitectura byte-level + Mamba2 + MoE en turco, ni por tamaño y tarea). Se recomienda consultar la colección Cakir v1.0 del autor y modelos turcos de tamaño similar para una comparación real.
 
 ## Limitaciones y advertencias
 
-- El propio autor califica el modelo como artefacto de investigación: la calidad conversacional es real pero limitada e inconsistente; no es un chatbot de producción.
-- Entrenado con solo ~3B tokens, muy por debajo de modelos de tamaño similar; el conocimiento factual es escaso y la alucinación es un riesgo alto, aunque se entrenó con ejemplos negativos para mitigar confabulación.
-- Ventana de contexto de 3072 bytes (512 parches × 6 bytes), equivalente a muy pocos caracteres en turco; no apto para documentos largos ni conversaciones multi-turno extensas.
-- El formato de chat requiere coincidencia exacta de bytes en la plantilla `### Kullanıcı: ...` / `### Çakır: ...` (con la Ç turca); errores de plantilla degradan severamente las respuestas.
-- Decodificación byte-level tiende a bucles degenerados sin `no_repeat_ngram`, `temperature` baja y `best_of`; el uso con parámetros por defecto puede fallar.
-- Solo turco: no hay soporte documentado de otros idiomas (aunque las etiquetas indican solo `tr`).
-- Licencia MIT: permite uso comercial y modificación sin restricción, pero no hay garantía de idoneidad; el espejo comunitario pide citar a los autores originales.
-- El repositorio en Hugging Face es un espejo de comunidad (turcoshi/turkishai) con 0 descargas y 0 likes; los pesos no se modificaron, pero conviene verificar el commit original de DevHunterAI antes de producción.
+- El propio autor lo describe como artefacto de investigación, no como chatbot de producción; la calidad conversacional es "real pero limitada e inconsistente".
+- Entrenado únicamente en turco: no se espera buen rendimiento en otros idiomas.
+- Ventana de contexto de solo 3072 bytes (512 patches × 6 bytes), muy corta para tareas que requieran contexto extenso.
+- Solo ~3B tokens de preentrenamiento: el conocimiento factual es limitado y la tasa de alucinación probablemente alta fuera de dominios vistos.
+- Riesgo de confabulación mitigado parcialmente con ejemplos negativos en SFT, pero no eliminado.
+- El primer intento de SFT con datos traducidos automáticamente provocó olvido catastrófico; la versión actual puede presentar residuos de ese comportamiento.
+- No se documenta soporte de tool calling, agentes, ni multimodalidad, y las trazas de razonamiento se excluyeron del entrenamiento.
+- Licencia MIT: permite uso comercial y modificación, pero no exime de responsabilidad por los sesgos del corpus de entrenamiento ni por errores factuales.
+- Al ser un modelo byte-level sin tokenizador, la integración con herramientas estándar (motores de inferencia, librerías de cuantización) puede requerir soporte específico no documentado.
+- Modelo replicado/redistribuido por turkishai: los pesos se conservan del original de DevHunterAI; las citas y atribuciones deben referirse al repositorio original.
 
 ## Enlaces
 
-- Modelo en Hugging Face (espejo comunitario): https://huggingface.co/turkishai/Cakir-1B-A150M-Instruct
-- Modelo original: https://huggingface.co/DevHunterAI/Cakir-1B-A150M-Instruct
+- Hugging Face (este repositorio): https://huggingface.co/turkishai/Cakir-1B-A150M-Instruct
 - Modelo base: https://huggingface.co/DevHunterAI/Cakir-1B-A150M-Base
+- Repositorio original de pesos: https://huggingface.co/DevHunterAI/Cakir-1B-A150M-Instruct
+- Revisión específica de pesos originales: https://huggingface.co/DevHunterAI/Cakir-1B-A150M-Instruct/tree/b0f7a2b90355df5656f31cb365aee74e4a9b49cc
 - Dataset de preentrenamiento: https://huggingface.co/datasets/hasankursun/turkish-corpus-100b
 - Dataset SFT: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v3
 - Dataset SFT: https://huggingface.co/datasets/MarulAI/Marul-SFT-TR
+- Dataset complementario (tesauro turco): https://huggingface.co/datasets/agmmnn/turkish-thesaurus-synonyms-antonyms
+- Tarjeta interactiva: https://turkishai-blog.static.hf.space/kartlar/cakir-1b-a150m-instruct.html
+- Blog del autor: https://turkishai-blog.static.hf.space/posts/turkce-test-secimi.html
+- Catálogo de modelos Turkish AI: https://turkishai-blog.static.hf.space/modeller.html
 - Licencia MIT: https://opensource.org/license/mit

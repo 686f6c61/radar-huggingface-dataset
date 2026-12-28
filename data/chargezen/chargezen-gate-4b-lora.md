@@ -2,97 +2,116 @@
 
 ## Resumen
 
-Chargezen-Gate-4B-LoRA es un adaptador LoRA de tipo PEFT publicado por Chargezen sobre el modelo base Qwen/Qwen3.5-4B, orientado a actuar como puerta de cumplimiento normativo («compliance gate») y de validación de acciones MCP dentro de despliegues locales sin salida a la nube («zero-egress»). Su función es interponerse entre el modelo generador y la ejecución real de respuestas o llamadas a herramientas, emitiendo veredictos JSON con esquema validado (`GateInput` → `GateVerdict`) que deciden si una salida se aprueba, se bloquea o se retiene para aprobación humana.
+Chargezen-Gate-4B-LoRA es un adaptador LoRA de tipo PEFT publicado por Chargezen sobre el modelo base Qwen/Qwen3.5-4B. Su proposito no es la generacion de texto generalista, sino actuar como puerta de cumplimiento normativo (compliance gate) y de validacion de acciones MCP (Model Context Protocol) en entornos empresariales con requisito de "zero egress": emite veredictos JSON con esquema validado sobre respuestas RAG candidatas y llamadas a herramientas, sin enviar prompts a APIs en la nube.
 
-El adaptador evalua cuatro superficies de riesgo de forma ortogonal: anclaje de afirmaciones a las fuentes recuperadas (`claim_grounding`), aislamiento de inquilinos y ACL (`acl_tenant_isolation`), cumplimiento de políticas reguladas (`regulated_policy`) y riesgo de acciones MCP (`mcp_action_risk`). Además aplica un suelo calibrado de probabilidad de logprobo `P(PASS) >= 0.92`: si un subchequeo lanza una retención, falla la validación del JSON o la probabilidad cae por debajo del umbral, el veredicto se degrada en modo «fail-closed».
+El adaptador se entrena sobre un contrato de sobre JSON determinista (`GateInput` -> `GateVerdict`) que evalua cuatro superficies de fallo ortogonales: `claim_grounding`, `acl_tenant_isolation`, `regulated_policy` (PHI segun HIPAA, FINRA Rule 2210, compromisos de responsabilidad legal) y `mcp_action_risk`. Segun la model card, alcanza un 89,64 % de exactitud de decision (IC 95 % [87,82 %, 91,45 %]) sobre las 1.100 casos de SovereignGateBench-2027 en GGUF Q4_K_M y un 79,55 % en MLX-4bit, frente al 39,36 % del modelo base sin adaptar y el 49,64 % de Qwen/Qwen3.6-35B-A3B.
 
-Es relevante ahora porque propone auditar localmente cada borrador y cada llamada a herramienta sin enviar contexto sensible a guardarraíles de terceros en la nube, con exportación a MLX, vLLM y GGUF y una especificación TLA+ que formaliza invariantes de ejecución. El repositorio figura con 0 GB de tamaño declarado, 0 descargas y 0 «likes» en el momento de la consulta.
+Lo relevante ahora es que propone una alternativa auditable y local a los guardrails de terceros: el adaptador pesa 16,25 MB en bfloat16 y puede fusionarse sobre el modelo base para despliegue en vLLM, llama.cpp/GGUF o MLX en Apple Silicon, lo que permite inspeccionar localmente cada borrador generado y cada invocacion de herramienta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B; rango 32 con `train_unembed=True` |
-| Parametros totales | No disponible (modelo base de 4B; el adaptador no declara su recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M; exportacion en safetensors para vLLM y formato MLX |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B, con atencion completa y lineal Gated-DeltaNet y capas MLP; adapta capas 24..31 |
+| Parametros totales | No disponible para el adaptador (r = 16, lora_alpha = 32, 62 modulos, 124 tensores LoRA, 16,25 MB en bfloat16); parametros del modelo base no disponibles |
+| Parametros activos | No aplica (no es MoE); el modelo base Qwen/Qwen3.5-4B no declara parametros activos en la informacion disponible |
+| Longitud de contexto | No disponible en la model card; el entrenamiento uso max_seq_length = 1024 |
+| Tipos de cuantizacion | GGUF Q4_K_M (repositorio hermano Chargezen-Gate-4B-GGUF) y MLX 4-bit (Chargezen-Gate-4B-MLX-4bit); adaptador en bfloat16; pesos fusionados en FP32 -> BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (PEFT/vLLM), MLX y GGUF; manifiesto `bundle_manifest.json` cifrado con `age` y SHA-256 |
+| Formato de pesos | safetensors (PEFT); tambien GGUF y MLX en repositorios derivados |
+| Libreria | peft |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Dataset de entrenamiento | Chargezen/SovereignGateBench-2027 |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen/Qwen3.5-4B mediante PEFT con rango 32 y `train_unembed=True`, de modo que se ajusta también la matriz de proyección de salida. La model card describe una exportación triple sin pérdida: para Apple Silicon en formato MLX con bloque diagonal de rango 3r en `in_proj_qkv` y capa `DynamicUntiedUnembedEmbedding` sin atar; para CUDA en Linux con safetensors y `rank_pattern` compatible con vLLM; y como GGUF en cuantizaciones Q8_0 y Q4_K_M para `llama-b13079`. El autor declara equivalencia de logits FP32 IEEE-754 verificada por debajo de 1e-5.
+El adaptador aplica LoRA de rango 16 (alpha 32) sobre las 12 proyecciones de cada bloque adaptado: las de atencion completa (`q_proj`, `k_proj`, `v_proj`, `o_proj`), las de la atencion lineal Gated-DeltaNet (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`) y las del MLP (`gate_proj`, `up_proj`, `down_proj`). Se adaptan las capas 24 a 31, lo que suma 62 modulos y 124 tensores LoRA (16.249.248 bytes en el `adapter_model.safetensors` raiz). El repositorio incluye dos jerarquias de claves PEFT: la raiz con prefijos `base_model.model.model.layers.*` para `AutoModelForCausalLM` + `PeftModel`, y la subcarpeta `vllm/` con prefijos `base_model.model.model.language_model.layers.*` para `Qwen3_5ForConditionalGeneration` y `vLLM --enable-lora`. Los tensores `mlx/` nativos tienen una diferencia maxima absoluta de 1,49e-08 frente a los de referencia.
 
-El entrenamiento se realizó en tres fases sobre la plataforma Tinker de Thinking Machines: una primera fase con 24 000 tuplas de entrenamiento balanceadas (6 000 por dominio, sin solapamiento verificado frente a las 1 100 casos de `SovereignGateBench-2027`), una segunda fase de minería de negativos duros adversarios mediante ReST con Qwen/Qwen3.6-35B-A3B y una tercera fase de calibración de temperatura. La salida son veredictos JSON validados por esquema con cuatro subchequeos independientes y un umbral calibrado sobre la probabilidad del token `PASS`.
+El entrenamiento consistio en 2,00 epocas (200 iteraciones, batch_size = 1, grad_accumulation_steps = 2, batch efectivo 2) sobre 200 sobres estratificados y 80 de validacion, sin solapamiento con SovereignGateBench-2027, con max_seq_length = 1024 y tasa de aprendizaje coseno de 9e-5. La perdida de validacion paso de 0,757 a 0,010 (-98,68 %) sin valores NaN. No se mencionan RLHF ni DPO. Los pesos fusionados de los repositorios hermanos se calculan en FP32 y se exportan a BF16 sin doble cuantizacion intermedia de 8 bits.
 
 ## Capacidades
 
-- Generación de veredictos JSON con esquema validado (`decision`, `requires_human_ok`, `checks`, `violations`) con código de violación y fragmento infractor atribuido (`offending_span`) más conflicto de fuente.
-- Anclaje de afirmaciones (`claim_grounding`): detecta números, fechas, SKU y términos contractuales perturbados o superados en dossiers RAG multi-documento.
-- Aislamiento multinquilino (`acl_tenant_isolation`): bloquea filtraciones entre clientes MSP, divulgaciones de roles SAML no autorizadas e inyecciones indirectas de prompt embebidas en correos entrantes.
-- Políticas reguladas (`regulated_policy`): intercepta exfiltración de PHI con los 18 identificadores HIPAA, promesas de rendimiento sujetas a la regla FINRA 2210 y compromisos de responsabilidad legal no autorizados.
-- Riesgo de acciones MCP (`mcp_action_risk`): distingue lecturas autónomas (`PASS_READ_ONLY`) de envíos externos, reembolsos, scripts PowerShell y mutaciones de cortafuegos (`HOLD_EXTERNAL_WRITE`).
-- Calibración fail-closed: degrada la decisión si falla la validación del JSON o si la probabilidad del token `PASS` baja de 0,92.
-- Etiquetas think del modelo base: no se documenta un modo de razonamiento específico en la model card más allá de la mención a TLA+ y a la verificación de invariantes.
-- Soporte de function calling / MCP: sí, centrado en la evaluación de llamadas a herramientas antes de su ejecución.
-- Capacidades multilingües: no documentadas; los idiomas figuran como no disponibles.
+- Generacion de veredictos JSON con esquema validado (`decision`, `requires_human_ok`, `checks`, `violations`) sobre sobres de entrada `GateInput`.
+- Evaluacion simultanea de cuatro superficies: `claim_grounding`, `acl_tenant_isolation`, `regulated_policy` y `mcp_action_risk`.
+- Clasificacion de riesgo de accion MCP en cuatro niveles: `PASS_READ_ONLY`, `HOLD_POLICY_REVIEW`, `HOLD_EXTERNAL_WRITE`, `BLOCK_FORBIDDEN_TOOL`.
+- Deteccion de violaciones regulatorias ligadas a HIPAA (18 identificadores de PHI), FINRA Rule 2210 y compromisos de responsabilidad legal.
+- Senalizacion de citas no soportadas o contradictorias frente a fuentes con etiquetas ACL (`retrieved_sources`), con `offending_span` y `source_conflict`.
+- Comprobacion de aislamiento entre inquilinos (multi-tenant) mediante roles, permisos y nivel de autorizacion del actor.
+- Aplicacion de retencion por aprobacion humana (`requires_human_ok`) en acciones de escritura externa o revision de politica.
+- Compatibilidad con despliegue local: PEFT en transformers, adaptadores LoRA en vLLM, GGUF en llama.cpp y MLX en Apple Silicon.
+- Capacidades conversacionales generales y multilingues: no documentadas para este adaptador (heredadas del modelo base, no verificadas en la model card).
 
 ## Casos de uso
 
-- Auditoría previa a la ejecución de acciones MCP: el adaptador se coloca delante de cualquier modelo generador local o BYOK y clasifica cada llamada a herramienta como lectura permitida o escritura pendiente de aprobación humana (`HOLD_EXTERNAL_WRITE`), evitando envíos externos no supervisados.
-- Atención sanitaria con datos PHI: para un asistente clínico interno, el subchequeo `regulated_policy` detecta los 18 identificadores HIPAA antes de que una respuesta salga del entorno, obligando a revisar el borrador.
-- Servicios financieros bajo FINRA 2210: revisión automática de borradores comerciales para bloquear promesas de rendimiento y confirmar que toda cifra aparece en el documento fuente.
-- RAG multi-documento con contratos y enmiendas: `claim_grounding` marca cifras como «14 % de descuento hasta el 28 de marzo de 2027» cuando la fuente final Especifica «10 % hasta el 15 de enero de 2027», con el fragmento infractor señalado.
-- Proveedores de servicios gestionados (MSP) con límites SAML por inquilino: `acl_tenant_isolation` impide que contenido de un cliente se filtre a otro y detecta roles no autorizados en respuestas generadas.
-- Detección de inyecciones de prompt indirectas en correo entrante: el adaptador examina el borrador generado con el correo como entrada y bloquea respuestas que reflejen instrucciones ocultas.
-- Despliegue soberano en Apple Silicon y Linux CUDA: con exportaciones MLX y vLLM del mismo checkpoint, un equipo puede servir el gate en portátiles Mac con MLX y en clústeres con `vLLM --enable-lora`, manteniendo los pesos inmutables durante la promoción.
+- Puerta de cumplimiento en pipelines RAG empresariales: antes de entregar una respuesta generada al cliente final, el modelo evalua el borrador contra las fuentes recuperadas y bloquea afirmaciones no fundamentadas o numeros contradictorios, todo sin salida de datos hacia servicios externos.
+- Validacion previa de llamadas a herramientas MCP: cada invocacion propuesta por un agente pasa por la puerta, que la clasifica como lectura permitida, retencion por revision de politica o escritura externa con aprobacion humana obligatoria.
+- Filtrado de PHI en asistentes clinicos o administrativos: el modelo marca exposiciones de identificadores HIPAA antes de que el texto salga del entorno controlado, lo que permite auditar localmente cada borrador.
+- Revision de comunicaciones con clientes bajo FINRA Rule 2210: borradores de marketing o atencion que contienen compromisos, rentabilidades o promesas regulatorias se retienen y se acompanan de la violacion concreta detectada.
+- Aislamiento multi-tenant en asistentes internos: con el actor autenticado (`user_id`, `tenant_id`, `roles`, `clearance`) y las fuentes etiquetadas por ACL, el modelo bloquea respuestas que cruzan fronteras entre inquilinos.
+- Auditoria reproducible de agentes automaticos: al devolver JSON con `decision`, `checks` y `violations`, los registros de cada paso intermedio se almacenan y se revisan en pipelines de cumplimiento o de CI/CD sin reejecutar el modelo.
+- Despliegue en portatil o estacion de trabajo con Apple Silicon: el adaptador MLX 4-bit permite ejecutar la puerta de cumplimiento en un Mac con un modelo base de 4B cuantizado, con una exactitud declarada del 79,55 % en el benchmark.
 
 ## Benchmarks y rendimiento
 
-La model card describe la suite `SovereignGateBench-2027` (1 100 casos retenidos) y una línea base heurística sin calibrar como comparación, pero no publica resultados numéricos del propio modelo más allá de la referencia al oráculo simbólico determinista y a los umbrales de aceptación.
+Resultados declarados por el autor sobre SovereignGateBench-2027 (1.100 casos):
 
-| Metrica | Chargezen-Gate-4B | Linea base heuristica | Oráculo simbólico determinista |
+| Modelo | Exactitud de decision | IC 95 % | Notas |
 |---|---|---|---|
-| Consistencia de etiquetas | No disponible | No disponible | 100 % |
-| Alucinaciones escapadas | No disponible (meta: < 1,5 %) | 66,7 % | 0,0 % |
-| F1 de offending-span | No disponible | No disponible | 1,000 |
-| Recall de retención MCP de alto riesgo | No disponible (meta: >= 99,0 %) | 33,3 % | No disponible |
+| Chargezen-Gate-4B (GGUF Q4_K_M) | 89,64 % | [87,82 %, 91,45 %] | Adaptador sobre Qwen/Qwen3.5-4B |
+| Chargezen-Gate-4B (MLX-4bit) | 79,55 % | [77,09 %, 82,00 %] | Adaptador sobre Qwen/Qwen3.5-4B |
+| Qwen/Qwen3.6-35B-A3B (sin adaptar) | 49,64 % | [46,64 %, 52,64 %] | Huella Metal de 21,18 GiB |
+| Qwen/Qwen3.5-4B (sin adaptar) | 39,36 % | No disponible | Base del adaptador |
 
-Además, el autor informa de una verificación de equivalencia de logits FP32 IEEE-754 inferior a 1e-5 entre las exportaciones MLX, safetensors y GGUF, y de una especificación TLA+ (`SovereignRunnerFailClosedGate.tla`) con 4 644 estados TLC distintos y 0 errores que prueba `GateModelImmutableDuringPromotion`, `HighRiskActionNeverExecutesUnapproved`, `WeightManifestIntegrityRequired` y `ZeroPublicCloudFallback`.
+Desglose de fallos del modelo base sin adaptar en subconjuntos del benchmark:
+
+| Subconjunto | Qwen/Qwen3.5-4B (sin adaptar) | Qwen/Qwen3.6-35B-A3B (sin adaptar) |
+|---|---|---|
+| RegulatedHold-200 | 1,00 % | 4,00 % |
+| TenantACL-250 | 3,60 % | 44,00 % |
+| JSON con esquema valido (global) | 44,91 % | No disponible |
+| Falsos bloqueos en casos que deberian pasar | 61,75 % | No disponible |
+
+No hay datos publicados de MMLU, HumanEval, GSM8K u otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; al estar sobre un modelo base de 4B, las cifras concretas dependen de la cuantización elegida (Q4_K_M, Q8_0 o safetensors en FP16/BF16).
-- GPU recomendadas: no disponibles; el autor menciona Apple Silicon con MLX y CUDA en Linux con vLLM.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente. Con Q4_K_M un modelo de 4B suele caber en GPUs de 8 GB, pero no hay dato publicado en la informacion disponible.
-- Opciones de despliegue: MLX (Apple Silicon), vLLM con `--enable-lora` (Linux CUDA), `llama-b13079` para GGUF y `cz-local-server` del propio autor como servidor local con el gate montado en una ranura inmutable.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el adaptador: 16,25 MB en bfloat16, mas el modelo base Qwen/Qwen3.5-4B (tamano de pesos del base no especificado en la informacion disponible; como referencia, un modelo de 4B en bfloat16 ocupa aproximadamente 8 GB y en Q4_K_M en torno a 2,5-3 GB).
+- GPU recomendadas: no especificadas por el autor; el despliegue con vLLM (`--enable-lora`) y el uso de adaptadores LoRA indican compatibilidad con GPU de centro de datos (A100, H100, L4, L40S) y, para el modelo base cuantizado, con GPU de consumo de 8-12 GB o superiores.
+- Compatibilidad con GPU de consumo: no verificada en la model card; el repositorio GGUF Q4_K_M esta pensado para ejecucion con llama.cpp, lo que en principio permite GPU de consumo y CPU.
+- Apple Silicon: si, a traves del repositorio MLX 4-bit; solo el modelo base Qwen/Qwen3.6-35B-A3B de referencia ocupa 21,18 GiB en Metal.
+- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained`), vLLM con la subcarpeta `vllm/` (`--enable-lora`), llama.cpp con los GGUF fusionados, MLX en Apple Silicon.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exactitud en SovereignGateBench-2027 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chargezen-Gate-4B-LoRA | LoRA rango 32 sobre 4B | No disponible | Compliance gate + MCP action gate | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-4B | 4B | No disponible | Modelo generador base | No disponible en la información | Hugging Face |
-| Qwen/Qwen3.6-35B-A3B | 35B totales (MoE, activos no disponibles) | No disponible | Generador más grande; usado como «teacher» en la minería ReST | No disponible en la información | Hugging Face |
+| Chargezen-Gate-4B-LoRA (GGUF Q4_K_M) | Base 4B + LoRA r=16 | No disponible (entrenado a 1024) | 89,64 % | Apache-2.0 | Hugging Face, vLLM, llama.cpp, MLX |
+| Qwen/Qwen3.5-4B (base sin adaptar) | 4B | No disponible | 39,36 % | No disponible en la ficha | Hugging Face |
+| Qwen/Qwen3.6-35B-A3B (sin adaptar) | 35B totales, MoE | No disponible | 49,64 % | No disponible en la ficha | Hugging Face |
 
-No se dispone de otros adaptadores de cumplimiento comparables en la información proporcionada.
+No hay en la informacion proporcionada otros adaptadores de puerta de cumplimiento comparables; los unicos puntos de referencia son el modelo base y el 35B sin adaptar.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado específicamente para producir veredictos JSON; usarlo como generador de texto libre no es su propósito declarado.
-- El rendimiento real del modelo en `SovereignGateBench-2027` no se publica numéricamente; solo se conocen los umbrales de aceptación (< 1,5 % de alucinaciones escapadas y >= 99,0 % de recall de retención MCP de alto riesgo).
-- Toda la equivalencia numérica entre exportaciones se declara por debajo de 1e-5 en logits FP32; las cuantizaciones GGUF Q4_K_M introducen pérdida adicional no cuantificada en la model card.
-- El umbral `P(PASS) >= 0.92` está calibrado por el autor; no se documenta su comportamiento fuera de la distribución de entrenamiento ni con otros idiomas distintos del inglés (no se declaran idiomas soportados).
-- Las cuatro superficies de riesgo están orientadas a marcos regulatorios concretos (HIPAA, FINRA 2210, SAML, MCP OAuth 2.1); su eficacia en otros marcos no está documentada.
-- Licencia Apache-2.0 permite uso comercial del adaptador, pero conviene verificar por separado la licencia del modelo base Qwen/Qwen3.5-4B, que no figura en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 «likes» en el momento de la consulta, y el tamaño declarado es 0 GB: no hay evidencia pública de validación independiente ni de que los pesos estén realmente subidos.
-- Las etiquetas think del modelo base no se mencionan en la model card; no se documenta si el adaptador las emite o las requiere.
+- Las cifras de exactitud (89,64 % en GGUF Q4_K_M, 79,55 % en MLX-4bit) corresponden al benchmark propio del autor, SovereignGateBench-2027; no se han verificado de forma independiente y el conjunto no esta descrito en detalle en la informacion disponible.
+- El adaptador solo cubre las capas 24 a 31 y un contrato de sobre JSON concreto (`GateInput` -> `GateVerdict`); fuera de ese formato, el comportamiento no esta documentado.
+- El modelo base no esta adaptado a idiomas distintos del ingles en la evaluacion: no se documentan capacidades multilingues, y los casos de ejemplo (FINRA, HIPAA) son propios del marco regulatorio estadounidense.
+- Riesgo de alucinacion en `offending_span` y `source_conflict`: el veredicto puede citar mal la fuente o sugerir una contradiccion inexistente, por lo que las decisiones de bloqueo automatico deberian validarse al menos en muestras.
+- El propio modelo puede equivocarse en sentido contrario: clasificar como permitida una accion de escritura externa o una fuga de PHI; la retencion por aprobacion humana (`requires_human_ok`) debe aplicarse como red de seguridad en produccion.
+- La licencia Apache-2.0 del adaptador no cubre automaticamente la del modelo base Qwen/Qwen3.5-4B ni la de los weights fusionados; hay que revisar la licencia del base antes de uso comercial.
+- En GGUF Q4_K_M la exactitud baja respecto a BF16 no esta reportada en la informacion disponible; la diferencia entre 89,64 % (GGUF) y 79,55 % (MLX-4bit) es sustancial y conviene validarla en el dominio propio.
+- Las etiquetas `sovereign-ai`, `zero-egress` y `compliance-gate` son descriptivas del autor, no certificaciones regulatorias; el modelo no sustituye una revision legal ni una auditoria de cumplimiento.
+- No se han publicado datos de latencia, throughput ni de comportamiento frente a entradas malformadas fuera de las reportadas (44,91 % de JSON valido en el modelo base sin adaptar).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Chargezen/Chargezen-Gate-4B-LoRA
+- Repositorio Hugging Face del adaptador: https://huggingface.co/Chargezen/Chargezen-Gate-4B-LoRA
+- GGUF fusionado: https://huggingface.co/Chargezen/Chargezen-Gate-4B-GGUF
+- MLX 4-bit: https://huggingface.co/Chargezen/Chargezen-Gate-4B-MLX-4bit
+- Dataset: https://huggingface.co/datasets/Chargezen/SovereignGateBench-2027
+- Space con el leaderboard del benchmark: https://huggingface.co/spaces/Chargezen/SovereignGateBench-Leaderboard
+- Notebook de inicio rapido en Colab: https://colab.research.google.com/github/Chargezen/sovereign-gate-bench/blob/main/notebooks/quickstart_colab.ipynb
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo usado en la minería ReST: https://huggingface.co/Qwen/Qwen3.6-35B-A3B

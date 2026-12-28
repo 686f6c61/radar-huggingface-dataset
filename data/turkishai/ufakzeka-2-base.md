@@ -2,109 +2,104 @@
 
 ## Resumen
 
-ufakzeka-2-base es el modelo base de ufakzeka-2, un modelo de lenguaje "primero en turco" de 1.507.483.456 parámetros (1,51 mil millones) desarrollado por ufak AI a partir de Qwen/Qwen3.5-2B-Base. El repositorio `turkishai/ufakzeka-2-base` es un espejo comunitario del original `ufakai/ufakzeka-2-base`, con los pesos sin modificar y solo atribución y licencia añadidas.
+ufakzeka-2-base es el modelo base de ufakzeka-2, un modelo de lenguaje con sesgo hacia el turco y 1.507.483.456 parámetros (aproximadamente 1,51 mil millones), desarrollado por ufak AI a partir de Qwen/Qwen3.5-2B-Base. Consiste en el checkpoint resultante de sustituir el vocabulario original del modelo Qwen por uno de 65.536 tokens que incorpora 20.000 tokens nuevos aprendidos de texto turco, y continuar el preentrenamiento con 35.000 millones de tokens, aproximadamente el 70 % de ellos en turco.
 
-El modelo conserva la parte de texto del base original, sustituye su vocabulario por uno de 65.536 tokens que incorpora 20.000 tokens nuevos aprendidos de texto turco, y continúa el preentrenamiento con 35.000 millones de tokens, aproximadamente el 70 % en turco. El checkpoint publicado corresponde al paso 33.378 en bf16 para transformers y es el punto de partida de todas las etapas de post-entrenamiento del modelo de chat `ufakai/ufakzeka-2`.
+El modelo se distribuye en bf16 para transformers y corresponde al paso 33.378 del entrenamiento. No ha recibido entrenamiento de chat, instrucciones, preferencias ni aprendizaje por refuerzo: es un modelo de continuación de texto sin plantilla de chat. Su relevancia radica en que ofrece un punto de partida adaptado al turco para preentrenamiento continuado, ajuste fino e investigación, y sirve de base para todas las etapas de postentrenamiento del modelo conversacional ufakai/ufakzeka-2.
 
-Es relevante porque demuestra una estrategia concreta de adaptación de vocabulario y preentrenamiento continuado para lenguas de recursos medios: mejora el rendimiento en tareas turcas respecto al base original (por ejemplo, GSM8K-TR pasa de 36,7 a 45,6) y aumenta la eficiencia de tokenización en turco (4,66 caracteres por token frente a 3,33), a costa de degradar tareas en inglés y de código.
+El repositorio ocupa 3,0 GB y la licencia es Apache 2.0. Según la model card, el vocabulario reconstruido y los filtros de datos y entrenamiento están disponibles en un repositorio de código público, y existe un artículo asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3.5 (`qwen3_5_text`), parte de texto de Qwen/Qwen3.5-2B-Base |
-| Parametros totales | 1.507.483.456 (1,51 mil millones) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el repositorio; pesos publicados en bf16. No hay GGUF del modelo base publicado |
-| Idiomas soportados | Turco (tr) e inglés (en) |
+| Arquitectura | qwen3_5_text (transformers); detalles internos no disponibles |
+| Parametros totales | 1.507.483.456 (aprox. 1,51 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible para este checkpoint; no se publica GGUF del modelo base |
+| Idiomas soportados | turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), librería transformers |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B-Base (2,27 mil millones de parámetros totales, de los cuales 1,88 mil millones corresponden al modelo de texto) y conserva únicamente su parte de texto. La innovación principal es la reconstrucción del vocabulario: se reemplaza el tokenizador original por uno de 65.536 tokens al que se añaden 20.000 tokens nuevos derivados de texto turco. Esto eleva la eficiencia de tokenización en turco a 4,66 caracteres por token, frente a 3,33 del Qwen3.5-2B-Base y 4,72 de Kumru-2B-Base.
+El modelo parte de Qwen/Qwen3.5-2B-Base y conserva su parte de texto. La intervención principal es la reconstrucción del vocabulario: se reemplazó por uno de 65.536 tokens que añade 20.000 tokens nuevos aprendidos de texto turco. A continuación se realizó un preentrenamiento continuado con 35.000 millones de tokens, aproximadamente el 70 % en turco, hasta el paso 33.378.
 
-Tras el cambio de vocabulario, se realiza un preentrenamiento continuado de 35.000 millones de tokens, en torno al 70 % en turco, sobre una mezcla curada que incluye HuggingFaceFW/fineweb-2, fineweb-edu, finemath, openbmb/UltraData-Stack-v3-L2, HPLT3.0, DocHPLT-v3-clean, finepdfs-edu, turkish-nlp-suite/AkademikDerlem, BILGEM-AI/BILGE-Synthetic-Stories, BILGE-Synthetic-Web, BILGE-Synthetic-Math, epfml/FineWeb2-HQ-QA, nvidia/OpenMathReasoning y nvidia/Nemotron-SFT-Math-v4. El checkpoint publicado es el paso 33.378. No ha recibido entrenamiento de chat, instrucciones, preferencias ni refuerzo: no incluye plantilla de chat y no sigue peticiones.
+Los conjuntos de datos declarados incluyen HuggingFaceFW/fineweb-2, HuggingFaceFW/fineweb-edu, HuggingFaceTB/finemath, openbmb/UltraData-Stack-v3-L2, HPLT/HPLT3.0, HPLT/DocHPLT-v3-clean, HuggingFaceFW/finepdfs-edu, turkish-nlp-suite/AkademikDerlem, BILGEM-AI/BILGE-Synthetic-Stories, BILGEM-AI/BILGE-Synthetic-Web, BILGEM-AI/BILGE-Synthetic-Math, epfml/FineWeb2-HQ-QA, nvidia/OpenMathReasoning y nvidia/Nemotron-SFT-Math-v4. No se ha aplicado RLHF, DPO ni ningún otro entrenamiento de preferencias o instrucciones.
 
 ## Capacidades
 
-- Continuación de texto y modelado de lenguaje en turco e inglés; es un modelo base sin post-entrenamiento.
-- Buenas puntuaciones en tareas turcas de matemáticas (GSM8K-TR 45,6; matemáticas turcas no vistas 88,9), comprensión lectora (XQuAD-tr F1 61,4) y sentido común (ARC-TR, HellaSwag-TR, PIQA-TR, XCOPA tr por encima del base original).
-- Capacidad multilingüe limitada a turco e inglés, con mejor rendimiento relativo en turco.
-- No soporta tool calling ni function calling (sin entrenamiento de instrucciones).
-- No soporta agentes ni razonamiento multi-paso guiado por instrucciones.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
-- No tiene capacidades de visión ni de audio.
+- Continuación de texto en turco e inglés (modelo base, sin instrucciones).
+- Generación de texto libre a partir de un prefijo; en el ejemplo de la model card completa correctamente la concordancia de persona verbal en turco.
+- Conocimiento del turco reforzado mediante vocabulario ampliado y preentrenamiento continuado mayoritariamente en turco.
+- Capacidades matemáticas en turco superiores al modelo base original en las pruebas citadas (GSM8K-TR, matemáticas turcas no vistas, gsm8k-tr few-shot).
+- Capacidades de razonamiento y sentido común en turco superiores al modelo original en ARC-TR, HellaSwag-TR, PIQA-TR y XCOPA tr.
+- Comprensión lectora en turco medida con XQuAD-tr (mejor F1 que el modelo original).
+- No soporta chat, tool calling, function calling ni agentes: no se ha entrenado para ello y no incluye plantilla de chat.
+- No dispone de entrenamiento de seguridad.
 
 ## Casos de uso
 
-- Preentrenamiento continuado en turco: el vocabulario ampliado y el checkpoint base permiten partir de un modelo ya adaptado al turco para seguir entrenando con datos propios, evitando reconstruir el tokenizador.
-- Fine-tuning supervisado para dominios turcos específicos (legal, sanitario, académico): el modelo parte de un base con buen modelado de lenguaje turco y es el punto de inicio oficial de todos los modelos post-entrenados de ufakzeka-2.
-- Investigación sobre tokenización y eficiencia multilingüe: el modelo sirve para estudiar el impacto de sustituir el vocabulario y continuar el preentrenamiento en caracteres por token y bits por byte.
-- Evaluación comparativa de modelos pequeños de lenguas de recursos medios: permite replicar los resultados publicados frente a Qwen3.5-2B-Base y Kumru-2B-Base con el mismo código del repositorio de código.
-- Generación de texto turco en tareas de continuación controlada (redacción asistida no instructiva, completado de documentos) siempre que no se requiera seguir instrucciones ni seguridad.
-- Base para experimentos de destilación o preentrenamiento con mezclas de datos propias, aprovechando los filtros y el trainer publicados en el repositorio de código.
-- Referencia para medir contaminación y generalización en benchmarks turcos (el propio autor advierte de solapamiento en HellaSwag-TR).
+- Preentrenamiento continuado en turco: el modelo es un punto de partida ya adaptado al turco (vocabulario ampliado y 35.000 millones de tokens vistos), por lo que se puede seguir entrenando con corpus específicos de dominio sin partir de un modelo genérico.
+- Ajuste fino supervisado para tareas turcas concretas: por ejemplo, clasificación o generación de textos administrativos, educativos o periodísticos, aprovechando el vocabulario turco ampliado.
+- Investigación lingüística sobre morfología turca: el modelo completa concordancias de persona y afijos; puede usarse para estudiar cómo modela la morfología con el conjunto turkish-nlp-suite/turkish-morph-analysis.
+- Generación de texto en turco para análisis exploratorio: continuación de frases y párrafos para evaluar estilos o patrones lingüísticos en corpus de investigación.
+- Base para construir un modelo conversacional: es el punto de partida del que se derivaron todas las etapas de postentrenamiento de ufakai/ufakzeka-2; sirve para reproducir o modificar ese proceso.
+- Evaluación comparativa de tokenizadores: permite comparar el efecto de un vocabulario de 65.536 tokens con 20.000 tokens turcos frente al vocabulario original de Qwen3.5-2B-Base.
+- Investigación sobre matemáticas en turco: los datos incluyen FineMath, OpenMathReasoning y Nemotron-SFT-Math-v4, y el modelo supera al original en GSM8K-TR y matemáticas turcas no vistas.
 
 ## Benchmarks y rendimiento
 
-Resultados de ejecuciones greedy en few-shot o puntuación por log-likelihood, sin plantilla de chat, con el tokenizador propio de cada modelo. ± es el semiancho del intervalo de Wilson al 95 %.
+Resultados publicados en la model card (modelo base, formulario de continuación):
 
-| Tarea (formato, elementos) | ufakzeka-2-base | Qwen3.5-2B-Base | Kumru-2B-Base |
-|---|---:|---:|---:|
-| Parámetros (mil millones, solo texto entre paréntesis) | 1,51 | 2,27 (1,88) | 2,38 |
-| Caracteres turcos por token | 4,66 | 3,33 | 4,72 |
-| TurkishMMLU test (letter logit, 900) | 44,7 ±3,2 | 44,2 ±3,2 | 20,7 ±2,6 |
-| GSM8K-TR test (4-shot, 1.315) | 45,6 ±2,7 | 36,7 ±2,6 | 2,2 ±0,8 |
-| Matemáticas turcas no vistas (4-shot, 296 de 300) | 88,9 ±3,6 | 60,5 ±5,5 | 2,0 ±1,7 |
-| XQuAD-tr (4-shot, 1.175 respondibles): F1 / EM | 61,4 / 45,9 ±2,8 | 52,2 / 38,6 ±2,8 | 21,2 / 11,7 ±1,8 |
-| XQuAD-tr no respondibles con "metinde yok" (300) | 23,0 ±4,7 | 90,7 ±3,3 | 21,7 ±4,6 |
-| Bits por byte en documentos de evaluación tr / en / math / code (menor es mejor) | 0,6279 / 0,9890 / 0,4051 / 0,5267 | 0,9790 / 0,9628 / 0,3241 / 0,4494 | no disponible |
+| Benchmark | ufakzeka-2-base | Qwen3.5-2B-Base sin podar |
+|---|---|---|
+| MBPP+ (pass@1) | 4,0 | 43,4 |
+| HumanEval+ | 17,1 | 29,3 |
+| XQuAD-tr: "metinde yok" en preguntas sin respuesta (4 ejemplos, %) | 23,0 | 90,7 |
 
-Datos adicionales de la model card:
-
-| Tarea | ufakzeka-2-base | Cooldown plano | Qwen3.5-2B-Base |
-|---|---:|---:|---:|
-| MBPP+ pass@1 | 4,0 % | 23,0 % | 43,4 % |
-| HumanEval+ pass@1 | 17,1 % | 29,3 % | 29,3 % |
+Otros datos citados sin cifras: el modelo está por debajo de Qwen3.5-2B-Base en todas las tareas en inglés y de código evaluadas, en Global-MMLU tr, en Belebele y en la respuesta "metinde yok" a preguntas sin respuesta de XQuAD-tr; está por encima en ARC-TR, GSM8K-TR, HellaSwag-TR, PIQA-TR, XCOPA tr, gsm8k-tr few-shot, matemáticas turcas no vistas y XQuAD-tr F1, y a la par en TurkishMMLU. Un cooldown de la misma longitud sobre los datos principales alcanza MBPP+ 23,0 y 39,3 % de "metinde yok". El modelo conversacional ufakai/ufakzeka-2 alcanza MBPP+ 39,2, HumanEval+ 29,3 y 99,7 % de "metinde yok" tras el postentrenamiento. No se publican más cifras numéricas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 3,0 GB de pesos (tamaño del repositorio), más overhead de KV cache y activaciones; se recomienda reservar al menos 4-6 GB.
-- En cuantización de 8 bits o 4 bits, la huella de pesos baja aproximadamente a 1,5 GB y 0,75-1 GB respectivamente, aunque el autor no publica cuantizaciones del modelo base.
-- GPU recomendadas: cualquier GPU con 6-8 GB o más de VRAM puede ejecutar el modelo en bf16; GPUs profesionales como A100 y H100 son suficientes con holgura y permiten lotes mayores.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4070, RTX 4090, y también en GPUs de 8 GB en bf16 con contexto moderado.
-- Opciones de despliegue: transformers (formato publicado); no hay GGUF del base, por lo que llama.cpp/Ollama no están disponibles para esta variante (los GGUF existen solo para el modelo de chat `ufakai/ufakzeka-2-GGUF`). vLLM y TGI no están documentados específicamente para esta arquitectura en la información disponible.
-- Latencia y throughput: no disponibles en la documentación.
+- VRAM estimada para inferencia: con 1,51 mil millones de parámetros en bf16, los pesos ocupan aproximadamente 3,0 GB; el checkpoint se distribuye en bf16 (tamaño del repo: 3,0 GB). No se dispone de cuantizaciones oficiales del modelo base.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para bf16 en inferencia básica (por ejemplo, RTX 3060, RTX 4060, RTX 4090, A100, H100); en GPU consumer cabe con holgura.
+- Despliegue: transformers es la librería declarada; no se publica GGUF del modelo base (los GGUF existen solo para el modelo conversacional ufakai/ufakzeka-2-GGUF). No se detallan opciones como vLLM, TGI, llama.cpp u Ollama para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Rendimiento clave |
-|---|---:|---|---|---|---|
-| ufakzeka-2-base | 1,51 mil millones | No disponible | Apache 2.0 | Turco primero, base | GSM8K-TR 45,6; TurkishMMLU 44,7; XQuAD-tr F1 61,4 |
-| Qwen/Qwen3.5-2B-Base | 2,27 mil millones (1,88 solo texto) | No disponible | No disponible en la información | Modelo base generalista | GSM8K-TR 36,7; TurkishMMLU 44,2; XQuAD-tr F1 52,2; mejor en código (MBPP+ 43,4) y en responder "no está en el texto" (90,7 %) |
-| vngrs/Kumru-2B-Base | 2,38 mil millones | No disponible | No disponible en la información | Base en turco | TurkishMMLU 20,7; GSM8K-TR 2,2; XQuAD-tr F1 21,2 |
-| ufakai/ufakzeka-2 (chat) | No disponible | No disponible | Apache 2.0 | Chat/instrucciones | MBPP+ 39,2; HumanEval+ 29,3; "metinde yok" 99,7 % |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| ufakzeka-2-base | 1,51 mil millones | no disponible | Apache 2.0 | Base turco-primero, vocabulario 65.536 tokens, sin postentrenamiento |
+| Qwen/Qwen3.5-2B-Base | no disponible | no disponible | no disponible en la informacion proporcionada | Modelo original; mejor en código e inglés, peor en varias tareas turcas según la model card |
+| ufakai/ufakzeka-2 | no disponible | no disponible | no disponible en la informacion proporcionada | Versión chat del mismo modelo; MBPP+ 39,2, HumanEval+ 29,3, "metinde yok" 99,7 % |
+
+No se dispone de datos comparativos de otros modelos turcos de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no tiene plantilla de chat ni entrenamiento de preferencias o refuerzo; no debe usarse directamente en productos de cara al usuario.
-- Código débil en forma de completado: MBPP+ 4,0 % y HumanEval+ 17,1 %, por debajo del cooldown plano y del Qwen3.5-2B-Base.
-- Por debajo del Qwen3.5-2B-Base en todas las tareas de inglés y código evaluadas, en Global-MMLU tr y Belebele, y en reconocer preguntas no respondibles de XQuAD-tr.
-- Rara vez indica que una respuesta no está en el texto: solo el 23,0 % de aciertos en XQuAD-tr no respondibles con cuatro ejemplos en el prompt, frente al 90,7 % del base original y el 99,7 % del modelo de chat.
-- HellaSwag-TR se solapa con datos de preentrenamiento, por lo que su puntuación no mide generalización.
-- Sesgos y alucinaciones propios de modelos entrenados con texto web; no tiene entrenamiento de seguridad.
-- Licencia Apache 2.0 sin restricciones comerciales aparentes, pero el espejo comunitario pide citar a los autores originales.
-- No hay cuantizaciones GGUF ni plantilla de chat publicadas para esta variante base.
+- Es un modelo base sin postentrenamiento: no sigue instrucciones, no tiene plantilla de chat y no debe usarse como asistente conversacional. Para chat debe usarse ufakai/ufakzeka-2.
+- Rendimiento débil en código en formato de continuación: MBPP+ 4,0 % pass@1 y HumanEval+ 17,1, muy por debajo del Qwen3.5-2B-Base sin podar.
+- Está por debajo del modelo original en todas las tareas en inglés y de código evaluadas, en Global-MMLU tr, en Belebele y en la detección de preguntas sin respuesta en XQuAD-tr.
+- Rara vez indica que una respuesta no está en el texto: solo en el 23,0 % de preguntas sin respuesta de XQuAD-tr con cuatro ejemplos, frente al 90,7 % del modelo original.
+- Contaminación de datos: HellaSwag-TR se solapa con sus datos de preentrenamiento, por lo que su puntuación no mide generalización.
+- Como todo modelo entrenado con texto web, puede completar con datos erróneos y reproducir sesgos de sus datos de entrenamiento.
+- No tiene entrenamiento de seguridad.
+- No se publica GGUF del modelo base.
+- Licencia Apache 2.0: no se indican restricciones adicionales de uso comercial en la información disponible.
 
 ## Enlaces
 
-- [Hugging Face: turkishai/ufakzeka-2-base](https://huggingface.co/turkishai/ufakzeka-2-base)
-- [Repositorio original: ufakai/ufakzeka-2-base](https://huggingface.co/ufakai/ufakzeka-2-base)
-- [Revisión original](https://huggingface.co/ufakai/ufakzeka-2-base/tree/cc5362653ba9920eed418db871296eadf66fadcf)
-- [Modelo de chat: ufakai/ufakzeka-2](https://huggingface.co/ufakai/ufakzeka-2)
-- [GGUF del modelo de chat: ufakai/ufakzeka-2-GGUF](https://huggingface.co/ufakai/ufakzeka-2-GGUF)
-- [Código: https://github.com/ufakai/ufakzeka-2](https://github.com/ufakai/ufakzeka-2)
-- [Paper: https://arxiv.org/abs/2612.39131](https://arxiv.org/abs/2612.39131)
-- [Licencia Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- Hugging Face: https://huggingface.co/turkishai/ufakzeka-2-base
+- Repositorio original de pesos: https://huggingface.co/ufakai/ufakzeka-2-base
+- Versión concreta del repositorio original: https://huggingface.co/ufakai/ufakzeka-2-base/tree/cc5362653ba9920eed418db871296eadf66fadcf
+- Modelo chat derivado: https://huggingface.co/ufakai/ufakzeka-2
+- GGUF del modelo chat: https://huggingface.co/ufakai/ufakzeka-2-GGUF
+- Repositorio de código: https://github.com/ufakai/ufakzeka-2
+- Artículo (arXiv): https://arxiv.org/abs/2612.39131
+- Tarjeta de prueba: https://turkishai-blog.static.hf.space/kartlar/ufakzeka-2-base.html
+- Artículo de blog relacionado: https://turkishai-blog.static.hf.space/posts/turkcede-bir-ek.html
+- Lista de modelos: https://turkishai-blog.static.hf.space/modeller.html
+- Conjunto de datos de análisis morfológico: https://huggingface.co/datasets/turkish-nlp-suite/turkish-morph-analysis
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

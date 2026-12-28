@@ -5,7 +5,7 @@
   "author": "turkishai",
   "url": "https://huggingface.co/turkishai/TurkishBERTweet",
   "created_at": "2026-12-24T12:47:31.000Z",
-  "updated_at": "2026-12-24T12:48:42.000Z",
+  "updated_at": "2026-12-27T23:13:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

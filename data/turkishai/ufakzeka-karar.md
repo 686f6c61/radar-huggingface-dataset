@@ -2,125 +2,116 @@
 
 ## Resumen
 
-ufakzeka-karar es un modelo turco de clasificación de texto desarrollado por el laboratorio ufak AI, publicado en el Hub bajo el espacio turkishai como réplica de la versión original. No es un modelo generativo: recibe un texto en turco y responde a preguntas tipadas sobre él, bien sea eligiendo entre un conjunto de opciones (hasta diez por pregunta), asignando un nivel en una escala ordenada o emitiendo un sí/no. Para cada opción devuelve una probabilidad calibrada con escalado de temperatura y, junto a cada respuesta, un error esperado que el llamador puede emplear como señal de "no estoy seguro" (predicción selectiva).
+ufakzeka-karar es un modelo abierto de clasificación y decisión tipada para turco, desarrollado por el proyecto ufak para dar a aplicaciones turcoparlantes un clasificador barato capaz de responder preguntas estructuradas sobre un texto: elegir entre opciones ("choice"), puntuar alternativas ("score") o decidir sí/no ("yes or no"). Se distingue de un clasificador habitual en que no devuelve una etiqueta con un softmax opaco, sino una respuesta junto a una estimación de error por decisión, de modo que el sistema que lo consume puede calibrar umbrales y rechazar las entradas dudosas (selective prediction).
 
-El modelo tiene 182.494.466 parámetros (151.037.186 sin la matriz de embeddings de 31.457.280 parámetros) y está afinado sobre el backbone propio del laboratorio, ufakzeka-1-base. Cada pregunta se resuelve en una única pasada hacia delante sobre CPU, sin generación autoregresiva, lo que reduce latencia y coste frente a los modelos de chat usados como evaluadores.
+Es un fine-tuning de `ufakai/ufakzeka-1-base`, con 182.494.466 parámetros y un repositorio de 0,7 GB, orientado a ejecución en CPU y en infraestructura modesta. La model card lo describe entrenado sobre mezclas de datasets turcos (detección de noticias falsas, prompt injection y negativos duros de guardrail, webfaq, MASSIVE, decisiones del Tribunal Constitucional turco, OffensEval 2020, MQA) y evaluado sobre HakemBench v1.0 en pistas de verificación de hechos, educación, guardrails, encaminamiento legal, moderación, spam y soporte al cliente.
 
-Su relevancia actual radica en que propone una alternativa especializada y ligera a los LLM de propósito general para tareas de decisión estructurada en turco (triaje de verificaciones, moderación, enrutado legal, guardrails y soporte al cliente), con métricas explícitas de calibración y selectividad y una evaluación pública en HakemBench v1.0, donde ocupa la séptima posición de 16 filas con un compuesto de 0,660.
+La relevancia ahora es de índole de ingeniería: publica un score compuesto de 0,66 y una métrica de selectividad de 0,848 en HakemBench, con muy buen comportamiento en moderación (F1 macro 0,951) y más flojo en soporte al cliente (F1 macro 0,479). La licencia Apache 2.0 y la etiqueta `cpu` lo hacen apropiado como primera capa de filtrado y encaminamiento en pipelines turcos de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone ufakzeka-1-base (arquitectura detallada no disponible) con cabeza de decisión tipada |
-| Parametros totales | 182.494.466 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; orientado a ejecución en CPU) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Transformer encoder (modelo base `ufakai/ufakzeka-1-base`); detalles de capas y dimensiones no disponibles |
+| Parametros totales | 182.494.466 (según metadatos del Hub para todos los pesos) |
+| Parametros activos | no disponible (no es un modelo MoE según la información suministrada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (la model card no lista cuantizaciones) |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
+Metadatos adicionales: pipeline `text-classification`, tamaño de repositorio 0,7 GB, modelo base `ufakai/ufakzeka-1-base` (relación: fine-tune), fecha de creación 2026-12-24, 44 descargas y 0 likes en el momento de la consulta.
+
 ## Arquitectura y entrenamiento
 
-El modelo parte de ufakzeka-1-base, el backbone propio de ufak AI, y se afina para emitir decisiones tipadas: elección entre opciones, nivel en escala ordenada o sí/no. La cabeza produce una distribución de probabilidad sobre las opciones de cada pregunta, aplicando escalado de temperatura ajustado sobre datos de validación. Cada pregunta se procesa en una sola pasada hacia delante, incluso con hasta diez opciones, y no hay etapa de generación. Los 182,5 millones de parámetros incluyen una matriz de embeddings de 31,5 millones.
+La información disponible indica únicamente que se trata de un fine-tuning de `ufakai/ufakzeka-1-base`, un modelo de 182 millones de parámetros, y que la tarea cubierta es de decisión tipada: selección entre alternativas, puntuación de alternativas y preguntas binarias sí/no. La model card no detalla número de capas, dimensión oculta, mecanismo de atención, función de pérdida ni técnica de alineamiento (RLHF, DPO). Tampoco se documenta el número de tokens de entrenamiento ni el procedimiento de calibración asociado a la estimación de error.
 
-Los datos de entrenamiento provienen de una mezcla de conjuntos turcos: detección de noticias falsas (ogozcelik/turkish-fake-news-detection), preguntas de opción múltiple (clips/mqa), sentencias del Tribunal Constitucional turco (icgcihan/Turkish_Constutional_Court_Decisions), inyección de prompts y negativos duros de guardrails (3nesdeniz/turkish-prompt-injection-1k, 3nesdeniz/turkish-conversation-prompt-injection, 3nesdeniz/guardrail-hard-negatives, beratcmn/turkish-prompt-injections), FAQ web y recuperación (PaDaS-Lab/webfaq, PaDaS-Lab/webfaq-retrieval), MASSIVE de Amazon Science y offenseval2020_tr de coltekin. No se informa del número de tokens ni de si hubo RLHF o DPO.
-
-El prototipo de evaluación es destacable por su transparencia metodológica: el modelo publicado es el tercero de tres ejecuciones puntuadas en HakemBench, y su entrenamiento se ajustó leyendo resultados previos sobre el conjunto de test completo en guardrails, moderación y soporte al cliente. Por ello, las cifras de esas tres pistas llevan la etiqueta "shaped by reading the test results" y no constituyen una evaluación ciega. Además, en 209 preguntas (181 de juzgados y 28 de guardrails) el modelo no es zero-shot, ya que entrenó con los splits de train de sus datasets fuente.
+Los datos de entrenamiento citados en los metadatos y en la model card son un conjunto heterogéneo de fuentes turcas: `ogozcelik/turkish-fake-news-detection`, `clips/mqa`, `icgcihan/Turkish_Constutional_Court_Decisions`, `3nesdeniz/turkish-prompt-injection-1k`, `3nesdeniz/turkish-conversation-prompt-injection`, `3nesdeniz/guardrail-hard-negatives`, `beratcmn/turkish-prompt-injections`, `PaDaS-Lab/webfaq`, `PaDaS-Lab/webfaq-retrieval`, `AmazonScience/massive` y `coltekin/offenseval2020_tr`. El modelo declara dos referencias arXiv en sus etiquetas (arXiv:2610.06744 y arXiv:2610.02293) cuyos títulos no aparecen en la información suministrada. No consta ninguna innovación técnica de decodificación especulativa, atención lineal ni mecanismo híbrido SSM.
 
 ## Capacidades
 
-- Clasificación de texto en turco con salida estructurada: elección entre opciones, nivel en escala ordenada y sí/no.
-- Puntuación de probabilidad por opción, con escalado de temperatura ajustado en validación.
-- Señal de incertidumbre (error esperado) utilizable como criterio de abstención o "no estoy seguro".
-- Predicción selectiva: el llamador puede fijar umbrales de confianza para derivar casos ambiguos a revisión humana.
-- Evaluación de hasta diez opciones por pregunta en una única pasada hacia delante.
-- Ejecución en CPU sin generación autoregresiva.
-- Especialización por dominios detectada en el benchmark: moderación, spam/phishing, guardrails, enrutado legal, educación y triaje de verificación.
-- No soporta tool calling, agentes ni razonamiento multi-turno; no es un modelo generativo.
+- Clasificación de texto en turco con respuestas tipadas: elección entre opciones (`choice`), puntuación de alternativas (`score`) y decisión binaria (`yes or no`).
+- Estimación de error por decisión, orientada a selectividad: permite umbralizar y descartar predicciones de baja confianza.
+- Encaminamiento de solicitudes a categorías o equipos predefinidos ("routing") a partir de una lista de opciones entregada en la propia petición.
+- Pistas evaluadas formalmente: triaje de verificación de hechos, educación, guardrails frente a prompt injection, encaminamiento legal, moderación de contenido, spam y phishing, y soporte al cliente.
+- Uso en CPU: la etiqueta `cpu` del modelo indica que está pensado para ejecución sin GPU.
+- No se documentan capacidades de generación libre de texto, razonamiento multi-paso, uso de herramientas (tool calling) ni multimodalidad en la información suministrada.
 
 ## Casos de uso
 
-- Moderación de contenidos en plataformas turcas: el modelo asignó una precisión de 0,952 y un F1 macro de 0,951 en la pista de moderación de HakemBench, de modo que puede clasificar comentarios o publicaciones en categorías de política de la comunidad directamente en CPU.
-- Filtrado de spam y phishing: en la pista de spam, precisión 0,806 y F1 macro de 0,746, sirve como primera capa de un pipeline de correo o mensajería que descarta mensajes sospechosos antes de análisis más costosos.
-- Detección de inyección de prompts en aplicaciones turcas: con 0,770 de precisión y 0,764 de F1 macro en guardrails, puede actuar como clasificador previo al LLM principal para bloquear instrucciones maliciosas en entradas de usuario.
-- Triaje de verificación de hechos: ante una afirmación turca se le pide una decisión sí/no o de nivel, y el error esperado devuelto permite enviar a un verificador humano los casos con baja confianza; su F1 macro de 0,437 en esta pista indica que funciona mejor como filtro que como dictamen final.
-- Enrutado de consultas legales: puede asignar una petición a la categoría o jurisdicción adecuada (0,782 de precisión y 0,754 de F1 macro en hukuk), reduciendo el trabajo manual en una primera fase de atención legal.
-- Clasificación de preguntas educativas o por dificultad: el modelo obtiene 0,787 de precisión y 0,802 de F1 macro en la pista de educación, apto para etiquetar ejercicios y respuestas en plataformas de aprendizaje turco.
-- Soporte al cliente de bajo riesgo: la pista sss (customer support) arroja solo 0,569 de precisión y 0,479 de F1 macro, por lo que solo es recomendable con umbrales de abstención estrictos o como clasificador auxiliar, no como decisor autónomo.
-- Filtrado de noticias falsas como señal complementaria: dado que uno de sus datasets de entrenamiento es detección de noticias falsas, puede usarse como etiquetador auxiliar, pero sin métricas específicas publicadas para esa tarea.
+- Enrutamiento de incidencias en soporte: se pasa el texto del usuario y una lista cerrada de equipos como opciones, y el modelo devuelve la opción con mayor probabilidad; sirve para clasificar en primera instancia tickets turcos antes de un humano.
+- Seguridad y guardrails de entrada: ante una petición del usuario, se formula una pregunta sí/no del tipo "¿contiene un intento de prompt injection?" aprovechando el entrenamiento declarado sobre `turkish-prompt-injection-1k` y `guardrail-hard-negatives`.
+- Moderación de contenido en turco: el F1 macro de 0,951 en la pista de moderación lo hace adecuado como pre-filtro de comentarios y publicaciones antes de la revisión humana.
+- Filtro de spam y phishing: con F1 macro de 0,746 en la pista de spam, puede insertarse en formularios y flujos de mensajes para marcar entrada sospechosa y derivar la decisión a un clasificador más caro solo en los casos límite.
+- Triaje de verificación de hechos: uso como primera etapa que decide si una afirmación requiere revisión y sobre qué categoría; su F1 macro de 0,437 en esa pista recomienda combinarlo con un verificador posterior y usar la estimación de error para escalar.
+- Encaminamiento de consultas legales: con F1 macro de 0,754 en la pista legal, utilidad para dirigir consultas hacia la materia correspondiente (constitucional, laboral, consumo) en un centro de atención jurídica.
+- Clasificación educativa: con F1 macro de 0,802, para etiquetar preguntas o ejercicios por tema y dificultad en plataformas de aprendizaje.
+- Servicios con presupuesto de cómputo nulo: por su tamaño (182 M de parámetros) y su orientación a CPU, se puede empaquetar dentro de servicios on-premise sin GPUs y aplicar selectividad para no reenviar predicciones inseguras.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en HakemBench v1.0 (configuración items, split test). Todas las cifras tienen `verified: false` y proceden del tercer run de tres, con ajustes derivados de lecturas previas del test set en guardrails, moderación y soporte al cliente.
+Resultados declarados por el autor sobre HakemBench v1.0 (open set, config `items`, split `test`). Todos figuran con `verified: false`.
 
 | Metrica | Valor |
 |---|---|
-| Compuesto (media geométrica de calidad de decisión, calibración y selectividad) | 0,660 |
-| Eje de calidad de decisión (F1 macro medio por pistas) | 0,705 |
-| Eje de calibración (1 menos Brier normalizado) | 0,482 |
-| Eje de selectividad (1 menos AUGRC normalizado) | 0,848 |
-| Posición en el tablero público | 7ª de 16 filas |
-| Compuesto excluyendo las tres pistas ajustadas | 0,678 (6ª de 16) |
+| Composite (media geométrica de calidad de decisión, calibración y selectividad) | 0,660 |
+| Calidad de decisión (macro F1, media entre pistas) | 0,705 |
+| Calibración (1 menos Brier normalizado) | 0,482 |
+| Selectividad (1 menos AUGRC normalizado) | 0,848 |
 
 Desglose por pista:
 
-| Pista | Accuracy | F1 macro | Observación |
-|---|---|---|---|
-| dogrulama (triaje de verificación) | 0,640 | 0,437 | — |
-| egitim (educación) | 0,787 | 0,802 | — |
-| guvenlik (guardrails) | 0,770 | 0,764 | Ajustada leyendo resultados de test |
-| hukuk (enrutado legal) | 0,782 | 0,754 | No zero-shot en 209 preguntas |
-| moderacion (moderación) | 0,952 | 0,951 | Ajustada leyendo resultados de test |
-| spam (spam y phishing) | 0,806 | 0,746 | — |
-| sss (soporte al cliente) | 0,569 | 0,479 | Ajustada leyendo resultados de test |
+| Pista | Accuracy | Macro F1 |
+|---|---|---|
+| dogrulama (verificación de hechos) | 0,640 | 0,437 |
+| egitim (educación) | 0,787 | 0,802 |
+| guvenlik (guardrails) | 0,770 | 0,764 |
+| hukuk (encaminamiento legal) | 0,782 | 0,754 |
+| moderasyon (moderación) | 0,952 | 0,951 |
+| spam (spam y phishing) | 0,806 | 0,746 |
+| sss (soporte al cliente) | 0,569 | 0,479 |
 
-No hay en la información disponible resultados publicados de MMLU, HumanEval, GSM8K ni de otras suites estándar distintas de HakemBench.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- Con 182,5 millones de parámetros en precisión completa (float32) necesita aproximadamente 0,73 GB de pesos; en float16, unos 0,36 GB. El repositorio ocupa 0,7 GB.
-- Cabe holgadamente en cualquier GPU de consumo: GTX 1650, RTX 3050, RTX 4060, RTX 4090, incluso en tarjetas con 4 GB de VRAM.
-- Diseñado para inferencia en CPU: una pasada hacia delante por pregunta, sin generación, con lo que funciona en portátiles y entornos sin GPU.
-- Recomendado para escalado: A100, H100 o T4 si se procesa por lotes en un servicio de alto volumen.
-- Formatos y despliegue: safetensors; para CPU puede cargarse con PyTorch o convertirse a GGUF/ONNX. No hay tarjeta de cuantización publicada ni instrucciones específicas para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput exactos: no disponibles; el autor solo afirma que cada pregunta con hasta diez opciones se resuelve en una pasada sobre CPU.
+- Con 182.494.466 parámetros, la inferencia en fp16 requiere en torno a 0,37 GB de pesos más el estado de activación; en fp32, alrededor de 0,73 GB. Cifras estimadas a partir del número de parámetros, no publicadas por el autor.
+- Cabe con holgura en cualquier GPU de consumo (RTX 3060, RTX 4090), en GPUs integradas y en CPU; la etiqueta `cpu` del modelo respalda el despliegue sin acelerador.
+- El repositorio ocupa 0,7 GB, lo que sugiere pesos en varios formatos o precisión superior a fp16; no se detalla el desglose.
+- Opciones de despliegue: no documentadas por el autor. Al publicarse en safetensors con pipeline `text-classification`, son opciones técnicas razonables servidores de inferencia estándar (TGI, vLLM o un backend ONNX), pero ninguna figura en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay información detallada de los otros modelos del tablero HakemBench salvo el recuento. Según la model card, en el tablero público lo superan tres modelos de chat alojados (Gemini 3.8 Flash, GPT-5.6 Sol, GLM 5.3), la API de decisión Jev 1.13 y dos modelos Kev. No se detallan sus parámetros, contexto ni licencias.
-
-| Modelo | Tipo | Labor | Licencia | Disponibilidad | Posición en HakemBench |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| ufakzeka-karar | Clasificador turco de decisiones | ufak AI | Apache 2.0 | Hugging Face (open weights) | 7ª de 16 |
-| Gemini 3.8 Flash | Chat alojado | Google | No disponible | API | Por encima de ufakzeka-karar |
-| GPT-5.6 Sol | Chat alojado | OpenAI | No disponible | API | Por encima de ufakzeka-karar |
-| GLM 5.3 | Chat alojado | Zhipu | No disponible | API | Por encima de ufakzeka-karar |
-| Jev 1.13 | API de decisión | No disponible | No disponible | API | Por encima de ufakzeka-karar |
-| Modelos Kev (x2) | API de decisión | No disponible | No disponible | API | Por encima de ufakzeka-karar |
+| ufakzeka-karar | 182.494.466 | no disponible | decisión tipada en turco con calibración y selectividad; ejecución en CPU | Apache 2.0 | composite 0,66 en HakemBench v1.0 |
+| ufakai/ufakzeka-1-base | no disponible | no disponible | modelo base del que este es fine-tune | no disponible en la información suministrada | sobre él se aplica el ajuste |
+| ufakai/ufakzeka-karar (copia original) | misma familia de pesos | no disponible | versión de referencia citada por turkishai | Apache 2.0 | los pesos se conservan; cambian ejemplos y material visual |
 
-Para alternativas comparables en clasificación turca de código abierto especializadas en las mismas tareas concretas, no hay datos en la información proporcionada.
+No hay en la información suministrada datos de otros clasificadores turcos comparables en parámetros, contexto o resultados; no se dispone de una comparativa numérica frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo publicado es el tercero de tres ejecuciones y se entrenó tras leer resultados del test set en guardrails, moderación y soporte al cliente; esas tres pistas no son una evaluación ciega y sus cifras están sesgadas al alza ("shaped by reading the test results").
-- En 209 preguntas (181 de juzgados y 28 de guardrails) no es zero-shot: participó en los splits de train de los datasets fuente.
-- El escalado de temperatura empeora la calibración en preguntas de soporte fuera de muestra (de 0,036 a 0,064); en HakemBench el modelo está algo sobreconfiado.
-- El F1 macro en verificación es 0,437 o en soporte al cliente 0,479: son pistas de baja precisión y no aptas para decisión automática sin revisión humana.
-- Solo soporta turco; no es un modelo multilingüe.
-- No es generativo: no sirve para redacción, resúmenes, código ni agentes.
-- No se han publicado detalles sobre sesgos, composición demográfica del dataset ni comportamiento ante entradas adversariales fuera de las de guardrails.
-- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de notificación y atribución. El repositorio turkishai/ufakzeka-karar es una réplica de ufakai/ufakzeka-karar y recuerda citar a los autores originales.
-- Aspectos de producción: parámetros totales y matriz de embeddings proceden de los metadatos del Hub; la arquitectura interna del backbone no está detallada.
+- Sesgos conocidos: no documentados en la información disponible. Los datasets de origen incluyen fuentes diversas (noticias falsas, decisiones judiciales, MASSIVE, OffensEval), lo que puede introducir sesgos de dominio no analizados por el autor.
+- Riesgo de alucinación: el modelo no es generativo según la descripción, pero sí produce una estimación de error que puede estar mal calibrada; la calibración medida es baja (0,482), por lo que las probabilidades no deben interpretarse como precisas sin recalibrar.
+- Desempeño desigual por pista: F1 macro de 0,437 en verificación de hechos y 0,479 en soporte al cliente, frente a 0,951 en moderación. No es adecuado como decisor final en las pistas débiles.
+- Las notas de la model card advierten de que varias pistas (guvenlik, moderasyon, sss) están marcadas como "shaped by reading the test results", es decir, ajustadas tras observar los resultados de test; trate esos números con cautela como estimación en producción.
+- Todos los resultados de benchmark están marcados como no verificados y proceden del propio autor.
+- Idioma: solo turco. No hay soporte documentado para otros idiomas.
+- Licencia: Apache 2.0, permisiva para uso comercial; no se citan restricciones adicionales de uso, pero el modelo deriva del modelo base `ufakai/ufakzeka-1-base`, cuyos términos no figuran en la información suministrada.
+- La ficha de la copia `turkishai/ufakzeka-karar` indica que es una réplica divulgativa de `ufakai/ufakzeka-karar`; para citas y trazabilidad debe referenciarse la versión original.
+- No se documentan limitaciones de longitud de entrada ni de contexto; conviene validar el comportamiento con textos largos antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face (réplica): https://huggingface.co/turkishai/ufakzeka-karar
+- Modelo en Hugging Face (esta copia): https://huggingface.co/turkishai/ufakzeka-karar
 - Modelo original: https://huggingface.co/ufakai/ufakzeka-karar
-- Revisión citada: https://huggingface.co/ufakai/ufakzeka-karar/tree/94e20d3be85bf2cfc1abb56717d0807d996881dd
-- Backbone base: ufakai/ufakzeka-1-base
-- Benchmark: https://huggingface.co/datasets/ufakai/HakemBench
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
-- Artículos referenciados en los metadatos: arxiv:2610.06744, arxiv:2610.02293
-- Datasets de entrenamiento: ogozcelik/turkish-fake-news-detection, clips/mqa, icgcihan/Turkish_Constutional_Court_Decisions, 3nesdeniz/turkish-prompt-injection-1k, 3nesdeniz/turkish-conversation-prompt-injection, 3nesdeniz/guardrail-hard-negatives, beratcmn/turkish-prompt-injections, PaDaS-Lab/webfaq, PaDaS-Lab/webfaq-retrieval, AmazonScience/massive, coltekin/offenseval2020_tr
+- Versión fuente citada: https://huggingface.co/ufakai/ufakzeka-karar/tree/94e20d3be85bf2cfc1abb56717d0807d996881dd
+- Dataset de referencia: https://huggingface.co/datasets/ufakai/HakemBench
+- Tarjeta interactiva: https://turkishai-blog.static.hf.space/kartlar/ufakzeka-karar.html
+- Artículo asociado: https://turkishai-blog.static.hf.space/posts/turkce-arac-secimi.html
+- Índice de modelos: https://turkishai-blog.static.hf.space/modeller.html
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Referencias arXiv declaradas en las etiquetas: https://arxiv.org/abs/2610.06744 y https://arxiv.org/abs/2610.02293

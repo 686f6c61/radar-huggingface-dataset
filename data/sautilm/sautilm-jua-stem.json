@@ -5,7 +5,7 @@
   "author": "sautilm",
   "url": "https://huggingface.co/sautilm/SautiLM-Jua-STEM",
   "created_at": "2026-11-16T20:31:23.000Z",
-  "updated_at": "2026-11-22T14:19:59.000Z",
+  "updated_at": "2026-12-23T16:58:15.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,5 +55,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Decentralized referral systems: Entrepreneurship in the Age of ...",
+      "url": "https://fastercapital.com/content/Decentralized-referral-systems--Entrepreneurship-in-the-Age-of-Decentralization--Maximizing-Referral-Networks.html",
+      "snippet": "Aug 25, 2026 · Successful Decentralized Referral Programs In the burgeoning landscape of decentralized systems, referral …Read more"
+    },
+    {
+      "title": "How to Build a Referral Program in 2026 (+80 Examples)",
+      "url": "https://www.referralcandy.com/blog/47-referral-programs/",
+      "snippet": "Jan 6, 2026 · A referral program is a deliberate, systematic way of getting people to make referrals to your business. Referral …Read more"
+    },
+    {
+      "title": "DECENTRALIZED REFERRAL",
+      "url": "https://theoldcastle.xyz/drs",
+      "snippet": "Discover Decentralized Referral System (DRS) - a blockchain-based, transparent guild program designed for influencers, bloggers, …Read more"
+    }
+  ]
 }

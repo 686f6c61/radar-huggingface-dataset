@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Inkling 2 Mini QAT es una cuantización con entrenamiento consciente de la cuantización (QAT, por sus siglas en inglés) del modelo multimodal Inkling 2 Mini de Thinking Machines Lab. Lo publica el usuario cyankiwi bajo el identificador `cyankiwi/Inkling-2-Mini-QAT` y reduce el peso del checkpoint original a 11,64 GB mediante transformadas QuIP (Hadamard en bloques diagonales) y pesos mixtos asimétricos de 2, 3, 4, 6 y 8 bits generados con la librería compressed-tensors. El modelo base es un modelo de mezcla de expertos (MoE) de tipo `inkling2_loop` que acepta texto e imagen como entrada y produce texto.
+Inkling-2-Mini-QAT es una version cuantizada con entrenamiento consciente de cuantizacion (QAT) del modelo multimodal Inkling-2-Mini, desarrollado por Thinking Machines Lab, Inc. y publicada por el usuario cyankiwi el 25 de diciembre de 2026. El modelo base acepta entradas de texto e imagen y genera texto, esta orientado a aplicaciones de desarrollador como asistentes de codigo, chatbots, sistemas agente con uso de herramientas y pipelines de generacion aumentada por recuperacion (RAG).
 
-Su relevancia radica en que permite ejecutar un modelo multimodal MoE de última generación en hardware limitado, manteniendo el soporte de tool calling, razonamiento y decodificación especulativa mediante el drafter DSpark incluido. No obstante, el despliegue requiere una rama específica de vLLM mantenida por cyankiwi, ya que vLLM upstream no soporta los kernels ni las transformadas Hadamard de los expertos MoE de 2 a 8 bits utilizados en este checkpoint.
+La arquitectura es de tipo Mixture of Experts (MoE), segun las etiquetas de la model card. Esta version concreta aplica transformadas de Hadamard diagonales por bloques (QuIP) junto con pesos asimetricos mixtos de INT2/3/4/6/8, lo que reduce el tamano del repositorio a 11,64 GB. Es relevante porque permite servir un modelo multimodal MoE con decodificacion especulativa en hardware mas modesto que las versiones sin cuantizar, aunque requiere una rama especifica de vLLM.
 
-La versión de la model card es cyankiwi 26.12.15 y la calibración se realizó con el conjunto `cyankiwi/calibration-small`. El modelo base se publicó el 20 de noviembre de 2026 con licencia Apache 2.0, mientras que este checkpoint derivado se distribuye bajo la cyankiwi Community Model License 1.0.
+No se dispone de datos sobre longitud de contexto del modelo base, numero de parametros ni resultados de benchmarks en la informacion proporcionada. La model card menciona un `--max-model-len` de 32768 en el ejemplo de despliegue, que se refleja en la tabla como valor de referencia de configuracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal `inkling2_loop` (transformer con mezcla de expertos) |
+| Arquitectura | Transformer Mixture of Experts (MoE), tipo `inkling2_loop` segun tags |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32 768 tokens en la configuración de servicio recomendada (`--max-model-len 32768`) |
-| Tipos de cuantizacion | pesos mixtos asimétricos INT2/INT3/INT4/INT6/INT8 con transformadas QuIP (bloques Hadamard de 128) y compressed-tensors |
-| Idiomas soportados | Inglés y soporte multilingüe general según la model card del modelo base; el README de este checkpoint no detalla la lista completa |
-| Licencia | cyankiwi Community Model License 1.0 (modelo base: Apache 2.0) |
-| Formato de pesos | safetensors con compressed-tensors |
+| Longitud de contexto | 32768 tokens (valor usado en el ejemplo de configuracion de vLLM; no confirmado como maximo del modelo) |
+| Tipos de cuantizacion | QAT con transformadas de Hadamard diagonales por bloques (QuIP) y pesos asimetricos mixtos INT2/3/4/6/8; formato `compressed-tensors` |
+| Idiomas soportados | ingles y soporte multilingue general (segun model card del modelo base) |
+| Licencia | cyankiwi-community-model-license-1.0 (modelo base bajo Apache 2.0) |
+| Formato de pesos | safetensors (compressed-tensors) |
+| Tamano del repositorio | 11,64 GB |
+| Fecha de publicacion | 2026-12-25 |
+| Version | cyankiwi 26.12.15 |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Pipeline | image-text-to-text |
+| Modalidades | texto e imagen (entrada), texto (salida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Inkling 2 Mini de Thinking Machines Lab, es un modelo multimodal de propósito general con arquitectura MoE que acepta entradas de texto e imagen y genera texto. La etiqueta `inkling2_loop` en los metadatos indica una variante de bucle interno de la arquitectura Inkling 2. El checkpoint QAT aplicado por cyankiwi introduce cuantización de pesos mixta entre 2 y 8 bits y transformadas QuIP con bloques Hadamard de 128 elementos, técnica que rota las activaciones y los pesos antes de cuantizar para reducir el impacto del ruido de cuantización. El proceso de calibración empleó el dataset `cyankiwi/calibration-small`.
+El modelo base es un modelo multimodal generico de tipo MoE, etiquetado como `moe` y `inkling2_loop`, que acepta texto e imagenes y produce texto. La model card no detalla el numero de expertos, la dimension de los bloques de atencion ni la composicion exacta del dataset de entrenamiento; unicamente indica que esta pensado para ingles y multilingue general, y que cubre multiples lenguajes de programacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, la aplicación de RLHF o DPO, ni detalles concretos sobre innovaciones de entrenamiento más allá de la propia QAT. La model card sí confirma que el modelo base se distribuyó con pesos abiertos y que existen dos vías de acceso adicionales: el playground de Tinker y la plataforma de ajuste fino Tinker, gestionada por Thinking Machines Lab.
+Esta variante QAT aplica cuantizacion con transformadas de Hadamard diagonales por bloques sobre los expertos MoE y las capas de atencion. La model card especifica que los expertos tienen un tamano intermedio que no se puede dividir en bloques de Hadamard de 128 en paralelismo de tensor por dos GPUs, por lo que al servir en 2 GPUs cada una aloja expertos completos y se debe activar expert-parallel. El calibrado usa el dataset `cyankiwi/calibration-medium`. No se informa de uso de RLHF, DPO ni otros metodos de alineamiento en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta entradas de imagen y texto y produce respuestas de texto.
-- Razonamiento y conversación multi-turno: etiquetado como `conversational` y con parser de razonamiento dedicado (`--reasoning-parser inkling`) en vLLM.
-- Tool calling y function calling: soporte activado en vLLM con `--enable-auto-tool-choice` y `--tool-call-parser inkling`.
-- Uso en agentes y razonamiento multi-paso: diseñado para sistemas agénticos y de uso de herramientas según la model card del modelo base.
-- Asistentes de código: el modelo base indica soporte para múltiples lenguajes de programación.
-- Generación aumentada por recuperación (RAG): el contexto de 32 768 tokens permite incluir documentos recuperados en el prompt.
-- Decodificación especulativa: incluye el drafter DSpark con hasta 7 tokens especulativos y muestreo probabilístico.
-- Capacidades multilingües: inglés y soporte multilingüe general, sin lista detallada en esta model card.
+- Generacion de texto conversacional con entrada de imagen (pipeline image-text-to-text).
+- Razonamiento multimodal: descripcion y comprension de imagenes combinadas con texto.
+- Generacion y asistencia de codigo en multiples lenguajes de programacion, segun la model card.
+- Soporte de tool calling y function calling, con parser especifico para Inkling (`--tool-call-parser inkling`, `--enable-auto-tool-choice`).
+- Sistemas agente y razonamiento multi-paso, incluyendo un parser de razonamiento (`--reasoning-parser inkling`), lo que implica modo de razonamiento o bloques de pensamiento.
+- Soporte multilingue general, con ingles como idioma principal.
+- Decodificacion especulativa mediante el "drafter" DSpark incluido en la rama de vLLM de cyankiwi, con 7 tokens especulativos.
+- Fine-tuning posible a traves del modelo base y la plataforma Tinker de Thinking Machines.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede gestionar conversaciones de varios turnos con contexto de 32 768 tokens e incorporar capturas de pantalla o imágenes que envíe el usuario como parte de la consulta.
-- Asistentes de código en producción: el soporte de tool calling y el parser de código permiten integrar el modelo en pipelines de CI/CD para revisión automática, generación de parches o resolución de incidencias.
-- Agentes automatizados con acceso a herramientas: con el tool-call parser de Inkling y la decodificación especulativa DSpark, se pueden construir flujos de varios pasos que invocan APIs externas y mantienen estado.
-- Extracción de información de documentos escaneados: la combinación de visión y texto permite procesar facturas, formularios o informes con OCR débil y extraer campos estructurados mediante prompts con tool calling.
-- Sistemas RAG sobre documentación técnica: el contexto de 32 768 tokens permiten concatenar varios fragmentos recuperados y obtener respuestas fundamentadas con citas.
-- Evaluación académica y ajuste fino con Tinker: la disponibilidad de pesos abiertos y acceso vía Tinker permite adaptar el modelo a dominios concretos y estudiar el efecto de una cuantización QAT frente al modelo completo.
-- Despliegue de bajo coste en dos GPU: con `--tensor-parallel-size 2 --enable-expert-parallel`, el modelo cabe en dos aceleradores independientes que mantienen expertos completos, algo útil para clústeres pequeños de inferencia.
+- Atencion al cliente multimodal: el modelo puede procesar capturas de pantalla o fotos de producto enviadas por el cliente junto al texto de la conversacion, manteniendo contexto multiturno con una ventana configurada de 32K tokens.
+- Asistentes de codigo en produccion: la cuantizacion QAT reduce el peso del repositorio a 11,64 GB, lo que facilita desplegar el modelo en servidores con VRAM limitada para autocompletado de codigo y revision de fragmentos.
+- Sistemas agente con herramientas: la combinacion de parser de razonamiento y tool calling en vLLM permite construir agentes que encadenan llamadas a APIs externas y consultan imagenes (por ejemplo, extraccion de datos de facturas o formularios).
+- Generacion aumentada por recuperacion (RAG) multimodal: el modelo acepta texto e imagenes, lo que permite construir RAG sobre documentos que mezclan paginas escaneadas y texto, usando el contexto de 32K tokens en configuracion.
+- Automatizacion de soporte de calidad industrial: clasificacion y resumen de imagenes de campo (fotos de inspeccion) junto con informes de texto, integrable en pipelines internos mediante endpoints compatibles.
+- Chatbots de uso general en producto: la licencia comunitaria de cyankiwi permite integrar el checkpoint en aplicaciones propias siempre que se cumplan las condiciones de la licencia, con decodificacion especulativa para reducir latencia en conversacion interactiva.
+- Procesamiento por lotes en 2 GPUs: el modo tensor-parallel 2 con expert-parallel permite escalar el throughput dejo el modelo a 2 GPUs donde no cabe en una sola.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 11,64 GB, por lo que el peso de los pesos cabe en tarjetas de 12 GB, aunque la memoria KV, el drafter DSpark y el overhead de runtime pueden elevarlo por encima de ese umbral.
-- GPU recomendadas: se ha probado el despliegue con configuración multi-GPU (`--tensor-parallel-size 2` con `--enable-expert-parallel`); no se documentan GPU concretas en la model card.
-- GPU de consumo: la cuantización mixta INT2-INT8 hace plausible ejecutar el modelo en tarjetas de 16-24 GB como rango de trabajo cómodo, si bien no hay confirmación oficial en la información disponible.
-- Opciones de despliegue: requiere la rama `inkling-2-mini` de `cyankiwi/vllm` con kernels precompilados (`VLLM_PRECOMPILED_WHEEL_COMMIT=e489b8d111913a63ccb1c3fec33e43a1d1a6a733`) y `vllm download-kernels`; el soporte de llama.cpp, Ollama o TGI no está documentado.
-- Configuración de servicio recomendada: `--max-model-len 32768`, `--speculative-config '{"method": "dspark", "num_speculative_tokens": 7, "draft_sample_method": "probabilistic"}'`, `--reasoning-parser inkling`, `--enable-auto-tool-choice` y `--tool-call-parser inkling`.
-- Latencia y throughput: no disponibles.
+- El repositorio de pesos ocupa 11,64 GB en formato safetensors comprimido; la VRAM necesaria para inferencia debe ser al menos el tamano de los pesos mas la cache KV, por lo que se estima un minimo de aproximadamente 14-16 GB para una carga con el contexto completo, aunque no hay dato oficial de VRAM.
+- Cabe en GPUs de consumo de 24 GB (por ejemplo, RTX 3090 o RTX 4090) en una sola tarjeta si la estimacion anterior es correcta; no hay validacion oficial en la model card.
+- Para tensor-parallel 2 el autor indica que cada GPU aloja expertos completos y que es obligatorio activar `--enable-expert-parallel`; se recomienda al menos 2 GPUs con suficiente VRAM para la mitad de los expertos.
+- Despliegue mediante la rama `inkling-2-mini` de cyankiwi/vllm (no disponible en vLLM upstream para estas transformadas en Inkling 2). La instalacion requiere compilacion editable con backend de torch y `vllm download-kernels`.
+- Decodificacion especulativa soportada con el drafter DSpark y 7 tokens especulativos, lo que mejora la latencia respecto a decodificacion autorregresiva pura.
+- No se indican drivers, versiones de CUDA ni requisitos de precisión adicionales en la documentacion disponible.
+- No hay datos de throughput (tokens/s) ni latencia medidos en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato/despliegue |
 |---|---|---|---|---|
-| cyankiwi/Inkling-2-Mini-QAT | no disponible (MoE) | 32 768 tokens en configuración recomendada | cyankiwi Community Model License 1.0 | Cuantización QAT INT2-INT8 del modelo de Thinking Machines; requiere vLLM fork |
-| thinkingmachines/Inkling-2-Mini | no disponible (MoE) | no disponible | Apache 2.0 | Modelo base multimodal sin cuantizar; se puede usar con Tinker o el playground oficial |
-| Otros modelos MoE multimodales cuantizados | no disponible | no disponible | no disponible | No se dispone de alternativas concretas documentadas en la información proporcionada |
+| Inkling-2-Mini-QAT (esta ficha) | no disponible | 32K en configuracion | cyankiwi-community-model-license-1.0 | safetensors compressed-tensors, vLLM rama cyankiwi |
+| Inkling-2-Mini (modelo base, Thinking Machines) | no disponible | no disponible | Apache 2.0 | safetensors, acceso via Hugging Face y Tinker |
+| Otras variantes cuantizadas de cyankiwi | no disponible | no disponible | cyankiwi-community-model-license-1.0 | no disponible |
+| Alternativas MoE multimodales comparables | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con modelos de la misma categoria no puede completarse con los datos disponibles; solo se dispone del modelo base como referencia directa.
 
 ## Limitaciones y advertencias
 
-- Restricción de runtime: este checkpoint no funciona en vLLM upstream; exige la rama `inkling-2-mini` del fork de cyankiwi y los kernels precompilados correspondientes.
-- La cuantización mixta INT2/INT3 puede degradar tareas sensibles a la precisión, como matemáticas o código, aunque no se han publicado evaluaciones comparativas.
-- Riesgo de alucinación no caracterizado: la model card del modelo base cita usos conversacionales y agénticos, pero no hay estudios de fiabilidad publicados para esta versión cuantizada.
-- Con `--tensor-parallel-size 2` el paralelismo de expertos es obligatorio (`--enable-expert-parallel`) porque la dimensión intermedia de los expertos no puede dividirse en bloques Hadamard de 128 sin perder precisión; esto condiciona la topología de despliegue.
-- Licencia: el checkpoint cuantizado está sujeto a la cyankiwi Community Model License 1.0, distinta de la Apache 2.0 del modelo base; hay que revisar el fichero LICENSE antes de usarlo en producto.
-- Idiomas: la model card base indica soporte multilingüe general, pero la información disponible no detalla el nivel de cobertura por idioma, en especial para español.
-- La longitud de contexto efectiva depende de `--max-model-len 32768` en la configuración recomendada; no se documenta una ventana nativa mayor.
-- El modelo base está sujeto a la Model Acceptable Use Policy de Thinking Machines Lab; conviene verificar su aplicabilidad a derivados cuantizados.
-- Usar el drafter DSpark es opcional pero recomendado; sin él, el rendimiento en inferencia puede ser sensiblemente menor.
+- La cuantizacion mixta INT2/3/4/6/8 con transformadas de Hadamard puede degradar la calidad respecto al modelo base en tareas sensibles, especialmente en razonamiento de multiples pasos o vision; no se han publicado evaluaciones comparativas.
+- La licencia no es Apache 2.0 pese a que el modelo base lo es: este checkpoint se distribuye bajo la cyankiwi Community Model License 1.0, con condiciones comunitarias que deben revisarse antes de uso comercial.
+- El despliegue con vLLM requiere una rama no oficial de cyankiwi; el autor indica explicitamente que vLLM upstream no soporta estas transformadas de compressed-tensors en Inkling 2, lo que añade dependencia de mantenimiento.
+- En tensor-parallel 2 se debe activar expert-parallel obligatoriamente; sin ello no es posible dividir los expertos, lo que limita las opciones de escalado.
+- Los idiomas soportados se declaran de forma generica ("ingles y soporte multilingue general") sin lista verificable; el rendimiento fuera de ingles es desconocido.
+- No hay informacion de sesgos, tasa de alucinacion ni evaluaciones de seguridad proporcionadas por el autor.
+- El contexto de 32768 tokens aparece solo como valor de ejemplo en la configuracion de vLLM; no se confirma que sea el maximo real del modelo ni que la calidad se mantenga en todo el rango.
+- La fecha de publicacion del checkpoint (diciembre de 2026) y el bajo numero de descargas (172) indican que la validacion comunitaria es minima; conviene verificar el comportamiento en produccion antes de adoptarlo.
+- No se dispone de datos de latencia, throughput ni estabilidad en cargas largas.
 
 ## Enlaces
 
 - Hugging Face del checkpoint: https://huggingface.co/cyankiwi/Inkling-2-Mini-QAT
-- Ask your lisense ffjhg  : https://huggingface.co/cyankiwi/Inkling-2-Mini-QAT/blob/main/LICENSE
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de calibración: https://huggingface.co/datasets/cyankiwi/calibration-small
-- Fork de vLLM: https://github.com/cyankiwi/vllm/tree/inkling-2-mini
-- Web de cyankiwi: https://cyan.kiwi/
-- Colección cyankiwi en Hugging Face: https://huggingface.co/cyankiwi
-- cyankiwi en ModelScope: https://www.modelscope.ai/organization/cyankiwi
-- X de cyankiwi: https://x.com/cyankiwi_ai
-- Reddit de cyankiwi: https://www.reddit.com/r/cyankiwi/
-- Playground de Tinker: https://tinker.thinkingmachines.ai/playground
+- Modelo base en Hugging Face: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Licencia: https://huggingface.co/cyankiwi/Inkling-2-Mini-QAT/blob/main/LICENSE
+- Dataset de calibracion: https://huggingface.co/datasets/cyankiwi/calibration-medium
+- Rama de vLLM de cyankiwi: https://github.com/cyankiwi/vllm/tree/inkling-2-mini
+- Playground de Thinking Machines: https://tinker.thinkingmachines.ai/playground
 - Tinker Cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
-- Política de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Politica de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Web de cyankiwi: https://cyan.kiwi/
+- Perfil de cyankiwi en Hugging Face: https://huggingface.co/cyankiwi
+- Perfil de cyankiwi en ModelScope: https://www.modelscope.ai/organization/cyankiwi
